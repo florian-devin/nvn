@@ -13,7 +13,9 @@
 | Compare golden | Go, `testdata/compare/<case>/` | `a/`, `b/`, `options.toml` → expected result JSON. |
 | Metamorphic | Go | Properties that must hold for generated circuits (below). |
 | Fuzz | Go native fuzzing | Lexers, parsers, expression and query parsers must never panic or hang. |
+| Resource detection | Go | CPU and memory allocation from fake LSF variables, host files, cgroup v1/v2 trees and affinity masks ([parallelism](../architecture/parallelism-and-resources.md)). |
 | Benchmarks | Go, `tools/gennetlist` | [Performance targets](../architecture/performance.md). |
+| Scaling | Go, `tools/gennetlist` | Linear time, flat parasitic memory and parallel efficiency (below). |
 | Front-end unit | Vitest | Component states, query highlighting, URL state, formatting. |
 | End-to-end | Playwright + Firefox | Real binary with `--no-browser`; full user flows. |
 | CLI | Go | Exit codes, terminal output, batch exports (golden). |
@@ -42,8 +44,37 @@ pull request like code.
 | Adding one device → exactly one `b-only` | REQ-CMP-042 |
 | Rewriting values with other suffixes (`0.42u` ↔ `420n`) → zero differences | REQ-PAR-020 |
 | Splitting a MOS into parallel fingers with merge on → zero differences | REQ-CMP-032 |
-| Same inputs, different core counts → identical JSON | REQ-CMP-001 |
+| Same inputs with `-j 1`, `-j 2`, `-j 8` → byte-identical JSON | REQ-CMP-001, REQ-GEN-038 |
+| Every parser golden test with 64-byte chunks → same IR as with normal chunks | REQ-PAR-052 |
+| Capacitor statements shuffled → identical sums (exact fixed point) | REQ-CMP-062 |
 | Spectre `M` vs SPICE `M` suffix | REQ-PAR-020 |
+
+## Scaling tests
+
+nvn must handle 100 GB inputs (class XL), but **no test uses inputs of that
+size**: they would need hours and terabytes of CI storage. XL support is shown
+by measuring how cost grows on smaller inputs and checking it against the
+[memory model](../architecture/performance.md#memory-model).
+
+- **REQ-GEN-029** No test, benchmark or fixture may generate or read a netlist
+  larger than 2 GB. The largest inputs are class L, nightly only.
+- `tools/gennetlist` generates one design family at several sizes by scaling
+  the parasitic density only (same designed devices and nets), and at several
+  sizes by scaling the design (more devices and nets). Output is streamed to
+  disk; nothing is kept in memory.
+- Assertions:
+
+  | Check | Sizes | Requirement |
+  | --- | --- | --- |
+  | Time grows linearly with input size (linear fit R² ≥ 0.95, slope within the throughput target) | 50 MB → 400 MB per PR; up to 2 GB nightly | REQ-GEN-020, REQ-GEN-028 |
+  | Peak memory does not grow when only parasitic density grows (≤ 5 % between the smallest and largest input) | same | REQ-GEN-022, REQ-CMP-033 |
+  | Peak memory matches the memory model within ×1.2 when the design grows | same | REQ-GEN-022 |
+  | Parallel efficiency ≥ 70 % from 1 worker to the runner's core count (max 16), inputs in the page cache | class M | REQ-GEN-027 |
+  | Memory pre-check estimate within ±25 % of the measured peak | classes M and L | REQ-GEN-035 |
+
+- The nightly job publishes the measured curves and the extrapolated XL time
+  and memory for the reference host, so regressions in scaling are visible
+  before they matter.
 
 ## End-to-end scenarios
 
@@ -79,8 +110,9 @@ Runs on every pull request:
 3. Front-end unit tests and build.
 4. Offline bundle check (REQ-GEN-007).
 5. End-to-end tests with Firefox ESR.
-6. Benchmarks S and M against `main`.
+6. Benchmarks S and M against `main`; scaling tests up to 400 MB.
 
-Nightly: fuzzing (10 minutes per target), class L benchmark.
+Nightly: fuzzing (10 minutes per target), class L benchmark, scaling tests up
+to 2 GB.
 
 Coverage target: ≥ 80 % of lines in `parse`, `compare` and `query` packages.
