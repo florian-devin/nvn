@@ -92,10 +92,15 @@ user explicitly exports.
 
 ## Concurrency and long operations
 
+- nvn uses every CPU core allocated to it (LSF slots, cgroup quota, affinity)
+  and adapts to the job's memory limit — see
+  [parallelism and resources](parallelism-and-resources.md).
 - Loading and comparing are **jobs** with a job ID, progress events
   (stage, processed bytes/items, total when known) and cancellation.
-- Files are lexed and parsed in parallel; include resolution is ordered so that
-  definitions keep their source order semantics.
+- All files, and fixed-size chunks of each large file, are lexed and parsed in
+  parallel ([chunked parsing](../parsing/chunked-parsing.md)); results are
+  merged in source order so that definitions keep their source order
+  semantics.
 - The UI receives progress through Server-Sent Events and can cancel a job.
 - Engine functions take a `context.Context` and check it between work units.
 

@@ -9,6 +9,8 @@ nvn/
 │   └── nvn/                 main package: flag parsing, mode dispatch
 ├── internal/
 │   ├── cli/                 sub-commands, browser launcher, exit codes
+│   ├── resources/           CPU and memory allocation detection (LSF, cgroups)
+│   ├── parallel/            worker pool, chunk scheduler, ordered merging
 │   ├── source/              file access, input discovery, line indexes
 │   ├── detect/              dialect detection
 │   ├── lex/                 line joining, comments, tokens (per dialect)

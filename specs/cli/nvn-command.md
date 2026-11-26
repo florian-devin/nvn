@@ -12,7 +12,7 @@ nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn presets [list | show NAME]        list or print presets
 nvn version
-nvn help [COMMAND]
+nvn help [COMMAND | resources]
 ```
 
 `A` and `B` are each a **file or a folder** ([input sources](../input/sources.md)).
@@ -40,11 +40,15 @@ Terminal output (colour only on a TTY, disabled by `NO_COLOR`):
 
 ```
 nvn 1.0.0
-  A  sram_ctrl_rev12.cir            eldo     3 files
-  B  sram_ctrl_rev13_pex.scs        spectre  12 files
-  UI http://127.0.0.1:43127/?t=3f9c…e1
+  CPU     16 workers (LSF job 812345: 16 slots on cmp042)
+  Memory  limit 120 GiB (cgroup memory.max)
+  A       sram_ctrl_rev12.cir            eldo     3 files
+  B       sram_ctrl_rev13_pex.scs        spectre  12 files
+  UI      http://127.0.0.1:43127/?t=3f9c…e1
 Opening Firefox… press Ctrl+C to stop.
 ```
+
+The CPU and memory lines follow [parallelism and resources](../architecture/parallelism-and-resources.md#reporting).
 
 ### Browser launch
 
@@ -132,6 +136,8 @@ debugging include paths and dialect detection.
 | `--scope QUERY` | Scope filter: exclude what does not match from the comparison. |
 | `--waivers FILE` | Waiver file ([waivers](../comparison/waivers.md)). |
 | `--config FILE` | Use this config file instead of the default location. |
+| `-j N`, `--jobs N` | Number of workers. `0` (default) = all cores allocated to the job (LSF slots, cgroup quota, affinity) — see [parallelism](../architecture/parallelism-and-resources.md#cpu-allocation). |
+| `--memory-limit SIZE` | Memory limit (`120G`, `512M`); `auto` (default) detects it from cgroups and resource limits. |
 | `-v`, `-q`, `--log-level L` | Verbosity (`error`, `warn`, `info`, `debug`). |
 | `--log-file FILE` | Also write logs to a file. |
 
@@ -144,6 +150,9 @@ Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
 | --- | --- |
 | `NVN_BROWSER` | Browser command (see above). |
 | `NVN_INCLUDE_PATH` | Colon-separated extra include directories, appended after `-I`. |
+| `NVN_JOBS` | Default for `--jobs`. |
+| `NVN_MEMORY_LIMIT` | Default for `--memory-limit`. |
+| `LSB_JOBID`, `LSB_MCPU_HOSTS`, `LSB_DJOB_HOSTFILE`, `LSB_HOSTS`, `LSB_DJOB_NUMPROC`, `LSB_MAX_NUM_PROCESSORS` | Read (never written) to find the cores allocated by LSF. |
 | `XDG_CONFIG_HOME` | Base of the config directory (default `~/.config`). |
 | `NO_COLOR` | Disable coloured terminal output. |
 

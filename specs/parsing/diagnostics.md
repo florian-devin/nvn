@@ -76,5 +76,12 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
 | `DSPF-W-UNKNOWN-NODE` | warning | Element node not declared in its `*\|NET` section. |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
+| `CMP-W-FOLD-MERGES-NETS` | warning | A parasitic resistor joins two distinct named nets; it is kept as a device. |
+| `CMP-I-FOLD-NETWORK` | info | Parasitic nodes resolved by network folding (count and memory used). |
+| `RES-W-NO-SLOTS` | warning | LSF job without slot information; 1 worker used. |
+| `RES-I-MULTI-HOST` | info | LSF allocation spans several hosts; only the local slots are used. |
+| `RES-W-OVERSUBSCRIBED` | warning | `--jobs` exceeds the allocated cores. |
+| `RES-W-MEMORY` | warning | Estimated peak memory exceeds 90 % of the memory limit. |
+| `IN-I-GZIP-SERIAL` | info | Gzip file decompressed in a single stream; parsing is parallel but throughput is limited by decompression. |
 | `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |

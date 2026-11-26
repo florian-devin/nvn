@@ -23,6 +23,16 @@
   invalid values produce an error with `file:line` and the expected type.
 - Every file has `version = 1`.
 
+## General settings
+
+| Key | Type | Default | Spec |
+| --- | --- | --- | --- |
+| `jobs` | integer | `0` (all allocated cores) | [parallelism](../architecture/parallelism-and-resources.md#cpu-allocation) |
+| `memory_limit` | size or `auto` | `auto` | [parallelism](../architecture/parallelism-and-resources.md#memory-limit) |
+| `default_preset` | string | `Schematic vs post-layout` | below |
+| `idle_timeout` | duration | `15m` | [CLI](../cli/nvn-command.md#lifecycle) |
+| `page_size` | integer | `100` | [Devices view](../ui/screens/devices.md#table) |
+
 ## Comparison options
 
 | Key | Type | Default | Spec |
@@ -120,6 +130,7 @@ net_map = { "VDDA" = "VDD" }
 # ~/.config/nvn/config.toml
 version = 1
 default_preset = "SRAM PEX review"
+jobs = 0                # use every core allocated to the LSF job
 idle_timeout = "15m"
 page_size = 100
 

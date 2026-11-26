@@ -47,6 +47,10 @@ base. Code identifiers SHOULD use the same words.
 | **Scope filter** | A filter applied *before* comparison: excluded items are not compared at all. |
 | **View filter** | A filter applied *after* comparison: it only hides rows in the UI or exports. |
 | **Facet** | A filter control showing the value counts of one field (status, device kind…). |
+| **Worker** | One of the parallel execution slots nvn uses; there are as many as CPU cores allocated to the job. |
+| **Slot** | LSF's unit of CPU allocation (`bsub -n 16` allocates 16 slots). |
+| **Chunk** | A fixed-size byte range of a file, parsed independently by one worker. |
+| **Streaming reduction** | Folding parasitic resistors and summing parasitic capacitors while parsing, without storing each element. |
 | **Diagnostic** | A warning or error produced while loading or comparing, with a code and a source location. |
 | **PEX** | Parasitic extraction; its output netlist contains parasitic elements. |
 | **DSPF** | Detailed Standard Parasitic Format: SPICE syntax plus `*\|` structured comments describing nets and sub-nodes. |
