@@ -9,7 +9,7 @@ accepted; a later ADR may supersede an earlier one.
 | ADR | Title | Status |
 | --- | --- | --- |
 | [0001](0001-spec-first-markdown.md) | Specification in Markdown, spec-first workflow | Accepted |
-| [0002](0002-go-single-binary.md) | Go engine and server in a single static binary | Proposed |
+| [0002](0002-go-single-binary.md) | Go engine and server in a single static binary | Accepted |
 | [0003](0003-local-web-ui-in-firefox.md) | Local web UI opened in Firefox | Proposed |
 | [0004](0004-frontend-stack.md) | Front-end stack: TypeScript, React, Vite | Proposed |
 | [0005](0005-matching-by-partition-refinement.md) | Topology matching by iterative partition refinement | Proposed |
