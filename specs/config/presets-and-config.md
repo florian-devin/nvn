@@ -1,0 +1,134 @@
+# Presets and configuration
+
+> Status: Draft
+> Related: [ADR-0006](../adr/0006-toml-configuration.md), [CLI](../cli/nvn-command.md), [settings](../ui/screens/settings.md)
+
+## Files and locations
+
+| File | Location | Content |
+| --- | --- | --- |
+| User config | `$XDG_CONFIG_HOME/nvn/config.toml` (default `~/.config/nvn/config.toml`) | Defaults, include paths, netlist rules, saved filters. |
+| User presets | `$XDG_CONFIG_HOME/nvn/presets/<name>.toml` | One preset per file. |
+| State | `$XDG_STATE_HOME/nvn/state.toml` (default `~/.local/state/nvn/`) | Recent paths, last preset, window preferences. |
+| Project options | `./nvn.toml` (if present) or `--options FILE` | Options for a design directory, typically committed with it and used in CI. |
+| Waivers | `--waivers FILE` or chosen in the UI | See [waivers](../comparison/waivers.md). |
+
+- **REQ-CFG-001** Effective options are computed in this order, each layer
+  overriding the previous: built-in defaults → user config → selected preset →
+  project options file → command-line flags and `--set` → changes made in the
+  UI during the session. The UI shows which layer set each modified option
+  (tooltip).
+- When `./nvn.toml` is used, nvn prints `Using options from ./nvn.toml`.
+- **REQ-CFG-002** Unknown keys produce a warning (forward compatibility);
+  invalid values produce an error with `file:line` and the expected type.
+- Every file has `version = 1`.
+
+## Comparison options
+
+| Key | Type | Default | Spec |
+| --- | --- | --- | --- |
+| `ignore_instance_names` | bool | `true` | [matching](../comparison/matching.md#anchors) |
+| `net_names` | `exact` \| `ports` \| `auto` | `ports` | [matching](../comparison/matching.md#anchors) |
+| `hierarchy` | `flatten` \| `per_subckt` | `flatten` | [hierarchy](../comparison/hierarchy.md) |
+| `match_model` | bool | `true` | [matching](../comparison/matching.md#graph-model) |
+| `net_map`, `model_map`, `cell_map` | table | `{}` | [matching](../comparison/matching.md), [normalisation](../comparison/normalization.md#models), [hierarchy](../comparison/hierarchy.md) |
+| `partial_match_threshold` | float | `0.5` | [matching](../comparison/matching.md) |
+| `name_case` | `auto` \| `sensitive` \| `insensitive` | `auto` | [normalisation](../comparison/normalization.md#names) |
+| `path_separators` | list | `[".", "/"]` | normalisation |
+| `normalize_busbits`, `strip_bang` | bool | `true` | normalisation |
+| `merge_ground_aliases` | bool | `true` | [normalisation](../comparison/normalization.md#nets) |
+| `ground_aliases` | list | `["0", "gnd", "gnd!"]` | normalisation |
+| `shorts` | list of pairs | `[]` | normalisation |
+| `param_aliases` | table per kind | `{}` | [normalisation](../comparison/normalization.md#parameters) |
+| `param_defaults` | table per kind | `{ mos = { m = 1, nf = 1 } }` | normalisation |
+| `mos_width_convention` | `total` \| `per_finger` (+ per-model overrides) | `total` | [normalisation](../comparison/normalization.md#effective-mos-size) |
+| `apply_scale` | bool | `true` | [values](../parsing/values-units-expressions.md#geometry-scaling) |
+| `parasitic_resistors` | `fold` \| `keep` | `fold` | [reduction](../comparison/reduction.md) |
+| `min_cap` | value | `0` | reduction |
+| `drop_shorted_devices` | bool | `true` | reduction |
+| `merge_caps` | bool | `true` | reduction |
+| `merge_series_r`, `merge_parallel_r` | bool | `false` | reduction |
+| `merge_parallel_mos` | bool | `true` | reduction |
+| `exclude_sources` | bool | `true` | [pipeline](../comparison/pipeline.md) |
+| `tolerance` | percentage | `0.5%` | [parameter diff](../comparison/parameter-diff.md) |
+| `tolerance_per_param`, `abs_tolerance_per_param` | table | `{}` | parameter diff |
+| `ignore_params` | list | `[]` | parameter diff |
+| `compare_params` | list (empty = all) | `[]` | parameter diff |
+| `ignore_params_for` | list of `{model, params}` | `[]` | parameter diff |
+| `cap_tolerance` | percentage | = `tolerance` | [capacitance](../comparison/capacitance.md) |
+| `cap_abs_tolerance` | value | `0.01f` | capacitance |
+| `cap_ground_names` | list | `["0", "gnd", "gnd!", "vss", "vss!"]` | capacitance |
+| `exclude` | list of queries | `[]` | [filtering](../filtering/overview.md#scope-filters) |
+
+## Netlist reading options
+
+Under `[netlist]`, with optional per-side overrides in `[netlist.a]` and
+`[netlist.b]`:
+
+| Key | Default | Spec |
+| --- | --- | --- |
+| `dialect` | `auto` | [format detection](../input/format-detection.md) |
+| `top` | automatic | [hierarchy](../comparison/hierarchy.md#top-cell-selection) |
+| `include_paths` | `[]` | [includes](../input/includes-and-libraries.md#resolution-order) |
+| `recursive` | `false` | [sources](../input/sources.md#folders) |
+| `defines` | `{}` | [values](../parsing/values-units-expressions.md#parameters-and-scopes) |
+| `title_line` | `auto` | [lexical rules](../parsing/lexical-rules.md#title-line) |
+| `include_once` | `true` | includes |
+| `max_include_depth` | `64` | includes |
+| `model_libraries` | `declarations` | [includes](../input/includes-and-libraries.md#model-libraries) |
+| `model_library_globs` | `[]` | includes |
+| `duplicate_subckt` | `last` | [sources](../input/sources.md#several-entry-files-on-one-side) |
+| `blackbox_cells` | `[]` | [device classification](../parsing/device-classification.md#macro-models-and-black-boxes) |
+| `pin_swap` | `{}` | device classification |
+| `device_type_rules` | built-in list | device classification |
+| `parasitic_name_patterns`, `subnode_pattern` | built-in | [device classification](../parsing/device-classification.md#parasitic-elements) |
+| `cdl_bang_is_global` | `true` | [CDL](../parsing/dialects/cdl.md) |
+
+## Built-in presets
+
+| Option | Schematic vs post-layout *(default)* | Schematic vs schematic | Post-layout vs post-layout | Cross-simulator |
+| --- | --- | --- | --- | --- |
+| `net_names` | `ports` | `exact` | `ports` | `exact` |
+| `ignore_instance_names` | `true` | `false` | `true` | `false` |
+| `parasitic_resistors` | `fold` | `fold` | `fold` | `fold` |
+| `merge_caps` | `true` | `false` | `true` | `false` |
+| `merge_parallel_mos` | `true` | `false` | `true` | `false` |
+| `min_cap` | `0.01f` | `0` | `0.01f` | `0` |
+| `tolerance` | `0.5%` | `0` | `1%` | `0.01%` |
+| `cap_tolerance` | `0.5%` | — | `2%` | — |
+| `ignore_params` | `ad as pd ps nrd nrs sa sb sd` | `[]` | `ad as pd ps nrd nrs sa sb sd` | `[]` |
+
+Built-in presets cannot be modified; *Save as preset* creates a user preset.
+
+## Example files
+
+```toml
+# ~/.config/nvn/presets/sram-pex.toml
+version = 1
+name = "SRAM PEX review"
+description = "Schematic vs Calibre PEX for SRAM macros"
+base = "Schematic vs post-layout"
+
+[options]
+tolerance = "1%"
+ignore_params = ["ad", "as", "pd", "ps", "sa", "sb"]
+exclude = ["cell:decap*"]
+net_map = { "VDDA" = "VDD" }
+```
+
+```toml
+# ~/.config/nvn/config.toml
+version = 1
+default_preset = "SRAM PEX review"
+idle_timeout = "15m"
+page_size = 100
+
+[netlist]
+include_paths = ["/pdk/n7/models"]
+model_library_globs = ["/pdk/**"]
+
+[[saved_filter]]
+view = "devices"
+name = "Big W changes"
+query = "changed:w delta.w>10%"
+```
