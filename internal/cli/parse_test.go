@@ -50,6 +50,8 @@ func TestParseExitCodes(t *testing.T) {
 		{[]string{"-D", "noequals", filepath.Join(dir, "top.sp")}, ExitUsage},
 		{[]string{"--no-browser", filepath.Join(dir, "top.sp")}, ExitUsage},
 		{[]string{"-b", filepath.Join(dir, "top.sp")}, ExitUsage},
+		{[]string{"--set", "netlist.model_libraries=skip", filepath.Join(dir, "top.sp")}, ExitOK},
+		{[]string{"--set", "netlist.model_libraries=none", filepath.Join(dir, "top.sp")}, ExitUsage},
 	}
 	for _, c := range cases {
 		e, _, errb := parseEnv(t, c.args, nil)

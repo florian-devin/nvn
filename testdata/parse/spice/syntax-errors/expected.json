@@ -55,35 +55,35 @@
     {
       "code": "PAR-E-SYNTAX",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "too few nodes: \"M1 d g nch\"",
       "loc": "0:2:1"
     },
     {
       "code": "LEX-E-UNBALANCED",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "unbalanced quote or brace; statement skipped",
       "loc": "0:3:1-4"
     },
     {
       "code": "PAR-W-UNSUPPORTED",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "statement .frobnicate is not supported; ignored",
       "loc": "0:5:1"
     },
     {
       "code": "PAR-E-SYNTAX",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "statement could not be parsed: \"% garbage\"",
       "loc": "0:6:1"
     },
     {
       "code": "PAR-E-SYNTAX",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "invalid value \"{2*}\" for R2",
       "loc": "0:7:1"
     }

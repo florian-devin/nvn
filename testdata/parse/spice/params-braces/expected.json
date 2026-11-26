@@ -117,21 +117,21 @@
     {
       "code": "EXPR-E-UNDEFINED",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "parameter d: undefined parameter undefined_name; the expression is kept as written",
       "loc": "0:3:1"
     },
     {
       "code": "EXPR-E-CYCLE",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "parameter e: parameter e references itself through a cycle",
       "loc": "0:4:1"
     },
     {
       "code": "EXPR-E-CYCLE",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "parameter f: parameter f references itself through a cycle",
       "loc": "0:4:1"
     }

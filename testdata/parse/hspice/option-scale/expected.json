@@ -65,7 +65,7 @@
     {
       "code": "VAL-I-SCALM",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "option scalm (model scaling) is ignored",
       "loc": "0:2:1"
     }

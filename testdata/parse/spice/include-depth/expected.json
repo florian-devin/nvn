@@ -97,7 +97,7 @@
     {
       "code": "INC-E-DEPTH",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "include depth limit (2) reached at ./l3.inc; skipped",
       "loc": "2:1:1"
     }

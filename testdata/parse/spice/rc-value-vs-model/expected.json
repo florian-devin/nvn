@@ -221,14 +221,14 @@
     {
       "code": "PAR-W-AMBIGUOUS-VALUE",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "R5: \"mystery\" could be a model or a value; read as a value",
       "loc": "0:8:1"
     },
     {
       "code": "PAR-W-DUPLICATE-VALUE",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "R6 has a positional value and r=; r= is used",
       "loc": "0:9:1"
     }

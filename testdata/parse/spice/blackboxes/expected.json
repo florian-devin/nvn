@@ -231,35 +231,35 @@
     {
       "code": "PAR-I-EMPTY-SUBCKT",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "empty subcircuit abstract treated as a black box",
       "loc": "0:5:1"
     },
     {
       "code": "PAR-I-EMPTY-SUBCKT",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "empty subcircuit nand2_x0 treated as a black box",
       "loc": "0:7:1"
     },
     {
       "code": "VAL-W-SUSPICIOUS-GEOMETRY",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "X0: w=0.65 is 0.65 m after scaling; a scale option is probably missing (set netlist.scale)",
       "loc": "0:9:1"
     },
     {
       "code": "PAR-W-UNDEFINED-SUBCKT",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "X3: subcircuit missing_cell is not defined; treated as a black box",
       "loc": "0:12:1"
     },
     {
       "code": "PAR-W-PORT-COUNT",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "X4 has 3 nodes but subcircuit nand2_x0 has 5 ports",
       "loc": "0:13:1",
       "related": [
@@ -269,7 +269,7 @@
     {
       "code": "PAR-W-UNKNOWN-POLARITY",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "M6: MOS model weird_model has no definition and no naming rule gives its polarity; kind mos",
       "loc": "0:15:1"
     }

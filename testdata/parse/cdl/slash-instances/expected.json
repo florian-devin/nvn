@@ -73,7 +73,7 @@
     {
       "code": "PAR-E-SYNTAX",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "missing cell name after '/': \"XI2 a b /\"",
       "loc": "0:6:1"
     }

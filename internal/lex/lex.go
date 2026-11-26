@@ -206,7 +206,12 @@ func (l *Lexer) commentStart(text []byte) int {
 				continue
 			}
 			return i
-		case c == ';' && l.flags.Semicolon, c == '!' && l.flags.Bang:
+		case c == ';' && l.flags.Semicolon:
+			return i
+		case c == '!' && l.flags.Bang:
+			if i+1 < len(text) && text[i+1] == '=' {
+				continue // the != operator, not a comment
+			}
 			return i
 		}
 	}

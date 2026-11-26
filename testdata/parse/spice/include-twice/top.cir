@@ -1,0 +1,8 @@
+* twice
+.param rval=2k
+.subckt a x y
+.include "body.inc"
+.ends
+.subckt b x y
+.include "body.inc"
+.ends

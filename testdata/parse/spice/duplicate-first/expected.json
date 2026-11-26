@@ -53,7 +53,7 @@
     {
       "code": "PAR-W-DUP-SUBCKT",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "subcircuit b is defined several times with different content; first definition used",
       "loc": "0:5:1",
       "related": [

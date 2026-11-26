@@ -138,3 +138,44 @@ func TestDuplicateSubckt(t *testing.T) {
 		t.Error("first definition not used")
 	}
 }
+
+// Review fixes of PR 3.
+func TestReviewRegressions(t *testing.T) {
+	// A file included and also given as an entry file: both parses are
+	// fixed up (TestEveryObjectHasALocation checks every location).
+	nl := loadCase(t, "spice/include-and-entry")
+	for _, e := range nl.Subckts["inv"].Elements {
+		if !e.Loc.Valid() {
+			t.Errorf("include-and-entry: %s at %v", e.Name, e.Loc)
+		}
+	}
+	// include_once = false: each copy is resolved independently.
+	nl = loadCase(t, "spice/include-twice")
+	for _, s := range []string{"a", "b"} {
+		els := nl.Subckts[s].Elements
+		if len(els) != 3 || els[0].Value == nil || els[0].Value.Num != 2000 ||
+			els[1].Value.Num != 3000 || len(els[1].Params) != 0 || !els[2].Value.IsNum {
+			t.Errorf("include-twice %s: %+v", s, els)
+		}
+	}
+	if c := codes(nl); c["PAR-W-DUPLICATE-VALUE"] != 2 {
+		t.Errorf("include-twice: %v", c)
+	}
+	// Eldo '!=' is an operator.
+	nl = loadCase(t, "eldo/if-not-equal")
+	if len(nl.Top.Elements) != 1 || nl.Top.Elements[0].Name != "R2" || len(codes(nl)) != 0 {
+		t.Errorf("if-not-equal: %+v %v", nl.Top.Elements, codes(nl))
+	}
+	// A bare name as parameter value is a string.
+	nl = loadCase(t, "spice/param-string")
+	if len(nl.Diags) != 0 || nl.Top.Elements[0].Value.Num != 900 {
+		t.Errorf("param-string: %v", codes(nl))
+	}
+	// Diagnostics carry the side.
+	nl = loadCase(t, "spice/include-missing")
+	for _, d := range nl.Diags {
+		if d.Side != ir.SideA {
+			t.Errorf("diagnostic without side: %+v", d)
+		}
+	}
+}

@@ -120,14 +120,14 @@
     {
       "code": "INC-E-UNDEFINED-ENV",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "include $NOPE/x.inc: environment variable NOPE is not defined",
       "loc": "0:5:1"
     },
     {
       "code": "INC-E-NOT-A-FILE",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "include http://example.com/models.lib: URLs are never fetched",
       "loc": "0:6:1"
     }

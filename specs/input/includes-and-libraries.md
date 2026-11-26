@@ -77,6 +77,8 @@ read them all.
   are explicit: subcircuits it would have defined become **black boxes**
   (`PAR-W-UNDEFINED-SUBCKT`) and models it would have defined get their type
   from naming rules ([device classification](../parsing/device-classification.md)).
+- With `include_once = false` a file read again gives new, independent
+  copies of its elements.
 - The include guard is on by default (`include_once = true`); turning it off
   re-reads files like a simulator would, which only matters for netlists that
   rely on re-definition.

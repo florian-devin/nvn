@@ -163,7 +163,7 @@
     {
       "code": "INC-I-DUPLICATE",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "./cells/cells.inc already included; not read again",
       "loc": "0:6:1"
     }

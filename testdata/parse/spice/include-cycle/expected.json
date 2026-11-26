@@ -97,7 +97,7 @@
     {
       "code": "INC-E-CYCLE",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "include cycle: ./a.inc is already being read; skipped",
       "loc": "2:1:1"
     }

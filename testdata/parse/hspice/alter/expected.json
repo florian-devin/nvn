@@ -42,7 +42,7 @@
     {
       "code": "LEX-I-ALTER",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "reading stopped at .alter; later variants are ignored",
       "loc": "0:3:1"
     }

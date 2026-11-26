@@ -1,0 +1,2 @@
+--entry top.cir
+--entry cells.inc

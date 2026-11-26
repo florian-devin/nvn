@@ -49,7 +49,7 @@
     {
       "code": "INC-W-ENCRYPTED",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "encrypted block skipped",
       "loc": "0:3:1"
     }

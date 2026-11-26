@@ -130,9 +130,11 @@ func applySet(po *parse.Options, s string) error {
 		}
 		po.MaxIncludeDepth = n
 	case "model_libraries":
-		switch ir.ReadMode(v) {
-		case ir.ReadDeclarations, ir.ReadFull, ir.ReadSkipped:
+		switch v {
+		case "declarations", "full":
 			po.ModelLibraries = ir.ReadMode(v)
+		case "skip", "skipped":
+			po.ModelLibraries = ir.ReadSkipped
 		default:
 			return fmt.Errorf("--set %s: expected declarations, full or skip", k)
 		}

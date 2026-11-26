@@ -65,7 +65,7 @@
     {
       "code": "LEX-W-CONDITION",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "condition \"(unknown > 0)\" could not be evaluated (undefined parameter unknown); branch used",
       "loc": "0:10:1"
     }

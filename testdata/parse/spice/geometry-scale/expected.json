@@ -59,7 +59,7 @@
     {
       "code": "VAL-W-SUSPICIOUS-GEOMETRY",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "X0: w=650000u is 0.65 m after scaling; a scale option is probably missing (set netlist.scale)",
       "loc": "0:2:1"
     }

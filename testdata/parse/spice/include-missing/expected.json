@@ -60,14 +60,14 @@
     {
       "code": "INC-E-NOT-FOUND",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "include file nowhere/cells.inc not found",
       "loc": "0:2:1"
     },
     {
       "code": "PAR-W-UNDEFINED-SUBCKT",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "X1: subcircuit inv is not defined; treated as a black box",
       "loc": "0:3:1"
     }

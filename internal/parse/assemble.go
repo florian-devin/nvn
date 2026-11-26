@@ -34,9 +34,27 @@ type assembler struct {
 	defined  map[string]bool // -D names
 	search   []string        // .option search directories
 	entryDir string
+	// used counts how many times each file result was assembled.
+	used map[*fileResult]int
 	// runs collects the element runs of each scope; they are copied once
 	// into Subckt.Elements when the scope is complete.
 	runs map[*ir.Subckt][][]ir.Element
+}
+
+// copyElements deep-copies what the resolution pass changes in place:
+// parameters, the value and the pending R/C/L tokens.
+func copyElements(in []ir.Element) []ir.Element {
+	out := make([]ir.Element, len(in))
+	for i, e := range in {
+		e.Params = append([]ir.Param(nil), e.Params...)
+		e.Pending = append([]string(nil), e.Pending...)
+		if e.Value != nil {
+			v := *e.Value
+			e.Value = &v
+		}
+		out[i] = e
+	}
+	return out
 }
 
 // materialize moves the collected runs of a scope into its elements.
@@ -72,17 +90,21 @@ type ifState struct {
 
 // frame is the state of one file being assembled.
 type frame struct {
-	id       ir.FileID
-	path     string
-	dialect  ir.Dialect
-	mode     ir.ReadMode
-	section  string // selected library section; "" = whole file
-	found    bool   // the selected section was seen
-	inDef    bool   // inside a .lib definition
-	inSel    bool   // inside the selected section
-	region   string // skipped region (control, protect, data)
-	ifs      []ifState
-	ended    bool
+	id      ir.FileID
+	path    string
+	dialect ir.Dialect
+	mode    ir.ReadMode
+	section string // selected library section; "" = whole file
+	found   bool   // the selected section was seen
+	inDef   bool   // inside a .lib definition
+	inSel   bool   // inside the selected section
+	region  string // skipped region (control, protect, data)
+	ifs     []ifState
+	ended   bool
+	// copyRuns is set when the file result was already assembled
+	// (include_once = false): its elements are copied, because the
+	// resolution pass updates elements in place.
+	copyRuns bool
 	depth    int
 	baseDeep int // scope depth when the file started
 }
@@ -101,6 +123,7 @@ func Load(o Options) *ir.Netlist {
 		global:  expr.NewScope(nil, true),
 		defined: map[string]bool{},
 		runs:    map[*ir.Subckt][][]ir.Element{},
+		used:    map[*fileResult]int{},
 	}
 	for _, d := range o.Defines {
 		v, ok := spice.MakeValue(d.Value, units.SPICE)
@@ -134,6 +157,9 @@ func Load(o Options) *ir.Netlist {
 	a.materialize(top)
 	a.resolve()
 	a.nl.Diags = a.diags.List
+	for i := range a.nl.Diags {
+		a.nl.Diags[i].Side = o.Side
+	}
 	if a.nl.Diags == nil {
 		a.nl.Diags = []ir.Diagnostic{}
 	}
@@ -205,12 +231,16 @@ func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.Rea
 			f.Scores = append(f.Scores, ir.DialectScore{Dialect: sc.Dialect, Score: sc.Score})
 		}
 		a.nl.Files = append(a.nl.Files, f)
-		if r.err == nil {
-			r.fixup(a.o.Pool, id)
+	}
+	f := a.nl.Files[id]
+	if r.err == nil {
+		// Every parse of the path is fixed up, also a second parse under
+		// another key (an included file that is also an entry file).
+		r.fixup(a.o.Pool, id)
+		if !ok {
 			f.Lines, f.Checkpoints = r.lines, r.checkpoints
 		}
 	}
-	f := a.nl.Files[id]
 	if section != "" {
 		found := false
 		for _, s := range f.Sections {
@@ -237,6 +267,8 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
 	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
 	f.baseDeep = len(a.scopes)
+	f.copyRuns = a.used[r] > 0
+	a.used[r]++
 	a.prefetch(r, f)
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
@@ -347,8 +379,12 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		}
 		a.diags.Append(&it.Diags)
 		if len(it.Elements) > 0 {
+			els := it.Elements
+			if f.copyRuns {
+				els = copyElements(els)
+			}
 			s := a.scope()
-			a.runs[s] = append(a.runs[s], it.Elements)
+			a.runs[s] = append(a.runs[s], els)
 		}
 		return
 	case item.Subckt, item.Ends:
@@ -650,7 +686,9 @@ func (a *assembler) include(it *item.Item, f *frame) {
 	}
 	if a.o.IncludeOnce && a.seen[key] {
 		a.diags.Addf("INC-I-DUPLICATE", &l, "%s already included; not read again", describe(res.Path, it.Section))
-		rec.File = a.ids[res.Path]
+		if id, ok := a.ids[res.Path]; ok {
+			rec.File = id
+		}
 		done(ir.IncDuplicate)
 		return
 	}
@@ -724,7 +762,7 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 	if a.o.Pool.Sequential() {
 		return
 	}
-	inDef, inSel, region := false, false, ""
+	inDef, inSel, region, ifDepth := false, false, "", 0
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
 			it := r.chunks[ci].items[ii]
@@ -740,9 +778,15 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 				inSel = f.section != "" && strings.EqualFold(it.Name, f.section)
 			case item.Endl:
 				inDef, inSel = false, false
+			case item.If:
+				ifDepth++
+			case item.EndIf:
+				ifDepth = max(0, ifDepth-1)
 			case item.Include:
+				// Includes in conditional blocks are parsed when reached:
+				// the branch taken is only known during the merge.
 				readable := (f.section == "" && !inDef) || (f.section != "" && inSel)
-				if region != "" || !readable || it.AHDL {
+				if region != "" || !readable || it.AHDL || ifDepth > 0 {
 					continue
 				}
 				if res, err := a.resolvePath(it.Path, f); err == nil {

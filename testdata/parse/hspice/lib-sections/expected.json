@@ -151,14 +151,14 @@
     {
       "code": "INC-I-DUPLICATE",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "section TT of ./models/top.lib already included; not read again",
       "loc": "0:3:1"
     },
     {
       "code": "INC-E-NO-SECTION",
       "severity": "error",
-      "side": "",
+      "side": "A",
       "message": "library section nosuch not found in ./models/top.lib",
       "loc": "0:4:1"
     }

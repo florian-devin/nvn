@@ -49,6 +49,9 @@ func (a *assembler) resolve() {
 			}
 			continue
 		}
+		if p.Default.Expr != nil && p.Default.Expr.Op == expr.OpIdent && expr.IsUndefined(err) {
+			continue // a bare name is a string value (.param corner=tt)
+		}
 		a.exprDiag(err, p.Loc, "parameter "+p.Name)
 	}
 

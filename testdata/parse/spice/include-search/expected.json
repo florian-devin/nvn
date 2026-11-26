@@ -138,14 +138,14 @@
     {
       "code": "INC-W-AMBIGUOUS",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "include both.inc resolves to different files; using ./sub/both.inc (including file directory), also found ./both.inc (entry file directory), ./user/both.inc (user search path)",
       "loc": "1:1:1"
     },
     {
       "code": "INC-W-AMBIGUOUS",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "include both.inc resolves to different files; using ./both.inc (including file directory), also found ./user/both.inc (user search path)",
       "loc": "0:4:1"
     }

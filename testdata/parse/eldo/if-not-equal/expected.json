@@ -1,0 +1,52 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 76,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 7
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2",
+          "num": 2
+        },
+        "kind": "res",
+        "loc": "0:6:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "params": [
+    {
+      "name": "mode",
+      "default": {
+        "raw": "1",
+        "num": 1
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": []
+}

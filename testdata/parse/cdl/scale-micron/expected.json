@@ -68,7 +68,7 @@
     {
       "code": "PAR-W-UNSUPPORTED",
       "severity": "warning",
-      "side": "",
+      "side": "A",
       "message": "*.EQUATION is recorded but not applied; values that depend on it are compared as written",
       "loc": "0:2:1"
     }

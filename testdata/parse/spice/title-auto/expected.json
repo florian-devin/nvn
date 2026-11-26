@@ -148,7 +148,7 @@
     {
       "code": "LEX-I-TITLE",
       "severity": "info",
-      "side": "",
+      "side": "A",
       "message": "first line treated as title: \"Inverter test\"",
       "loc": "0:1:1"
     }
