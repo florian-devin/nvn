@@ -75,9 +75,15 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: End-to-end tests (Firefox, offline)
+    name: End-to-end tests (${{ matrix.browser }}, offline)
     needs: web
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Firefox is the supported browser; Chromium SHOULD work too
+        # (specs/architecture/offline-and-packaging.md#supported-platforms).
+        browser: [firefox, chromium]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -94,8 +100,8 @@ jobs:
           path: web/dist
       - run: npm ci --no-audit --no-fund
         working-directory: web
-      - name: Install Firefox for Playwright
-        run: npx playwright install --with-deps firefox
+      - name: Install ${{ matrix.browser }} for Playwright
+        run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: web
       - name: Build nvn
         run: make go-build
@@ -105,10 +111,11 @@ jobs:
         run: scripts/offline-run.sh sh -c 'cd web && npm run e2e'
         env:
           CI: "true"
+          NVN_E2E_BROWSER: ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: web/playwright-report
           retention-days: 7
 

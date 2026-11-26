@@ -7,6 +7,9 @@ import { defineConfig, devices } from "@playwright/test";
  * NVN_E2E_BROWSER=chromium runs them in Chromium for local checks.
  */
 const browser = process.env.NVN_E2E_BROWSER ?? "firefox";
+// NVN_E2E_EXECUTABLE runs the suite with another build of the same engine,
+// e.g. Google Chrome with NVN_E2E_BROWSER=chromium.
+const executablePath = process.env.NVN_E2E_EXECUTABLE;
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,7 +17,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { trace: "off" },
+  use: { trace: "off", launchOptions: executablePath ? { executablePath } : {} },
   projects: [
     browser === "chromium"
       ? { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }
