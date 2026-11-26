@@ -1,6 +1,6 @@
 # 0003. Local web UI opened in Firefox
 
-> Status: Proposed
+> Status: Accepted
 > Date: 2026-11-26
 
 ## Context

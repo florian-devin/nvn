@@ -1,6 +1,6 @@
 # 0007. Reduce parasitic elements while parsing instead of storing them
 
-> Status: Proposed
+> Status: Accepted
 > Date: 2026-11-26
 
 ## Context

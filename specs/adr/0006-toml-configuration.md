@@ -1,6 +1,6 @@
 # 0006. TOML for human-edited configuration
 
-> Status: Proposed
+> Status: Accepted
 > Date: 2026-11-26
 
 ## Context
