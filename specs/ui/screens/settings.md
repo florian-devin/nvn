@@ -16,4 +16,7 @@ right. Changes are saved to the user config file immediately
 | Saved filters | List per view: rename, edit query (validated), delete, restore built-ins. |
 | Presets | List of user presets: rename, duplicate, delete, export to file, import from file. |
 | Waivers | Current waiver file path; *Open another file…*; count of applied / stale waivers. |
-| About | Version, build date, resources in use ("16 workers — LSF job 812345: 16 slots on cmp042", memory limit and its source), config directory path, third-party notices, *Quit nvn*. |
+| About | Version, build date, resources in use ("16 workers — LSF job 812345: 16 slots on cmp042", memory limit and its source, RES-… notes), config directory path, link to the third-party notices (`/THIRD_PARTY_NOTICES.md`), *Quit nvn* (asks for confirmation inline, then the tab shows "nvn has stopped."). |
+
+M1 implements the About section only; the others arrive with the features
+they configure.

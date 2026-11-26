@@ -1,0 +1,140 @@
+/*
+ * Design tokens (specs/ui/design-tokens.md). Components use these custom
+ * properties only, never raw colour or size values. v1 ships the dark theme.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces and borders */
+  --bg-canvas: #0e1014;
+  --bg-header: #12151b;
+  --bg-surface: #161920;
+  --bg-raised: #1c2029;
+  --bg-selected: #1f2330;
+  --bg-control-active: #262b36;
+  --bg-toggle-off: #343a47;
+  --border: #2a2f3a;
+  --border-divider: #232833;
+  --border-row: #20242d;
+  --border-strong: #3a4150;
+
+  /* Text and icons */
+  --text-primary: #e6e8ec;
+  --text-secondary: #9aa3b2;
+  --text-muted: #8a92a1;
+  --text-code: #c5cbd6;
+  --icon-faint: #5a6272;
+
+  /* Accent */
+  --accent: #4fd1a5;
+  --on-accent: #0e1014;
+  --accent-text: #7fe0be;
+  --accent-text-hover: #a8edd5;
+  --accent-bg: #15302a;
+  --accent-chip-bg: #1d3a32;
+  --accent-chip-border: #2f5d4f;
+
+  /* Sides */
+  --side-a: #f5a05a;
+  --side-a-bg: #3a2a1c;
+  --side-a-text: #f5b97f;
+  --side-b: #6aa8ff;
+  --side-b-bg: #1c2a40;
+  --side-b-text: #8dbdff;
+
+  /* Statuses */
+  --mismatch: #c29bff;
+  --mismatch-text: #d3b8ff;
+  --mismatch-bg: #2a2240;
+  --mismatch-strong-text: #e2d2ff;
+  --mismatch-row: #221d33;
+  --warning: #f5c46a;
+  --warning-bg: #33291a;
+  --danger: #ff8f87;
+  --danger-bg: #3a1e1e;
+  --neutral-badge-bg: #262b36;
+
+  /* Typography */
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --type-display: 700 30px / 1.2 var(--font-ui);
+  --type-display-tracking: -0.02em;
+  --type-title: 700 22px / 1.25 var(--font-ui);
+  --type-title-tracking: -0.01em;
+  --type-stat: 700 26px / 1.2 var(--font-ui);
+  --type-stat-tracking: -0.02em;
+  --type-stat-sm: 600 20px / 1.2 var(--font-ui);
+  --type-heading: 600 16px / 1.35 var(--font-ui);
+  --type-lead: 400 15px / 1.5 var(--font-ui);
+  --type-body: 400 14px / 1.5 var(--font-ui);
+  --type-control: 400 13px / 1.4 var(--font-ui);
+  --type-small: 400 12px / 1.4 var(--font-ui);
+  --type-overline: 600 11px / 1.3 var(--font-ui);
+  --type-overline-tracking: 0.08em;
+  --type-table-head: 600 11px / 1.3 var(--font-ui);
+  --type-table-head-tracking: 0.06em;
+  --type-micro: 700 10px / 1.2 var(--font-ui);
+  --mono-lg: 400 14px / 1.45 var(--font-mono);
+  --mono-md: 400 13px / 1.45 var(--font-mono);
+  --mono-sm: 400 12px / 1.45 var(--font-mono);
+  --mono-xs: 400 11px / 1.45 var(--font-mono);
+
+  /* Spacing */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-22: 22px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-56: 56px;
+  --page-padding-x: 32px;
+
+  /* Radius */
+  --radius-pill: 999px;
+  --radius-panel: 14px;
+  --radius-stat: 12px;
+  --radius-file-row: 10px;
+  --radius-cta: 10px;
+  --radius-search: 9px;
+  --radius-control: 8px;
+  --radius-chip: 6px;
+  --radius-delta: 5px;
+  --radius-tiny: 4px;
+  --radius-highlight: 3px;
+
+  /* Sizes */
+  --height-cta: 46px;
+  --height-select: 42px;
+  --height-query: 40px;
+  --height-input-sm: 38px;
+  --height-header-button: 36px;
+  --size-icon-button: 32px;
+  --size-status-dot: 8px;
+  --size-step-circle: 20px;
+  --size-side-badge: 28px;
+  --size-side-badge-sm: 22px;
+  --size-logo: 26px;
+
+  /* Motion */
+  --transition: 120ms ease-out;
+
+  /* Focus */
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition: 0ms;
+  }
+}

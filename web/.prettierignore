@@ -1,0 +1,6 @@
+dist
+node_modules
+src/api/types.gen.ts
+public/fonts
+test-results
+playwright-report

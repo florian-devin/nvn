@@ -13,6 +13,15 @@ from scripts on the same machine with the session token
 - Base path `/api/v1`. JSON in UTF-8. Times in RFC 3339. Numbers in SI units.
 - Errors: HTTP status + body
   `{"error": {"code": "INC-E-NOT-FOUND", "message": "…", "details": {…}}}`.
+  Codes of the API itself:
+
+  | Code | Status | Meaning |
+  | --- | --- | --- |
+  | `API-E-UNAUTHORIZED` | 401 | Missing or wrong session token. |
+  | `API-E-HOST` | 403 | `Host` header is not a loopback name (DNS rebinding). |
+  | `API-E-ORIGIN` | 403 | Cookie-authenticated state-changing request from another origin. |
+  | `API-E-NOT-FOUND` | 404 | No such endpoint. |
+  | `API-E-METHOD` | 405 | Method not allowed on this endpoint. |
 - Long operations return `202 Accepted` with a job ID; progress arrives on the
   event stream.
 - Lists are paged: `offset`, `limit` (≤ 1,000), `sort=field:asc,other:desc`,
@@ -33,8 +42,12 @@ from scripts on the same machine with the session token
 | Method and path | Purpose |
 | --- | --- |
 | `GET /session` | Version, side states, current options, latest run ID, config paths. |
-| `GET /events` | Server-Sent Events: `job.progress`, `job.done`, `job.failed`, `side.changed`, `run.updated`, `heartbeat` (every 15 s). |
-| `POST /quit` | Stop the server. |
+| `GET /events` | Server-Sent Events: `job.progress`, `job.done`, `job.failed`, `side.changed`, `run.updated`, `heartbeat` (once on connection, then every 15 s, data `{"session_id"}`). Each open stream counts as a connected tab for the idle timeout. |
+| `POST /quit` | Stop the server; answers `{"stopping": true}` first. |
+
+Implemented in M1: `GET /session` (version, session ID, resources, the
+paths given for each side, latest run, config directory), `GET /events`
+with heartbeats, and `POST /quit`.
 
 ### File system (file picker)
 

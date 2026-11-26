@@ -1,0 +1,28 @@
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--space-14);
+  border-radius: var(--radius-control);
+  font: var(--type-control);
+}
+
+.icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.info {
+  background: var(--accent-bg);
+  color: var(--accent-text-hover);
+}
+
+.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}

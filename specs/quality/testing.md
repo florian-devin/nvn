@@ -23,6 +23,11 @@
 Golden files are regenerated with `go test ./... -update` and reviewed in the
 pull request like code.
 
+Running the end-to-end suite locally: `make e2e` (Firefox from
+`npx playwright install firefox`). Where only Chromium is available, set
+`NVN_E2E_BROWSER=chromium` (add `NVN_E2E_EXECUTABLE=/usr/bin/google-chrome`
+to use an installed Chrome). CI runs the suite in Firefox and in Chromium.
+
 ## Fixtures
 
 - Small, hand-written, one feature per case, with a `README.md` line saying

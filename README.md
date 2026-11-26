@@ -17,8 +17,20 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-The project is in the **specification phase**. No code has been written yet.
-The full specification lives in [`specs/`](specs/README.md).
+Milestone **M1 (skeleton)** is implemented: `nvn` detects the CPU and memory
+allocated to it (LSF, cgroups, affinity), starts the authenticated local
+server, opens Firefox and serves the embedded UI shell. Netlist parsing and
+comparison come next ([roadmap](specs/roadmap.md)). The full specification
+lives in [`specs/`](specs/README.md).
+
+## Building
+
+```bash
+make build        # needs Go ≥ 1.24 and Node.js 22; produces bin/nvn
+make check        # lint, unit tests, offline bundle check, traceability
+make e2e          # end-to-end tests in a loopback-only network namespace
+make release      # archives in dist/
+```
 
 ## Key capabilities (planned)
 

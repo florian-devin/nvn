@@ -21,13 +21,24 @@ data.
 - **REQ-GEN-011** At start-up nvn generates a 256-bit random token
   (`crypto/rand`). The launch URL is `http://127.0.0.1:<port>/?t=<token>`.
 - On the first request carrying a valid `t`, the server sets a cookie
-  `nvn_session=<token>; HttpOnly; SameSite=Strict; Path=/` and redirects to
-  the same URL without `t`, so the token does not stay in the address bar or
-  history.
+  `nvn_session_<id>=<token>; HttpOnly; SameSite=Strict; Path=/` and
+  redirects (`303`) to the same URL without `t`, so the token does not stay
+  in the address bar or history. `<id>` is a random, non-secret 64-bit
+  session ID (16 hex digits) drawn at start-up: cookies are not isolated by
+  port, so several nvn processes on one host (or forwarded to one desktop)
+  must use different cookie names. A request with an invalid `t` gets `401`
+  and no cookie, unless it already carries this session's valid cookie (an
+  old link reloaded in an open tab): then the stale `t` is just removed by
+  the same redirect.
+- The redirect target is the request path cleaned and starting with exactly
+  one `/` (backslashes read as slashes), so that `//evil.example/x?t=…`
+  cannot send the browser to another origin.
+- Tokens are compared in constant time.
 - **REQ-GEN-012** Every `/api/*` request and every static request except
   `/favicon.ico` MUST present the cookie or an `Authorization: Bearer <token>`
   header. Otherwise the server answers `401` with a page explaining that the
-  link printed by `nvn` must be used.
+  link printed by `nvn` must be used (a JSON error `API-E-UNAUTHORIZED` under
+  `/api/`).
 - The token is printed in the terminal (needed for `--no-browser`) but never
   written to log files.
 
@@ -37,9 +48,17 @@ data.
   host other than `127.0.0.1`, `localhost` or `[::1]` (DNS-rebinding
   protection), unless `--allow-remote` is set. The port is not checked, so
   that SSH port forwarding to a different local port keeps working.
-- State-changing requests (`POST`, `PUT`, `DELETE`) MUST carry an `Origin`
-  header whose host and port equal those of the `Host` header.
-- No CORS headers are ever sent.
+  Rejected requests get `403` (`API-E-HOST`).
+- State-changing requests (every method but `GET`, `HEAD` and `OPTIONS`)
+  authenticated by the cookie MUST carry an `Origin` header whose host and
+  port equal those of the `Host` header; otherwise `403` (`API-E-ORIGIN`).
+  Requests authenticated with the bearer header are exempt: another site
+  cannot add that header, so they cannot be forged, and scripts need not
+  invent an `Origin`.
+- No CORS headers are ever sent. Every response also carries
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Resource-Policy: same-origin`.
 - Static file serving only serves embedded assets; there is no path-based
   access to the file system through static routes.
 
@@ -74,4 +93,6 @@ Netlists may come from third parties. The engine treats them as data:
 - The only child process nvn starts is the browser, executed with an argument
   vector (no shell) — see [CLI](../cli/nvn-command.md#browser-launch).
 - On `SIGINT`/`SIGTERM` the server stops accepting connections, cancels jobs,
-  removes its temporary directory and exits.
+  removes its temporary directory and exits. Open connections get at most
+  500 ms to finish (browsers keep pre-connected sockets that would otherwise
+  delay the exit), then they are closed.

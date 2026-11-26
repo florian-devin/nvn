@@ -1,0 +1,128 @@
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-40) var(--page-padding-x) var(--space-56);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-28);
+}
+
+.titleBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-20);
+}
+
+.intro {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.title {
+  font: var(--type-display);
+  letter-spacing: var(--type-display-tracking);
+}
+
+.lead {
+  font: var(--type-lead);
+  color: var(--text-secondary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  padding: var(--space-4) var(--space-10);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  font: var(--type-small);
+  font-weight: 500;
+  color: var(--text-code);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-20);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-20);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.role {
+  font: var(--type-heading);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-20);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-file-row);
+  color: var(--text-secondary);
+}
+
+.hint {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.command {
+  font: var(--mono-sm);
+  padding: var(--space-8) var(--space-10);
+  background: var(--bg-canvas);
+  border-radius: var(--radius-chip);
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--space-14);
+  background: var(--bg-raised);
+  border-radius: var(--radius-file-row);
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.fileName {
+  font: var(--mono-lg);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

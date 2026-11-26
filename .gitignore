@@ -1,8 +1,11 @@
 # Build output
 /bin/
 /dist/
-/web/dist/
+/web/dist/*
+!/web/dist/.gitkeep
 /web/node_modules/
+/web/test-results/
+/web/playwright-report/
 *.test
 *.out
 coverage.*

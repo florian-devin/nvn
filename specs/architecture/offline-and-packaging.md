@@ -25,6 +25,11 @@ internet access**. Offline operation is a hard requirement, not a fallback.
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   ```
 
+  `style-src` keeps `'unsafe-inline'` on purpose: components set dynamic
+  values through inline `style` attributes (bar widths, virtualised row
+  offsets) and the server's own error pages carry an inline style sheet.
+  Inline styles cannot run code; scripts stay limited to `'self'`.
+
 - **REQ-GEN-005** nvn MUST have no runtime dependency other than the Linux
   kernel and, for interactive mode, Firefox. No Python, Node, JVM or shared
   library is required.
@@ -51,9 +56,14 @@ tested and launched automatically.
 - **REQ-GEN-006** Go dependencies are vendored (`vendor/`) so the backend
   builds without network access. Release source archives include a prebuilt
   `web/dist/` so a full build is possible on an offline machine that has Go
-  but not Node.
+  but not Node. (M1 has no Go dependency outside the standard library; a
+  policy test requires `vendor/` as soon as `go.mod` gains one.)
+- The front end is embedded from `web/dist/` by the `web` Go package. When it
+  was not built, the binary serves a page saying so; release builds always
+  include it.
 - `make build` builds everything; `make release` builds both architectures
-  and the archives below.
+  and the archives below (`scripts/release.sh`), with fixed file order,
+  owner and modification time, plus `SHA256SUMS`.
 
 ## Fonts and third-party assets
 
@@ -61,8 +71,12 @@ tested and launched automatically.
   (400/500), both under the SIL Open Font License 1.1. They are vendored as
   WOFF2 files in `web/public/fonts/` with their licence texts.
 - `THIRD_PARTY_NOTICES.md` lists every bundled third-party component with its
-  licence. It is generated at release time and shipped in the archive and at
-  `/about` in the UI.
+  licence. The front-end build generates it from the npm packages whose code
+  ends up in the bundle and from the vendored fonts; it is shipped in the
+  archive, embedded in the binary at `/THIRD_PARTY_NOTICES.md` and linked
+  from *Settings → About*.
+- The fonts are the `latin` and `latin-ext` subsets (WOFF2) with their
+  `unicode-range`; other characters fall back to the system fonts.
 
 ## Deliverables
 
@@ -76,6 +90,9 @@ nvn-<version>-linux-amd64.tar.gz
 └── share/completions/          bash, zsh, tcsh completion scripts
 ```
 
+The release archive has no `LICENSE` while no licence is chosen (OQ-10).
+The man page and completion scripts are added in M8.
+
 Installation is copying `nvn` to a directory in `PATH`. RPM/DEB packages MAY
 be added later; they must not add runtime dependencies.
 
@@ -84,8 +101,15 @@ be added later; they must not add runtime dependencies.
 - **REQ-GEN-007** CI MUST fail if the built front-end bundle contains a URL
   with a scheme `http`, `https` or `//` other than an allow-list of inert XML
   namespaces (e.g. `http://www.w3.org/2000/svg`).
+  `tools/offlinecheck` scans the files the browser interprets (scripts, style
+  sheets, HTML, SVG, JSON); licence texts may cite their sources. The build
+  removes the scheme of the error-documentation links that React puts in its
+  error messages, which are never fetched. An ESLint rule also rejects
+  absolute URLs in the front-end sources.
 - **REQ-GEN-008** End-to-end tests MUST run the binary and Firefox inside a
   network namespace without external connectivity, and fail if any request
-  leaves `127.0.0.1`.
+  leaves `127.0.0.1`. `scripts/offline-run.sh` creates the namespace (only
+  `lo` up, and it checks that the internet is unreachable); every
+  Playwright test also aborts and reports any request to another host.
 - A Go test asserts that no package outside `internal/server` and
   `internal/cli` (browser launch) imports `net`, `net/http` or `os/exec`.

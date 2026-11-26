@@ -1,0 +1,348 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/netip"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/florian-devin/nvn/internal/resources"
+	"github.com/florian-devin/nvn/internal/server"
+	"github.com/florian-devin/nvn/internal/server/api"
+	"github.com/florian-devin/nvn/web"
+)
+
+// resolveResources applies -j/--memory-limit and their environment defaults.
+func resolveResources(env Env, o options) (resources.Options, error) {
+	var ro resources.Options
+	switch {
+	case o.jobsSet:
+		ro.Jobs = resources.Override[int]{Value: o.jobs, Label: "-j " + strconv.Itoa(o.jobs)}
+	case env.Getenv("NVN_JOBS") != "":
+		v := strings.TrimSpace(env.Getenv("NVN_JOBS"))
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return ro, usagef("invalid NVN_JOBS %q", v)
+		}
+		ro.Jobs = resources.Override[int]{Value: n, Label: "NVN_JOBS=" + v}
+	}
+	label, v := "--memory-limit", o.memoryLimit
+	if v == "" {
+		label, v = "NVN_MEMORY_LIMIT", strings.TrimSpace(env.Getenv("NVN_MEMORY_LIMIT"))
+	}
+	if v != "" && v != "auto" {
+		n, err := resources.ParseSize(v)
+		if err != nil {
+			return ro, usagef("%s: %v", label, err)
+		}
+		ro.MemoryLimit = resources.Override[uint64]{Value: n, Label: label + " " + v}
+	}
+	return ro, nil
+}
+
+// sides collects the input paths of A and B (positional A is -a A,
+// positional B is -b B).
+func sides(o options) (a, b []string, err error) {
+	a, b = append([]string{}, o.a...), append([]string{}, o.b...)
+	switch len(o.args) {
+	case 0:
+	case 1:
+		a = append(a, o.args[0])
+	case 2:
+		a = append(a, o.args[0])
+		b = append(b, o.args[1])
+	default:
+		return nil, nil, usagef("too many arguments: expected at most two netlists (A and B)")
+	}
+	return a, b, nil
+}
+
+func listenAddress(o options) (string, error) {
+	host := o.host
+	if host == "localhost" {
+		host = "127.0.0.1"
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return "", usagef("--host must be an IP address, got %q", o.host)
+	}
+	if !ip.IsLoopback() && !o.allowRemote {
+		return "", usagef("--host %s is not a loopback address: add --allow-remote to bind it", o.host)
+	}
+	return net.JoinHostPort(ip.String(), strconv.Itoa(o.port)), nil
+}
+
+func newLogger(env Env, o options) (*slog.Logger, io.Closer, error) {
+	var level slog.Level
+	_ = level.UnmarshalText([]byte(o.logLevel))
+	w := io.Writer(env.Stderr)
+	var closer io.Closer
+	if o.logFile != "" {
+		f, err := os.OpenFile(o.logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return nil, nil, err
+		}
+		w, closer = io.MultiWriter(env.Stderr, f), f
+	}
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level})), closer, nil
+}
+
+func configDir(getenv func(string) string) string {
+	if d := getenv("XDG_CONFIG_HOME"); d != "" && filepath.IsAbs(d) {
+		return filepath.Join(d, "nvn")
+	}
+	if h := getenv("HOME"); h != "" {
+		return filepath.Join(h, ".config", "nvn")
+	}
+	return ""
+}
+
+// runInteractive implements REQ-CLI-001: start the server, print the session
+// URL, open it in Firefox and run until stopped.
+func runInteractive(env Env, o options) int {
+	ro, err := resolveResources(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	pathsA, pathsB, err := sides(o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	addr, err := listenAddress(o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	for _, p := range append(append([]string{}, pathsA...), pathsB...) {
+		if _, err := os.Stat(p); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: %v [IN-E-NOT-FOUND]\n", p, unwrapPathError(err))
+			return ExitInput
+		}
+	}
+	var browser browserChoice
+	if !o.noBrowser {
+		if browser, err = chooseBrowser(o.browser, o.browserSet, env.Getenv, env.LookPath); err != nil {
+			return usageFail(env, err)
+		}
+	}
+
+	log, logCloser, err := newLogger(env, o)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: cannot open log file: %v\n", err)
+		return ExitInput
+	}
+	if logCloser != nil {
+		defer logCloser.Close()
+	}
+
+	host := resources.SystemHost()
+	if env.Host != nil {
+		host = *env.Host
+	}
+	alloc := resources.Detect(host, ro)
+	if !env.NoApply {
+		alloc.Apply()
+	}
+
+	token, err := server.NewToken()
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: cannot generate the session token: %v\n", err)
+		return ExitInternal
+	}
+	sessionID, err := server.NewSessionID()
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: %v\n", err)
+		return ExitInternal
+	}
+
+	// Private temporary directory, mode 0700, removed on exit (REQ-GEN-014).
+	tmp, err := os.MkdirTemp("", "nvn-")
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: cannot create a temporary directory: %v\n", err)
+		return ExitInternal
+	}
+	defer func() {
+		if err := os.RemoveAll(tmp); err != nil {
+			log.Warn("cannot remove the temporary directory", "path", tmp, "error", err)
+		}
+	}()
+
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: cannot listen on %s: %v\n", addr, err)
+		return ExitInput
+	}
+
+	session := api.Session{
+		Version:   env.Version,
+		SessionID: sessionID,
+		Resources: apiResources(alloc),
+		Sides:     api.Sides{A: apiSide(pathsA), B: apiSide(pathsB)},
+		ConfigDir: configDir(env.Getenv),
+	}
+	srv := server.New(server.Config{
+		Token:       token,
+		SessionID:   sessionID,
+		AllowRemote: o.allowRemote,
+		Assets:      web.Dist(),
+		Session:     func() api.Session { return session },
+		IdleTimeout: o.idleTimeout,
+		Logger:      log,
+	})
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(l) }()
+
+	port := l.Addr().(*net.TCPAddr).Port
+	urlHost := l.Addr().(*net.TCPAddr).IP.String()
+	if strings.Contains(urlHost, ":") {
+		urlHost = "[" + urlHost + "]"
+	}
+	url := fmt.Sprintf("http://%s:%d/?t=%s", urlHost, port, token)
+
+	t := newTerm(env)
+	t.banner(env.Version, alloc, pathsA, pathsB, url)
+	if o.allowRemote {
+		t.warn("--allow-remote: the session token protects the data, but traffic is not encrypted.")
+	}
+	if env.OnListen != nil {
+		env.OnListen(url)
+	}
+
+	var browserDone <-chan error
+	switch {
+	case o.noBrowser:
+		t.line("Open the URL above in Firefox. Press Ctrl+C to stop.")
+	case !hasDisplay(env.Getenv):
+		hostname, _ := env.Hostname()
+		if hostname == "" {
+			hostname = "<this-host>"
+		}
+		t.line("No display found. From your desktop, run:")
+		t.line(fmt.Sprintf("  ssh -L 8765:127.0.0.1:%d %s", port, hostname))
+		t.line(fmt.Sprintf("then open http://localhost:8765/?t=%s", token))
+		t.line("Press Ctrl+C to stop.")
+	case browser.argv == nil:
+		t.line("No browser found (install Firefox or set NVN_BROWSER). Open the URL above.")
+		t.line("Press Ctrl+C to stop.")
+	default:
+		if browser.warning != "" {
+			t.warn(browser.warning)
+		}
+		argv := browserArgv(browser.argv, url)
+		done, err := env.StartBrowser(argv, filepath.Join(tmp, "browser-stderr.log"))
+		if err != nil {
+			t.warn(fmt.Sprintf("Could not start %s: %v. Open the URL above.", argv[0], unwrapPathError(err)))
+		} else {
+			browserDone = done
+			if strings.HasPrefix(browser.source, "firefox") {
+				t.line("Opening Firefox… press Ctrl+C to stop.")
+			} else {
+				t.line(fmt.Sprintf("Opening %s… press Ctrl+C to stop.", filepath.Base(argv[0])))
+			}
+		}
+	}
+
+	signals := env.Signals
+	if signals == nil {
+		ch := make(chan os.Signal, 2)
+		signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
+		defer signal.Stop(ch)
+		signals = ch
+	}
+
+	grace := time.After(browserFailureGrace)
+	code := ExitOK
+loop:
+	for {
+		select {
+		case err := <-browserDone:
+			browserDone = nil
+			select {
+			case <-grace:
+				// Late exit: the browser was closed by the user; ignore.
+			default:
+				if err != nil {
+					stderr := readHead(filepath.Join(tmp, "browser-stderr.log"), 4096)
+					t.warn(fmt.Sprintf("The browser exited with an error (%s). Open the URL above.", describeExit(err)))
+					if lockedProfile(stderr) {
+						t.line(`The Firefox profile seems locked by another host; try --browser "firefox --no-remote -P nvn %u"`)
+					}
+				}
+			}
+		case sig := <-signals:
+			log.Info("stopping", "signal", sig.String())
+			code = ExitInterrupted
+			break loop
+		case reason := <-srv.Stopped():
+			switch reason {
+			case server.StopQuit:
+				t.line("Quit requested from the user interface.")
+			case server.StopIdle:
+				t.line(fmt.Sprintf("No browser tab connected for %s: stopping.", o.idleTimeout))
+			}
+			break loop
+		case err := <-serveErr:
+			if err != nil {
+				fmt.Fprintf(env.Stderr, "nvn: server error: %v\n", err)
+				code = ExitInternal
+			}
+			break loop
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Debug("shutdown", "error", err)
+	}
+	return code
+}
+
+func apiSide(paths []string) api.Side {
+	if len(paths) == 0 {
+		return api.Side{State: api.SideEmpty, Paths: []string{}}
+	}
+	return api.Side{State: api.SidePending, Paths: paths}
+}
+
+func apiResources(a resources.Allocation) api.Resources {
+	r := api.Resources{
+		Workers:       a.CPU.Workers,
+		WorkersSource: a.CPU.Source,
+		CPUSummary:    a.CPULine(),
+		MemoryLimit:   a.Memory.Limit,
+		MemorySource:  a.Memory.Source,
+		MemorySummary: a.MemoryLine(),
+		Notes:         []api.Note{},
+	}
+	for _, n := range a.Notes {
+		r.Notes = append(r.Notes, api.Note{Code: n.Code, Severity: api.Severity(n.Severity), Message: n.Message})
+	}
+	return r
+}
+
+func unwrapPathError(err error) error {
+	if pe, ok := err.(*os.PathError); ok {
+		return pe.Err
+	}
+	return err
+}
+
+func readHead(path string, n int) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	buf := make([]byte, n)
+	k, _ := io.ReadFull(f, buf)
+	return string(buf[:k])
+}
