@@ -16,7 +16,17 @@ func MakeValue(raw string, fam units.Family) (v ir.Value, ok bool) {
 	v.Raw = raw
 	inner := raw
 	delimited := false
-	if toks, tok := lex.Tokenize(raw); tok && len(toks) == 1 {
+	if raw != "" && (raw[0] >= '0' && raw[0] <= '9' || raw[0] == '.' || raw[0] == '-' || raw[0] == '+') {
+		if n, isNum := units.Parse(raw, fam); isNum {
+			v.Num, v.IsNum = n, true
+			return v, true
+		}
+	}
+	if raw != "" && (raw[0] == '\'' || raw[0] == '"' || raw[0] == '{') {
+		toks, tok := lex.Tokenize(raw)
+		if !tok || len(toks) != 1 {
+			goto parse
+		}
 		switch toks[0].Kind {
 		case lex.Quoted, lex.Braced:
 			inner, delimited = strings.TrimSpace(toks[0].Text), true
@@ -25,6 +35,7 @@ func MakeValue(raw string, fam units.Family) (v ir.Value, ok bool) {
 			return v, true
 		}
 	}
+parse:
 	if n, isNum := units.Parse(inner, fam); isNum {
 		v.Num, v.IsNum = n, true
 		return v, true
@@ -69,8 +80,17 @@ func params(text string, toks []lex.Token, fam units.Family, loc ir.Loc, diags *
 	}
 	i := 0
 	for i < len(toks) && !isParamStart(i) {
-		pos = append(pos, toks[i])
 		i++
+	}
+	pos = toks[:i:i]
+	eq := 0
+	for _, t := range toks[i:] {
+		if t.Kind == lex.Equals {
+			eq++
+		}
+	}
+	if eq > 0 {
+		ps = make([]ir.Param, 0, eq)
 	}
 	for i < len(toks) {
 		if !isParamStart(i) {

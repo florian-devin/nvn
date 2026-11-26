@@ -2,7 +2,6 @@ package parse
 
 import (
 	"errors"
-	"fmt"
 	"path"
 	"sort"
 	"strings"
@@ -152,6 +151,25 @@ type resolver struct {
 	a        *assembler
 	diags    *ir.Diags
 	families map[string]ir.DeviceKind
+	byName   map[string]ruleResult // device_type_rules results per master
+}
+
+type ruleResult struct {
+	kind ir.DeviceKind
+	ok   bool
+}
+
+// ruleKind applies device_type_rules with a per-shard cache.
+func (r *resolver) ruleKind(name string) (ir.DeviceKind, bool) {
+	if v, ok := r.byName[name]; ok {
+		return v.kind, v.ok
+	}
+	k, ok := classify.KindFromName(r.a.o.DeviceTypeRules, name)
+	if r.byName == nil {
+		r.byName = map[string]ruleResult{}
+	}
+	r.byName[name] = ruleResult{k, ok}
+	return k, ok
 }
 
 // localDefines reports whether a subcircuit scope (or an enclosing one)
@@ -227,7 +245,7 @@ func (r *resolver) known(s *ir.Subckt, name string) bool {
 	return localDefines(s, name) || r.a.global.Defines(name)
 }
 
-func (r *resolver) eval(env *elemEnv, v *ir.Value, l ir.Loc, what string, bare bool) {
+func (r *resolver) eval(env *elemEnv, v *ir.Value, l ir.Loc, elem, param string, bare bool) {
 	if v == nil || v.IsNum || v.Expr == nil {
 		return
 	}
@@ -238,6 +256,10 @@ func (r *resolver) eval(env *elemEnv, v *ir.Value, l ir.Loc, what string, bare b
 	}
 	if v.Expr.Op == expr.OpIdent && !bare && expr.IsUndefined(err) {
 		return // a bare name may be a string value
+	}
+	what := "element " + elem
+	if param != "" {
+		what += " parameter " + param
 	}
 	addExprDiag(r.diags, err, l, what)
 }
@@ -263,9 +285,9 @@ func (r *resolver) element(s *ir.Subckt, e *ir.Element) {
 		e.Kind = r.kind(s, e)
 		return
 	}
-	r.eval(env, e.Value, l, "element "+e.Name, false)
+	r.eval(env, e.Value, l, e.Name, "", false)
 	for i := range e.Params {
-		r.eval(env, &e.Params[i].Value, e.Params[i].Loc, fmt.Sprintf("element %s parameter %s", e.Name, e.Params[i].Name), true)
+		r.eval(env, &e.Params[i].Value, e.Params[i].Loc, e.Name, e.Params[i].Name, true)
 	}
 	e.Kind = r.kind(s, e)
 	if classify.IsMOS(e.Kind) {
@@ -366,7 +388,6 @@ func (r *resolver) rcl(s *ir.Subckt, e *ir.Element, fam units.Family) {
 func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 	prefix := e.Prefix[0]
 	l := e.Loc
-	rules := r.a.o.DeviceTypeRules
 	switch prefix {
 	case 'm':
 		if m := r.model(s, e.Master); m != nil {
@@ -376,7 +397,7 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 			return k
 		}
 		d := r.subckt(s, e.Master)
-		if k, ok := classify.KindFromName(rules, e.Master); ok {
+		if k, ok := r.ruleKind(e.Master); ok {
 			if d != nil {
 				r.portCount(e, d)
 			}
@@ -392,7 +413,7 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 		if d != nil {
 			r.portCount(e, d)
 		}
-		if k, ok := classify.KindFromName(rules, e.Master); ok {
+		if k, ok := r.ruleKind(e.Master); ok {
 			return k // PDK device wrapper (REQ-PAR-036)
 		}
 		switch {

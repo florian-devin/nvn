@@ -58,6 +58,7 @@ type Lexer struct {
 // Split returns the statements of a chunk.
 func Split(data []byte, f Flags) []Statement {
 	l := &Lexer{data: data, flags: f}
+	l.out = make([]Statement, 0, bytes.Count(data, []byte("\n"))+1)
 	return l.run()
 }
 

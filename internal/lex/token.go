@@ -29,6 +29,13 @@ type Token struct {
 // ">=" are not split); quotes and braces form single tokens. ok is false
 // when a quote or brace is not closed.
 func Tokenize(s string) (toks []Token, ok bool) {
+	return TokenizeInto(nil, s)
+}
+
+// TokenizeInto is Tokenize appending to dst[:0], so that a caller can reuse
+// one buffer for every statement.
+func TokenizeInto(dst []Token, s string) (toks []Token, ok bool) {
+	toks = dst[:0]
 	i := 0
 	for i < len(s) {
 		c := s[i]

@@ -11,7 +11,8 @@ import (
 // element parses an element statement (specs/parsing/device-classification.md).
 func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bool) {
 	loc := relLoc(st)
-	toks, ok := lex.Tokenize(st.Text)
+	toks, ok := lex.TokenizeInto(p.toks, st.Text)
+	p.toks = toks
 	if !ok {
 		diags.Addf("LEX-E-UNBALANCED", &loc, "unbalanced quote or brace; statement skipped")
 		return ir.Element{}, false
@@ -20,7 +21,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		diags.Addf("PAR-E-SYNTAX", &loc, "statement could not be parsed: %q", clip(st.Text))
 		return ir.Element{}, false
 	}
-	e := ir.Element{Name: toks[0].Text, Prefix: strings.ToLower(toks[0].Text[:1]), Loc: loc}
+	e := ir.Element{Name: toks[0].Text, Prefix: prefixString(toks[0].Text[0]), Loc: loc}
 	prefix := e.Prefix[0]
 	body := toks[1:]
 	var pinNodes []string
@@ -66,7 +67,8 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 
 	// Positional tokens: drop node-list separators and PARAMS: keywords,
 	// take CDL $[model] as the master.
-	var words []lex.Token
+	words := p.words[:0]
+	defer func() { p.words = words[:0] }()
 	slash := -1
 	for _, t := range pos {
 		switch t.Kind {
@@ -225,6 +227,17 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 	}
 	return e, true
 }
+
+// prefixes holds the lower-case one-letter prefix strings, so that
+// elements share them.
+var prefixes = func() (t [256]string) {
+	for c := 0; c < 256; c++ {
+		t[c] = strings.ToLower(string(rune(c)))
+	}
+	return t
+}()
+
+func prefixString(c byte) string { return prefixes[c] }
 
 func (p *chunkParser) isOtherWithRaw(prefix byte) bool {
 	return prefix == 'e' || prefix == 'g' || prefix == 'f' || prefix == 'h' || prefix == 'b'

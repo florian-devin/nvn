@@ -82,6 +82,10 @@ func (ds *Diags) Add(d Diagnostic) bool {
 // Addf builds and adds a diagnostic. It returns the stored diagnostic, so
 // that the caller can add data, or nil when the code is full.
 func (ds *Diags) Addf(code string, loc *Loc, format string, a ...any) *Diagnostic {
+	if ds.perCode[code] >= MaxDiagsPerCode {
+		ds.Add(Diagnostic{Code: code}) // counted, not formatted
+		return nil
+	}
 	if ds.Add(NewDiag(code, loc, format, a...)) {
 		return &ds.List[len(ds.List)-1]
 	}

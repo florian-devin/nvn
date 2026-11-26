@@ -57,21 +57,38 @@ type Options struct {
 type chunkParser struct {
 	o     Options
 	fam   units.Family
-	items []item.Item
+	items []*item.Item
+	toks  []lex.Token // scratch buffer for element tokens
+	words []lex.Token // scratch buffer for positional tokens
+	// elems backs the runs of the chunk: one allocation for all elements;
+	// each run is a sub-slice whose capacity ends at its last element.
+	elems    []ir.Element
+	runStart int
 }
 
 // ParseChunk parses the statements of a chunk. Locations are relative to
 // the chunk: lines start at 0 and the file is ir.NoFile, until the
 // assembler fixes them up.
-func ParseChunk(data []byte, o Options) []item.Item {
+func ParseChunk(data []byte, o Options) []*item.Item {
 	p := &chunkParser{o: o, fam: Family(o.Dialect)}
-	for i, st := range lex.Split(data, LexFlags(o.Dialect)) {
+	sts := lex.Split(data, LexFlags(o.Dialect))
+	p.elems = make([]ir.Element, 0, len(sts))
+	for i, st := range sts {
 		if i == 0 && st.Line == 0 && o.Title != TitleNone && p.title(st) {
 			continue
 		}
 		p.statement(st)
 	}
+	p.closeRun()
 	return p.items
+}
+
+// closeRun gives the current run its elements.
+func (p *chunkParser) closeRun() {
+	if n := len(p.items); n > 0 && p.items[n-1].Kind == item.Run {
+		p.items[n-1].Elements = p.elems[p.runStart:len(p.elems):len(p.elems)]
+	}
+	p.runStart = len(p.elems)
 }
 
 func relLoc(st lex.Statement) ir.Loc {
@@ -81,10 +98,12 @@ func relLoc(st lex.Statement) ir.Loc {
 // run returns the current run item, starting one when needed.
 func (p *chunkParser) run() *item.Item {
 	if n := len(p.items); n > 0 && p.items[n-1].Kind == item.Run {
-		return &p.items[n-1]
+		return p.items[n-1]
 	}
-	p.items = append(p.items, item.Item{Kind: item.Run})
-	return &p.items[len(p.items)-1]
+	p.closeRun()
+	it := &item.Item{Kind: item.Run}
+	p.items = append(p.items, it)
+	return it
 }
 
 func (p *chunkParser) diag(code string, loc ir.Loc, format string, a ...any) {
@@ -92,8 +111,10 @@ func (p *chunkParser) diag(code string, loc ir.Loc, format string, a ...any) {
 }
 
 func (p *chunkParser) add(it item.Item) *item.Item {
-	p.items = append(p.items, it)
-	return &p.items[len(p.items)-1]
+	p.closeRun()
+	ip := &it
+	p.items = append(p.items, ip)
+	return ip
 }
 
 // title decides whether the first statement is a title line.
@@ -146,7 +167,7 @@ func (p *chunkParser) statement(st lex.Statement) {
 		r := p.run()
 		r.Diags.Append(&d)
 		if ok {
-			r.Elements = append(r.Elements, e)
+			p.elems = append(p.elems, e)
 		}
 	default:
 		p.diag("PAR-E-SYNTAX", loc, "statement could not be parsed: %q", clip(st.Text))

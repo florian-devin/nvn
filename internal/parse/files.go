@@ -35,7 +35,7 @@ type fileResult struct {
 type chunkResult struct {
 	start int64
 	empty bool
-	items []item.Item
+	items []*item.Item
 	lines source.Lines
 	base  int64 // 1-based line of the chunk's first line, set by fixup
 	// openLine is set when the chunk does not end with '\n'.
@@ -233,7 +233,7 @@ func (r *fileResult) fixup(pool interface{ For(int, func(int)) }, id ir.FileID) 
 		pool.For(len(r.chunks), func(i int) {
 			c := &r.chunks[i]
 			for j := range c.items {
-				fixItem(&c.items[j], id, int32(c.base))
+				fixItem(c.items[j], id, int32(c.base))
 			}
 		})
 	})

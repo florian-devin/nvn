@@ -1,0 +1,87 @@
+# Expected diagnostics of the parse smoke test (specs/quality/test-corpus.md).
+# One [[file]] per corpus file. The file is parsed with the manifest
+# dialect forced; "section" reads it through `.lib path section`, "scale"
+# sets netlist.scale. "diagnostics" lists "CODE count" for every code
+# raised: any other code, or another count, fails the test.
+version = 1
+
+[[file]]
+path = "ihp-open-pdk/sg13g2_stdcell.cdl"
+diagnostics = ["PAR-I-EMPTY-SUBCKT 4"]
+
+[[file]]
+path = "ihp-open-pdk/sg13g2_stdcell.spice"
+# dantenna and dpantenna are PDK devices defined in the model library.
+diagnostics = ["PAR-I-EMPTY-SUBCKT 4", "PAR-W-UNDEFINED-SUBCKT 2"]
+
+[[file]]
+path = "ihp-open-pdk/SP01.spi"
+diagnostics = ["PAR-I-EMPTY-SUBCKT 4"]
+
+[[file]]
+path = "ihp-open-pdk/cornerMOSlv.lib"
+section = "mos_tt"
+# The section includes a model file that is not part of the corpus.
+diagnostics = ["INC-E-NOT-FOUND 1"]
+
+[[file]]
+path = "ihp-open-pdk/transistor_pnpMPA_spectre.scs"
+# Spectre is read from milestone M3.
+diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+
+[[file]]
+path = "skywater-sky130-fd-pr/sky130.lib.spice"
+section = "tt"
+# The corner includes model files that are not part of the corpus.
+diagnostics = ["INC-E-NOT-FOUND 29"]
+
+[[file]]
+path = "openram/sram_2_16_1_sky130.sp"
+scale = "1e-6"
+diagnostics = ["PAR-I-EMPTY-SUBCKT 17"]
+
+[[file]]
+path = "openram/sram_2_16_1_freepdk45.sp"
+# NAND2/nand2 and NOR2/nor2 differ only by case, which SPICE ignores.
+diagnostics = ["PAR-W-DUP-SUBCKT 2"]
+
+[[file]]
+path = "caravel-user-project-analog/example_por.spice"
+scale = "1e-6"
+# sky130_fd_pr__cap_mim_m3_* are PDK devices without a naming rule.
+diagnostics = ["PAR-W-UNDEFINED-SUBCKT 32"]
+
+[[file]]
+path = "caravel-user-project-analog/example_por_tb.spice"
+# PDK library and standard cells are not part of the corpus; xschem sizes
+# are in micrometres for a scale the test bench does not set.
+diagnostics = ["INC-E-NOT-FOUND 2", "PAR-W-UNDEFINED-SUBCKT 9", "VAL-W-SUSPICIOUS-GEOMETRY 11"]
+
+[[file]]
+path = "netlist-parser/sample.scs"
+diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+
+[[file]]
+path = "netlist-parser/sample.cir"
+diagnostics = ["PAR-W-UNDEFINED-SUBCKT 3"]
+
+[[file]]
+path = "netlist-parser/sample_cdl.spi"
+diagnostics = ["PAR-W-UNDEFINED-SUBCKT 3"]
+
+[[file]]
+path = "netlist-parser/sample.spi"
+diagnostics = []
+
+[[file]]
+path = "netlist-parser/sample_continuation.spi"
+diagnostics = []
+
+[[file]]
+path = "pyspectre/example.scs"
+diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+
+[[file]]
+path = "skywater-sky130-fd-sc-hd/sky130_fd_sc_hd__inv_1.spice"
+scale = "1e-6"
+diagnostics = []

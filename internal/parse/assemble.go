@@ -34,6 +34,34 @@ type assembler struct {
 	defined  map[string]bool // -D names
 	search   []string        // .option search directories
 	entryDir string
+	// runs collects the element runs of each scope; they are copied once
+	// into Subckt.Elements when the scope is complete.
+	runs map[*ir.Subckt][][]ir.Element
+}
+
+// materialize moves the collected runs of a scope into its elements.
+func (a *assembler) materialize(s *ir.Subckt) {
+	rs := a.runs[s]
+	delete(a.runs, s)
+	switch len(rs) {
+	case 0:
+		return
+	case 1:
+		if len(s.Elements) == 0 {
+			s.Elements = rs[0]
+			return
+		}
+	}
+	n := len(s.Elements)
+	for _, r := range rs {
+		n += len(r)
+	}
+	els := make([]ir.Element, 0, n)
+	els = append(els, s.Elements...)
+	for _, r := range rs {
+		els = append(els, r...)
+	}
+	s.Elements = els
 }
 
 type ifState struct {
@@ -72,6 +100,7 @@ func Load(o Options) *ir.Netlist {
 		scopes:  []*ir.Subckt{top},
 		global:  expr.NewScope(nil, true),
 		defined: map[string]bool{},
+		runs:    map[*ir.Subckt][][]ir.Element{},
 	}
 	for _, d := range o.Defines {
 		v, ok := spice.MakeValue(d.Value, units.SPICE)
@@ -102,6 +131,7 @@ func Load(o Options) *ir.Netlist {
 		}
 		a.entry(abs)
 	}
+	a.materialize(top)
 	a.resolve()
 	a.nl.Diags = a.diags.List
 	if a.nl.Diags == nil {
@@ -210,7 +240,7 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	a.prefetch(r, f)
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
-			a.item(&r.chunks[ci].items[ii], f)
+			a.item(r.chunks[ci].items[ii], f)
 			if f.ended {
 				break
 			}
@@ -316,8 +346,10 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return // bodies and top-level elements of model libraries
 		}
 		a.diags.Append(&it.Diags)
-		s := a.scope()
-		s.Elements = append(s.Elements, it.Elements...)
+		if len(it.Elements) > 0 {
+			s := a.scope()
+			a.runs[s] = append(a.runs[s], it.Elements)
+		}
 		return
 	case item.Subckt, item.Ends:
 	default:
@@ -481,6 +513,7 @@ func modelKind(m *ir.Model) ir.DeviceKind {
 func (a *assembler) endSubckt(f *frame) {
 	s := a.scope()
 	a.scopes = a.scopes[:len(a.scopes)-1]
+	a.materialize(s)
 	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 {
 		l := s.Loc
 		a.diags.Addf("PAR-I-EMPTY-SUBCKT", &l, "empty subcircuit %s treated as a black box", s.Name)
@@ -694,7 +727,7 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 	inDef, inSel, region := false, false, ""
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
-			it := &r.chunks[ci].items[ii]
+			it := r.chunks[ci].items[ii]
 			switch it.Kind {
 			case item.SkipStart:
 				region = it.Name

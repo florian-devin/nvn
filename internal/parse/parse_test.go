@@ -1,0 +1,246 @@
+package parse
+
+import (
+	"bytes"
+	"compress/gzip"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse/spice"
+)
+
+func writeFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// netlist builds a SPICE netlist with n subcircuits of a few elements.
+func netlist(n int) string {
+	var b strings.Builder
+	b.WriteString("* generated\n.param w0=1u\n")
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, ".subckt cell%d a b vdd vss w=1u\n", i)
+		fmt.Fprintf(&b, "M1 a b vss vss nch w={w*2} l=40n\n+ nf=2 $ comment\n* comment\nR%d a b %dk\nC1 a 0 1.5f\n", i, i+1)
+		b.WriteString(".ends\n")
+		fmt.Fprintf(&b, "X%d n%d n%d vdd 0 cell%d w=w0\n", i, i, i+1, i)
+	}
+	return b.String()
+}
+
+// Covers: REQ-IN-003
+func TestGzipGivesTheSameIR(t *testing.T) {
+	dir := t.TempDir()
+	text := []byte(netlist(300))
+	writeFile(t, filepath.Join(dir, "a.sp"), text)
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	zw.Write(text)
+	zw.Close()
+	writeFile(t, filepath.Join(dir, "a.sp.gz"), gz.Bytes())
+
+	load := func(name string, cs int64, workers int) string {
+		o := DefaultOptions()
+		o.Entries = []string{filepath.Join(dir, name)}
+		o.ChunkSize, o.Pool = cs, parallel.New(workers)
+		nl := Load(o)
+		if nl.Files[0].Gzip != strings.HasSuffix(name, ".gz") {
+			t.Errorf("%s: gzip flag %v", name, nl.Files[0].Gzip)
+		}
+		nl.Files[0].Path, nl.Files[0].Size, nl.Files[0].Gzip = "", 0, false
+		var b bytes.Buffer
+		ir.WriteJSON(&b, nl)
+		return b.String()
+	}
+	want := load("a.sp", 1<<20, 1)
+	for _, cs := range []int64{64, 4096} {
+		if got := load("a.sp.gz", cs, 4); got != want {
+			t.Errorf("gzip, chunk size %d: IR differs:\n%s", cs, firstDiff([]byte(want), []byte(got)))
+		}
+	}
+}
+
+// Covers: REQ-GEN-038, REQ-PAR-051, REQ-PAR-053
+func TestWorkersAndChunksDoNotChangeResults(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "top.sp"), []byte(".include 'a.inc'\n.include 'b.inc'\n"+netlist(50)))
+	writeFile(t, filepath.Join(dir, "a.inc"), []byte(netlist(800)))
+	writeFile(t, filepath.Join(dir, "b.inc"), []byte(".subckt cell1 a b\nR1 a b 1\n.ends\n"))
+	var want string
+	var wantCP []ir.Checkpoint
+	for _, w := range []int{1, 2, 8} {
+		for _, cs := range []int64{64, 1000, 1 << 20} {
+			o := DefaultOptions()
+			o.Entries = []string{filepath.Join(dir, "top.sp")}
+			o.ChunkSize, o.Pool = cs, parallel.New(w)
+			nl := Load(o)
+			var b bytes.Buffer
+			ir.WriteJSON(&b, nl)
+			if want == "" {
+				want, wantCP = b.String(), nl.Files[1].Checkpoints
+				continue
+			}
+			if b.String() != want {
+				t.Fatalf("-j %d, chunk %d: IR differs:\n%s", w, cs, firstDiff([]byte(want), b.Bytes()))
+			}
+			if fmt.Sprint(nl.Files[1].Checkpoints) != fmt.Sprint(wantCP) {
+				t.Fatalf("-j %d, chunk %d: checkpoints differ", w, cs)
+			}
+		}
+	}
+	if len(wantCP) < 2 {
+		t.Errorf("expected several checkpoints, got %v", wantCP)
+	}
+}
+
+// Covers: REQ-PAR-001
+func TestEveryObjectHasALocation(t *testing.T) {
+	cases, _ := filepath.Glob("../../testdata/parse/*/*")
+	for _, dir := range cases {
+		abs, _ := filepath.Abs(dir)
+		o := caseOptions(t, abs, filepath.Base(filepath.Dir(abs)))
+		nl := Load(o)
+		check := func(what string, l ir.Loc) {
+			if !l.Valid() || int(l.File) >= len(nl.Files) {
+				t.Errorf("%s: %s has location %v", dir, what, l)
+			}
+		}
+		var walk func(s *ir.Subckt)
+		walk = func(s *ir.Subckt) {
+			if s != nl.Top {
+				check("subckt "+s.Name, s.Loc)
+			}
+			for _, e := range s.Elements {
+				check("element "+e.Name, e.Loc)
+				for _, p := range e.Params {
+					check("parameter "+p.Name, p.Loc)
+				}
+			}
+			for _, m := range s.Models {
+				check("model "+m.Name, m.Loc)
+			}
+			for _, c := range s.Subckts {
+				walk(c)
+			}
+		}
+		walk(nl.Top)
+		for _, s := range nl.Subckts {
+			walk(s)
+		}
+		for _, m := range nl.Models {
+			check("model "+m.Name, m.Loc)
+		}
+		for _, p := range nl.Params {
+			check("param "+p.Name, p.Loc)
+		}
+	}
+}
+
+// Covers: REQ-PAR-040, REQ-GEN-015
+func TestDiagnosticsAreBounded(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 2500; i++ {
+		fmt.Fprintf(&b, "X%d a b missing\n", i)
+	}
+	path := filepath.Join(t.TempDir(), "many.sp")
+	writeFile(t, path, []byte(b.String()))
+	o := DefaultOptions()
+	o.Entries = []string{path}
+	o.ChunkSize, o.Pool = 4096, parallel.New(4)
+	nl := Load(o)
+	n := 0
+	for _, d := range nl.Diags {
+		if d.Code == "PAR-W-UNDEFINED-SUBCKT" {
+			n++
+		}
+	}
+	if n != ir.MaxDiagsPerCode || nl.DiagOverflow["PAR-W-UNDEFINED-SUBCKT"] != 1500 {
+		t.Errorf("stored %d, overflow %d", n, nl.DiagOverflow["PAR-W-UNDEFINED-SUBCKT"])
+	}
+	if nl.Diags[0].Message != "X0: subcircuit missing is not defined; treated as a black box" {
+		t.Errorf("first diagnostic: %s", nl.Diags[0].Message)
+	}
+}
+
+func TestEntryErrors(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "bin"), []byte("R1 a b 1\x00\x01"))
+	o := DefaultOptions()
+	o.Entries = []string{filepath.Join(dir, "bin"), filepath.Join(dir, "missing.sp")}
+	nl := Load(o)
+	if len(nl.Diags) != 2 || nl.Diags[0].Code != "IN-E-BINARY" || nl.Diags[1].Code != "IN-E-NOT-FOUND" {
+		t.Errorf("diagnostics: %+v", nl.Diags)
+	}
+}
+
+func FuzzParseChunk(f *testing.F) {
+	f.Add([]byte(netlist(2)), uint8(0))
+	f.Add([]byte(".lib x\n.if (a)\nR1 a b 'x\n.subckt\n*.PININFO a:I\n$[x]\n"), uint8(3))
+	f.Fuzz(func(t *testing.T, data []byte, d uint8) {
+		dialects := []ir.Dialect{ir.Spice, ir.HSpice, ir.Eldo, ir.CDL}
+		spice.ParseChunk(data, spice.Options{Dialect: dialects[int(d)%4], Title: spice.TitleAuto})
+	})
+}
+
+// flat builds a flat, element-heavy netlist like an extraction output.
+func flat(n int) string {
+	var b strings.Builder
+	b.WriteString("* flat\n.subckt top a b vdd vss\n")
+	for i := 0; i < n; i++ {
+		switch i % 4 {
+		case 0:
+			fmt.Fprintf(&b, "XM%d n%d g%d vss vss sky130_fd_pr__nfet_01v8 w=0.65 l=0.15 ad=0.17 as=0.17 pd=1.82 ps=1.82\n", i, i, i)
+		case 1:
+			fmt.Fprintf(&b, "C%d n%d n%d 1.234e-16\n", i, i, i+7)
+		case 2:
+			fmt.Fprintf(&b, "R%d n%d n%d.n2 12.5\n", i, i, i)
+		default:
+			fmt.Fprintf(&b, "M%d d%d g%d s%d vss nch w=1u l=40n nf=2 m=1\n", i, i, i, i)
+		}
+	}
+	b.WriteString(".ends\n")
+	return b.String()
+}
+
+// BenchmarkParseFlat measures one worker on an element-heavy netlist
+// (REQ-GEN-020: at least 50 MB/s per worker).
+func BenchmarkParseFlat(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "flat.sp")
+	data := []byte(flat(400000))
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		b.Fatal(err)
+	}
+	b.SetBytes(int64(len(data)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		o := DefaultOptions()
+		o.Entries = []string{path}
+		Load(o)
+	}
+}
+
+// BenchmarkParse measures lexing + parsing throughput on one worker
+// (REQ-GEN-020: at least 50 MB/s per worker).
+func BenchmarkParse(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "big.sp")
+	data := []byte(netlist(60000))
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		b.Fatal(err)
+	}
+	b.SetBytes(int64(len(data)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		o := DefaultOptions()
+		o.Entries = []string{path}
+		Load(o)
+	}
+}
