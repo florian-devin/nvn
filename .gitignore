@@ -15,3 +15,6 @@ coverage.*
 
 # Local nvn runtime data
 .nvn/
+
+# Proprietary netlists for local regression runs
+/testdata/private/
