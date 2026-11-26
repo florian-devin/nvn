@@ -1,0 +1,34 @@
+# Screen: Side-by-side source tab
+
+> Status: Draft
+> Related: [IR source locations](../../parsing/intermediate-representation.md), [HTTP API](../../api/http-api.md)
+> Design reference: tab present in the design, content not designed.
+
+Shows the netlist text of A and B next to each other, linked to the selected
+device pair.
+
+## Layout
+
+- Two `CodeView` panes, A on the left, B on the right, each with:
+  - a file selector listing the side's files in include-tree order (entry file
+    first), with the dialect;
+  - line numbers, dialect-aware syntax highlighting (comments, dot commands /
+    keywords, element names, nets, parameter names, numbers, strings);
+  - *Go to line* field and in-pane *Find* (`Ctrl+F` inside a focused pane).
+- A toolbar above the panes: selected pair `MN12 ↔ XI3.M0`, *Previous
+  difference* / *Next difference* (following the Devices tab's current filter
+  and sort), *Sync scroll* toggle.
+
+## Behaviour
+
+- Selecting a pair (here or in another tab) opens the files that contain its
+  origin elements and scrolls both panes to them. All lines of a multi-line
+  statement (continuations) are highlighted; differing parameter values get
+  the mismatch highlight.
+- For merged devices, every origin element is highlighted, and the toolbar
+  shows "1 of 2" navigation.
+- For flattened devices, the highlighted line is the element inside the
+  subcircuit definition; the instance path is shown in the toolbar.
+- **REQ-UI-010** Files of any size MUST open quickly: lines are fetched by
+  range from the server and rendered virtually; the client never loads a
+  whole file.

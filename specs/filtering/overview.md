@@ -1,0 +1,99 @@
+# Filtering overview
+
+> Status: Draft
+> Related: [query language](query-language.md), [pipeline](../comparison/pipeline.md),
+> [Devices view](../ui/screens/devices.md), [Capacitance view](../ui/screens/capacitance.md)
+
+Strong filtering is a core requirement: users must be able to isolate any
+subset of devices, nets or differences by device name, hierarchy, type, model,
+connected nets, parameter values and size of difference. nvn has **one query
+language** used everywhere, and UI controls that are views on that language.
+
+## Where filters apply
+
+| Kind | When | Effect | Where it is set |
+| --- | --- | --- | --- |
+| **Scope filter** | Before matching | Excluded items are not compared at all. | Load screen → *Advanced* → *Exclude from comparison*; `--scope`; presets |
+| **View filter** | After comparison | Rows are hidden, never re-classified. | Query box and facets of each results view; `--view` in batch mode |
+| **Reclassification** | After comparison | Changes statuses (not a filter). | Tolerance slider, parameter chips, waivers |
+
+### Scope filters
+
+- A scope filter is a list of exclusion queries evaluated **per side** on
+  cells, devices and nets before matching. Only pre-comparison fields are
+  allowed (no `status`, `delta`…); `side:a` / `side:b` restricts a rule to one
+  side.
+- Examples:
+
+  ```toml
+  exclude = [
+    "cell:decap* OR cell:filler*",       # drop instances of these cells
+    "side:b name:*dummy*",               # drop dummies on the layout side
+    "type:res r<0.1",                    # ignore tiny resistors
+    "path:XI_testmux",                   # ignore a whole sub-block
+  ]
+  ```
+
+- **REQ-FLT-001** Excluded items MUST be counted and listed per rule in the
+  run summary, so that a scope filter never hides differences silently.
+
+### View filters
+
+- Every results view (Devices, Capacitance, Net mapping, Subcircuits) has its
+  own query box and facets, because the fields differ.
+- **REQ-FLT-002** Facets and the query box MUST stay in sync both ways:
+  ticking a facet value rewrites the corresponding clause of the query;
+  editing the query updates the facets. The query text is the single source of
+  truth.
+- **REQ-FLT-003** Facet counts MUST reflect the current query with the facet's
+  own clause removed (standard faceted search), and update with every change.
+- Filters are evaluated on the server ([performance](../architecture/performance.md)).
+
+## Facets per view
+
+| View | Facets |
+| --- | --- |
+| Devices | Status, Device type, Model (top 20 + search), Hierarchy (top-level instance paths), Changed parameter, Pairing method |
+| Capacitance | Outside tolerance, Ground pairs, Net (top 20 + search) |
+| Net mapping | Pairing method, Port / global / internal |
+| Subcircuits | Status |
+
+The *Parameters* chips and the *Tolerance* slider of the Devices view are
+**reclassification** controls (they change which parameters are compared and
+the tolerance), not filters; they are visually grouped with the facets as in
+the design.
+
+## Saved filters
+
+- A query can be saved with a name (*Save filter…*). Saved filters live in the
+  config file and appear in a *Saved filters* menu next to the query box.
+- Built-in examples are shipped and can be deleted:
+
+  | Name | Query |
+  | --- | --- |
+  | Size changes > 5 % | `status:mismatch delta>5%` |
+  | Missing transistors | `status:a-only type:mos` |
+  | Extra devices in B | `status:b-only` |
+  | W-only changes | `changed:w -changed:l,nf,m` |
+  | Gate on word lines | `pin.g:WL*` |
+
+## Navigation state
+
+- **REQ-FLT-004** The active tab, its query, sort and selected row MUST be
+  encoded in the URL fragment, so that browser back/forward works and a view
+  can be reopened by URL during the session.
+- Cross-links apply filters: clicking a net in the device panel opens *Net
+  mapping* with `net:"BL"`; clicking a capacitor in an expanded capacitance row
+  opens *Devices* with `name:"c_1184"`.
+
+## Exports
+
+Exports use the current view filter by default ("Export filtered rows" /
+"Export all rows" choice) and record the query in the report header
+([exports](../reports/exports.md)).
+
+## Exploring one side
+
+Before comparing, each side card offers *Browse devices*: a Devices view over
+that side alone, with the same query language (side-specific fields only).
+This supports investigation without a second netlist.

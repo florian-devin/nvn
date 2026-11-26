@@ -1,0 +1,66 @@
+# Parameter diff and statuses
+
+> Status: Draft
+> Related: [matching](matching.md), [normalisation](normalization.md), [waivers](waivers.md),
+> [Devices view](../ui/screens/devices.md)
+
+## Which parameters are compared
+
+For a device pair, the compared set is the union of the normalised parameter
+names of both devices, then:
+
+1. if `compare_params` is set (allow-list), keep only those;
+2. remove `ignore_params` (global list; preset *Schematic vs post-layout*:
+   `ad as pd ps nrd nrs sa sb sd`);
+3. remove per-model ignores `ignore_params_for` (`[{ model = "nch*",
+   params = ["w"] }]`), created by the *Ignore "w" for this model* action.
+
+`model` is compared like a parameter (after `model_map`). Ignored parameters
+are still shown, struck through, in the detail panel.
+
+## Numeric comparison
+
+- **REQ-CMP-050** Two numeric values `a` (side A) and `b` (side B) are equal
+  when `|b − a| ≤ max(rel × max(|a|, |b|), abs)`, where `rel` is the
+  tolerance for that parameter (`tolerance`, default `0.5%`, overridable per
+  parameter with `tolerance_per_param`) and `abs` the absolute tolerance
+  (`abs_tolerance_per_param`, default 0).
+- The displayed delta is relative to the reference: `Δ = (b − a) / |a|`,
+  shown as `+7.1 %`. When `a = 0`, the delta is shown as an absolute value
+  with "(new)".
+- A parameter missing on one side is compared with its
+  [default](normalization.md#parameters) when known, otherwise it is a
+  difference shown as `—`.
+- Values that could not be evaluated compare by normalised expression text
+  (case-folded in the SPICE family, white space removed).
+
+## Statuses
+
+| Status | Badge | Condition |
+| --- | --- | --- |
+| `identical` | — | Paired; every pin on paired nets; all compared parameters equal. |
+| `mismatch` | `≠ Param` | Paired; every pin on paired nets; at least one compared parameter differs. |
+| `conn` | `≠ Nets` | Paired by partial matching; at least one pin on a net that is not the counterpart. Parameter differences are listed too. |
+| `a-only` | `A only` | Only in A. |
+| `b-only` | `B only` | Only in B. |
+| `waived` | `Waived` | One of the above (not `identical`) covered by a valid waiver; the underlying status is kept. |
+
+The `conn` status is an addition to the original design (which only showed
+parameter mismatches and one-sided devices); it is needed when topology
+differs.
+
+## Derived fields per device pair
+
+| Field | Use |
+| --- | --- |
+| `delta_max` | Largest `\|Δ\|` over compared numeric parameters; default sort and `delta>` filter. |
+| `changed` | List of differing parameter names; `param:` filter, parameter facet. |
+| `summary` | Short text for the table: `w 420n → 450n`, `r 120 → 135 Ω`, `Σw 1.6u → 1.52u (2 merged)`, `Not found in B`. At most two parameters, then `+N more`. |
+| `terminals` | Per role: A net, B net, whether paired, and the pairing method of the net (`auto-mapped` badge when not by name). |
+| `explanation` | Pairing method in words, e.g. "Matched by connectivity — 4/4 terminals, same model. Names differ." |
+
+## Reclassification
+
+Tolerance, parameter ignores and waivers can change on the results screen; the
+statuses and counts are recomputed from stored values without re-matching
+([pipeline](pipeline.md#re-evaluation-without-re-matching)).

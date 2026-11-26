@@ -1,0 +1,78 @@
+# Screen: Devices tab
+
+> Status: Draft
+> Related: [results shell](results-shell.md), [parameter diff](../../comparison/parameter-diff.md),
+> [query language](../../filtering/query-language.md), [waivers](../../comparison/waivers.md)
+> Design reference: artboard "2 · Device diff"
+
+Lists device pairs with their status and differences.
+
+## Layout
+
+Three areas in a wrapping flex row: **filter rail** (≤ 240 px), **table**
+(flexible), **detail panel** (≤ 380 px, only when a row is selected; the table
+takes the space otherwise).
+
+## Filter rail
+
+1. `QueryBox` — placeholder "Instance, net, model or query"; saved-filters
+   menu.
+2. **Status** facet — Param mismatch (violet square) · Connection mismatch
+   (amber) · Only in A (A) · Only in B (B) · Identical (accent dot, unchecked by
+   default) · Waived (grey, unchecked by default). Counts on the right.
+3. **Device type** facet — NMOS · PMOS · Resistor · Capacitor · Inductor ·
+   Diode / BJT · Subckt instance · Other (types with zero count hidden).
+4. **Model** facet *(added)* — top 8 models by count, *Show all*.
+5. **Hierarchy** facet *(added)* — top-level instance paths with counts;
+   expands one level at a time.
+6. **Parameters** — "click to toggle": `ParamChip`s for parameters present in
+   the result; active chips are compared, struck chips are ignored. Toggling
+   reclassifies statuses ([pipeline](../../comparison/pipeline.md#re-evaluation-without-re-matching)).
+7. **Tolerance** — `RangeSlider` 0–10 % (step 0.1) with value label
+   `±0.5 %`; reclassifies on release.
+
+## Table
+
+| Column | Content |
+| --- | --- |
+| Status | `StatusBadge` (`≠ Param`, `≠ Nets`, `A only`, `B only`, `Waived`; nothing for identical). |
+| Type | Kind label; model in mono below (`nch_svt`). |
+| Instance A → B | A path (side-A text colour) above B path (side-B text colour); `—` when absent; merges shown as `MN_sa3 (m=2)` / `MN41 + MN42`. |
+| Connections | A nets in pin order (mono); for `conn` rows the differing nets are highlighted. |
+| Difference | Summary text (`w 420n → 450n`, `Not found in B`, `Σw 1.6u → 1.52u (2 merged)`) + `DeltaBadge`. |
+
+- Default sort: status (`conn`, `mismatch`, `a-only`, `b-only`, `waived`,
+  `identical`), then `delta` descending. Headers Status, Type, Instance and
+  Difference are sortable.
+- Selected row: `--bg-selected` and inset 3 px accent bar.
+- Footer: "Showing 1–100 of 60 differences" and *Previous* / *Next*. Page size
+  100 (50/100/250 in settings).
+- Empty result for the query: "No device matches this filter." + *Clear
+  filter*. No differences at all: "No differences — all 1,276 devices match
+  within ±0.5 %." + *Show identical devices*.
+
+## Detail panel
+
+For the selected pair, top to bottom:
+
+1. Overline "Selected pair", names `MN12 ↔ XI3.M0` (A/B colours), close button.
+2. `Callout` with the pairing explanation — e.g. "Matched by connectivity —
+   4/4 terminals, same model. Names differ." For one-sided devices: "Not found
+   in B. Closest candidate: `MN88x` (3/4 terminals)" with a link that selects
+   it.
+3. **Source** — `SourceLines`: A line and B line as written, differing values
+   highlighted; each line ends with a `file:line` link that opens the
+   Side-by-side source tab at that place.
+4. **Terminals** — `TerminalGrid` (role, A net, B net); `auto-mapped` badge
+   when the net pair was not made by name; mismatching nets highlighted. Nets
+   are links to *Net mapping*.
+5. **Parameters** — `ParamTable` (param, A, B, Δ). Differing rows
+   highlighted; ignored rows struck with "ignored".
+6. **Merged from** *(when merged)* — origin elements of each side with their
+   values.
+7. Actions — *Ignore "w" for this model* (adds a per-model ignore for the
+   first differing parameter; menu for others) and *Mark as expected*
+   ([waivers](../../comparison/waivers.md)).
+
+Keyboard: `↑`/`↓` move the selection, `Enter` focuses the panel, `Esc` closes
+it, `n`/`p` jump to the next/previous difference.

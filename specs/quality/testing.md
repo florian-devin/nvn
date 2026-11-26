@@ -1,0 +1,121 @@
+# Testing strategy
+
+> Status: Draft
+> Related: [repository layout](../architecture/repository-layout.md), [performance](../architecture/performance.md),
+> [requirements](../product/requirements.md)
+
+## Test levels
+
+| Level | Tool | What |
+| --- | --- | --- |
+| Unit | Go `testing` | Lexers, value parsing, expression evaluation, classification, each reduction, refinement steps, query parser. |
+| Parser golden | Go, `testdata/parse/<dialect>/<case>/` | Input files → expected IR JSON (`expected.json`) and diagnostics. |
+| Compare golden | Go, `testdata/compare/<case>/` | `a/`, `b/`, `options.toml` → expected result JSON. |
+| Metamorphic | Go | Properties that must hold for generated circuits (below). |
+| Fuzz | Go native fuzzing | Lexers, parsers, expression and query parsers must never panic or hang. |
+| Resource detection | Go | CPU and memory allocation from fake LSF variables, host files, cgroup v1/v2 trees and affinity masks ([parallelism](../architecture/parallelism-and-resources.md)). |
+| Benchmarks | Go, `tools/gennetlist` | [Performance targets](../architecture/performance.md). |
+| Scaling | Go, `tools/gennetlist` | Linear time, flat parasitic memory and parallel efficiency (below). |
+| Front-end unit | Vitest | Component states, query highlighting, URL state, formatting. |
+| End-to-end | Playwright + Firefox | Real binary with `--no-browser`; full user flows. |
+| CLI | Go | Exit codes, terminal output, batch exports (golden). |
+
+Golden files are regenerated with `go test ./... -update` and reviewed in the
+pull request like code.
+
+## Fixtures
+
+- Small, hand-written, one feature per case, with a `README.md` line saying
+  what the case checks and which `REQ-` it covers.
+- **Rosetta set** — the same small circuits (inverter chain, sense amplifier,
+  6T bit cell array, RC ladder) written by hand in every dialect (`spice`,
+  `hspice`, `eldo`, `cdl`, `spectre`) plus an extracted DSPF/Spectre variant
+  with sub-nodes and coupling caps. Every pair of schematic dialects must
+  compare as identical; schematic vs extracted must give the documented,
+  expected differences.
+- **Open-source corpus** — real netlists from open PDKs and tools, with
+  licences and provenance, in `testdata/external/`
+  ([test corpus](test-corpus.md)).
+- Proprietary netlists never enter the repository. `testdata/private/` is
+  git-ignored for local regression runs.
+
+## Metamorphic properties
+
+| Property | Requirement |
+| --- | --- |
+| Random renaming of instances and internal nets + statement shuffling → zero differences | REQ-CMP-041 |
+| Adding one device → exactly one `b-only` | REQ-CMP-042 |
+| Rewriting values with other suffixes (`0.42u` ↔ `420n`) → zero differences | REQ-PAR-020 |
+| Splitting a MOS into parallel fingers with merge on → zero differences | REQ-CMP-032 |
+| Same inputs with `-j 1`, `-j 2`, `-j 8` → byte-identical JSON | REQ-CMP-001, REQ-GEN-038 |
+| Every parser golden test with 64-byte chunks → same IR as with normal chunks | REQ-PAR-052 |
+| Capacitor statements shuffled → identical sums (exact fixed point) | REQ-CMP-062 |
+| Spectre `M` vs SPICE `M` suffix | REQ-PAR-020 |
+
+## Scaling tests
+
+nvn must handle 100 GB inputs (class XL), but **no test uses inputs of that
+size**: they would need hours and terabytes of CI storage. XL support is shown
+by measuring how cost grows on smaller inputs and checking it against the
+[memory model](../architecture/performance.md#memory-model).
+
+- **REQ-GEN-029** No test, benchmark or fixture may generate or read a netlist
+  larger than 2 GB. The largest inputs are class L, nightly only.
+- `tools/gennetlist` generates one design family at several sizes by scaling
+  the parasitic density only (same designed devices and nets), and at several
+  sizes by scaling the design (more devices and nets). Output is streamed to
+  disk; nothing is kept in memory.
+- Assertions:
+
+  | Check | Sizes | Requirement |
+  | --- | --- | --- |
+  | Time grows linearly with input size (linear fit R² ≥ 0.95, slope within the throughput target) | 50 MB → 400 MB per PR; up to 2 GB nightly | REQ-GEN-020, REQ-GEN-028 |
+  | Peak memory does not grow when only parasitic density grows (≤ 5 % between the smallest and largest input) | same | REQ-GEN-022, REQ-CMP-033 |
+  | Peak memory matches the memory model within ×1.2 when the design grows | same | REQ-GEN-022 |
+  | Parallel efficiency ≥ 70 % from 1 worker to the runner's core count (max 16), inputs in the page cache | class M | REQ-GEN-027 |
+  | Memory pre-check estimate within ±25 % of the measured peak | classes M and L | REQ-GEN-035 |
+
+- The nightly job publishes the measured curves and the extrapolated XL time
+  and memory for the reference host, so regressions in scaling are visible
+  before they matter.
+
+## End-to-end scenarios
+
+1. `nvn --no-browser a.cir b.scs` → open URL → load screen shows both sides →
+   compare → devices tab shows expected counts.
+2. Folder input with includes and one missing include → include tree shows it
+   → add search path → re-parse → resolved.
+3. Filter with facets and the query box stay in sync; URL fragment restores the
+   view.
+4. Tolerance slider and parameter chips reclassify without a new run.
+5. *Mark as expected* writes a waiver; re-run keeps it applied; changing the
+   netlist value makes it stale.
+6. Export HTML/CSV/JSON; the HTML report opens offline.
+7. **Offline**: the whole suite runs in a network namespace with no external
+   route; any non-loopback request fails the test (REQ-GEN-008).
+8. Visual check: the three designed screens rendered at 1440 px are compared
+   with reference screenshots (tolerance for anti-aliasing).
+
+## Requirement traceability
+
+- Tests mention the requirement IDs they cover (`// Covers: REQ-INC-004`).
+- `go run ./tools/reqcheck` lists requirement IDs defined in `specs/` and the
+  tests that cover them; CI fails on IDs referenced by tests but missing from
+  the specs, and reports uncovered requirements.
+
+## Continuous integration
+
+Runs on every pull request:
+
+1. Lint: `gofmt`, `go vet`, `golangci-lint`; `eslint`, `prettier`;
+   `markdownlint` and an internal link check on `specs/`.
+2. Unit, golden, metamorphic and CLI tests (Go, race detector on).
+3. Front-end unit tests and build.
+4. Offline bundle check (REQ-GEN-007).
+5. End-to-end tests with Firefox ESR.
+6. Benchmarks S and M against `main`; scaling tests up to 400 MB.
+
+Nightly: fuzzing (10 minutes per target), class L benchmark, scaling tests up
+to 2 GB.
+
+Coverage target: ≥ 80 % of lines in `parse`, `compare` and `query` packages.

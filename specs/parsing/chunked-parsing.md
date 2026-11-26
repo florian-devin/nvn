@@ -1,0 +1,95 @@
+# Chunked parallel parsing
+
+> Status: Draft
+> Related: [lexical rules](lexical-rules.md), [parallelism](../architecture/parallelism-and-resources.md),
+> [performance](../architecture/performance.md), [streaming reduction](../comparison/reduction.md#streaming-reduction)
+
+A 100 GB extraction is often **one file**. Parsing files in parallel is not
+enough: each large file is split into chunks that all workers parse at the
+same time. The result MUST be identical to a sequential parse.
+
+## Reading
+
+- **REQ-PAR-050** Files are never loaded whole. They are read with positional
+  reads (`pread`) in buffers of `chunk_size` bytes. Buffer memory is bounded
+  by about `2 × workers × chunk_size`.
+- `chunk_size` is a constant (16 MiB). It does not depend on the number of
+  workers, so chunk boundaries — and therefore results — are the same on any
+  machine. A hidden test-only flag can lower it to stress boundary handling.
+- Files smaller than `chunk_size` are one chunk. All chunks of all files of
+  both sides share the same work pool; large files are scheduled first.
+
+## Phase 1 — Align chunk starts (parallel)
+
+The nominal start of chunk *k* is `k × chunk_size`. Its real start moves
+forward to the first **statement start** after that offset: the beginning of
+a line that
+
+- is not blank and not a plain comment line (`*…` but not `*|`/`*.`
+  records, `//…`);
+- does not start with `+` (SPICE continuation);
+- does not follow a line ending with `\` (Spectre continuation).
+
+The rule is valid under both SPICE and Spectre lexical rules, so it does not
+need to know the language in effect. A chunk ends where the next one starts.
+
+## Phase 2 — Structure scan (parallel), then context (sequential)
+
+Each worker scans its chunk for **structural events** only, with their
+offsets:
+
+| Event | Examples |
+| --- | --- |
+| Scope | `.subckt` / `.ends`, `subckt` / `ends`, `inline subckt` |
+| Library | `.lib name` / `.endl`, `library` / `section` / `endsection` / `endlibrary` |
+| Language | `simulator lang=…` |
+| Conditional or skipped regions | `.prot` / `.unprot`, `.control` / `.endc`, `.if` … `.endif`, `.data` / `.enddata`, Spectre `{ … }` blocks, `.end`, `.alter` |
+| DSPF | `*\|NET name`, start of the instance section |
+| Includes | `.include`, `.inc`, `.lib file section`, `include`, `ahdl_include` |
+
+A sequential pass over the event list (its size is proportional to the
+number of structural statements, not to the file size) computes the
+**context at the start of every chunk**: enclosing subcircuit, language,
+library section being read or skipped, skipped-region state, current DSPF net
+section, Spectre block depth. Include statements are scheduled as soon as they
+are found, so included files are read in parallel with their parent.
+
+## Phase 3 — Parse chunks (parallel)
+
+Each worker parses its chunk with the context of its start and produces a
+**partial result**:
+
+- designed elements, definitions, models, parameters and options, attached to
+  their scope, with source locations;
+- parasitic aggregates ([streaming reduction](../comparison/reduction.md#streaming-reduction));
+- node references it could not resolve locally (deferred resolution);
+- diagnostics;
+- line checkpoints (below).
+
+## Phase 4 — Merge (ordered)
+
+- **REQ-PAR-051** Partial results are merged in **file order, then chunk
+  order**, and an included file's results are spliced at its include
+  statement. Order-dependent rules (duplicate subcircuits, `.end`, section
+  selection) therefore behave exactly as in a sequential parse.
+- Deferred node references are resolved once every chunk of the side is
+  merged.
+- **REQ-PAR-052** Parsing a file with any chunk size MUST give the same IR as
+  parsing it as a single chunk. The parser golden tests run twice: with the
+  normal chunk size and with a 64-byte chunk size.
+
+## Line checkpoints
+
+A full line index of a 100 GB file would need gigabytes.
+
+- **REQ-PAR-053** Each file keeps a sparse index: one checkpoint
+  `(byte offset, line number)` every 64 KiB. A location `file:line` is
+  turned into a byte range by reading forward from the nearest checkpoint,
+  which the source view does on demand.
+
+## Compressed files
+
+- A gzip stream cannot be split. A `.gz` file is decompressed by one worker
+  into a sequence of chunks; phases 1–3 then run on those chunks in parallel.
+  Throughput is limited by decompression; `IN-I-GZIP-SERIAL` tells the user,
+  and the user guide recommends uncompressed files for the largest inputs.

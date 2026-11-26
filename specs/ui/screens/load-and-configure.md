@@ -1,0 +1,88 @@
+# Screen: Load & configure
+
+> Status: Draft
+> Related: [input sources](../../input/sources.md), [includes](../../input/includes-and-libraries.md),
+> [presets](../../config/presets-and-config.md), [components](../components.md)
+> Design reference: artboard "1 · Load & options"
+
+Step 1 of the flow. The user loads A and B, checks what was parsed, adjusts
+options and starts the comparison.
+
+## Layout (top to bottom)
+
+1. `AppHeader` — step 1 active; step 2 *Results* is a link when a result
+   exists, disabled otherwise. Right: *Docs* (opens the embedded user guide at
+   `/docs` in a new tab) and a *Settings* icon button.
+2. **Title block** — H1 "Compare two SPICE netlists"; lead text "Devices are
+   matched by connectivity and parameters, not by instance name. Load two
+   files or folders in any supported dialect — the format is detected
+   automatically." Right: dialect chips **HSPICE**, **Eldo**, **Spectre**,
+   **CDL / SPI**, **DSPF**, **SPICE**. (The design showed *Calibre PEX* and
+   *ngspice*; they are covered by the detected dialects and listed in the
+   chips' tooltips.)
+3. **Side cards** A (*Reference*) and B (*Candidate*) side by side.
+4. **Drop hint** — dashed bar: "Drop files or folders anywhere, or paste
+   netlist text. Includes (`.include`, `.lib`, `include`) are resolved relative
+   to each file, then from the search paths." *paste netlist text* and *search
+   paths* are links.
+5. **Comparison options** card.
+6. **Footer bar** — status text, *Save as preset*, primary *Compare
+   netlists →*.
+
+## Side card states
+
+| State | Content |
+| --- | --- |
+| Empty | Side badge and role; a `DropZone` "Drop a netlist file or folder"; `PathField` with *Browse…*; link *paste netlist text*. |
+| Loading | `FileRow` with the entry name; `JobProgress` (stage, files parsed / total, throughput); *Cancel*. |
+| Loaded | Header with *Replace* (and on B the *Swap A and B* icon button). `FileRow`: name, "412 KB · 3 files · loaded just now", `DialectBadge` "Eldo · detected". Stats: devices / nets / subcircuits ("1 subcircuit (flat)" for flat netlists). Line "3 files · 1 include missing" opening the include tree; line "2 warnings" opening diagnostics. *Top cell* select. Link *Browse devices*. |
+| Error | Danger callout with the message, `file:line` and actions (*Replace*, *Show diagnostics*). |
+
+- The include tree opens in a drawer with the `IncludeTree` component and the
+  actions for missing includes (*Add search path…*, *Locate file…*,
+  *Ignore*) — [includes](../../input/includes-and-libraries.md#the-include-tree).
+- Dropping on the page outside a card fills A if empty, else B if empty, else
+  asks which side to replace.
+- A folder with several root files shows an *Entry files* list with
+  checkboxes in the card ([sources](../../input/sources.md#folders)).
+
+## Comparison options
+
+Header: "Comparison options" and *Preset* select (built-in and user presets;
+"(modified)" appended when values differ from the preset).
+
+Three columns, as in the design:
+
+| Column | Control | Option key |
+| --- | --- | --- |
+| **Matching** | Switch *Ignore instance names* — "Pair devices by type, model, nets and parameters" | `ignore_instance_names` |
+| | Segmented *Net names*: Exact / Ports only / Fully auto, with a hint that changes with the choice (Ports only: "Ports and globals anchor the match; internal nets are mapped by graph isomorphism.") | `net_names` |
+| | Segmented *Hierarchy*: Flatten both / Per subcircuit (disabled with a reason when a side is flat) | `hierarchy` |
+| **Reduction** | Switch *Fold parasitic sub-nodes* — "Short parasitic R networks into their nets" *(added)* | `parasitic_resistors` |
+| | Switch *Merge capacitors per net pair* — "Parallel caps between the same two nets are summed" | `merge_caps` |
+| | Switch *Merge parallel MOS* — "Same nets and L → one device, W·m·nf summed" | `merge_parallel_mos` |
+| | Switch *Merge series resistors* — "Collapse R chains through 2-pin internal nets" | `merge_series_r` |
+| | *Drop caps below* `UnitInput` (fF) | `min_cap` |
+| **Parameters** | *Relative tolerance* `UnitInput` (%) | `tolerance` |
+| | *Ignored parameters*: removable chips + *+ Add* (completion from parameter names found in A and B) | `ignore_params` |
+| | Note: "Units and dialect aliases are normalised first (`W=0.42u` ≡ `w=420n`)." | — |
+
+Below the columns, a collapsed **Advanced** section *(added)* groups the
+remaining options of [presets and config](../../config/presets-and-config.md#comparison-options):
+ground aliases, net map, model map, cell map, black-box cells, pin swaps,
+device type rules, parasitic rules, MOS width convention, apply scale,
+partial-match threshold, exclude-from-comparison queries (validated as you
+type), per-side include search paths.
+
+## Footer bar
+
+| Situation | Status text | Primary action |
+| --- | --- | --- |
+| A or B missing | "Load netlist B to compare" | *Compare netlists* disabled |
+| Parsing | "Parsing B… 7 of 12 files" | disabled |
+| Both loaded with errors | "B has 1 missing include — compare anyway or fix it" | enabled |
+| Ready | "Both netlists parsed · ready to compare" | *Compare netlists →* |
+| Result up to date | "Results are up to date" | *View results →* |
+
+- *Save as preset* opens a dialog (name, overwrite confirmation).
+- `Ctrl+Enter` triggers the primary action.

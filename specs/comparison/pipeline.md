@@ -1,0 +1,75 @@
+# Comparison pipeline
+
+> Status: Draft
+> Related: [architecture](../architecture/overview.md#engine-pipeline), [options](../config/presets-and-config.md#comparison-options)
+
+A comparison takes two **elaborated** sides and a set of **options** and
+produces a **result**. Stages run in this order:
+
+| # | Stage | Per side | Spec |
+| --- | --- | --- | --- |
+| 1 | Elaboration: top cell, parameters, black boxes | yes | [hierarchy](hierarchy.md#top-cell-selection), [values](../parsing/values-units-expressions.md) |
+| 2 | Normalisation: names, globals, shorts, ground, parameter names and units | yes | [normalisation](normalization.md) |
+| 3 | Hierarchy: flatten, or prepare per-subcircuit pairs | yes | [hierarchy](hierarchy.md) |
+| 4 | Scope filters: exclude cells, devices, nets | yes | [filtering](../filtering/overview.md#scope-filters) |
+| 5 | Reduction: folding, drops, merges | yes | [reduction](reduction.md) |
+| 6 | Matching: pair nets and devices | joint | [matching](matching.md) |
+| 7 | Diff: parameters, connections, statuses | joint | [parameter diff](parameter-diff.md) |
+| 8 | Capacitance per net pair | joint | [capacitance](capacitance.md) |
+| 9 | Waivers | joint | [waivers](waivers.md) |
+| 10 | Result store: indexes, facets, summary | joint | [filtering](../filtering/overview.md), [HTTP API](../api/http-api.md) |
+
+## Devices, parasitics and the matching graph
+
+- **Designed devices** (everything not classified as parasitic) are matched
+  and appear in the *Devices* view.
+- **Parasitic resistors** are folded away by default; with
+  `parasitic_resistors = "keep"` they become ordinary `res` devices.
+- **Parasitic capacitors** never enter the matching graph. They contribute to
+  the *Capacitance* view only.
+- **Designed capacitors** are devices *and* contribute to the *Capacitance*
+  view.
+- Independent sources (`vsrc`, `isrc`) are excluded by default
+  (`exclude_sources = true`) because they usually come from test benches.
+
+## Determinism
+
+- **REQ-CMP-001** For identical inputs and options, the result MUST be
+  identical (same pairs, statuses, ordering and IDs), whatever the number of
+  CPU cores. Parallel stages merge their outputs in a defined order and hash
+  functions never depend on map iteration order.
+
+## Re-evaluation without re-matching
+
+Some options only change how stored differences are classified. Changing them
+re-runs stages 7–10 on the stored matching (fast), not the full pipeline:
+
+| Option | Re-runs |
+| --- | --- |
+| `tolerance`, per-parameter tolerances | 7–10 |
+| `ignore_params`, `compare_params`, per-model ignores | 7–10 |
+| waivers | 9–10 |
+| capacitance view settings (unit, ground merge, only-outside-tolerance) | view only |
+
+- **REQ-CMP-002** Changing tolerance or ignored parameters on the results
+  screen MUST update statuses and counts without re-running matching.
+
+Every other option change invalidates the result; the UI shows *Re-run* as the
+primary action until the comparison is run again.
+
+## Progress and cancellation
+
+Each stage reports progress (`stage`, `done`, `total`) to the job
+([architecture](../architecture/overview.md#concurrency-and-long-operations)).
+Cancelling leaves the previous result untouched.
+
+## Result summary
+
+| Field | Meaning |
+| --- | --- |
+| `topology` | `matches` when there are no `a-only`, `b-only` or `conn` devices and every net is paired; otherwise `differs`. |
+| `differences` | Number of unwaived device pairs whose status is not `identical`. |
+| `devices` | Counts per status, matched count / total. |
+| `capacitance` | Net pairs compared, outside tolerance, capacitor counts per side, total C per side. |
+| `nets`, `subcircuits` | Counts per pairing method / status. |
+| `elapsed`, `options`, `inputs` | For the run header and exports. |
