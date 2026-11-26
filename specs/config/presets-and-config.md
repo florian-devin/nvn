@@ -68,6 +68,7 @@
 | `cap_tolerance` | percentage | = `tolerance` | [capacitance](../comparison/capacitance.md) |
 | `cap_abs_tolerance` | value | `0.01f` | capacitance |
 | `cap_ground_names` | list | `["0", "gnd", "gnd!", "vss", "vss!"]` | capacitance |
+| `top_contributors` | integer | `16` | [capacitance](../comparison/capacitance.md#aggregation-per-side) |
 | `exclude` | list of queries | `[]` | [filtering](../filtering/overview.md#scope-filters) |
 
 ## Netlist reading options

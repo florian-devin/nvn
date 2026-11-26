@@ -13,19 +13,55 @@ the source panel.
 
 Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 
-- **REQ-CMP-030** In `fold` mode, nets connected through **parasitic**
-  resistors (and parasitic inductors) MUST be merged into one net per
-  connected component (union-find).
-- The name of the merged net is chosen by priority: DSPF `*|NET` name → top
-  port → global net → a name that is not a sub-node → the shortest name. All
-  other names become aliases.
-- **REQ-CMP-031** If one component contains two or more nets that are each a
-  port, a global, or a DSPF `*|NET` of its own, folding merged distinct nets —
-  usually a designed resistor misclassified as parasitic. Diagnostic
-  `CMP-W-FOLD-MERGES-NETS` lists the nets and the resistor path between them.
-- Parasitic capacitors are re-attached to the merged nets. A capacitor whose
-  two ends fold into the same net is **intra-net**: it is dropped from the
+- **REQ-CMP-030** In `fold` mode, every parasitic node MUST be attached to the
+  net it belongs to and parasitic resistors (and inductors) removed. A node is
+  resolved by the first strategy that applies:
+
+  | Strategy | Applies to | How the net is found | Memory per element |
+  | --- | --- | --- | --- |
+  | `section` | Nodes declared in a DSPF `*\|NET` section | The section's net ([REQ-DIA-001](../parsing/dialects/dspf.md#net-sections)) | none |
+  | `naming` | Nodes matching the sub-node pattern (DSPF delimiter, or `subnode_pattern`) whose base name is a known net | The base name (`BL:3`, `BL#3` → `BL`) | none |
+  | `network` | Any other node of a parasitic resistor | Union-find over the parasitic resistor network, after parsing | ≤ 64 bytes per node |
+
+- A **named net** is a port, a global, a DSPF `*|NET`, or a node whose name is
+  neither a sub-node nor an instance-pin node (`XI0/MN12:D`).
+- A `network` component takes the name of its named net (priority: DSPF
+  `*|NET` → top port → global → shortest name); other names become aliases.
+- **REQ-CMP-031** Folding MUST NOT merge two distinct named nets. A parasitic
+  resistor whose ends resolve to two different named nets (`section`,
+  `naming`), or whose union would join two components that each hold a
+  different named net (`network`, processed in source order), is **not
+  folded**: it is kept as a `res` device and `CMP-W-FOLD-MERGES-NETS` reports
+  it — usually a designed resistor misclassified as parasitic.
+- Parasitic capacitors are attached to the resolved nets. A capacitor whose
+  two ends resolve to the same net is **intra-net**: it is dropped from the
   capacitance analysis and counted.
+- The run summary reports how many nodes each strategy resolved;
+  `CMP-I-FOLD-NETWORK` reports the `network` count and its memory, since a
+  large count usually means `subnode_pattern` should be configured.
+- `keep` mode turns parasitic resistors into ordinary devices. It is meant for
+  small inputs; the memory pre-check
+  ([REQ-GEN-035](../architecture/parallelism-and-resources.md#memory-limit))
+  warns when it would not fit.
+
+## Streaming reduction
+
+- **REQ-CMP-033** In `fold` mode, parasitic elements MUST be reduced while
+  their chunk is parsed ([chunked parsing](../parsing/chunked-parsing.md)),
+  never stored as objects:
+  - resistors resolved by `section` or `naming` are only counted;
+  - `network` resistors are recorded as compact node-ID pairs for the
+    union-find that runs once parsing is complete;
+  - capacitors at or above `min_cap` are added to the chunk's aggregates per
+    net pair ([capacitance](capacitance.md)).
+- A capacitor endpoint that cannot be resolved inside its chunk (for example
+  an instance-pin node declared in a later DSPF section) is kept as a compact
+  deferred record and resolved after all chunks are merged.
+- Chunk aggregates are merged in chunk order with exact sums, so the result
+  does not depend on the number of workers
+  ([REQ-GEN-038](../architecture/parallelism-and-resources.md#how-work-is-parallelised)).
+- Memory therefore depends on the number of nets and net pairs, not on the
+  number of parasitic elements ([memory model](../architecture/performance.md#memory-model)).
 
 ## 2. Small capacitors
 

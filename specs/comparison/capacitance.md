@@ -15,8 +15,23 @@ net pairs gained or lost capacitance?".
   MUST compute `ΣC = Σ c × m` over the capacitors between them and their count.
   Orientation is ignored (`BL–BLB` ≡ `BLB–BL`).
 - Capacitors to a ground net give the pair `{net, ground}`.
-- The contributing capacitors of every pair are kept (by reference) so the UI
-  can list them sorted by value, with paging.
+- Aggregation is streamed during parsing for parasitic capacitors
+  ([streaming reduction](reduction.md#streaming-reduction)); designed
+  capacitors are added during the comparison.
+- **REQ-CMP-061** Each pair keeps its exact sum, its count, and its
+  `top_contributors` largest capacitors (default 16) with their source
+  location. The full list is not kept: *show all* starts a re-scan job that
+  reads only the two nets' DSPF sections (byte ranges are recorded) or, for
+  other formats, scans the side's parasitic files in parallel, with progress
+  and cancellation.
+
+### Exact sums
+
+- **REQ-CMP-062** Capacitance sums MUST be accumulated in fixed point: each
+  value is rounded once to an integer number of 10⁻²⁴ F and added to a 128-bit
+  integer accumulator. Integer addition is associative, so sums are identical
+  whatever the chunking, the merge order or the number of workers. Sums are
+  converted to floating point only for comparison and display.
 
 ## Cross-side pairing
 

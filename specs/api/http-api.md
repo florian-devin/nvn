@@ -75,7 +75,7 @@ from scripts on the same machine with the session token
 | `GET /runs/{run}/devices` | Paged device pairs with facets. |
 | `GET /runs/{run}/devices/{pair}` | Full detail: terminals, parameters, origins, source references, explanation, closest candidate. |
 | `GET /runs/{run}/caps` | Paged net pairs; view parameters `unit`, `ground_merge`, `outside_only`. |
-| `GET /runs/{run}/caps/{pair}/elements?side=` | Paged contributing capacitors. |
+| `GET /runs/{run}/caps/{pair}/elements?side=` | Kept contributors, with `complete: false` and a re-scan job ID when the pair has more ([REQ-CMP-061](../comparison/capacitance.md#aggregation-per-side)). |
 | `GET /runs/{run}/nets` / `GET /runs/{run}/nets/{pair}` | Net pairs and detail. |
 | `GET /runs/{run}/subckts` | Subcircuit rows (tree in flatten mode via `parent=`). |
 | `GET /runs/{run}/export?format=html\|csv\|json&view=&q=` | Download an export. |

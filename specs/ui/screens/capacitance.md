@@ -37,7 +37,10 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   - "A · 3 capacitors → 18.40 fF": list of contributing elements (name, nodes
     as written, model, value), largest first;
   - "B · 214 capacitors → 21.06 fF (top 4 shown)": same, with "+ 210 more ·
-    show all" opening a dialog with the full, paged, sortable list;
+    show all" opening a dialog with the full, paged, sortable list. When the
+    pair has more contributors than are kept in memory, the dialog first runs
+    a re-scan job with a progress bar ("Scanning B for the 214 capacitors of
+    BL ↔ BLB…") that can be cancelled;
   - note: "Orientation is ignored (`BL–BLB` ≡ `BLB–BL`). Parasitic sub-nodes
     `BL_3`, `BL_9` are folded into `BL` through the resistor network." —
     generated from the actual folded sub-node names.

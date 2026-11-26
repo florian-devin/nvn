@@ -48,7 +48,7 @@ elements). Memory is driven by what the comparison actually needs.
 | Designed devices (all parameters, origins, locations) | ≤ 300 bytes each |
 | Nets (names, aliases, flags) | ≤ 200 bytes each |
 | Capacitance aggregates per net pair (sums, counts, top contributors) | ≤ 64 bytes per pair + 32 bytes per kept contributor |
-| Parasitic nodes resolved by network folding | ≤ 64 bytes each |
+| Parasitic nodes resolved by network folding, deferred capacitor endpoints | ≤ 64 bytes each |
 | Read buffers | ≈ 2 × workers × 16 MiB |
 | Fixed | 256 MB |
 
