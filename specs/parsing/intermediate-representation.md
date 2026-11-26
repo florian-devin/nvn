@@ -43,7 +43,7 @@ type File struct {
     IncludedAt  *Loc               // nil for entry files
     Resolution  string             // which include rule found it
     Mode        ReadMode           // full | declarations | skipped
-    LineIndex   []int64            // byte offset of each line, for source display
+    Checkpoints []Checkpoint       // sparse (offset, line) every 64 KiB, see chunked parsing
 }
 
 type Loc struct { File FileID; Line, Col, EndLine int32 }
@@ -99,7 +99,14 @@ type Design struct {
 type FlatNetlist struct {
     Nets      []Net                // index = NetID (uint32)
     Devices   []Device             // designed devices (index = DeviceID)
-    Parasitic ParasiticSet         // R/C/L parasitics in struct-of-arrays form
+    Parasitic ParasiticSummary     // aggregated parasitics, never individual elements
+}
+
+type ParasiticSummary struct {
+    Folded    []NetFold            // per net: sub-nodes and parasitic R folded into it
+    CapPairs  []CapAggregate       // per unordered net pair: exact sum, count, top contributors
+    Unfolded  []Device             // parasitic R kept because they join distinct named nets
+    Stats     ReductionStats       // counts per folding strategy, intra-net caps, dropped caps
 }
 
 type Net struct {
@@ -131,10 +138,21 @@ type Pin struct { Role PinRole; Net NetID }
   `/`) is converted for matching but the original name is kept as an alias.
   See [normalisation](../comparison/normalization.md).
 
+## Parasitic elements are not materialised
+
+With `parasitic_resistors = "fold"` (the default), parasitic R/C/L elements
+are reduced while parsing ([streaming reduction](../comparison/reduction.md#streaming-reduction)).
+They never exist as `Element` objects: the IR only holds their aggregates and
+references (file, byte offset, line) to the largest contributors. This keeps
+memory independent of their number ([performance](../architecture/performance.md#memory-model)).
+`nvn parse --json` therefore dumps aggregates, not individual parasitic
+elements.
+
 ## Invariants
 
 - **REQ-PAR-001** Every IR object created from source MUST carry a valid `Loc`;
-  merged or derived objects carry the locations of all their origins.
+  merged or derived objects carry the locations of all their origins
+  (aggregates carry the locations of their kept contributors).
 - **REQ-PAR-002** The parsed netlist MUST be serialisable to JSON
   (`nvn parse --json`) in a stable order, which is what parser golden tests
   compare.

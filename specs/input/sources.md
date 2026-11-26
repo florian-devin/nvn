@@ -30,7 +30,11 @@ is a file or a folder. Included files are found from there
 - Any readable regular file is accepted, whatever its extension.
 - **REQ-IN-003** Files ending in `.gz` MUST be decompressed transparently
   (extraction outputs are often gzipped). The dialect is detected on the
-  decompressed content and the extension before `.gz`.
+  decompressed content and the extension before `.gz`. Decompression is a
+  single stream; parsing of the decompressed chunks is still parallel
+  ([chunked parsing](../parsing/chunked-parsing.md#compressed-files)).
+- Files of any size are accepted, up to 100 GB and beyond; they are never
+  loaded whole into memory.
 - Text encoding: UTF-8 or Latin-1 (bytes ≥ 0x80 outside valid UTF-8 are read
   as Latin-1). Line endings LF or CRLF. A NUL byte in the first 8 KiB marks the
   file as binary → diagnostic `IN-E-BINARY`, file ignored.
