@@ -1,0 +1,63 @@
+# Capacitance per net pair
+
+> Status: Draft
+> Related: [reduction](reduction.md), [matching](matching.md), [Capacitance view](../ui/screens/capacitance.md)
+
+Post-layout comparisons care less about individual parasitic capacitors than
+about the **total capacitance between two nets**. This analysis answers "which
+net pairs gained or lost capacitance?".
+
+## Aggregation (per side)
+
+- Inputs: all capacitors — designed and parasitic — after
+  [folding](reduction.md#1-parasitic-folding) and small-cap removal.
+- **REQ-CMP-060** For every unordered pair of distinct nets `{n1, n2}`, nvn
+  MUST compute `ΣC = Σ c × m` over the capacitors between them and their count.
+  Orientation is ignored (`BL–BLB` ≡ `BLB–BL`).
+- Capacitors to a ground net give the pair `{net, ground}`.
+- The contributing capacitors of every pair are kept (by reference) so the UI
+  can list them sorted by value, with paging.
+
+## Cross-side pairing
+
+- An A pair `{a1, a2}` corresponds to the B pair `{pair(a1), pair(a2)}` using
+  the net pairs from [matching](matching.md).
+- A pair whose nets are paired but which has capacitors on one side only is
+  compared with `ΣC = 0` on the other side (shown as "new" or "removed").
+- A pair involving an unpaired net is listed with the net marked *unmatched*
+  and is not counted as "outside tolerance" (the net difference is reported
+  in the *Net mapping* view).
+
+## Comparison
+
+- `Δ = (ΣB − ΣA) / ΣA`; when `ΣA = 0`, `Δ` is the absolute value with "(new)".
+- A pair is **outside tolerance** when `|ΣB − ΣA| > max(cap_tolerance ×
+  max(ΣA, ΣB), cap_abs_tolerance)`. `cap_tolerance` defaults to the device
+  `tolerance`; `cap_abs_tolerance` defaults to `0.01f` so that tiny pairs do
+  not flood the result.
+
+## View-level settings
+
+These change the presentation only and never re-run the comparison:
+
+| Setting | Effect |
+| --- | --- |
+| Filter nets | [Query](../filtering/query-language.md) over net names and values, e.g. `BL*` or `net:BL* delta>2%`. |
+| Only outside tolerance | Hide pairs within tolerance (default on). |
+| Treat `0` / `VSS` / `gnd!` as one | Sum all pairs to any ground-like net (`cap_ground_names`, default `0 gnd gnd! vss vss!`) into a single `{net, GND}` pair. |
+| Unit | `aF`, `fF` (default), `pF`. |
+| Sort | By `\|Δ\|` (default), ΣA, ΣB, net name. |
+
+## Summary
+
+| Card | Value |
+| --- | --- |
+| Net pairs compared | Number of pairs present on at least one side. |
+| Caps merged (A / B) | Number of capacitors aggregated per side. |
+| Outside ±tolerance | Number of pairs outside tolerance. |
+| Total C, A → B | Sum of all pairs per side, in the selected unit. |
+
+## Per-net totals
+
+The total capacitance of each net (sum of all its pairs, including ground) is
+computed for both sides and shown in the *Net mapping* view.
