@@ -1,0 +1,17 @@
+# Build output
+/bin/
+/dist/
+/web/dist/
+/web/node_modules/
+*.test
+*.out
+coverage.*
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local nvn runtime data
+.nvn/
