@@ -1,7 +1,7 @@
 # Dialect: DSPF (`dspf`)
 
 > Status: Draft
-> Related: [generic SPICE](spice-generic.md), [reduction](../../comparison/reduction.md#parasitic-folding),
+> Related: [generic SPICE](spice-generic.md), [reduction](../../comparison/reduction.md#1-parasitic-folding),
 > [capacitance](../../comparison/capacitance.md)
 
 DSPF (Detailed Standard Parasitic Format) is SPICE syntax plus structured

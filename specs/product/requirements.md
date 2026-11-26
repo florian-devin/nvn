@@ -1,0 +1,157 @@
+# Requirements
+
+> Status: Draft
+> Related: [vision](vision.md), [roadmap](../roadmap.md), [testing](../quality/testing.md#requirement-traceability)
+
+This file is the index of all requirements. Each requirement is **defined** in
+the linked spec file (the definition there is authoritative); this table gives
+a one-line summary, the milestone that delivers it, and its status.
+
+Status values: `Draft` (specified), `Accepted`, `Implemented` (code and tests
+merged), `Deprecated`. When a pull request implements a requirement, it
+updates the status here.
+
+## Stakeholder requirements
+
+The initial request, and where each point is addressed:
+
+| ID | Request | Addressed in |
+| --- | --- | --- |
+| SR-01 | Implement the reference design (three screens) using the project's own components. | [UI tokens](../ui/design-tokens.md), [components](../ui/components.md), [screens](../ui/screens/) |
+| SR-02 | The application is in English. | REQ-UI-001; [CONTRIBUTING](../../CONTRIBUTING.md#language) |
+| SR-03 | Frequent commits, work in branches, pull requests. | [CONTRIBUTING](../../CONTRIBUTING.md), [roadmap](../roadmap.md) |
+| SR-04 | A Markdown spec architecture that keeps the project maintainable. | [specs/README](../README.md), [ADR-0001](../adr/0001-spec-first-markdown.md) |
+| SR-05 | Runs on Linux without any internet access. | REQ-GEN-001…008, [offline and packaging](../architecture/offline-and-packaging.md) |
+| SR-06 | The `nvn` command opens Firefox. | REQ-CLI-001, REQ-CLI-003, REQ-CLI-004 |
+| SR-07 | Inputs can be files or a folder. | REQ-IN-001…005, [sources](../input/sources.md) |
+| SR-08 | Netlist formats: Eldo, Spectre, HSPICE, DSPF, SPI (some are redundant). | [format detection](../input/format-detection.md), [dialects](../parsing/dialects/) |
+| SR-09 | Includes are read. | REQ-INC-001…008, [includes](../input/includes-and-libraries.md) |
+| SR-10 | Strong filtering (device names, parameters, etc.). | REQ-FLT-001…011, [filtering](../filtering/overview.md), [query language](../filtering/query-language.md) |
+
+## System requirements
+
+### General, offline, security, performance
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-GEN-001 | No outbound network connection at runtime. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-002 | No DNS, update check, telemetry or licence check. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-003 | All UI assets embedded and served locally. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-004 | Strict Content-Security-Policy. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-005 | No runtime dependency but the kernel (and Firefox for the UI). | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-006 | Go modules vendored; offline-buildable source archive. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-007 | CI fails on external URLs in the bundle. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-008 | E2E tests run without external network. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
+| REQ-GEN-010 | Bind to 127.0.0.1 by default. | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-011 | 256-bit session token in the launch URL, moved to a cookie. | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-012 | Every request authenticated. | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-013 | Host header check (DNS rebinding). | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-014 | Writes only to config, private temp dir and chosen exports. | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-015 | Limits produce diagnostics, never crashes or unbounded memory. | [security](../architecture/security.md) | M2 | Draft |
+| REQ-GEN-020 | Parsing ≥ 50 MB/s per core, files in parallel. | [performance](../architecture/performance.md) | M2 | Draft |
+| REQ-GEN-021 | End-to-end time per size class. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-022 | Memory ≤ 300 bytes per element + 64 MB. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Draft |
+| REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Draft |
+| REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M4 | Draft |
+
+### Command line
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-CLI-001 | `nvn` starts the server and opens Firefox. | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-002 | Inputs start loading immediately. | [CLI](../cli/nvn-command.md) | M2 | Draft |
+| REQ-CLI-003 | Browser selection order (`--browser`, `NVN_BROWSER`, firefox, firefox-esr, xdg-open). | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-004 | No display → print URL and SSH forwarding hint. | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-005 | Server exit conditions (signals, Quit, idle timeout). | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-006 | Byte-identical batch JSON for identical inputs. | [CLI](../cli/nvn-command.md) | M7 | Draft |
+| REQ-CLI-007 | Exit codes. | [CLI](../cli/nvn-command.md) | M1 | Draft |
+
+### Inputs and includes
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-IN-001 | Files and folders accepted by every input way. | [sources](../input/sources.md) | M3 | Draft |
+| REQ-IN-002 | Server-side path field and file browser. | [sources](../input/sources.md) | M5 | Draft |
+| REQ-IN-003 | Transparent `.gz` decompression. | [sources](../input/sources.md) | M2 | Draft |
+| REQ-IN-004 | Folder entry-file discovery algorithm. | [sources](../input/sources.md) | M3 | Draft |
+| REQ-IN-005 | Duplicate subcircuit policy. | [sources](../input/sources.md) | M2 | Draft |
+| REQ-IN-010 | Dialect detected per file. | [format detection](../input/format-detection.md) | M3 | Draft |
+| REQ-IN-011 | Forced dialect scope. | [format detection](../input/format-detection.md) | M3 | Draft |
+| REQ-IN-012 | Dialect confidence recorded and shown. | [format detection](../input/format-detection.md) | M3 | Draft |
+| REQ-INC-001 | All include/library statements, also inside subcircuits. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-002 | Exact library section selection. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-003 | Environment variable and `~` expansion. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-004 | Relative include resolution order. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-005 | Ambiguous resolution reported. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-006 | Missing include does not stop loading. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-007 | Model library read modes. | [includes](../input/includes-and-libraries.md) | M2 | Draft |
+| REQ-INC-008 | Include tree with fix actions in the UI. | [includes](../input/includes-and-libraries.md) | M5 | Draft |
+
+### Parsing and dialects
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-PAR-001 | Source location on every IR object. | [IR](../parsing/intermediate-representation.md) | M2 | Draft |
+| REQ-PAR-002 | Stable JSON serialisation of the IR. | [IR](../parsing/intermediate-representation.md) | M2 | Draft |
+| REQ-PAR-010 | Title-line rule. | [lexical rules](../parsing/lexical-rules.md) | M2 | Draft |
+| REQ-PAR-011 | Language of Spectre-included files. | [lexical rules](../parsing/lexical-rules.md) | M3 | Draft |
+| REQ-PAR-020 | `M` = mega in Spectre, milli in SPICE. | [values](../parsing/values-units-expressions.md) | M3 | Draft |
+| REQ-PAR-021 | Geometry `scale` option applied. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
+| REQ-PAR-022 | Parameter resolution order. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
+| REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
+| REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Draft |
+| REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Draft |
+| REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Draft |
+| REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Draft |
+| REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Draft |
+| REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Draft |
+| REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Draft |
+| REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Draft |
+| REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Draft |
+
+### Comparison
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-CMP-001 | Deterministic results. | [pipeline](../comparison/pipeline.md) | M4 | Draft |
+| REQ-CMP-002 | Reclassification without re-matching. | [pipeline](../comparison/pipeline.md) | M5 | Draft |
+| REQ-CMP-010 | Symmetric, non-merging name normalisation. | [normalisation](../comparison/normalization.md) | M4 | Draft |
+| REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Draft |
+| REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
+| REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
+| REQ-CMP-030 | Parasitic folding by union-find. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-031 | Report folds that merge distinct nets. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Draft |
+| REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Draft |
+| REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Draft |
+| REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Draft |
+| REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Draft |
+| REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Draft |
+| REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Draft |
+
+### Filtering
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M4 | Draft |
+| REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Draft |
+| REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Draft |
+| REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Draft |
+| REQ-FLT-010 | Text matching follows the name-case rule. | [query language](../filtering/query-language.md) | M5 | Draft |
+| REQ-FLT-011 | Query errors with ranges and suggestions. | [query language](../filtering/query-language.md) | M5 | Draft |
+
+### UI, API, configuration, exports
+
+| ID | Summary | Spec | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| REQ-UI-001 | All UI text in English, in one strings module. | [interaction](../ui/interaction-and-accessibility.md) | M1 | Draft |
+| REQ-UI-002 | Semantic, labelled controls. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
+| REQ-UI-003 | Colour never the only signal. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
+| REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
+| REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Draft |
+| REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Draft |
+| REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Draft |
+| REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Draft |
+| REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Draft |
