@@ -33,11 +33,12 @@ data.
 
 ## Request validation
 
-- **REQ-GEN-013** The server MUST reject requests whose `Host` header is not
-  `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (DNS-rebinding
-  protection), unless `--allow-remote` is set.
+- **REQ-GEN-013** The server MUST reject requests whose `Host` header names a
+  host other than `127.0.0.1`, `localhost` or `[::1]` (DNS-rebinding
+  protection), unless `--allow-remote` is set. The port is not checked, so
+  that SSH port forwarding to a different local port keeps working.
 - State-changing requests (`POST`, `PUT`, `DELETE`) MUST carry an `Origin`
-  header equal to the server origin.
+  header whose host and port equal those of the `Host` header.
 - No CORS headers are ever sent.
 - Static file serving only serves embedded assets; there is no path-based
   access to the file system through static routes.

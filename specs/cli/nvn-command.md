@@ -1,0 +1,171 @@
+# The `nvn` command
+
+> Status: Draft
+> Related: [architecture](../architecture/overview.md), [security](../architecture/security.md),
+> [input sources](../input/sources.md), [presets and config](../config/presets-and-config.md), [exports](../reports/exports.md)
+
+## Synopsis
+
+```
+nvn [OPTIONS] [A [B]]                 interactive: start the UI in Firefox
+nvn compare [OPTIONS] A B             batch: compare and write reports
+nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
+nvn presets [list | show NAME]        list or print presets
+nvn version
+nvn help [COMMAND]
+```
+
+`A` and `B` are each a **file or a folder** ([input sources](../input/sources.md)).
+More than one path per side is given with repeatable `-a`/`-b` options:
+
+```bash
+nvn -a top.cir -a extra_models.inc -b pex_out/
+```
+
+Positional `A` is equivalent to `-a A`, positional `B` to `-b B`.
+
+## Interactive mode
+
+- **REQ-CLI-001** `nvn` with no sub-command MUST start the local server, print
+  the session URL, open it in Firefox, and keep running in the foreground until
+  stopped.
+- **REQ-CLI-002** Given input paths, nvn MUST start loading them immediately in
+  the background, so that the UI shows parsing progress as soon as it opens.
+- With `--run` and both sides given, the comparison starts as soon as both
+  sides are loaded and the UI opens on the results screen. Without `--run` the
+  UI opens on the *Load & configure* screen.
+- With no input, the UI opens on an empty *Load & configure* screen.
+
+Terminal output (colour only on a TTY, disabled by `NO_COLOR`):
+
+```
+nvn 1.0.0
+  A  sram_ctrl_rev12.cir            eldo     3 files
+  B  sram_ctrl_rev13_pex.scs        spectre  12 files
+  UI http://127.0.0.1:43127/?t=3f9c…e1
+Opening Firefox… press Ctrl+C to stop.
+```
+
+### Browser launch
+
+- **REQ-CLI-003** The browser command is chosen in this order:
+  1. `--browser CMD`,
+  2. environment variable `NVN_BROWSER`,
+  3. `firefox` found in `PATH`,
+  4. `firefox-esr` found in `PATH`,
+  5. `xdg-open` (with a warning that Firefox was not found),
+  6. none: print the URL and a hint.
+- `CMD` is split into words like a POSIX shell would (quotes respected) but is
+  **never** run through a shell. If a word is exactly `%u`, it is replaced by
+  the URL; otherwise the URL is appended. Default Firefox arguments:
+  `firefox --new-tab <url>`.
+- The browser is started detached (new process group, stdin/stdout/stderr
+  redirected to `/dev/null`); nvn does not wait for it.
+- **REQ-CLI-004** If neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, nvn MUST
+  NOT try to launch a browser. It prints the URL and an SSH port-forwarding
+  example:
+
+  ```
+  No display found. From your desktop, run:
+    ssh -L 8765:127.0.0.1:43127 <this-host>
+  then open http://localhost:8765/?t=3f9c…e1
+  ```
+
+- If the browser command exits with an error within 3 seconds, nvn prints the
+  URL and, when the error mentions a locked profile (shared NFS home used from
+  another host), suggests `--browser "firefox --no-remote -P nvn %u"`.
+
+### Lifecycle
+
+- The UI keeps one Server-Sent Events connection open per tab.
+- **REQ-CLI-005** The server MUST exit when: the user presses Ctrl+C
+  (`SIGINT`) or sends `SIGTERM`; the user chooses *Quit* in the UI; or no tab
+  has been connected for `--idle-timeout` (default `15m`, `0` disables).
+- On exit, running jobs are cancelled and the private temporary directory is
+  removed.
+- Several `nvn` processes may run at the same time; each has its own port,
+  token and session.
+
+## Batch mode: `nvn compare`
+
+Runs the full pipeline without server or browser and writes reports.
+
+```bash
+nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
+    --waivers waivers.toml --report out/report.html --json out/result.json
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--report FILE` | Self-contained HTML report ([exports](../reports/exports.md)). |
+| `--json FILE` | Full machine-readable result. |
+| `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`). |
+| `--view QUERY` | Apply a view filter to the exported rows ([query language](../filtering/query-language.md)). |
+| `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
+| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
+| `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
+
+- **REQ-CLI-006** Batch mode MUST produce byte-identical JSON output for
+  identical inputs and options (stable ordering, no timestamps unless
+  `--timestamps`).
+
+## Inspect mode: `nvn parse`
+
+Parses one netlist (one side) and prints: files and detected dialects, the
+include tree, subcircuits, counts per device kind, nets, and diagnostics.
+`--json FILE` dumps the IR; `--tree` prints only the include tree. Useful for
+debugging include paths and dialect detection.
+
+## Options common to all modes
+
+| Option | Meaning |
+| --- | --- |
+| `-a PATH`, `-b PATH` | Add an input path to side A / B (repeatable). |
+| `--dialect-a D`, `--dialect-b D` | Force the dialect: `auto` (default), `spice`, `hspice`, `eldo`, `cdl`, `spectre`, `dspf`. |
+| `--top-a CELL`, `--top-b CELL` | Top cell (default: automatic, see [hierarchy](../comparison/hierarchy.md#top-cell-selection)). |
+| `-I DIR`, `--include-path DIR` | Extra include search directory for both sides (repeatable). `--include-path-a`, `--include-path-b` for one side. |
+| `-r`, `--recursive` | Scan input folders recursively. |
+| `-D NAME=VALUE` | Override a top-level parameter on both sides (`--define-a`, `--define-b` for one side). |
+| `-p`, `--preset NAME\|FILE` | Start from a preset ([presets](../config/presets-and-config.md)). |
+| `--options FILE` | Load comparison options from a TOML file. |
+| `--set KEY=VALUE` | Override one option, e.g. `--set tolerance=1%` (repeatable). |
+| `--scope QUERY` | Scope filter: exclude what does not match from the comparison. |
+| `--waivers FILE` | Waiver file ([waivers](../comparison/waivers.md)). |
+| `--config FILE` | Use this config file instead of the default location. |
+| `-v`, `-q`, `--log-level L` | Verbosity (`error`, `warn`, `info`, `debug`). |
+| `--log-file FILE` | Also write logs to a file. |
+
+Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
+`--port N`, `--host ADDR`, `--allow-remote`, `--idle-timeout DURATION`.
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `NVN_BROWSER` | Browser command (see above). |
+| `NVN_INCLUDE_PATH` | Colon-separated extra include directories, appended after `-I`. |
+| `XDG_CONFIG_HOME` | Base of the config directory (default `~/.config`). |
+| `NO_COLOR` | Disable coloured terminal output. |
+
+Netlist include paths may also reference environment variables
+(`$PDK_ROOT/models.lib`), see [includes](../input/includes-and-libraries.md).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success; in batch mode, no unwaived difference selected by `--fail-on`. |
+| 1 | Batch mode: differences found. |
+| 2 | Usage error (bad option, missing argument). |
+| 3 | Input error (file not found, fatal parse error, include cycle, `--strict` warning). |
+| 4 | Internal error. |
+| 130 | Interrupted. |
+
+- **REQ-CLI-007** Exit codes MUST follow this table in every mode.
+
+## Help, completion and man page
+
+- `nvn help`, `nvn --help`, `nvn <cmd> --help` print usage in English.
+- Completion scripts for bash, zsh and tcsh, and a man page `nvn(1)`, are
+  generated from the same option definitions and shipped in the release
+  archive.
