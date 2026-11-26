@@ -1,0 +1,109 @@
+// Package api declares the JSON types of the local HTTP API
+// (specs/api/http-api.md). TypeScript types are generated from this package
+// into web/src/api/types.gen.ts by tools/gentypes (REQ-API-001); do not
+// hand-write response shapes in the front end.
+package api
+
+// Prefix is the API path prefix.
+const Prefix = "/api/v1"
+
+// Session is the response of GET /api/v1/session.
+type Session struct {
+	// Version of nvn.
+	Version string `json:"version"`
+	// SessionID identifies this nvn process (not a secret).
+	SessionID string `json:"session_id"`
+	// Resources in use and where they come from (REQ-GEN-036).
+	Resources Resources `json:"resources"`
+	// Sides holds the state of netlists A and B.
+	Sides Sides `json:"sides"`
+	// LatestRun is the ID of the most recent comparison, null when none.
+	LatestRun *string `json:"latest_run"`
+	// ConfigDir is the user configuration directory.
+	ConfigDir string `json:"config_dir"`
+}
+
+// Resources describes the CPU and memory allocation in use.
+type Resources struct {
+	// Workers is the number of workers.
+	Workers int `json:"workers"`
+	// WorkersSource explains the worker count, e.g.
+	// "LSF job 812345: 16 slots on cmp042".
+	WorkersSource string `json:"workers_source"`
+	// CPUSummary is the one-line summary, e.g. "16 workers (LSF job …)".
+	CPUSummary string `json:"cpu_summary"`
+	// MemoryLimit in bytes; 0 when no limit was found.
+	MemoryLimit uint64 `json:"memory_limit"`
+	// MemorySource names where the limit comes from, e.g. "cgroup memory.max".
+	MemorySource string `json:"memory_source"`
+	// MemorySummary is the one-line summary, e.g. "limit 120 GiB (cgroup memory.max)".
+	MemorySummary string `json:"memory_summary"`
+	// Notes are the RES-… diagnostics raised by detection.
+	Notes []Note `json:"notes"`
+}
+
+// Note is a diagnostic without a source location.
+type Note struct {
+	Code     string   `json:"code"`
+	Severity Severity `json:"severity"`
+	Message  string   `json:"message"`
+}
+
+// Severity of a diagnostic.
+type Severity string
+
+// Values lists the allowed values (used by the TypeScript generator).
+func (Severity) Values() []string { return []string{"error", "warning", "info"} }
+
+// Sides holds both sides.
+type Sides struct {
+	A Side `json:"a"`
+	B Side `json:"b"`
+}
+
+// Side is the state of one netlist side.
+type Side struct {
+	State SideState `json:"state"`
+	// Paths given for this side, as typed by the user.
+	Paths []string `json:"paths"`
+}
+
+// SideState is the loading state of a side.
+type SideState string
+
+// Side states. "pending" means paths were given but are not loaded yet.
+const (
+	SideEmpty   SideState = "empty"
+	SidePending SideState = "pending"
+)
+
+// Values lists the allowed values (used by the TypeScript generator).
+func (SideState) Values() []string { return []string{string(SideEmpty), string(SidePending)} }
+
+// Heartbeat is the data of the "heartbeat" server-sent event.
+type Heartbeat struct {
+	SessionID string `json:"session_id"`
+}
+
+// Error is the body of every error response.
+type Error struct {
+	Error ErrorDetail `json:"error"`
+}
+
+// ErrorDetail describes an API error.
+type ErrorDetail struct {
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
+	Details map[string]string `json:"details,omitempty"`
+}
+
+// QuitResponse is the response of POST /api/v1/quit.
+type QuitResponse struct {
+	Stopping bool `json:"stopping"`
+}
+
+// All lists the types exported to TypeScript, in output order.
+var All = []any{
+	Session{}, Resources{}, Note{}, Sides{}, Side{}, Heartbeat{},
+	Error{}, ErrorDetail{}, QuitResponse{},
+}
