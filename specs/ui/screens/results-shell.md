@@ -1,0 +1,64 @@
+# Screen: Results shell
+
+> Status: Draft
+> Related: [Devices](devices.md), [Capacitance](capacitance.md), [Net mapping](net-mapping.md),
+> [Subcircuits](subcircuits.md), [Source](source.md), [pipeline summary](../../comparison/pipeline.md#result-summary)
+> Design reference: top part of artboards "2 · Device diff" and "3 · Net-pair capacitance"
+
+The frame shared by all result tabs.
+
+## Header
+
+`AppHeader` with step 2 active and step 1 as a link. Right side:
+
+- *Re-run* (secondary). Becomes primary and pulses once when options or input
+  files changed since the run.
+- *Export report* (primary, download icon) — a menu: *HTML report*, *CSV
+  (current view)*, *JSON (full result)* ([exports](../../reports/exports.md)).
+
+## Run line
+
+- A side badge + A entry file (mono) + A dialect; a swap arrow (decorative);
+  B side badge + file + dialect.
+- `SummaryPill`:
+  - identical → accent: "Identical · 1,276 devices";
+  - topology matches with differences → warning: "Topology matches · 60
+    differences";
+  - topology differs → danger: "Topology differs · 75 differences".
+- Meta text: "Compared in 1.8 s · tolerance 0.5 % · preset "Schematic vs
+  post-layout"" (with "(modified)" when applicable). Hovering shows the
+  reduction counts and diagnostics summary.
+
+## Stat cards (Devices tab)
+
+| Card | Value | Sub text | Click applies |
+| --- | --- | --- | --- |
+| Matched devices (accent dot) | `1,253 / 1,276` + progress bar | — | `status:identical,mismatch` |
+| Parameter mismatches (violet square) | `37` | "outside ±0.5 %" | `status:mismatch` |
+| Connection mismatches *(added; shown only when > 0)* (amber) | `4` | "terminals on other nets" | `status:conn` |
+| Only in A (A letter) | `9` | "missing from candidate" | `status:a-only` |
+| Only in B (B letter) | `14` | "added in candidate" | `status:b-only` |
+| Net-pair caps differing (capacitor icon) | `12 / 318 pairs` | "5,642 caps merged in B" | opens Capacitance tab |
+
+The Capacitance tab replaces these with its own summary cards
+([Capacitance](capacitance.md)).
+
+## Tabs
+
+| Tab | Count shown |
+| --- | --- |
+| Devices | unwaived differences |
+| Capacitance | pairs outside tolerance |
+| Net mapping | nets (A side) |
+| Subcircuits | cells or instance groups |
+| Side-by-side source | — |
+
+## States
+
+- **Stale result** — `StaleBanner` under the run line when inputs or options
+  changed: "Options changed since this run. Results may be out of date." +
+  *Re-run*.
+- **Running** — `JobProgress` overlay in the content area with stages
+  (Loading, Normalising, Reducing, Matching, Diffing) and *Cancel*; the
+  previous result remains visible underneath when there is one.
+- **Failed** — danger callout with the error and *Back to Load & configure*.
