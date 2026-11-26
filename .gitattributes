@@ -1,0 +1,2 @@
+# Keep third-party netlists byte-identical (checksums in manifest.toml)
+testdata/external/** -text

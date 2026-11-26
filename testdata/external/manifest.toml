@@ -1,0 +1,241 @@
+# Provenance of external netlists. Generated; one [[file]] per file.
+version = 1
+
+[[project]]
+name = "ihp-open-pdk"
+url = "https://github.com/IHP-GmbH/IHP-Open-PDK"
+commit = "e73adb4045731ddec21634146d536380057f6a26"
+license = "Apache-2.0"
+committed = true
+
+[[project]]
+name = "skywater-sky130-fd-pr"
+url = "https://github.com/google/skywater-pdk-libs-sky130_fd_pr"
+commit = "f62031a1be9aefe902d6d54cddd6f59b57627436"
+license = "Apache-2.0"
+committed = true
+
+[[project]]
+name = "openram"
+url = "https://github.com/VLSIDA/OpenRAM"
+commit = "2f7b3866418ac1ce17ad959207a1489033d8c577"
+license = "BSD-3-Clause"
+committed = true
+
+[[project]]
+name = "caravel-user-project-analog"
+url = "https://github.com/efabless/caravel_user_project_analog"
+commit = "7f1055518a0ae50541981cb8a5cded9b2cdf9e65"
+license = "Apache-2.0"
+committed = true
+
+[[project]]
+name = "netlist-parser"
+url = "https://github.com/rohaansch/netlist-parser"
+commit = "b1ace59c8e003c63e21c3ad45c8d64e6e223063d"
+license = "MIT"
+committed = true
+
+[[project]]
+name = "pyspectre"
+url = "https://github.com/AugustUnderground/pyspectre"
+commit = "4787ee3625bf7d6bdf8b1926f52c6d25298db31a"
+license = "MIT"
+committed = true
+
+[[project]]
+name = "klayout-pex"
+url = "https://github.com/iic-jku/klayout-pex"
+commit = "457a91aca58f4a66c879b7e33d8631de483a612a"
+license = "GPL-3.0"
+committed = false
+
+[[file]]
+project = "ihp-open-pdk"
+source = "ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl"
+path = "ihp-open-pdk/sg13g2_stdcell.cdl"
+dialect = "cdl"
+bytes = 85957
+sha256 = "6f629dc6b0d21df83fba7deb462a11217dd4b0737e99cd18a0a05ab876667c9a"
+committed = true
+purpose = "Standard-cell library in CDL; same cells as the SPICE file below (cross-dialect pair)."
+
+[[file]]
+project = "ihp-open-pdk"
+source = "ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice"
+path = "ihp-open-pdk/sg13g2_stdcell.spice"
+dialect = "spice"
+bytes = 118042
+sha256 = "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac"
+committed = true
+purpose = "Standard-cell library in SPICE (pair of the CDL file)."
+
+[[file]]
+project = "ihp-open-pdk"
+source = "ihp-sg13g2/libs.tech/klayout/tech/lvs/testing/testcases/manual_tests/sram_support/SP01.spi"
+path = "ihp-open-pdk/SP01.spi"
+dialect = "spice"
+bytes = 44152
+sha256 = "3510d93396fd360645763d6a3e006f86e394ca92ca1f187719e773d77d0505e7"
+committed = true
+purpose = "LVS test netlist: lowercase `params:`, MOS wrapped in subcircuits, `.spi` extension."
+
+[[file]]
+project = "ihp-open-pdk"
+source = "ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+path = "ihp-open-pdk/cornerMOSlv.lib"
+dialect = "spice"
+bytes = 21645
+sha256 = "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67"
+committed = true
+purpose = "Corner library: `.lib` sections with nested `.include` (targets deliberately absent: missing-include test)."
+
+[[file]]
+project = "ihp-open-pdk"
+source = "ihp-sg13g2/libs.doc/meas/pnpMPA/doc/library/transistor_pnpMPA~bsim3_dc_cv_extract~spectre.scs"
+path = "ihp-open-pdk/transistor_pnpMPA_spectre.scs"
+dialect = "spectre"
+bytes = 1753
+sha256 = "0aff6b3894970a75c134329987b50d4b5b9304261075248edeeba215b8189011"
+committed = true
+purpose = "Real Spectre file: `parameters` with `+` continuations, `inline subckt`, commented `simulator lang`."
+
+[[file]]
+project = "skywater-sky130-fd-pr"
+source = "models/sky130.lib.spice"
+path = "skywater-sky130-fd-pr/sky130.lib.spice"
+dialect = "spice"
+bytes = 20730
+sha256 = "f5fbc01dce8a14735355c44c28eb3c99befe8cf73e42cb07bece86dcf8472c48"
+committed = true
+purpose = "Corner library with `.lib tt` / `.endl` sections."
+
+[[file]]
+project = "openram"
+source = "compiler/tests/golden/sram_2_16_1_sky130.sp"
+path = "openram/sram_2_16_1_sky130.sp"
+dialect = "spice"
+bytes = 69843
+sha256 = "4a4c8c1bc2caec6d3f581392c1e1270cf674d4726335253b29272fde7e55c0b7"
+committed = true
+purpose = "Generated hierarchical SRAM (sky130 cells), deep hierarchy."
+
+[[file]]
+project = "openram"
+source = "compiler/tests/golden/sram_2_16_1_freepdk45.sp"
+path = "openram/sram_2_16_1_freepdk45.sp"
+dialect = "spice"
+bytes = 24717
+sha256 = "9fb5b7047c0f4ee936bf3b0a3d5e1f74705f6adbba1f859ceb8b076ad4e491e7"
+committed = true
+purpose = "Same SRAM generated for FreePDK45: different models and sizes, same architecture."
+
+[[file]]
+project = "caravel-user-project-analog"
+source = "netgen/example_por.spice"
+path = "caravel-user-project-analog/example_por.spice"
+dialect = "spice"
+bytes = 17368
+sha256 = "e49ece3543cfe44bb5db5c490f6bad0425ca9017810ee48b25cca5dc8b3ae4aa"
+committed = true
+purpose = "Magic layout extraction (sky130): `X` MOS instances, `a_45_443#` node names, values relying on `.option scale`."
+
+[[file]]
+project = "caravel-user-project-analog"
+source = "xschem/example_por_tb.spice"
+path = "caravel-user-project-analog/example_por_tb.spice"
+dialect = "spice"
+bytes = 4523
+sha256 = "ec01a56de3e259ef6bcdb53bc2a377843176c1d8a005cad67f02a20ba30a3c3b"
+committed = true
+purpose = "Schematic test bench of the same circuit (schematic vs layout pair with the file above)."
+
+[[file]]
+project = "netlist-parser"
+source = "tests/sample.scs"
+path = "netlist-parser/sample.scs"
+dialect = "spectre"
+bytes = 511
+sha256 = "3363ed0ecc52c27fe953f9a4ab61df9a0ca2dbed27f902a8fdf4a312e6c77a18"
+committed = true
+purpose = "Small Spectre file: parenthesised nodes, primitives, hierarchy."
+
+[[file]]
+project = "netlist-parser"
+source = "tests/sample.cir"
+path = "netlist-parser/sample.cir"
+dialect = "spice"
+bytes = 541
+sha256 = "de1c49514a8d600bb96dcc52d1c5c435afb7c809587dc1ada55fe7a9f331bc64"
+committed = true
+purpose = "Small SPICE file."
+
+[[file]]
+project = "netlist-parser"
+source = "tests/sample_cdl.spi"
+path = "netlist-parser/sample_cdl.spi"
+dialect = "cdl"
+bytes = 400
+sha256 = "4562aa06dc6160bf6245bf5f3342e012fbd28395c9ef1d9d5d3837b106419805"
+committed = true
+purpose = "Small CDL file with `.spi` extension."
+
+[[file]]
+project = "netlist-parser"
+source = "tests/sample.spi"
+path = "netlist-parser/sample.spi"
+dialect = "spice"
+bytes = 323
+sha256 = "fc84489f59c3368d6ede2d125a6efac9254c9c6be6c302b88e862e196a31e93e"
+committed = true
+purpose = "Small SPICE file with `.spi` extension."
+
+[[file]]
+project = "netlist-parser"
+source = "tests/sample_continuation.spi"
+path = "netlist-parser/sample_continuation.spi"
+dialect = "spice"
+bytes = 181
+sha256 = "de4a47f603d60db019fd7524beb279c0983c7797e952c24cd95e9988b4bf1617"
+committed = true
+purpose = "`+` continuation lines."
+
+[[file]]
+project = "pyspectre"
+source = "test/example.scs"
+path = "pyspectre/example.scs"
+dialect = "spectre"
+bytes = 4013
+sha256 = "fbb14e3212e3d799cc0302d969145a68c4d0119d302dada46b8f63124c150e1a"
+committed = true
+purpose = "Spectre test bench: `include … section=`, `\\` continuations, sources, switches."
+
+[[file]]
+project = "klayout-pex"
+source = "testdata/netlistsvg/netlists/sky130_fd_sc_hd__inv_1.pex.spice"
+path = "klayout-pex/sky130_fd_sc_hd__inv_1.pex.spice"
+dialect = "spice"
+bytes = 678
+sha256 = "0821e831a466d94411dd2ad428f4601853d71d42e0d25ccad08e3cd68b290b18"
+committed = false
+purpose = "Magic RC extraction: parasitic C and R, sub-nodes named `A.n2`."
+
+[[file]]
+project = "klayout-pex"
+source = "testdata/netlistsvg/netlists/r_wire_voltage_divider_li1.pex.spice"
+path = "klayout-pex/r_wire_voltage_divider_li1.pex.spice"
+dialect = "spice"
+bytes = 540
+sha256 = "f0d02a1159db5cad7c7ce15f1809cd3fbc661d292a976b073098090d0698079f"
+committed = false
+purpose = "Magic RC extraction of a resistive wire."
+
+[[file]]
+project = "klayout-pex"
+source = "testdata/designs/sky130A/gcd/gcd.spice"
+path = "klayout-pex/gcd.spice"
+dialect = "spice"
+bytes = 1705049
+sha256 = "e1c2b28bff71372273f7e4e899cd4e3a76e059ff8a7efba886c8ef3ac91d0538"
+committed = false
+purpose = "Digital block (1.7 MB) with empty black-box cell definitions."

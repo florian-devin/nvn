@@ -18,3 +18,6 @@ coverage.*
 
 # Proprietary netlists for local regression runs
 /testdata/private/
+
+# Copyleft corpus files fetched on demand (see testdata/external/README.md)
+/testdata/external-fetched/
