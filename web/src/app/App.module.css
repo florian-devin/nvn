@@ -1,0 +1,30 @@
+.app {
+  min-height: 100vh;
+}
+
+.banner {
+  max-width: 1240px;
+  margin: var(--space-20) auto 0;
+  padding: 0 var(--page-padding-x);
+}
+
+.loading {
+  padding: var(--space-40) var(--page-padding-x);
+  color: var(--text-secondary);
+}
+
+.stopped {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-56) var(--page-padding-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  color: var(--text-secondary);
+}
+
+.stoppedTitle {
+  font: var(--type-title);
+  letter-spacing: var(--type-title-tracking);
+  color: var(--text-primary);
+}

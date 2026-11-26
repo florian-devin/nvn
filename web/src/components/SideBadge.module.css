@@ -1,0 +1,28 @@
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--size-side-badge);
+  height: var(--size-side-badge);
+  border-radius: var(--radius-control);
+  font: var(--type-heading);
+  font-weight: 700;
+}
+
+.small {
+  width: var(--size-side-badge-sm);
+  height: var(--size-side-badge-sm);
+  border-radius: var(--radius-chip);
+  font: var(--type-small);
+  font-weight: 700;
+}
+
+.a {
+  background: var(--side-a-bg);
+  color: var(--side-a);
+}
+
+.b {
+  background: var(--side-b-bg);
+  color: var(--side-b);
+}
