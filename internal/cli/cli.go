@@ -2,8 +2,14 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/resources"
 )
 
 // Exit codes (REQ-CLI-007).
@@ -17,21 +23,200 @@ const (
 )
 
 // Env is everything the command needs from the process environment, so that
-// tests can run it in isolation.
+// tests can run it in isolation. Zero fields get the real implementation.
 type Env struct {
 	Args    []string
 	Version string
 	Stdout  io.Writer
 	Stderr  io.Writer
 	Getenv  func(string) string
+
+	// Signals delivers SIGINT/SIGTERM; nil subscribes to the real signals.
+	Signals <-chan os.Signal
+	// Host is used for resource detection; nil means the real system.
+	Host *resources.Host
+	// LookPath finds a program in PATH.
+	LookPath func(string) (string, error)
+	// StartBrowser starts the browser detached (see startDetached).
+	StartBrowser func(argv []string, stderrPath string) (<-chan error, error)
+	// Hostname names this host in the SSH hint.
+	Hostname func() (string, error)
+	// OnListen is called with the session URL once the server listens.
+	OnListen func(url string)
+	// NoApply skips changing GOMAXPROCS and the GC limit (tests).
+	NoApply bool
+}
+
+func (e *Env) defaults() {
+	if e.Stdout == nil {
+		e.Stdout = io.Discard
+	}
+	if e.Stderr == nil {
+		e.Stderr = io.Discard
+	}
+	if e.Getenv == nil {
+		e.Getenv = func(string) string { return "" }
+	}
+	if e.LookPath == nil {
+		e.LookPath = exec.LookPath
+	}
+	if e.StartBrowser == nil {
+		e.StartBrowser = startDetached
+	}
+	if e.Hostname == nil {
+		e.Hostname = os.Hostname
+	}
 }
 
 // Main runs the command and returns the process exit code.
-func Main(env Env) int {
-	if len(env.Args) > 0 && env.Args[0] == "version" {
+func Main(env Env) (code int) {
+	env.defaults()
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(env.Stderr, "nvn: internal error: %v\n", r)
+			code = ExitInternal
+		}
+	}()
+
+	o, err := parseArgs(env.Args)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	switch {
+	case o.version:
 		fmt.Fprintf(env.Stdout, "nvn %s\n", env.Version)
 		return ExitOK
+	case o.help:
+		return printHelp(env, append([]string{o.command}, o.args...))
 	}
-	fmt.Fprintln(env.Stderr, "nvn: not implemented yet")
-	return ExitUsage
+	switch o.command {
+	case "":
+		return runInteractive(env, o)
+	case "version":
+		if len(o.args) > 0 {
+			return usageFail(env, usagef("version takes no argument"))
+		}
+		fmt.Fprintf(env.Stdout, "nvn %s\n", env.Version)
+		return ExitOK
+	case "help":
+		return printHelp(env, o.args)
+	default:
+		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
+		return ExitUsage
+	}
 }
+
+func usageFail(env Env, err error) int {
+	var ue usageError
+	if errors.As(err, &ue) {
+		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help' for usage.\n", ue.msg)
+		return ExitUsage
+	}
+	fmt.Fprintf(env.Stderr, "nvn: %v\n", err)
+	return ExitInternal
+}
+
+func printHelp(env Env, topic []string) int {
+	t := ""
+	for _, s := range topic {
+		if s != "" {
+			t = s
+			break
+		}
+	}
+	switch t {
+	case "", "help":
+		fmt.Fprint(env.Stdout, usageText())
+	case "resources":
+		fmt.Fprint(env.Stdout, resourcesHelp)
+	case "version":
+		fmt.Fprint(env.Stdout, "Usage: nvn version\n\nPrint the version of nvn.\n")
+	case "compare", "parse", "presets":
+		fmt.Fprintf(env.Stdout, "The %s command is not available yet in nvn %s.\n", t, env.Version)
+	default:
+		return usageFail(env, usagef("no help for %q", t))
+	}
+	return ExitOK
+}
+
+func usageText() string {
+	var b strings.Builder
+	b.WriteString(`Usage:
+  nvn [OPTIONS] [A [B]]       start the user interface in Firefox
+  nvn version                 print the version
+  nvn help [resources]        print this help, or how CPU and memory are chosen
+
+A and B are the netlists to compare (a file or a folder each).
+
+Options:
+`)
+	for _, opt := range optionTable {
+		if opt.command != "" {
+			continue
+		}
+		b.WriteString(formatOption(opt))
+	}
+	b.WriteString("\nInteractive options:\n")
+	for _, opt := range optionTable {
+		if opt.command == "interactive" {
+			b.WriteString(formatOption(opt))
+		}
+	}
+	b.WriteString(`
+Environment:
+  NVN_BROWSER        browser command (default: firefox, then firefox-esr, then xdg-open)
+  NVN_JOBS           default for --jobs
+  NVN_MEMORY_LIMIT   default for --memory-limit
+  NO_COLOR           disable coloured output
+
+Exit codes: 0 success, 2 usage error, 3 input error, 4 internal error,
+130 interrupted.
+`)
+	return b.String()
+}
+
+func formatOption(opt option) string {
+	var names []string
+	if opt.short != 0 {
+		names = append(names, "-"+string(opt.short))
+	}
+	if opt.long != "" {
+		names = append(names, "--"+opt.long)
+	}
+	spec := strings.Join(names, ", ")
+	if opt.arg != "" {
+		spec += " " + opt.arg
+	}
+	if len(spec) < 24 {
+		return fmt.Sprintf("  %-24s %s\n", spec, opt.help)
+	}
+	return fmt.Sprintf("  %s\n  %-24s %s\n", spec, "", opt.help)
+}
+
+const resourcesHelp = `How nvn chooses its CPU and memory
+
+nvn uses every CPU core allocated to the job, and no more:
+
+  workers = -j N, NVN_JOBS                         when given and > 0
+          = min(CPU affinity, cgroup CPU quota, scheduler slots on this host)
+
+Scheduler slots come from LSF (LSB_MCPU_HOSTS, LSB_DJOB_HOSTFILE, LSB_HOSTS,
+LSB_DJOB_NUMPROC, LSB_MAX_NUM_PROCESSORS), and on a best-effort basis from
+Slurm, Grid Engine and PBS. nvn is a single process: when an LSF job spans
+several hosts, only the slots on this host are used.
+
+The memory limit is --memory-limit or NVN_MEMORY_LIMIT when given, otherwise
+the smallest of the cgroup memory limit, RLIMIT_AS, RLIMIT_RSS and physical
+memory. nvn keeps its heap below 90 % of it.
+
+Examples with LSF:
+
+  # Small netlists: one core (plain bsub gives one slot)
+  bsub -Is nvn schematic.cdl layout.cdl
+
+  # Large netlists: 64 cores and 500 GB on a single host
+  bsub -Is -n 64 -R "span[hosts=1] rusage[mem=500G]" nvn schematic.cdl pex/
+
+Firefox is opened on the execution host with the display the job inherited.
+Without a display, nvn prints the URL and an SSH port-forwarding command.
+`
