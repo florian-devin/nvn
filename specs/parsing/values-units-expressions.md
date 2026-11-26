@@ -1,0 +1,118 @@
+# Values, units and expressions
+
+> Status: Draft
+> Related: [lexical rules](lexical-rules.md), [normalisation](../comparison/normalization.md),
+> [parameter diff](../comparison/parameter-diff.md)
+
+## Value
+
+```go
+type Value struct {
+    Raw    string      // text as written, for display and source view
+    Num    float64     // SI value when numeric
+    IsNum  bool
+    Expr   *expr.Node  // parsed expression when not a literal
+    Str    string      // for non-numeric values (model names, strings)
+}
+```
+
+## Numbers and scale suffixes
+
+A number is `[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?` followed by an optional
+scale suffix and optional unit letters.
+
+### SPICE family (case-insensitive)
+
+| Suffix | Factor | | Suffix | Factor |
+| --- | --- | --- | --- | --- |
+| `T` | 1e12 | | `M` | 1e-3 |
+| `G` | 1e9 | | `MIL` | 25.4e-6 |
+| `MEG` | 1e6 | | `U` | 1e-6 |
+| `X` (hspice only) | 1e6 | | `N` | 1e-9 |
+| `K` | 1e3 | | `P` | 1e-12 |
+| | | | `F` | 1e-15 |
+| | | | `A` | 1e-18 |
+
+- Longest match first: `MEG` and `MIL` before `M`.
+- Letters after a suffix are ignored: `10pF` = 10e-12, `1kohm` = 1e3,
+  `5meg` = 5e6.
+- A trailing `F` alone is **femto** (`1F` = 1e-15), as in every SPICE.
+
+### Spectre (case-sensitive)
+
+| Suffix | Factor | | Suffix | Factor |
+| --- | --- | --- | --- | --- |
+| `T` | 1e12 | | `c` | 1e-2 |
+| `G` | 1e9 | | `m` | 1e-3 |
+| `M` | 1e6 | | `u` | 1e-6 |
+| `K`, `k` | 1e3 | | `n` | 1e-9 |
+| `%` | 1e-2 | | `p` | 1e-12 |
+| | | | `f` | 1e-15 |
+| | | | `a` | 1e-18 |
+
+- **REQ-PAR-020** `M` MUST mean mega in Spectre and milli in the SPICE family.
+  This is the classic cross-dialect trap and has dedicated tests.
+- Unexpected letters after a Spectre number raise `VAL-W-TRAILING-UNIT` and are
+  ignored.
+
+## Geometry scaling
+
+- **REQ-PAR-021** A `scale` option (`.option scale=…` in the SPICE family,
+  `options … scale=…` in Spectre) MUST be applied to MOS geometric instance
+  parameters during elaboration: `w`, `l` × s; `ad`, `as` × s²; `pd`, `ps` × s.
+  `scalm` (model scaling) is ignored with `VAL-I-SCALM`.
+- CDL `*.SCALE MICRON` means geometric values without a scale suffix are in
+  micrometres (areas in µm²); `*.SCALE METER` is the default.
+- The comparison option `apply_scale` (default on) allows turning this off.
+
+## Parameters and scopes
+
+| Source | SPICE family | Spectre |
+| --- | --- | --- |
+| Global | `.param a=1 b='a*2'` | `parameters a=1 b=a*2` at top level |
+| Subcircuit defaults | `.subckt inv a y w=1u` (also `PARAMS:` / `PARAM:`) | `parameters w=1u` inside the subckt, or on the `subckt` line |
+| Instance overrides | `X1 a y inv w=2u` | `I1 (a y) inv w=2u` |
+| Command line | `-D w=2u` | same |
+
+- **REQ-PAR-022** Resolution order for a name used inside a subcircuit:
+  instance override → subcircuit default → enclosing scopes → global →
+  command-line override (`-D` replaces a global value before evaluation).
+- Instance override expressions are evaluated in the **caller's** scope.
+- Subcircuits instantiated with different parameter values produce different
+  cell **variants** after elaboration.
+
+## Expressions
+
+Supported syntax, common to all dialects (quoted `'…'`, braced `{…}` or
+bare):
+
+- literals with scale suffixes, identifiers (parameters), parentheses;
+- operators by precedence: unary `- + !`; `**` and `^` (power); `* /`;
+  `+ -`; `< <= > >=`; `== !=`; `&&`; `||`; `?:`;
+- functions: `abs sqrt exp log ln log10 pow pwr min max int floor ceil round
+  sgn sign sin cos tan asin acos atan atan2 sinh cosh tanh`;
+- statistical functions return their **nominal** value: `agauss(n,…)`,
+  `gauss(n,…)`, `aunif(n,…)`, `unif(n,…)`, `lognorm(n,…)`, Spectre
+  `gauss(…)` inside `statistics` blocks is ignored;
+- user functions from `.func` (SPICE) and `real`/`function` definitions where
+  supported.
+
+Evaluation rules:
+
+- Lazy, memoised per scope; cycles raise `EXPR-E-CYCLE`.
+- **REQ-PAR-023** An expression that cannot be evaluated (undefined name,
+  unsupported function) MUST NOT stop loading: the value keeps its raw text,
+  diagnostic `EXPR-E-UNDEFINED` is raised, and comparison falls back to
+  comparing the normalised expression text.
+- Limits: expression length 64 KiB, nesting depth 256, parameter reference
+  chain depth 1,000.
+
+## Display format
+
+- Numbers are shown in engineering notation with SPICE suffixes and at most
+  4 significant digits: `420n`, `1.6u`, `18.40f`, `2.1e-14` for values outside
+  the suffix range.
+- Units are appended where the kind makes them unambiguous: resistance `Ω`,
+  capacitance `F` (with `fF`/`aF`/`pF` unit selection in the capacitance view),
+  inductance `H`.
+- Raw text is always available on hover and in the source panel.

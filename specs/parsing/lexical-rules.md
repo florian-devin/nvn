@@ -1,0 +1,88 @@
+# Lexical rules
+
+> Status: Draft
+> Related: [dialects](dialects/), [values](values-units-expressions.md), [diagnostics](diagnostics.md)
+
+The lexer turns physical lines into **statements** (logical lines) and
+statements into **tokens**. Rules differ between the SPICE family and Spectre;
+dialect files list their specific deviations.
+
+## SPICE family (spice, hspice, eldo, cdl, dspf)
+
+### Title line
+
+Classic SPICE treats the first line of the input as a title. Netlists that are
+meant to be included usually have none.
+
+- **REQ-PAR-010** Option `title_line` = `auto` (default), `always`, `never`
+  applies to entry files of dialects `spice`, `hspice` and `eldo`. In `auto`,
+  the first line is a title when it is not blank, not a comment, not a dot
+  statement, and does not parse as a valid element. When a line is consumed as
+  a title, diagnostic `LEX-I-TITLE` records it.
+- CDL and DSPF have no title line.
+
+### Statements and continuation
+
+- A line whose first non-blank character is `+` continues the previous
+  statement; the `+` is removed and the rest is joined with a single space.
+- Comment lines and blank lines between a statement and its continuation lines
+  are allowed and ignored.
+- Statement length is limited to 1 MiB (`LEX-E-LINE-TOO-LONG`).
+
+### Comments
+
+| Kind | Rule |
+| --- | --- |
+| Full-line | First non-blank character `*`. Exceptions: `*\|` in DSPF and `*.` directives in CDL are structured records handed to the dialect. |
+| Inline | Per dialect: `$` (hspice, cdl, spice), `!` (eldo), `;` (spice). The character starts a comment only at the start of a line or when preceded by white space, and never inside quotes or braces. |
+
+The rule "preceded by white space" keeps net names such as `vdd!` and
+`net$1` intact. CDL `$` extensions (`$[model]`, `$SUB=…`) are recognised
+before the inline-comment rule (see [CDL](dialects/cdl.md)).
+
+### Tokens
+
+- Separators: space, tab, and — in node lists — `(`, `)` and `,`.
+- `=` binds a parameter name to a value; white space around `=` is allowed
+  (`w = 1u`).
+- `'…'`, `"…"` and balanced `{…}` are single tokens; they may contain spaces.
+- After `=`, a value extends until the next top-level token that is followed
+  by `=` (a new parameter), so unquoted expressions with spaces are tolerated.
+- Keywords and names are **case-insensitive**; the original spelling is kept.
+
+### Control statements
+
+| Statement | Effect |
+| --- | --- |
+| `.end` | Stop reading the current file. |
+| `.alter` | Stop reading the current file (`LEX-I-ALTER`); later variants are ignored. |
+| `.control` … `.endc` | Skipped (ngspice scripts). |
+| `.prot` / `.protect` … `.unprot` / `.unprotect` | Skipped (`INC-W-ENCRYPTED`). |
+| `.if` / `.elseif` / `.else` / `.endif` | The branch is chosen by evaluating the condition with known parameters; if it cannot be evaluated, the first branch is used and `LEX-W-CONDITION` is raised. |
+| Analysis and output statements (`.tran`, `.ac`, `.dc`, `.op`, `.print`, `.plot`, `.probe`, `.meas`, `.ic`, `.nodeset`, `.temp`, `.save`, `.data` … `.enddata`) | Ignored; counted in `nvn parse` output. |
+
+## Spectre
+
+- **Comments**: `//` to end of line (outside quotes); a line whose first
+  non-blank character is `*` is a comment.
+- **Continuation**: a backslash `\` as the last non-blank character joins the
+  next line.
+- **Case-sensitive** names and keywords.
+- **Tokens**: white space separated; `(` `)` delimit node lists; `=` binds a
+  parameter; a value extends with balanced `( ) [ ] { }` and quotes until the
+  next top-level `name=` token.
+- `{ … }` blocks of `statistics`, `if`/`else` analysis control and similar are
+  skipped as a whole unless the dialect spec says otherwise.
+- **Language switch**: `simulator lang=spice` switches to the SPICE family
+  rules (dialect `spice` unless the file was detected as another SPICE
+  dialect) until `simulator lang=spectre`.
+- **REQ-PAR-011** The language in effect at an `include` is the starting
+  language of the included file, unless the included file starts with its own
+  `simulator lang=` statement or is detected as DSPF. At the end of the
+  included file the including file's language is restored.
+
+## Encoding and errors
+
+- Bytes are read as UTF-8, falling back to Latin-1 per invalid sequence.
+- A lexer error never stops the file: the faulty statement is reported
+  (`LEX-E-…`) and skipped.

@@ -1,0 +1,80 @@
+# Diagnostics
+
+> Status: Draft
+> Related: [IR](intermediate-representation.md), [includes](../input/includes-and-libraries.md)
+
+## Structure
+
+```go
+type Diagnostic struct {
+    Code     string     // stable identifier, e.g. "INC-E-NOT-FOUND"
+    Severity Severity   // error | warning | info
+    Side     Side       // A, B, or both
+    Message  string     // English, one sentence, no trailing period
+    Loc      *Loc       // where it happened
+    Related  []Loc      // other relevant locations (first definition, …)
+    Data     map[string]string // machine-readable details (path, name, …)
+}
+```
+
+- Codes have the form `<AREA>-<E|W|I>-<NAME>`. A code's severity letter never
+  changes; a code is never reused for another meaning.
+- **REQ-PAR-040** At most 1,000 diagnostics are stored per code and side; the
+  rest are counted. Diagnostics never cause unbounded memory growth.
+- `--strict` turns warnings into errors for exit-code purposes only.
+
+## Presentation
+
+- The side summary shows counts by severity; clicking opens the
+  **diagnostics drawer**: grouped by code, with count, message, and a list of
+  locations that open the source view.
+- `nvn parse` and batch mode print them as `file:line:col: severity: message
+  [CODE]`.
+
+## Catalogue
+
+New codes are added here in the pull request that introduces them.
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `IN-E-NOT-FOUND` | error | Entry path does not exist or is not readable. |
+| `IN-E-BINARY` | error | File looks binary; ignored. |
+| `IN-W-MULTI-ROOT` | warning | Folder has several root files; all are used as entry files. |
+| `IN-I-IGNORED` | info | Folder file ignored (not a netlist). |
+| `LEX-I-TITLE` | info | First line treated as title. |
+| `LEX-I-ALTER` | info | Reading stopped at `.alter`. |
+| `LEX-W-CONDITION` | warning | `.if` condition could not be evaluated; first branch used. |
+| `LEX-E-LINE-TOO-LONG` | error | Statement longer than the limit; skipped. |
+| `LEX-E-UNBALANCED` | error | Unbalanced quote, brace or parenthesis; statement skipped. |
+| `INC-E-NOT-FOUND` | error | Include file not found. |
+| `INC-E-NO-SECTION` | error | Library section not found. |
+| `INC-E-CYCLE` | error | Include cycle; cyclic include skipped. |
+| `INC-E-DEPTH` | error | Include depth limit reached. |
+| `INC-E-UNDEFINED-ENV` | error | Environment variable in include path is not defined. |
+| `INC-E-NOT-A-FILE` | error | Include target is not a regular file (or is a URL). |
+| `INC-W-AMBIGUOUS` | warning | Relative include resolves to different files under different rules. |
+| `INC-W-ENCRYPTED` | warning | Encrypted block skipped. |
+| `INC-I-DUPLICATE` | info | File/section already included; not read again. |
+| `INC-I-SKIPPED` | info | Model library skipped by configuration. |
+| `INC-I-AHDL` | info | Verilog-A include recorded, not parsed. |
+| `PAR-E-SYNTAX` | error | Statement could not be parsed; skipped. |
+| `PAR-W-UNSUPPORTED` | warning | Statement recognised but not supported; ignored. |
+| `PAR-W-DUP-SUBCKT` | warning | Subcircuit defined several times with different content. |
+| `PAR-W-UNDEFINED-SUBCKT` | warning | Instance of an undefined subcircuit; treated as a black box. |
+| `PAR-W-UNKNOWN-MASTER` | warning | Spectre master is not a subckt, model or primitive. |
+| `PAR-W-UNKNOWN-POLARITY` | warning | MOS model type unknown; kind `mos`. |
+| `PAR-W-AMBIGUOUS-VALUE` | warning | R/C/L token could be a model or a value. |
+| `PAR-W-DUPLICATE-VALUE` | warning | Positional and named value both given. |
+| `PAR-W-PORT-COUNT` | warning | Instance node count differs from the subcircuit port count. |
+| `VAL-W-TRAILING-UNIT` | warning | Unexpected letters after a Spectre number. |
+| `VAL-I-SCALM` | info | `scalm` option ignored. |
+| `EXPR-E-UNDEFINED` | error | Expression uses an undefined name or function. |
+| `EXPR-E-CYCLE` | error | Parameters reference each other in a cycle. |
+| `EXPR-E-LIMIT` | error | Expression exceeds a size or depth limit. |
+| `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
+| `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen. |
+| `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
+| `DSPF-W-UNKNOWN-NODE` | warning | Element node not declared in its `*\|NET` section. |
+| `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
+| `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
+| `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
