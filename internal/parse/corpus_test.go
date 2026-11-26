@@ -86,8 +86,8 @@ func readTables(t *testing.T, path string) []map[string]any {
 
 type corpusFile struct {
 	path, dialect, sha string
-	bytes             int64
-	committed         bool
+	bytes              int64
+	committed          bool
 }
 
 func manifest(t *testing.T) []corpusFile {
