@@ -26,7 +26,7 @@ several gigabytes exist. Performance is a functional requirement.
 | **REQ-GEN-021** | End-to-end compare (load A and B, compare, first results available): ≤ 2 s for class S, ≤ 60 s for class M, ≤ 10 min for class L. |
 | **REQ-GEN-022** | Peak memory ≤ 300 bytes per parsed element plus 64 MB, excluding the page cache. Source text is not kept in memory. |
 | **REQ-GEN-023** | Filter, sort and page a result of 1 M rows server-side in ≤ 300 ms, facet counts included. |
-| **REQ-GEN-024** | The UI never renders more DOM rows than are visible plus a small overscan; scrolling stays smooth with 1 M rows. |
+| **REQ-GEN-024** | The UI never renders more than one page of table rows (≤ 250) and, in the source view, more than the visible lines plus a small overscan; it stays responsive with 1 M-row results and multi-gigabyte files. |
 | **REQ-GEN-025** | Long jobs report progress at least every 500 ms and can be cancelled within 1 s. |
 
 ## Design rules that follow
