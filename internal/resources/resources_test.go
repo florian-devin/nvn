@@ -411,3 +411,27 @@ func TestSystemHost(t *testing.T) {
 	}
 	t.Logf("CPU %s; Memory %s; notes %v", a.CPULine(), a.MemoryLine(), a.Notes)
 }
+
+// Covers: REQ-GEN-031
+//
+// LSF may name the execution host differently from os.Hostname (alias,
+// other domain). A single-host allocation is still this host's.
+func TestLSFHostAlias(t *testing.T) {
+	cases := []map[string]string{
+		{"LSB_JOBID": "1", "LSB_MCPU_HOSTS": "cmp042-ib 8"},
+		{"LSB_JOBID": "1", "LSB_HOSTS": "cmp042-ib cmp042-ib cmp042-ib cmp042-ib cmp042-ib cmp042-ib cmp042-ib cmp042-ib"},
+	}
+	for _, env := range cases {
+		h := fakeHost(t, map[string]string{"proc/meminfo": meminfo}, env)
+		if a := Detect(h, Options{}); a.CPU.Workers != 8 || len(a.Notes) != 0 {
+			t.Errorf("%v: workers %d, notes %v", env, a.CPU.Workers, a.Notes)
+		}
+	}
+	// Several hosts, none of them this one: stay conservative.
+	h := fakeHost(t, map[string]string{"proc/meminfo": meminfo}, map[string]string{
+		"LSB_JOBID": "1", "LSB_MCPU_HOSTS": "cmp001-ib 8 cmp002-ib 8",
+	})
+	if a := Detect(h, Options{}); a.CPU.Workers != 1 {
+		t.Errorf("multi-host alias: workers %d", a.CPU.Workers)
+	}
+}

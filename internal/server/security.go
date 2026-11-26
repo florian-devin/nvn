@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -43,29 +44,36 @@ func (s *Server) secure(h http.Handler) http.Handler {
 			return
 		}
 
+		cookieOK := false
+		if c, err := r.Cookie(s.CookieName()); err == nil && s.validToken(c.Value) {
+			cookieOK = true
+		}
+
 		// REQ-GEN-011: the launch URL carries the token once; it is moved to a
-		// cookie and removed from the address bar.
+		// cookie and removed from the address bar. A stale link (old token)
+		// opened in a tab that already holds this session's cookie is simply
+		// cleaned up.
 		if q := r.URL.Query(); q.Has("t") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
-			if !s.validToken(q.Get("t")) {
+			valid := s.validToken(q.Get("t"))
+			if !valid && !cookieOK {
 				deny(w, r, http.StatusUnauthorized, "API-E-UNAUTHORIZED", "The session token is not valid.")
 				return
 			}
-			http.SetCookie(w, &http.Cookie{
-				Name: s.CookieName(), Value: s.cfg.Token, Path: "/",
-				HttpOnly: true, SameSite: http.SameSiteStrictMode,
-			})
+			if valid {
+				http.SetCookie(w, &http.Cookie{
+					Name: s.CookieName(), Value: s.cfg.Token, Path: "/",
+					HttpOnly: true, SameSite: http.SameSiteStrictMode,
+				})
+			}
 			q.Del("t")
-			target := url.URL{Path: r.URL.Path, RawQuery: q.Encode()}
+			target := url.URL{Path: localPath(r.URL.Path), RawQuery: q.Encode()}
 			hdr.Set("Cache-Control", "no-store")
 			http.Redirect(w, r, target.String(), http.StatusSeeOther)
 			return
 		}
 
 		// REQ-GEN-012: every other request is authenticated.
-		byCookie := false
-		if c, err := r.Cookie(s.CookieName()); err == nil && s.validToken(c.Value) {
-			byCookie = true
-		}
+		byCookie := cookieOK
 		byBearer := false
 		if a := r.Header.Get("Authorization"); strings.HasPrefix(a, "Bearer ") && s.validToken(strings.TrimPrefix(a, "Bearer ")) {
 			byBearer = true
@@ -86,6 +94,14 @@ func (s *Server) secure(h http.Handler) http.Handler {
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// localPath turns a request path into a redirect target on this server.
+// Browsers read "//host/x" (and "/\\host/x") as another origin, so the path
+// is cleaned and always starts with exactly one slash.
+func localPath(p string) string {
+	p = strings.ReplaceAll(p, "\\", "/")
+	return "/" + strings.TrimLeft(path.Clean("/"+p), "/")
 }
 
 func (s *Server) validToken(t string) bool {

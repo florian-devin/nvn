@@ -43,6 +43,10 @@ core would make 100 GB inputs unusable.
   4. `LSB_DJOB_NUMPROC`, then `LSB_MAX_NUM_PROCESSORS`, when the job runs on
      a single host.
 
+  Host names are compared on their short form (`cmp042` matches
+  `cmp042.example.com`), without DNS. When a list names a single host that
+  does not match (LSF uses an alias), its slots are taken anyway: a
+  single-host job runs on that host.
   If none gives a value, nvn uses 1 worker and raises `RES-W-NO-SLOTS`
   ("LSF job without slot information: using 1 core; pass -j to override").
 - Plain `bsub` gives one slot; `bsub -n 16` gives 16.

@@ -117,13 +117,22 @@ func lsfSlots(h Host, job string) (*term, []Note) {
 	// 1. LSB_MCPU_HOSTS: "hostA 8 hostB 4".
 	if f := strings.Fields(get("LSB_MCPU_HOSTS")); len(f) >= 2 {
 		hosts := map[string]bool{}
+		total := 0
 		for i := 0; i+1 < len(f); i += 2 {
 			hosts[shortName(f[i])] = true
-			if n, ok := positive(f[i+1]); ok && same(f[i]) {
-				slots += n
+			if n, ok := positive(f[i+1]); ok {
+				total += n
+				if same(f[i]) {
+					slots += n
+				}
 			}
 		}
 		multi = len(hosts) > 1
+		if slots == 0 && len(hosts) == 1 {
+			// A single-host job runs on that host, whatever name LSF uses
+			// for it (alias, other domain): take its slots.
+			slots = total
+		}
 
 	}
 	// 2. LSB_DJOB_HOSTFILE: one line per slot.
@@ -178,17 +187,24 @@ func lsfSlots(h Host, job string) (*term, []Note) {
 }
 
 // countHosts counts the entries naming this host and the distinct hosts.
+// When all entries name one other host, they are taken as this host.
 func countHosts(entries []string, same func(string) bool) (mine, hosts int) {
 	seen := map[string]bool{}
+	total := 0
 	for _, e := range entries {
 		e = strings.TrimSpace(e)
 		if e == "" {
 			continue
 		}
 		seen[shortName(e)] = true
+		total++
 		if same(e) {
 			mine++
 		}
+	}
+	if mine == 0 && len(seen) == 1 {
+		// Single host under another name (alias): all entries are ours.
+		mine = total
 	}
 	return mine, len(seen)
 }

@@ -161,7 +161,12 @@ const browserFailureGrace = 3 * time.Second
 // locked by a Firefox running elsewhere (typically a shared NFS home).
 func lockedProfile(stderr string) bool {
 	s := strings.ToLower(stderr)
-	return strings.Contains(s, "already running") || strings.Contains(s, "lock")
+	for _, m := range []string{"already running", ".parentlock", "parent.lock", "profile is locked", "profile is in use"} {
+		if strings.Contains(s, m) {
+			return true
+		}
+	}
+	return false
 }
 
 func describeExit(err error) string {

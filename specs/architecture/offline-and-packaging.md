@@ -25,6 +25,11 @@ internet access**. Offline operation is a hard requirement, not a fallback.
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   ```
 
+  `style-src` keeps `'unsafe-inline'` on purpose: components set dynamic
+  values through inline `style` attributes (bar widths, virtualised row
+  offsets) and the server's own error pages carry an inline style sheet.
+  Inline styles cannot run code; scripts stay limited to `'self'`.
+
 - **REQ-GEN-005** nvn MUST have no runtime dependency other than the Linux
   kernel and, for interactive mode, Firefox. No Python, Node, JVM or shared
   library is required.

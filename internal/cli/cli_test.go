@@ -434,3 +434,21 @@ func TestTempDirRemoved(t *testing.T) {
 		t.Fatalf("temp dir not removed: %v", entries)
 	}
 }
+
+func TestLockedProfile(t *testing.T) {
+	yes := []string{
+		"Firefox is already running, but is not responding.",
+		"Error: cannot open /home/u/.mozilla/firefox/x.default/.parentlock",
+	}
+	no := []string{"", "clock skew detected", "request blocked by policy", "Gtk-WARNING: cannot open display"}
+	for _, s := range yes {
+		if !lockedProfile(s) {
+			t.Errorf("lockedProfile(%q) = false", s)
+		}
+	}
+	for _, s := range no {
+		if lockedProfile(s) {
+			t.Errorf("lockedProfile(%q) = true", s)
+		}
+	}
+}

@@ -390,3 +390,44 @@ func TestAssetNeverEscapes(t *testing.T) {
 		}
 	}
 }
+
+// Covers: REQ-GEN-011
+//
+// The redirect that removes the token never leaves this origin, even for
+// paths that browsers read as another host.
+func TestTokenRedirectStaysLocal(t *testing.T) {
+	s := newTestServer(t, nil)
+	cases := map[string]string{
+		"//evil.com/x":     "/evil.com/x",
+		"///evil.com":      "/evil.com",
+		"/\\evil.com/x":    "/evil.com/x",
+		"/a/../../b":       "/b",
+		"/results/devices": "/results/devices",
+		"/":                "/",
+	}
+	for p, want := range cases {
+		w := do(s, req{target: p + "?t=" + testToken})
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != want {
+			t.Errorf("%q: %d Location %q, want %q", p, w.Code, w.Header().Get("Location"), want)
+		}
+	}
+}
+
+// Covers: REQ-GEN-011
+//
+// Reloading an old launch URL in a tab that holds this session's cookie
+// removes the stale token instead of failing; without the cookie it fails.
+func TestStaleTokenWithCookie(t *testing.T) {
+	s := newTestServer(t, nil)
+	stale := strings.Repeat("ab", 32)
+	w := do(s, req{target: "/?t=" + stale, cookie: testToken})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("with cookie: %d %q cookies %v", w.Code, w.Header().Get("Location"), w.Result().Cookies())
+	}
+	if w := do(s, req{target: "/?t=" + stale}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("without cookie: %d", w.Code)
+	}
+	if w := do(s, req{target: "/?t=" + stale, cookie: "wrong"}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("with a wrong cookie: %d", w.Code)
+	}
+}

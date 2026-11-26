@@ -27,7 +27,12 @@ data.
   session ID (16 hex digits) drawn at start-up: cookies are not isolated by
   port, so several nvn processes on one host (or forwarded to one desktop)
   must use different cookie names. A request with an invalid `t` gets `401`
-  and no cookie.
+  and no cookie, unless it already carries this session's valid cookie (an
+  old link reloaded in an open tab): then the stale `t` is just removed by
+  the same redirect.
+- The redirect target is the request path cleaned and starting with exactly
+  one `/` (backslashes read as slashes), so that `//evil.example/x?t=…`
+  cannot send the browser to another origin.
 - Tokens are compared in constant time.
 - **REQ-GEN-012** Every `/api/*` request and every static request except
   `/favicon.ico` MUST present the cookie or an `Authorization: Bearer <token>`
