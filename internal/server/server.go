@@ -125,7 +125,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.idle.Stop()
 	}
 	s.mu.Unlock()
-	return s.http.Shutdown(ctx)
+	if err := s.http.Shutdown(ctx); err != nil {
+		// Browsers keep pre-connected sockets that Shutdown waits for: close
+		// whatever is left once the grace period is over.
+		return s.http.Close()
+	}
+	return nil
 }
 
 func (s *Server) requestStop(r StopReason) {
