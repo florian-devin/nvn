@@ -1,0 +1,154 @@
+# Query language
+
+> Status: Draft
+> Related: [filtering overview](overview.md), [values](../parsing/values-units-expressions.md),
+> [parameter diff](../comparison/parameter-diff.md)
+
+One language filters devices, nets, capacitance pairs and subcircuits, in the
+UI (`/` focuses the query box), in batch mode (`--view`, `--scope`) and in
+waivers (`query = …`). It is implemented once in `internal/query`.
+
+## Quick examples
+
+| Intent | Query |
+| --- | --- |
+| NMOS under `XI3` whose `w` changed by more than 5 % | `type:nmos path:XI3 delta.w>5%` |
+| Missing transistors | `status:a-only type:mos` |
+| Devices of any `nch_*` model shorter than 50 nm | `model:nch_* l<50n` |
+| Devices whose gate is on a word line | `pin.g:WL*` |
+| Only `w` changed | `changed:w -changed:l,nf,m` |
+| Instance names by regular expression | `name~/^XI3\.M[0-9]+$/` |
+| Resistors or capacitors coming from the PEX files | `(type:res OR type:cap) b.file:*pex*` |
+| Big unwaived differences | `status:mismatch delta>10% -waived:true` |
+| Devices created by merging | `merged>1` |
+| `w` between 1 µm and 2 µm on side B | `b.w:1u..2u` |
+| Capacitance: bit-line pairs changed by more than 2 % | `net:BL* delta>2%` |
+| Capacitance: one specific pair | `pair:SA_t,SA_b` |
+| Nets matched only by vote | `method:vote` |
+
+## Syntax
+
+```ebnf
+query      = or_expr ;
+or_expr    = and_expr { ( "OR" | "|" ) and_expr } ;
+and_expr   = unary { [ "AND" | "&" ] unary } ;      (* juxtaposition means AND *)
+unary      = ( "NOT" | "-" | "!" ) unary | primary ;
+primary    = "(" or_expr ")" | predicate | text ;
+predicate  = field op operand ;
+field      = ident { "." ident } ;
+op         = ":" | "=" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" ;
+operand    = value { "," value } | value ".." value ;
+value      = quoted | regex | number | word ;
+regex      = "/" { char } "/" [ "i" ] ;
+quoted     = '"' { char | '\"' } '"' ;
+number     = decimal [ suffix ] [ "%" ] ;
+text       = word | quoted ;
+```
+
+- Keywords `AND`, `OR`, `NOT` are case-insensitive. Precedence: `NOT` > `AND`
+  > `OR`. White space between terms means `AND`.
+- A bare `text` term is a free-text search: it matches when any text field of
+  the row (names, paths, models, nets) contains it, case-insensitively; it may
+  use glob wildcards.
+
+## Operators
+
+| Operator | Text fields | Numeric fields | Boolean fields |
+| --- | --- | --- | --- |
+| `:` | Glob match (`*` any characters, `?` one character, `[abc]` set), case-insensitive. A list `a,b,c` means any of them. | Equal (same as `=`); `x..y` inclusive range. | `true`/`false`/`yes`/`no` |
+| `=` / `!=` | Exact equality (no wildcards). | Equal within 1e-9 relative. | same |
+| `<` `<=` `>` `>=` | Not allowed (error). | Numeric comparison. | Not allowed. |
+| `~` / `!~` | Regular expression (RE2), case-sensitive unless `/…/i`. | Not allowed. | Not allowed. |
+
+- Numbers accept SPICE scale suffixes, case-insensitive, with `meg` for 1e6
+  and `m` for 1e-3 (`420n`, `1.6u`, `5meg`), and units after the suffix are
+  ignored (`2fF`). A trailing `%` divides by 100 and is used with `delta`
+  fields.
+- **REQ-FLT-010** Text matching follows the comparison's name-case rule: it is
+  case-insensitive unless `name_case = sensitive`.
+- Glob `*` also matches hierarchy separators: `path:XI3.*` matches every
+  device below `XI3`.
+
+## Fields — Devices view
+
+Unqualified fields match **either side**; prefix `a.` or `b.` to target one
+side (`a.name`, `b.model`, `b.w`).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `status` | enum | `identical`, `mismatch`, `conn`, `a-only`, `b-only`, `waived`. Aliases: `same`→`identical`, `param`→`mismatch`, `missing`→`a-only`, `extra`/`new`→`b-only`. |
+| `type` (alias `kind`) | enum | `nmos`, `pmos`, `mos` (any MOS), `res`, `cap`, `ind`, `diode`, `bjt`, `jfet`, `blackbox`, `other`. |
+| `name` | text | Instance name (last path component), A or B. |
+| `path` | text | Full hierarchical path. `path:XI3` matches `XI3` and everything below it. |
+| `cell` | text | Cell that contains the device (per-subcircuit mode: the cell pair). |
+| `model` | text | Model or black-box cell name. |
+| `net` | text | Any pin's net. |
+| `pin.<role>` | text | Net on a pin role: `pin.g`, `pin.d`, `pin.s`, `pin.b`, `pin.p`, … (`pin.sd` = `d` or `s`). |
+| `changed` | text list | Names of differing parameters. |
+| `delta` | number | Largest relative difference over compared parameters (`delta>5%`). |
+| `delta.<param>` | number | Relative difference of one parameter. |
+| `absdelta.<param>` | number | Absolute difference (`absdelta.w>10n`). |
+| `<param>` or `param.<param>` | number/text | Parameter value, e.g. `w`, `l`, `nf`, `m`, `r`, `c`. `param.` is required when the parameter name collides with a field name. |
+| `has` | text | Device has the parameter: `has:ad`. |
+| `merged` | number | Number of origin elements (1 when not merged). |
+| `method` | enum | Pairing method ([matching](../comparison/matching.md#pairing-methods)). |
+| `waived` | boolean | Covered by a waiver. |
+| `file`, `line` | text, number | Source location. |
+
+## Fields — Capacitance view
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `net` | text | Either net of the pair. |
+| `pair` | text list | `pair:X,Y` — unordered pair, each glob matching a different net. |
+| `c` / `c.a` / `c.b` | number | Total capacitance (either side / A / B), in farads with suffixes (`c.b>5f`). |
+| `count` / `count.a` / `count.b` | number | Number of capacitors aggregated. |
+| `delta`, `absdelta` | number | Relative / absolute change. |
+| `outside` | boolean | Outside tolerance. |
+| `ground` | boolean | One net is a ground net. |
+| `unmatched` | boolean | A net of the pair is not paired. |
+
+## Fields — Net mapping view
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `net`, `a.net`, `b.net` | text | Net names (aliases included). |
+| `method` | enum | `anchor-name`, `anchor-port`, `anchor-user`, `topology`, `tie-break`, `vote`, `unmatched`. |
+| `port`, `global` | boolean | Net is a port / global. |
+| `pins`, `pins.a`, `pins.b` | number | Number of connected device pins. |
+| `ctotal`, `ctotal.a`, `ctotal.b` | number | Total capacitance of the net. |
+| `subnodes` | number | Sub-nodes folded into the net (side B usually). |
+
+## Fields — Subcircuits view
+
+`cell`, `a.cell`, `b.cell` (text), `status` (`identical`, `differs`,
+`a-only`, `b-only`, `unused`), `differences`, `devices`, `instances` (number).
+
+## Fields — scope filters
+
+Only pre-comparison fields: `name`, `path`, `cell`, `type`, `model`, `net`,
+`pin.<role>`, parameters, `has`, `file`, `line`, plus `side` (`a`/`b`).
+
+## Errors and assistance
+
+- **REQ-FLT-011** Parse and type errors MUST report the character range and a
+  message, with a suggestion for unknown fields ("Unknown field `modle`. Did
+  you mean `model`?") and for wrong operators ("`w` is numeric: use `<`, `>`,
+  `=` or a range").
+- An invalid query never clears the table: the last valid query stays applied
+  and the query box shows the error.
+- The query box offers completion of field names, enum values, model names,
+  parameter names and net names (prefix search, top 20), and highlights
+  fields, operators, values and errors.
+
+## Implementation notes
+
+- Pipeline: lexer → Pratt parser → AST → type check against the view's schema
+  → compiled predicate over the result store's columns. Free text and globs
+  compile to lower-cased substring or glob automata; numeric predicates read
+  precomputed columns.
+- The same package serves the API, batch mode and waivers; the front end only
+  tokenises for highlighting and asks the server to validate
+  ([HTTP API](../api/http-api.md)).
+- Golden tests in `testdata/query/` cover parsing (AST), error messages and
+  evaluation on a small fixed result.
