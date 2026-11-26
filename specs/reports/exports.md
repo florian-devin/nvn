@@ -13,8 +13,8 @@ buttons) and from batch mode.
 - Every export records: nvn version, date (omitted in batch mode unless
   `--timestamps`), input files (path, size, modification time, SHA-256),
   dialects, top cells, effective options and their origin (preset, file,
-  flags), scope exclusions, waivers file, and the view query when the export is
-  filtered.
+  flags), scope exclusions, waivers file, resources used (workers, memory
+  limit and their source), and the view query when the export is filtered.
 - Default file name: `nvn-<A stem>-vs-<B stem>-<YYYYMMDD-HHMM>.<ext>`.
 
 ## HTML report

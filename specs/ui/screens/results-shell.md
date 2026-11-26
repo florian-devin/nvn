@@ -25,8 +25,8 @@ The frame shared by all result tabs.
   - topology matches with differences → warning: "Topology matches · 60
     differences";
   - topology differs → danger: "Topology differs · 75 differences".
-- Meta text: "Compared in 1.8 s · tolerance 0.5 % · preset "Schematic vs
-  post-layout"" (with "(modified)" when applicable). Hovering shows the
+- Meta text: "Compared in 1.8 s on 16 workers · tolerance 0.5 % · preset
+  "Schematic vs post-layout"" (with "(modified)" when applicable). Hovering shows the
   reduction counts and diagnostics summary.
 
 ## Stat cards (Devices tab)

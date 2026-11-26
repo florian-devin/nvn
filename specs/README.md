@@ -22,7 +22,8 @@ specs/
 │   ├── repository-layout.md   where code lives
 │   ├── offline-and-packaging.md  no-internet guarantee, single binary
 │   ├── security.md            local server hardening
-│   └── performance.md         size and speed targets
+│   ├── parallelism-and-resources.md  multi-core, LSF slots, memory limit
+│   └── performance.md         size classes (up to 100 GB) and targets
 ├── cli/
 │   └── nvn-command.md         command line, browser launch, batch mode
 ├── input/
@@ -32,6 +33,7 @@ specs/
 ├── parsing/
 │   ├── intermediate-representation.md  the in-memory netlist model
 │   ├── lexical-rules.md       lines, continuations, comments, tokens
+│   ├── chunked-parsing.md     parallel parsing of very large files
 │   ├── values-units-expressions.md     numbers, suffixes, parameters
 │   ├── device-classification.md        device kinds, pins, model types
 │   ├── diagnostics.md         warning/error catalogue

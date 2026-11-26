@@ -48,8 +48,10 @@ Firefox, or writes them to report files in batch mode.
    language and facet controls.
 5. **Zero friction, offline.** One static binary; `nvn` opens Firefox; no
    internet, no installation of runtimes, no licence server.
-6. **Fast at post-layout sizes.** Millions of parasitic elements are normal
-   input (see [performance](../architecture/performance.md)).
+6. **Fast at post-layout sizes, up to 100 GB.** Billions of parasitic elements
+   are valid input. nvn uses every CPU core allocated to the job (LSF) and
+   stays within its memory limit (see [performance](../architecture/performance.md)
+   and [parallelism and resources](../architecture/parallelism-and-resources.md)).
 7. **Scriptable.** A batch mode produces HTML/CSV/JSON reports and an exit
    code suitable for CI.
 
@@ -85,3 +87,7 @@ Firefox, or writes them to report files in batch mode.
   nvn reports zero differences.
 - A user can express "all NMOS under `XI3` whose `w` changed by more than 5 %"
   in a single filter.
+- Inside `bsub -n 16`, nvn uses exactly 16 cores, and doubling the cores
+  nearly halves the time of a large comparison.
+- A 100 GB extraction can be compared in an LSF job of 16 cores and 128 GB of
+  memory (demonstrated by scaling measurements, not by a 100 GB test).

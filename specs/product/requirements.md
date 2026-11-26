@@ -27,6 +27,9 @@ The initial request, and where each point is addressed:
 | SR-08 | Netlist formats: Eldo, Spectre, HSPICE, DSPF, SPI (some are redundant). | [format detection](../input/format-detection.md), [dialects](../parsing/dialects/) |
 | SR-09 | Includes are read. | REQ-INC-001…008, [includes](../input/includes-and-libraries.md) |
 | SR-10 | Strong filtering (device names, parameters, etc.). | REQ-FLT-001…011, [filtering](../filtering/overview.md), [query language](../filtering/query-language.md) |
+| SR-11 | Multi-core: detect the cores allocated to the LSF job and use them. | REQ-GEN-030…038, [parallelism and resources](../architecture/parallelism-and-resources.md) |
+| SR-12 | Usable on 100 GB netlists, but no tests at that size. | REQ-GEN-026…029, REQ-PAR-050…053, REQ-CMP-033, REQ-CMP-061, REQ-CMP-062, [performance](../architecture/performance.md), [testing](../quality/testing.md#scaling-tests) |
+| SR-13 | Go is the implementation language. | [ADR-0002](../adr/0002-go-single-binary.md) (accepted) |
 
 ## System requirements
 
@@ -48,12 +51,25 @@ The initial request, and where each point is addressed:
 | REQ-GEN-013 | Host header check (DNS rebinding). | [security](../architecture/security.md) | M1 | Draft |
 | REQ-GEN-014 | Writes only to config, private temp dir and chosen exports. | [security](../architecture/security.md) | M1 | Draft |
 | REQ-GEN-015 | Limits produce diagnostics, never crashes or unbounded memory. | [security](../architecture/security.md) | M2 | Draft |
-| REQ-GEN-020 | Parsing ≥ 50 MB/s per core, files in parallel. | [performance](../architecture/performance.md) | M2 | Draft |
-| REQ-GEN-021 | End-to-end time per size class. | [performance](../architecture/performance.md) | M4 | Draft |
-| REQ-GEN-022 | Memory ≤ 300 bytes per element + 64 MB. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-020 | Parsing ≥ 50 MB/s per worker, also within one large file. | [performance](../architecture/performance.md) | M2 | Draft |
+| REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-022 | Memory model: parasitic elements not stored. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Draft |
 | REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Draft |
 | REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-026 | Class XL (100 GB) supported, never part of a test suite. | [performance](../architecture/performance.md) | M8 | Draft |
+| REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-029 | No test input larger than 2 GB. | [testing](../quality/testing.md#scaling-tests) | M1 | Draft |
+| REQ-GEN-030 | Worker count = min(affinity, cgroup quota, scheduler slots) or override. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-031 | LSF slots on this host from `LSB_MCPU_HOSTS` and fallbacks. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-032 | Multi-host LSF allocation: local slots only, with a note. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-033 | Oversubscription warning for `-j` above the allocation. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Draft |
+| REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft |
+| REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Draft |
 
 ### Command line
 
@@ -107,6 +123,10 @@ The initial request, and where each point is addressed:
 | REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Draft |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Draft |
+| REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |
+| REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |
+| REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |
+| REQ-PAR-053 | Sparse line checkpoints every 64 KiB. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Draft |
 | REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Draft |
 
@@ -120,15 +140,18 @@ The initial request, and where each point is addressed:
 | REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Draft |
 | REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
 | REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
-| REQ-CMP-030 | Parasitic folding by union-find. | [reduction](../comparison/reduction.md) | M4 | Draft |
-| REQ-CMP-031 | Report folds that merge distinct nets. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-030 | Parasitic folding: section, naming, then network strategy. | [reduction](../comparison/reduction.md) | M3 | Draft |
+| REQ-CMP-031 | Folding never merges two named nets. | [reduction](../comparison/reduction.md) | M3 | Draft |
 | REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-033 | Parasitic elements reduced while parsing, never stored. | [reduction](../comparison/reduction.md) | M3 | Draft |
 | REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Draft |
 | REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Draft |
 | REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Draft |
 | REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Draft |
 | REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Draft |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Draft |
+| REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Draft |
+| REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Draft |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Draft |
 
 ### Filtering

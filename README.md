@@ -31,6 +31,10 @@ The full specification lives in [`specs/`](specs/README.md).
   parasitic sub-node folding.
 - A filter query language over device names, types, models, nets, parameters
   and differences, shared by the UI and the batch mode.
+- Multi-core: uses every CPU core allocated to the job (LSF slots, cgroup
+  quota, affinity), and stays within the job's memory limit.
+- Built for very large extractions: files up to 100 GB are parsed in parallel
+  chunks and parasitic elements are reduced on the fly.
 - Exports: self-contained HTML report, CSV, JSON. Batch mode for CI.
 
 ## Documentation map

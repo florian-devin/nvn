@@ -10,10 +10,10 @@ right. Changes are saved to the user config file immediately
 
 | Section | Content |
 | --- | --- |
-| General | Default preset; page size (50/100/250); idle timeout; open results automatically after compare. |
+| General | Default preset; page size (50/100/250); idle timeout; open results automatically after compare; workers (`Auto` or a number, applied to the next job). |
 | Include paths | Common search directories and per-side directories (ordered list, add/remove/reorder); environment variable hints. |
 | Netlist rules | Device type rules (regex → kind), parasitic rules, black-box cells, ground aliases, `duplicate_subckt` policy, title-line rule, model-library mode and globs. |
 | Saved filters | List per view: rename, edit query (validated), delete, restore built-ins. |
 | Presets | List of user presets: rename, duplicate, delete, export to file, import from file. |
 | Waivers | Current waiver file path; *Open another file…*; count of applied / stale waivers. |
-| About | Version, build date, config directory path, third-party notices, *Quit nvn*. |
+| About | Version, build date, resources in use ("16 workers — LSF job 812345: 16 slots on cmp042", memory limit and its source), config directory path, third-party notices, *Quit nvn*. |
