@@ -11,7 +11,7 @@
 | User presets | `$XDG_CONFIG_HOME/nvn/presets/<name>.toml` | One preset per file. |
 | State | `$XDG_STATE_HOME/nvn/state.toml` (default `~/.local/state/nvn/`) | Recent paths, last preset, window preferences. |
 | Project options | `./nvn.toml` (if present) or `--options FILE` | Options for a design directory, typically committed with it and used in CI. |
-| Waivers | `--waivers FILE` or chosen in the UI | See [waivers](../comparison/waivers.md). |
+| Waivers | `--waivers FILE`, chosen in the UI, or by default `~/.local/nvn/waivers/<A stem>-vs-<B stem>.toml` | See [waivers](../comparison/waivers.md#ui). |
 
 - **REQ-CFG-001** Effective options are computed in this order, each layer
   overriding the previous: built-in defaults → user config → selected preset →

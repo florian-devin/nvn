@@ -58,7 +58,7 @@ The initial request, and where each point is addressed:
 | REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Draft |
 | REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-026 | Class XL (100 GB) supported, never part of a test suite. | [performance](../architecture/performance.md) | M8 | Draft |
-| REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-029 | No test input larger than 2 GB. | [testing](../quality/testing.md#scaling-tests) | M1 | Draft |
 | REQ-GEN-030 | Worker count = min(affinity, cgroup quota, scheduler slots) or override. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
@@ -70,6 +70,7 @@ The initial request, and where each point is addressed:
 | REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
 | REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft |
 | REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Draft |
+| REQ-GEN-039 | No parallel overhead with 1 worker. | [performance](../architecture/performance.md) | M2 | Draft |
 
 ### Command line
 
@@ -153,6 +154,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Draft |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Draft |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Draft |
+| REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Draft |
 
 ### Filtering
 

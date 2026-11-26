@@ -52,6 +52,11 @@ The CPU and memory lines follow [parallelism and resources](../architecture/para
 
 ### Browser launch
 
+Firefox is started on the **same host as nvn**, with the `DISPLAY` (or
+`WAYLAND_DISPLAY`) of nvn's environment. Inside an LSF job this is the
+execution host and the display inherited from the submitting session; no X11
+forwarding is involved.
+
 - **REQ-CLI-003** The browser command is chosen in this order:
   1. `--browser CMD`,
   2. environment variable `NVN_BROWSER`,

@@ -9,8 +9,8 @@ language into tokens. Implementation: `web/src/styles/tokens.css` defines one
 CSS custom property per token; components never use raw colour or size
 values.
 
-The design's working title "SpiceLens" is replaced by the product name
-**nvn** (see [open questions](../open-questions.md)).
+The design's working title "SpiceLens" is not used: the product name shown
+everywhere in the UI is **nvn** (decision OQ-01).
 
 ## Theme
 

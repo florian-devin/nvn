@@ -132,16 +132,26 @@ exceeds its memory limit. nvn adapts to the limit instead of being killed.
 
 ## Usage with LSF
 
-```bash
-# Interactive: UI on your display through LSF X11 forwarding
-bsub -Is -XF -n 16 -R "span[hosts=1] rusage[mem=128G]" nvn schematic.cdl pex/
+nvn opens Firefox **on the execution host**, the machine LSF sent the job
+to, using the `DISPLAY` the job inherited from the submitting session (desktop
+or VNC/remote-desktop session). No X11 forwarding (`bsub -XF`) is needed;
+Firefox must simply be installed on the execution hosts. Firefox and nvn then
+talk over `127.0.0.1` on that host.
 
-# Interactive without X11: open the printed URL through an SSH tunnel
-bsub -Is -n 16 -R "span[hosts=1] rusage[mem=128G]" nvn --no-browser schematic.cdl pex/
+```bash
+# Small netlists: one core (plain bsub gives one slot)
+bsub -Is nvn schematic.cdl layout.cdl
+
+# Large netlists: 64 cores and 500 GB on a single host
+bsub -Is -n 64 -R "span[hosts=1] rusage[mem=500G]" nvn schematic.cdl pex/
 
 # Batch
-bsub -n 16 -R "span[hosts=1] rusage[mem=128G]" -o nvn.log \
+bsub -n 64 -R "span[hosts=1] rusage[mem=500G]" -o nvn.log \
     nvn compare schematic.cdl pex/ --report out/report.html --json out/result.json
 ```
+
+If the execution host cannot reach the display (no `DISPLAY` in the job),
+nvn prints the URL and an SSH tunnel command instead
+([REQ-CLI-004](../cli/nvn-command.md#browser-launch)).
 
 These examples are also in the user guide and in `nvn help resources`.

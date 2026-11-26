@@ -11,8 +11,16 @@ Performance is a functional requirement: nvn MUST be usable on 100 GB inputs.
 
 ## Reference conditions
 
-- Host: an LSF job with 16 cores and 128 GB of memory on a compute server;
-  storage (local SSD or NFS) delivering at least 1 GB/s for parallel reads.
+- Typical LSF jobs (decision OQ-12):
+  - **small netlists**: 1 core, a few GB of memory;
+  - **large netlists**: up to **64 cores on a single host with 500 GB** of
+    memory.
+- Reference host for classes L and XL: the large job above, with storage
+  (local SSD or NFS) delivering at least 1 GB/s for parallel reads.
+- **REQ-GEN-039** With 1 worker, nvn MUST run the pipeline without
+  parallel overhead (work runs in-line, no chunk fan-out beyond what reading
+  needs) so that small netlists in 1-core jobs are as fast as a sequential
+  program.
 - Size classes (per side):
 
   | Class | Netlist text | Parasitic elements | Designed devices | Tested in CI |
@@ -32,7 +40,7 @@ Performance is a functional requirement: nvn MUST be usable on 100 GB inputs.
 | --- | --- |
 | **REQ-GEN-020** | Lexing + parsing throughput ≥ 50 MB/s per worker, for one large file as well as for many files ([chunked parsing](../parsing/chunked-parsing.md)). |
 | **REQ-GEN-021** | End-to-end compare (load A and B, compare, first results available) on the reference host: ≤ 2 s for class S, ≤ 60 s for class M, ≤ 5 min for class L, ≤ 30 min for class XL (I/O permitting). |
-| **REQ-GEN-027** | Parallel efficiency ≥ 70 % up to 16 workers: with inputs in the page cache, the time with *n* workers is at most `T₁ / (0.7 n)`. |
+| **REQ-GEN-027** | Parallel efficiency, inputs in the page cache: ≥ 70 % up to 16 workers and ≥ 50 % at 64 workers (time with *n* workers ≤ `T₁ / (0.7 n)` resp. `T₁ / (0.5 n)`). |
 | **REQ-GEN-028** | Time grows linearly with input size within a class and across classes (no super-linear stage). |
 | **REQ-GEN-023** | Filter, sort and page a result of 1 M rows server-side in ≤ 300 ms, facet counts included (parallel scan). |
 | **REQ-GEN-024** | The UI never renders more than one page of table rows (≤ 250) and, in the source view, more than the visible lines plus a small overscan; it stays responsive with 1 M-row results and 100 GB files. |
@@ -61,8 +69,8 @@ elements). Memory is driven by what the comparison actually needs.
   ([REQ-GEN-035](parallelism-and-resources.md#memory-limit)) applies this model
   to counts sampled from the first chunks of every file.
 - Indicative XL budget: 20 M devices + 50 M nets + 200 M cap pairs with 4
-  contributors kept → about 6 + 10 + 38 GB ≈ 54 GB per side, which fits the
-  reference 128 GB job for one XL side against a schematic.
+  contributors kept → about 6 + 10 + 38 GB ≈ 54 GB per side, so even two XL
+  sides fit comfortably in the 500 GB reference job.
 
 ## Design rules that follow
 

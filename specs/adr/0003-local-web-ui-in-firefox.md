@@ -7,7 +7,8 @@
 
 - The UI design is a rich web interface (tables, filters, side panels).
 - Firefox (often ESR) is installed on essentially every Linux design
-  workstation and works over SSH X11 forwarding.
+  workstation and compute host, and can be started on the LSF execution host
+  with the display inherited by the job.
 - The product requirement is that running `nvn` opens Firefox.
 
 ## Decision

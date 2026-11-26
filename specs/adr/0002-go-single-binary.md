@@ -6,7 +6,7 @@
 ## Context
 
 - Target machines run Linux, are often air-gapped, and frequently have old
-  system libraries (RHEL 7/8) and restricted rights to install software.
+  system libraries (RHEL 8 minimum) and restricted rights to install software.
 - Inputs reach 100 GB of netlist text per side; parsing and matching must be
   fast and memory-efficient.
 - Jobs run on shared compute hosts (LSF) and must use every CPU core

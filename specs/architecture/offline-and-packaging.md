@@ -33,10 +33,10 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 
 | Item | Supported |
 | --- | --- |
-| OS | Linux, kernel ≥ 3.10 (RHEL/Rocky/Alma 7–9, SLES 12+, Ubuntu 20.04+) |
+| OS | **RHEL 8 minimum** (and its rebuilds Rocky/Alma 8), RHEL 9 and later; other Linux distributions with kernel ≥ 4.18 are best effort |
 | CPU | x86_64 (amd64), aarch64 (arm64) |
 | Browser | Firefox ESR 115 or later, including the Ubuntu snap package |
-| Display | Local X11/Wayland session, or X11 forwarding over SSH, or headless with SSH port forwarding |
+| Display | The `DISPLAY` of the host where nvn runs (desktop session, VNC/remote desktop, or a display inherited by an LSF job), or headless with SSH port forwarding |
 
 The UI SHOULD also work in recent Chromium-based browsers, but only Firefox is
 tested and launched automatically.

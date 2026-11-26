@@ -57,8 +57,11 @@ reason = "Bitline coupling checked in signoff"
 - *Mark as expected* (device detail panel) creates a value-locked waiver for
   the selected pair; for a parameter mismatch it targets the differing
   parameters. A reason is asked for (optional).
-- The first waiver of a session asks where to save: the file given with
-  `--waivers`, the last used file, or a new `nvn-waivers.toml` in the
-  directory of A's first entry file. Waivers are saved immediately.
+- **REQ-CMP-071** Waivers are saved immediately to the file given with
+  `--waivers` (or chosen in the UI). Without one, the default is
+  `~/.local/nvn/waivers/<A stem>-vs-<B stem>.toml` (stems of the first entry
+  file of each side), created on the first *Mark as expected*. One file per
+  comparison keeps waivers of one design from applying to another. The UI
+  shows the file in use and allows choosing another one.
 - A waivers panel lists waivers with their status (applied / stale /
   unused), and allows editing the reason or deleting.

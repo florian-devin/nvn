@@ -87,7 +87,8 @@ Firefox, or writes them to report files in batch mode.
   nvn reports zero differences.
 - A user can express "all NMOS under `XI3` whose `w` changed by more than 5 %"
   in a single filter.
-- Inside `bsub -n 16`, nvn uses exactly 16 cores, and doubling the cores
-  nearly halves the time of a large comparison.
-- A 100 GB extraction can be compared in an LSF job of 16 cores and 128 GB of
-  memory (demonstrated by scaling measurements, not by a 100 GB test).
+- Inside `bsub -n 64`, nvn uses exactly 64 cores; inside a plain `bsub`, one
+  core, with no slowdown on small netlists.
+- A 100 GB extraction can be compared in an LSF job of 64 cores and 500 GB of
+  memory on one host (demonstrated by scaling measurements, not by a 100 GB
+  test).
