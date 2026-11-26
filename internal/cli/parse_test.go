@@ -113,7 +113,7 @@ func TestParseJSON(t *testing.T) {
 			t.Fatalf("exit %d: %s", code, errb.String())
 		}
 		var nl struct {
-			Files []struct{ Path, Resolution string }
+			Files       []struct{ Path, Resolution string }
 			Diagnostics []struct{ Code string }
 		}
 		if err := json.Unmarshal([]byte(out.String()), &nl); err != nil {

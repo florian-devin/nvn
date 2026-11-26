@@ -110,7 +110,7 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.err = err
 		return r
 	}
-	defer sf.Close()
+	defer func() { _ = sf.Close() }()
 	if st, err := os.Stat(k.path); err == nil {
 		r.modTime = st.ModTime()
 	}

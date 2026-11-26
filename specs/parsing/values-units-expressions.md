@@ -34,6 +34,8 @@ scale suffix and optional unit letters.
 | | | | `A` | 1e-18 |
 
 - Longest match first: `MEG` and `MIL` before `M`.
+- Power-of-ten suffixes are applied to the decimal exponent before
+  conversion: `10u` is exactly the double nearest to 1e-5.
 - Letters after a suffix are ignored: `10pF` = 10e-12, `1kohm` = 1e3,
   `5meg` = 5e6.
 - A trailing `F` alone is **femto** (`1F` = 1e-15), as in every SPICE.
@@ -85,7 +87,15 @@ scale suffix and optional unit letters.
 - **REQ-PAR-022** Resolution order for a name used inside a subcircuit:
   instance override → subcircuit default → enclosing scopes → global →
   command-line override (`-D` replaces a global value before evaluation).
-- Instance override expressions are evaluated in the **caller's** scope.
+- Instance override expressions are evaluated in the **caller's** scope. A
+  name the caller's scope does not define may refer to another parameter of
+  the same instance (xschem writes `W=2 nf=1 ad='int((nf+1)/2) * W/nf * 0.29'`).
+- In the parsed netlist, expressions are evaluated when they only use
+  global parameters, functions and literals; expressions that use subcircuit
+  parameters are kept for elaboration, where they are evaluated per instance.
+  Bare names that no scope defines are kept as strings on model parameters
+  (`type=n`) and on positional values, and reported on element parameters.
+- `-D NAME=VALUE` is recorded in the netlist options as `define.<name>`.
 - Subcircuits instantiated with different parameter values produce different
   cell **variants** after elaboration.
 

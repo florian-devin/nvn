@@ -20,8 +20,17 @@
 | End-to-end | Playwright + Firefox | Real binary with `--no-browser`; full user flows. |
 | CLI | Go | Exit codes, terminal output, batch exports (golden). |
 
-Golden files are regenerated with `go test ./... -update` and reviewed in the
-pull request like code.
+Golden files are regenerated with `go test ./internal/parse -update` and
+reviewed in the pull request like code.
+
+A parser golden case is a folder `testdata/parse/<dialect>/<case>/` with
+`README.md` (what it checks, which `REQ-` it covers), the entry file
+`top.<ext>` and any included files, an optional `args.txt` (one option per
+line: `-D name=value`, `-I dir`, `--set key=value`, `--dialect d`,
+`--entry file`, `--env NAME=VALUE`), and `expected.json`, the output of
+`nvn parse --json` with the case folder written as `.`. The dialect of the
+folder name is forced on the entry files. Every case also runs with 64-byte
+chunks on 4 workers and must give the same JSON (REQ-PAR-052, REQ-GEN-038).
 
 Running the end-to-end suite locally: `make e2e` (Firefox from
 `npx playwright install firefox`). Where only Chromium is available, set

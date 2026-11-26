@@ -35,8 +35,21 @@ its **pins with roles**, which pins are **permutable**, and whether it is
   known parameter or a quoted/braced expression → value; otherwise a name
   followed by a value or by geometric parameters (`w`, `l`) → model; otherwise
   → value expression with `PAR-W-AMBIGUOUS-VALUE`.
-- A named value parameter (`r=`, `c=`, `l=`, `value=`) overrides a positional
-  value; having both raises `PAR-W-DUPLICATE-VALUE`.
+- A named value parameter (`r=` or `resistance=` for R, `c=` or
+  `capacitance=` for C, `l=` or `inductance=` for L, `value=` for all)
+  overrides a positional value; having both raises `PAR-W-DUPLICATE-VALUE`.
+  On R and C, `l=` is a length.
+- Because models and parameters may be defined after the element or in
+  another file, this decision is taken once every file of the side is
+  merged ([chunked parsing](chunked-parsing.md#phase-4--merge-ordered)).
+- A trailing number on `D`, `Q` and `J` is the area (parameter `area`).
+- `V`, `I`, `B` and controlled sources keep their specification and
+  behavioural expressions as written (they use node voltages); `E`/`G` with
+  four nodes and a number, and `F`/`H` with a controlling source and a
+  number, record the gain as the value.
+- The parsed netlist records on each element its kind as far as parsing can
+  tell (`kind` in `nvn parse --json`): kinds of this table, `instance` for an
+  `X` element of a defined subcircuit with a body, or `blackbox`.
 
 ## Spectre masters
 
@@ -71,16 +84,19 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 
   ```toml
   [[device_type_rules]]   # first match wins
-  match = '(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)'
+  match = '(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)([_.0-9]|$)'
   kind  = "nmos"
   [[device_type_rules]]
-  match = '(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)'
+  match = '(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)([_.0-9]|$)'
   kind  = "pmos"
   ```
 
   The first alternative matches PDK device names found in the
   [test corpus](../quality/test-corpus.md): `sky130_fd_pr__nfet_01v8`,
-  `sky130_fd_pr__pfet_g5v0d10v5`, `sg13_lv_nmos`, `sg13_hv_pmos`.
+  `sky130_fd_pr__pfet_g5v0d10v5`, `sg13_lv_nmos`, `sg13_hv_pmos`. The second
+  matches short model names (`n`, `nch`, `nch_svt`, `nch.3`, `p18`); it must
+  be followed by a separator, a digit or the end of the name, so that cells
+  such as `nand2_x0` or `nor2` are not taken for transistors.
 
   For an `M` element with no matching rule the kind is `mos` (polarity
   unknown) and `PAR-W-UNKNOWN-POLARITY` is raised.
@@ -96,7 +112,8 @@ device subcircuit, and IHP SG13G2 test netlists define
 
 - **REQ-PAR-033** A subcircuit is a **black box** (treated as one device of
   kind `blackbox`, or of the model kind for macro-models) when any of:
-  - it is undefined (`PAR-W-UNDEFINED-SUBCKT`);
+  - it is undefined (`PAR-W-UNDEFINED-SUBCKT`, except for names that match
+    `device_type_rules`, which are recognised devices);
   - it was read in declarations-only mode;
   - it is referenced by an `M`, `R`, `C`, `D` or `Q` element (macro-model);
   - its name matches `blackbox_cells` (user globs);

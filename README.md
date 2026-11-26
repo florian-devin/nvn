@@ -17,11 +17,21 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-Milestone **M1 (skeleton)** is implemented: `nvn` detects the CPU and memory
-allocated to it (LSF, cgroups, affinity), starts the authenticated local
-server, opens Firefox and serves the embedded UI shell. Netlist parsing and
-comparison come next ([roadmap](specs/roadmap.md)). The full specification
-lives in [`specs/`](specs/README.md).
+Milestones **M1 (skeleton)** and **M2 (SPICE family parsing)** are
+implemented: `nvn` detects the CPU and memory allocated to it (LSF, cgroups,
+affinity), starts the authenticated local server, opens Firefox and serves
+the embedded UI shell; `nvn parse` reads SPICE, HSPICE, Eldo and CDL
+netlists with their includes and libraries, in parallel chunks, and prints
+what it read (`--tree` for the include tree, `--json` for the parsed
+netlist). Spectre, DSPF and comparison come next
+([roadmap](specs/roadmap.md)). The full specification lives in
+[`specs/`](specs/README.md).
+
+```bash
+nvn parse top.sp -I cells/ --set netlist.scale=1e-6
+nvn parse --tree top.sp
+nvn parse --json - top.sp > top.json
+```
 
 ## Building
 

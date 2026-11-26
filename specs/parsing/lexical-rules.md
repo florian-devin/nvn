@@ -19,6 +19,11 @@ meant to be included usually have none.
   the first line is a title when it is not blank, not a comment, not a dot
   statement, and does not parse as a valid element. When a line is consumed as
   a title, diagnostic `LEX-I-TITLE` records it.
+  For this rule, a line with continuation lines is never a title, and some
+  elements never count as valid: elements of kind `other` (`B`, `S`, `T`,
+  `U`, `W`, …), `V` and `I` without a value, and `R`, `C`, `L` whose only
+  value is a bare word. "Simple RC filter" and "Ring oscillator test bench"
+  are therefore titles; "R1 a b 1k" is not.
 - CDL and DSPF have no title line.
 
 ### Statements and continuation
@@ -27,6 +32,8 @@ meant to be included usually have none.
   statement; the `+` is removed and the rest is joined with a single space.
 - Comment lines and blank lines between a statement and its continuation lines
   are allowed and ignored.
+- A Spectre-style `\` ending a line that is followed by a `+` continuation is
+  tolerated and removed (seen in the test corpus).
 - Statement length is limited to 1 MiB (`LEX-E-LINE-TOO-LONG`).
 
 ### Comments

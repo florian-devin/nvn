@@ -15,7 +15,7 @@ read them all.
 | SPICE family | `.include path` / `.inc path` (any case; path quoted with `'` or `"` or bare) | Insert the whole file here. |
 | SPICE family | `.lib path section` | Insert only `section` of `path`. |
 | SPICE family | `.lib section` … `.endl [section]` | Defines a section (inside a library file). |
-| Eldo | `.lib path` (no section) | Insert the whole file. |
+| Eldo | `.lib path` (no section) | Insert the whole file. In the other SPICE dialects a single quoted argument (`.lib 'file'`) is also read as a file; a single bare name defines a section. |
 | HSPICE | `.option search='dir'` / `.options search=dir` | Adds an include search directory. |
 | Spectre | `include "path"` | Insert the whole file. |
 | Spectre | `include "path" section=name` | Insert only `section name` of the library in `path`. |
@@ -25,6 +25,8 @@ read them all.
 
 - **REQ-INC-001** All statements above MUST be supported, at top level and
   inside subcircuit bodies (included content then belongs to that subcircuit).
+- A file read whole (entry file, `.include`) skips the section definitions
+  it contains: they are only read when selected.
 - **REQ-INC-002** Sections MUST be selected exactly: only the statements
   between `.lib name`/`.endl` (or `section name`/`endsection`) are read,
   including nested `.lib`/`include` calls made from inside the section.
@@ -65,7 +67,7 @@ read them all.
 | --- | --- | --- | --- |
 | File not found | `INC-E-NOT-FOUND` | Skip the statement, continue. | Fatal. |
 | Section not found | `INC-E-NO-SECTION` | Skip, continue. | Fatal. |
-| Include cycle (A → B → A) | `INC-E-CYCLE` | Skip the cyclic include. | Fatal. |
+| Include cycle (A → B → A, same file and section) | `INC-E-CYCLE` | Skip the cyclic include. A library section including another section of its own file (`.lib 'top.lib' common` inside `.lib tt`) is not a cycle. | Fatal. |
 | Depth > 64 (configurable) | `INC-E-DEPTH` | Skip deeper includes. | Fatal. |
 | Same file + section included again | `INC-I-DUPLICATE` | Read once (include guard). | Same. |
 | Not a regular file (FIFO, device, socket) | `INC-E-NOT-A-FILE` | Skip. | Fatal. |
@@ -87,7 +89,7 @@ subcircuits.
 
 - **REQ-INC-007** The option `model_libraries` selects how files matched by
   the globs in `model_library_globs` (and every file reached through
-  `.lib path section`) are read:
+  `.lib path section`, and the files they include) are read:
   - `declarations` (default) — read `.model name type` lines and `.subckt`
     headers only; subcircuit bodies are skipped and those subcircuits are
     black boxes;

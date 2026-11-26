@@ -25,13 +25,18 @@ The nominal start of chunk *k* is `k × chunk_size`. Its real start moves
 forward to the first **statement start** after that offset: the beginning of
 a line that
 
-- is not blank and not a plain comment line (`*…` but not `*|`/`*.`
-  records, `//…`);
+- is not blank and not a comment line (any line starting with `*`, `//`, or
+  an inline-comment character `$`, `;`, `!`);
 - does not start with `+` (SPICE continuation);
 - does not follow a line ending with `\` (Spectre continuation).
 
 The rule is valid under both SPICE and Spectre lexical rules, so it does not
-need to know the language in effect. A chunk ends where the next one starts.
+need to know the language in effect. Lines it rejects stay in the previous
+chunk, where they are lexed exactly as in a sequential read: rejecting more
+lines than necessary (CDL `*.` records, for instance, which may have
+continuation lines) is always safe. The first chunk starts at offset 0. A
+chunk ends where the next one starts. Each chunk worker aligns both ends of
+its own chunk, so this phase needs no coordination.
 
 ## Phase 2 — Structure scan (parallel), then context (sequential)
 
@@ -59,6 +64,18 @@ are found, so included files are read in parallel with their parent.
 Each worker parses its chunk with the context of its start and produces a
 **partial result**:
 
+> Implementation note (M2): for the SPICE family the structure scan and the
+> parse are one pass. Each worker parses every statement of its chunk without
+> context into an ordered list of **items**: runs of elements, and one item
+> per structural statement (scopes, sections, regions, conditionals,
+> includes, parameters, models, options). Diagnostics belong to the item that
+> raised them. The ordered merge applies the context to the items: an element
+> run is attached as a whole to the scope in effect, or dropped with its
+> diagnostics when it is in a skipped region, an unselected section or a
+> model library read for declarations. The merge is therefore proportional
+> to the number of structural statements, as required. Locations are
+> chunk-relative until the merge adds the line count of the previous chunks.
+
 - designed elements, definitions, models, parameters and options, attached to
   their scope, with source locations;
 - parasitic aggregates ([streaming reduction](../comparison/reduction.md#streaming-reduction));
@@ -73,7 +90,14 @@ Each worker parses its chunk with the context of its start and produces a
   statement. Order-dependent rules (duplicate subcircuits, `.end`, section
   selection) therefore behave exactly as in a sequential parse.
 - Deferred node references are resolved once every chunk of the side is
-  merged.
+  merged. So are the decisions that need definitions from anywhere on the
+  side: value or model for R/C/L, expression evaluation, device kinds and
+  instance checks. They run in parallel over fixed shards of 4,096 elements;
+  shard results are appended in shard order.
+- With several workers, files named by include statements are parsed in the
+  background as soon as their parent is parsed (outside regions and sections
+  that are not read). This only fills a cache: the merge resolves every
+  include again, so prefetching never changes the result.
 - **REQ-PAR-052** Parsing a file with any chunk size MUST give the same IR as
   parsing it as a single chunk. The parser golden tests run twice: with the
   normal chunk size and with a 64-byte chunk size.

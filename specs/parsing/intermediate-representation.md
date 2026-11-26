@@ -158,3 +158,26 @@ elements.
   compare.
 - Parsers never drop information silently: an unsupported statement becomes a
   diagnostic with its location.
+
+## Implementation notes (M2)
+
+The Go types in `internal/ir` follow the sketch above, with these
+additions:
+
+- `Netlist.Top` is a `Subckt` with an empty name; `Netlist.Includes` lists
+  every include statement in statement order with its status (`ok`,
+  `not-found`, `no-section`, `cycle`, `depth`, `duplicate`, `not-a-file`,
+  `skipped`, `undefined-env`, `ahdl`) and the file it resolved to: the edges
+  of the include tree. `Netlist.Stats` counts statements and the ignored
+  analysis statements per keyword. `Netlist.DiagOverflow` counts the
+  diagnostics not stored (REQ-PAR-040).
+- `Subckt.Subckts` holds nested definitions; `Element.Kind` is the kind as
+  far as parsing can tell ([device classification](device-classification.md));
+  `Element.Sub` is the CDL `$SUB=` pin; `File.Lines`, `File.Sections`
+  (sections read) and `File.Gzip` describe the file.
+- JSON: field names in snake_case, maps with sorted keys, a location as
+  `"file:line:col"` (with `-endline` for a statement on several lines, `-`
+  for none), a value as `{"raw", "num", "expr", "str"}` where `expr` is the
+  normalised expression text. Modification times, detection scores and
+  line checkpoints are not written, so that the output depends only on the
+  files' content.

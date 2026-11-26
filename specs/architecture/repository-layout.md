@@ -14,7 +14,8 @@ nvn/
 │   ├── source/              file access, input discovery, line indexes
 │   ├── detect/              dialect detection
 │   ├── lex/                 line joining, comments, tokens (per dialect)
-│   ├── parse/
+│   ├── parse/               loading of one side: chunk scheduling, ordered merge, deferred resolution
+│   │   ├── item/            context-free chunk results (element runs, structural items)
 │   │   ├── spice/           SPICE family: generic, HSPICE, Eldo, CDL
 │   │   ├── spectre/         Spectre native syntax
 │   │   └── dspf/            DSPF structured comments on top of spice/

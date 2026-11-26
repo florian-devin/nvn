@@ -82,7 +82,7 @@ func TokenizeInto(dst []Token, s string) (toks []Token, ok bool) {
 		case c == ',':
 			toks = append(toks, Token{Kind: Comma, Text: ",", Off: i, End: i + 1})
 			i++
-		case c == '=' && !(i+1 < len(s) && s[i+1] == '='):
+		case c == '=' && (i+1 >= len(s) || s[i+1] != '='):
 			toks = append(toks, Token{Kind: Equals, Text: "=", Off: i, End: i + 1})
 			i++
 		default:

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -191,7 +190,7 @@ func runParse(env Env, o options) int {
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
-		var w io.Writer = env.Stdout
+		w := env.Stdout
 		var f *os.File
 		if !toStdout {
 			if f, err = os.Create(o.jsonOut); err != nil {

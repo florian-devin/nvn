@@ -19,6 +19,15 @@ criteria pass in CI.
 | M7 | **Presets, waivers, exports** | `feat/presets`, `feat/waivers`, `feat/exports`, `feat/batch` | Config layers, presets, saved filters, waivers, HTML/CSV/JSON, batch exit codes. |
 | M8 | **Hardening and 1.0** | `chore/perf`, `docs/user-guide`, `chore/release` | Class L benchmark; scaling tests up to 2 GB with the XL extrapolation within targets; fuzzing clean for a week; user guide embedded at `/docs`; man page and completions; 1.0 release. |
 
+## Notes on delivered milestones
+
+- **M2**: REQ-CLI-002 (inputs start loading as soon as `nvn` starts) moved
+  to M5, where the load screen can show parsing progress. Single-worker
+  parsing throughput is about 28 MB/s on the reference benchmark
+  (`go test ./internal/parse -bench ParseFlat`); the 50 MB/s target of
+  REQ-GEN-020 is part of M8 (`chore/perf`). Dialect detection was
+  implemented early for the SPICE family; M3 completes it.
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").

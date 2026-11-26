@@ -193,7 +193,7 @@ func isStatementStart(head []byte) bool {
 	case '*', '+', '$', ';', '!':
 		return false
 	case '/':
-		return !(len(head) > 1 && head[1] == '/')
+		return len(head) < 2 || head[1] != '/'
 	}
 	return true
 }
@@ -274,7 +274,7 @@ func (f *File) Head(n int) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer zr.Close()
+		defer func() { _ = zr.Close() }()
 		r = zr
 	}
 	buf := make([]byte, n)
@@ -295,7 +295,7 @@ func (f *File) GzipChunks(chunkSize int64, out chan<- Chunk) error {
 	if err != nil {
 		return err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	var pending []byte
 	var offset int64
 	index := 0
