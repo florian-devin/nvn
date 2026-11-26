@@ -73,8 +73,8 @@ func splitWords(s string) ([]string, error) {
 	inWord := false
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		switch {
-		case c == '\'':
+		switch c {
+		case '\'':
 			j := strings.IndexByte(s[i+1:], '\'')
 			if j < 0 {
 				return nil, errors.New("unterminated single quote")
@@ -82,7 +82,7 @@ func splitWords(s string) ([]string, error) {
 			cur.WriteString(s[i+1 : i+1+j])
 			i += j + 1
 			inWord = true
-		case c == '"':
+		case '"':
 			i++
 			for ; i < len(s) && s[i] != '"'; i++ {
 				if s[i] == '\\' && i+1 < len(s) && strings.IndexByte("\"\\$`", s[i+1]) >= 0 {
@@ -94,14 +94,14 @@ func splitWords(s string) ([]string, error) {
 				return nil, errors.New("unterminated double quote")
 			}
 			inWord = true
-		case c == '\\':
+		case '\\':
 			if i+1 >= len(s) {
 				return nil, errors.New("trailing backslash")
 			}
 			i++
 			cur.WriteByte(s[i])
 			inWord = true
-		case c == ' ' || c == '\t' || c == '\n':
+		case ' ', '\t', '\n':
 			if inWord {
 				words = append(words, cur.String())
 				cur.Reset()
@@ -167,7 +167,7 @@ func lockedProfile(stderr string) bool {
 func describeExit(err error) string {
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
-		return ee.ProcessState.String()
+		return ee.String()
 	}
 	return fmt.Sprint(err)
 }

@@ -84,7 +84,7 @@ func listenAddress(o options) (string, error) {
 func newLogger(env Env, o options) (*slog.Logger, io.Closer, error) {
 	var level slog.Level
 	_ = level.UnmarshalText([]byte(o.logLevel))
-	var w io.Writer = env.Stderr
+	w := io.Writer(env.Stderr)
 	var closer io.Closer
 	if o.logFile != "" {
 		f, err := os.OpenFile(o.logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
@@ -169,7 +169,11 @@ func runInteractive(env Env, o options) int {
 		fmt.Fprintf(env.Stderr, "nvn: cannot create a temporary directory: %v\n", err)
 		return ExitInternal
 	}
-	defer os.RemoveAll(tmp)
+	defer func() {
+		if err := os.RemoveAll(tmp); err != nil {
+			log.Warn("cannot remove the temporary directory", "path", tmp, "error", err)
+		}
+	}()
 
 	l, err := net.Listen("tcp", addr)
 	if err != nil {

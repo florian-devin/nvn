@@ -5,6 +5,8 @@
 #   make test         Go and front-end unit tests
 #   make lint         gofmt, go vet, generated types, ESLint, Prettier
 #   make check        everything CI runs before the end-to-end tests
+#   make e2e          end-to-end tests (Firefox) in an offline network namespace
+#   make release      release archives in dist/ (VERSION=x.y.z)
 
 VERSION ?= $(shell git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null | sed 's/^v//')
 ifeq ($(VERSION),)
@@ -17,7 +19,7 @@ GOFLAGS_BUILD := -trimpath -ldflags "-s -w -X main.version=$(VERSION)"
 export CGO_ENABLED = 0
 
 .PHONY: all build go-build web web-deps test go-test web-test lint fmt-check vet \
-	gentypes check-gentypes check clean
+	gentypes check-gentypes check-offline reqcheck e2e release check clean
 
 all: build
 
@@ -60,7 +62,20 @@ fmt-check:
 lint: fmt-check vet check-gentypes web/node_modules
 	cd web && $(NPM) run typecheck && $(NPM) run lint
 
-check: lint test build
+check-offline:
+	$(GO) run ./tools/offlinecheck web/dist
+
+reqcheck:
+	$(GO) run ./tools/reqcheck
+
+e2e: build
+	scripts/offline-run.sh sh -c 'cd web && $(NPM) run e2e'
+
+release: web
+	chmod +x scripts/release.sh
+	scripts/release.sh $(VERSION)
+
+check: lint test build check-offline reqcheck
 
 clean:
 	rm -rf bin dist
