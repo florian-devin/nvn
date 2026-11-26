@@ -44,6 +44,13 @@ license = "MIT"
 committed = true
 
 [[project]]
+name = "skywater-sky130-fd-sc-hd"
+url = "https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd"
+commit = "ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1"
+license = "Apache-2.0"
+committed = true
+
+[[project]]
 name = "klayout-pex"
 url = "https://github.com/iic-jku/klayout-pex"
 commit = "457a91aca58f4a66c879b7e33d8631de483a612a"
@@ -239,3 +246,13 @@ bytes = 1705049
 sha256 = "e1c2b28bff71372273f7e4e899cd4e3a76e059ff8a7efba886c8ef3ac91d0538"
 committed = false
 purpose = "Digital block (1.7 MB) with empty black-box cell definitions."
+
+[[file]]
+project = "skywater-sky130-fd-sc-hd"
+source = "cells/inv/sky130_fd_sc_hd__inv_1.spice"
+path = "skywater-sky130-fd-sc-hd/sky130_fd_sc_hd__inv_1.spice"
+dialect = "spice"
+bytes = 813
+sha256 = "1099e3641c46d241852db47974540b3ad161e20e01b74f2fd5cc152627011909"
+committed = true
+purpose = "Schematic netlist of the inverter cell; pairs with the Magic RC extraction sky130_fd_sc_hd__inv_1.pex.spice (KLayout-PEX)."
