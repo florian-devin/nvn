@@ -1,0 +1,50 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 35,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": [
+    {
+      "code": "LEX-I-ALTER",
+      "severity": "info",
+      "side": "",
+      "message": "reading stopped at .alter; later variants are ignored",
+      "loc": "0:3:1"
+    }
+  ]
+}

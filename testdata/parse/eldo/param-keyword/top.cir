@@ -1,0 +1,6 @@
+* param
+.subckt inv a y PARAM: w=1u l=40n
+M1 y a 0 0 nch w=w l=l
+.ends
+X1 in out inv PARAM: w=2u
+X2 in out inv w=3u

@@ -1,0 +1,25 @@
+* elements
+.model nch nmos level=54
+.model d1 d is=1e-14
+.model qn npn bf=100
+M1 d g s nch w=1u l=1u
+M2 d g s b nch w=1u l=1u
+M3 d g s b e f nch
+D1 a k d1 2
+Q1 c b e qn
+Q2 c b e s qn 1.5
+J1 d g s jmod
+V1 a 0 1.8
+V2 a 0 DC 0 PWL(0 0 1n 1)
+I1 a 0 1m
+E1 o 0 i 0 2
+G1 o 0 i 0 1m
+F1 o 0 vsense 3
+H1 o 0 vsense 1k
+E2 o 0 VALUE={V(i)*2}
+L1 a b 1n
+L2 c d 1n
+K1 L1 L2 0.9
+B1 o 0 V=V(a)*2
+S1 a b c d swmod
+T1 a 0 b 0 Z0=50 TD=1n

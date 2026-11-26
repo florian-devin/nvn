@@ -1,0 +1,277 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 384,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 15
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X0",
+        "nodes": [
+          "y",
+          "a",
+          "0",
+          "0"
+        ],
+        "master": "sky130_fd_pr__nfet_01v8",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "0.65",
+              "num": 0.65
+            },
+            "loc": "0:9:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.15",
+              "num": 0.15
+            },
+            "loc": "0:9:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "X1",
+        "nodes": [
+          "y",
+          "a",
+          "0",
+          "0"
+        ],
+        "master": "sg13_lv_nmos",
+        "params": [
+          {
+            "name": "l",
+            "value": {
+              "raw": "1.3e-07",
+              "num": 1.3e-7
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "w",
+            "value": {
+              "raw": "7.8e-07",
+              "num": 7.8e-7
+            },
+            "loc": "0:10:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "X2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "abstract",
+        "kind": "blackbox",
+        "loc": "0:11:1"
+      },
+      {
+        "name": "X3",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "missing_cell",
+        "kind": "blackbox",
+        "loc": "0:12:1"
+      },
+      {
+        "name": "X4",
+        "nodes": [
+          "a",
+          "b",
+          "c"
+        ],
+        "master": "nand2_x0",
+        "kind": "blackbox",
+        "loc": "0:13:1"
+      },
+      {
+        "name": "M5",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "sg13_lv_nmos",
+        "kind": "nmos",
+        "loc": "0:14:1"
+      },
+      {
+        "name": "M6",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "weird_model",
+        "kind": "mos",
+        "loc": "0:15:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "abstract": {
+      "name": "abstract",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [],
+      "loc": "0:5:1"
+    },
+    "nand2_x0": {
+      "name": "nand2_x0",
+      "ports": [
+        "a",
+        "b",
+        "z",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [],
+      "loc": "0:7:1"
+    },
+    "sg13_lv_nmos": {
+      "name": "sg13_lv_nmos",
+      "ports": [
+        "s",
+        "g",
+        "d",
+        "b"
+      ],
+      "params": [
+        {
+          "name": "l",
+          "default": {
+            "raw": "0.13e-6",
+            "num": 1.3e-7
+          },
+          "loc": "0:2:1"
+        },
+        {
+          "name": "w",
+          "default": {
+            "raw": "0.15e-6",
+            "num": 1.5e-7
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "Mtrans",
+          "nodes": [
+            "s",
+            "g",
+            "d",
+            "b"
+          ],
+          "master": "sg13_lv_nmos",
+          "params": [
+            {
+              "name": "l",
+              "value": {
+                "raw": "l",
+                "expr": "l",
+                "str": "l"
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "w",
+              "value": {
+                "raw": "w",
+                "expr": "w",
+                "str": "w"
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 14
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-I-EMPTY-SUBCKT",
+      "severity": "info",
+      "side": "",
+      "message": "empty subcircuit abstract treated as a black box",
+      "loc": "0:5:1"
+    },
+    {
+      "code": "PAR-I-EMPTY-SUBCKT",
+      "severity": "info",
+      "side": "",
+      "message": "empty subcircuit nand2_x0 treated as a black box",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "VAL-W-SUSPICIOUS-GEOMETRY",
+      "severity": "warning",
+      "side": "",
+      "message": "X0: w=0.65 is 0.65 m after scaling; a scale option is probably missing (set netlist.scale)",
+      "loc": "0:9:1"
+    },
+    {
+      "code": "PAR-W-UNDEFINED-SUBCKT",
+      "severity": "warning",
+      "side": "",
+      "message": "X3: subcircuit missing_cell is not defined; treated as a black box",
+      "loc": "0:12:1"
+    },
+    {
+      "code": "PAR-W-PORT-COUNT",
+      "severity": "warning",
+      "side": "",
+      "message": "X4 has 3 nodes but subcircuit nand2_x0 has 5 ports",
+      "loc": "0:13:1",
+      "related": [
+        "0:7:1"
+      ]
+    },
+    {
+      "code": "PAR-W-UNKNOWN-POLARITY",
+      "severity": "warning",
+      "side": "",
+      "message": "M6: MOS model weird_model has no definition and no naming rule gives its polarity; kind mos",
+      "loc": "0:15:1"
+    }
+  ]
+}

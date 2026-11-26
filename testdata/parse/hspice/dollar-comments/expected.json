@@ -1,0 +1,184 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 231,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 8
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "sa": {
+      "name": "sa",
+      "ports": [
+        "t",
+        "b",
+        "en",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MN1",
+          "nodes": [
+            "t",
+            "b",
+            "tail",
+            "vss"
+          ],
+          "master": "nch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "'wsa'",
+                "num": 8e-7,
+                "expr": "wsa",
+                "str": "wsa"
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "nf",
+              "value": {
+                "raw": "2",
+                "num": 2
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:1"
+        },
+        {
+          "name": "MN2",
+          "nodes": [
+            "b",
+            "t",
+            "tail",
+            "vss"
+          ],
+          "master": "nch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "'wsa'",
+                "num": 8e-7,
+                "expr": "wsa",
+                "str": "wsa"
+              },
+              "loc": "0:5:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:5:1"
+            },
+            {
+              "name": "nf",
+              "value": {
+                "raw": "2",
+                "num": 2
+              },
+              "loc": "0:5:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:5:1"
+        },
+        {
+          "name": "MN3",
+          "nodes": [
+            "tail",
+            "en",
+            "vss",
+            "vss"
+          ],
+          "master": "nch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1.6u",
+                "num": 0.0000016
+              },
+              "loc": "0:6:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:6:1"
+            },
+            {
+              "name": "m",
+              "value": {
+                "raw": "2",
+                "num": 2
+              },
+              "loc": "0:6:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:6:1"
+        },
+        {
+          "name": "R1",
+          "nodes": [
+            "t",
+            "b;x"
+          ],
+          "value": {
+            "raw": "1x",
+            "num": 1000000
+          },
+          "kind": "res",
+          "loc": "0:7:1"
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "wsa",
+      "default": {
+        "raw": "0.8u",
+        "num": 8e-7
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 7
+  },
+  "diagnostics": []
+}

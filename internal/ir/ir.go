@@ -5,6 +5,7 @@ package ir
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -102,6 +103,9 @@ type Loc struct {
 // String writes "file:line:col", with "-endline" when the statement spans
 // several lines. The file is its ID.
 func (l Loc) String() string {
+	if !l.Valid() {
+		return "-"
+	}
 	s := strconv.Itoa(int(l.File)) + ":" + strconv.Itoa(int(l.Line)) + ":" + strconv.Itoa(int(l.Col))
 	if l.EndLine > l.Line {
 		s += "-" + strconv.Itoa(int(l.EndLine))
@@ -114,6 +118,9 @@ func (l Loc) MarshalJSON() ([]byte, error) { return json.Marshal(l.String()) }
 
 // Valid reports whether the location points into a file.
 func (l Loc) Valid() bool { return l.File >= 0 && l.Line > 0 }
+
+// NoLoc is the location of objects that do not come from a file.
+var NoLoc = Loc{File: NoFile}
 
 // Value is a parameter or element value
 // (specs/parsing/values-units-expressions.md#value).
@@ -269,8 +276,17 @@ type File struct {
 	Sections   []string   `json:"sections,omitempty"`
 	Lines      int64      `json:"lines"`
 	Gzip       bool       `json:"gzip,omitempty"`
+	// Scores are the dialect detection scores, best first (not in JSON:
+	// they help debugging detection, `nvn parse` prints the top three).
+	Scores []DialectScore `json:"-"`
 	// Checkpoints is the sparse line index, one entry per 64 KiB.
 	Checkpoints []Checkpoint `json:"-"`
+}
+
+// DialectScore is the detection score of one dialect.
+type DialectScore struct {
+	Dialect Dialect
+	Score   int
 }
 
 // IncludeStatus is the outcome of an include statement.
@@ -343,4 +359,13 @@ func (n *Netlist) FormatLoc(l Loc) string {
 		return fmt.Sprintf("%s:%d:%d", p, l.Line, l.Col)
 	}
 	return "-"
+}
+
+// WriteJSON writes a netlist as indented JSON in a stable order: struct
+// fields in declaration order, map keys sorted (REQ-PAR-002).
+func WriteJSON(w io.Writer, nl *Netlist) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(nl)
 }

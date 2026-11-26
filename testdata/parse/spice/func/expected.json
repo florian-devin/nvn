@@ -1,0 +1,71 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 79,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "{sq(w)+half(8)}",
+          "num": 8,
+          "expr": "(sq(w)+half(8))"
+        },
+        "kind": "res",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "funcs": [
+    {
+      "name": "sq",
+      "args": [
+        "x"
+      ],
+      "body": "(x*x)",
+      "loc": "0:2:1"
+    },
+    {
+      "name": "half",
+      "args": [
+        "x"
+      ],
+      "body": "(x/2)",
+      "loc": "0:3:1"
+    }
+  ],
+  "params": [
+    {
+      "name": "w",
+      "default": {
+        "raw": "2",
+        "num": 2
+      },
+      "loc": "0:4:1"
+    }
+  ],
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

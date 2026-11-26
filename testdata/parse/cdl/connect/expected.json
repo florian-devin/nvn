@@ -1,0 +1,48 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 31,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 2
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R0",
+        "nodes": [
+          "vss",
+          "gnd"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "0:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "shorts": [
+    [
+      "vss",
+      "gnd"
+    ]
+  ],
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,73 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 194,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 19
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2",
+          "num": 2
+        },
+        "kind": "res",
+        "loc": "0:6:1"
+      },
+      {
+        "name": "R4",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "4",
+          "num": 4
+        },
+        "kind": "res",
+        "loc": "0:11:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "params": [
+    {
+      "name": "corner",
+      "default": {
+        "raw": "2",
+        "num": 2
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": [
+    {
+      "code": "LEX-W-CONDITION",
+      "severity": "warning",
+      "side": "",
+      "message": "condition \"(unknown > 0)\" could not be evaluated (undefined parameter unknown); branch used",
+      "loc": "0:10:1"
+    }
+  ]
+}

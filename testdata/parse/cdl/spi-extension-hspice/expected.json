@@ -1,0 +1,73 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spi",
+      "dialect": "hspice",
+      "confidence": "detected",
+      "size": 108,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MM0",
+          "nodes": [
+            "y",
+            "a",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "'1u*2'",
+                "num": 0.000002,
+                "expr": "(1e-06*2)"
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:1"
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

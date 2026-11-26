@@ -1,0 +1,171 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 113,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 7
+    },
+    {
+      "id": 1,
+      "path": "./cells/cells.inc",
+      "dialect": "spice",
+      "confidence": "detected",
+      "size": 57,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 4
+    },
+    {
+      "id": 2,
+      "path": "./cells/more.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 24,
+      "included_at": "1:1:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 3,
+      "path": "./body.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 10,
+      "included_at": "0:4:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "cells/cells.inc",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "1:1:1",
+      "path": "more.inc",
+      "file": 2,
+      "status": "ok"
+    },
+    {
+      "at": "0:4:1",
+      "path": "body.inc",
+      "file": 3,
+      "status": "ok"
+    },
+    {
+      "at": "0:6:1",
+      "path": "cells/cells.inc",
+      "file": 1,
+      "status": "duplicate"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "0:7:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "y",
+            "a",
+            "0",
+            "0"
+          ],
+          "master": "nch",
+          "kind": "nmos",
+          "loc": "1:3:1"
+        }
+      ],
+      "loc": "1:2:1"
+    },
+    "wrap": {
+      "name": "wrap",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "kind": "res",
+          "loc": "3:1:1"
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {
+    "nch": {
+      "name": "nch",
+      "type": "nmos",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "level",
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "loc": "2:1:1"
+        }
+      ],
+      "loc": "2:1:1"
+    }
+  },
+  "stats": {
+    "statements": 12
+  },
+  "diagnostics": [
+    {
+      "code": "INC-I-DUPLICATE",
+      "severity": "info",
+      "side": "",
+      "message": "./cells/cells.inc already included; not read again",
+      "loc": "0:6:1"
+    }
+  ]
+}

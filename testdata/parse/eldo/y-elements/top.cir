@@ -1,0 +1,3 @@
+* y
+YFILT filter GENERIC: f0=1k PIN: in out 0
+YADC adc in clk out

@@ -1,0 +1,161 @@
+// Package spice parses SPICE family statements (spice, hspice, eldo, cdl)
+// into items (specs/parsing/dialects/).
+package spice
+
+import (
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/lex"
+	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// TitleMode is the title-line rule for a chunk (REQ-PAR-010).
+type TitleMode uint8
+
+// Title modes. TitleNone applies to every chunk but the first chunk of an
+// entry file of dialect spice, hspice or eldo.
+const (
+	TitleNone TitleMode = iota
+	TitleAuto
+	TitleAlways
+)
+
+// LexFlags returns the lexical flags of a dialect.
+func LexFlags(d ir.Dialect) lex.Flags {
+	switch d {
+	case ir.HSpice:
+		return lex.Flags{Dollar: true}
+	case ir.Eldo:
+		return lex.Flags{Bang: true}
+	case ir.CDL:
+		return lex.Flags{Dollar: true, CDL: true}
+	case ir.DSPF:
+		return lex.Flags{Dollar: true}
+	}
+	return lex.Flags{Dollar: true, Semicolon: true}
+}
+
+// Family returns the number family of a dialect.
+func Family(d ir.Dialect) units.Family {
+	switch d {
+	case ir.HSpice:
+		return units.HSPICE
+	case ir.Spectre:
+		return units.Spectre
+	}
+	return units.SPICE
+}
+
+// Options of a chunk parse.
+type Options struct {
+	Dialect ir.Dialect
+	Title   TitleMode
+}
+
+type chunkParser struct {
+	o     Options
+	fam   units.Family
+	items []item.Item
+}
+
+// ParseChunk parses the statements of a chunk. Locations are relative to
+// the chunk: lines start at 0 and the file is ir.NoFile, until the
+// assembler fixes them up.
+func ParseChunk(data []byte, o Options) []item.Item {
+	p := &chunkParser{o: o, fam: Family(o.Dialect)}
+	for i, st := range lex.Split(data, LexFlags(o.Dialect)) {
+		if i == 0 && st.Line == 0 && o.Title != TitleNone && p.title(st) {
+			continue
+		}
+		p.statement(st)
+	}
+	return p.items
+}
+
+func relLoc(st lex.Statement) ir.Loc {
+	return ir.Loc{File: ir.NoFile, Line: st.Line, Col: st.Col, EndLine: st.EndLine}
+}
+
+// run returns the current run item, starting one when needed.
+func (p *chunkParser) run() *item.Item {
+	if n := len(p.items); n > 0 && p.items[n-1].Kind == item.Run {
+		return &p.items[n-1]
+	}
+	p.items = append(p.items, item.Item{Kind: item.Run})
+	return &p.items[len(p.items)-1]
+}
+
+func (p *chunkParser) diag(code string, loc ir.Loc, format string, a ...any) {
+	p.run().Diags.Addf(code, &loc, format, a...)
+}
+
+func (p *chunkParser) add(it item.Item) *item.Item {
+	p.items = append(p.items, it)
+	return &p.items[len(p.items)-1]
+}
+
+// title decides whether the first statement is a title line.
+func (p *chunkParser) title(st lex.Statement) bool {
+	if st.Directive || st.Err != lex.NoError {
+		return false
+	}
+	if p.o.Title == TitleAuto {
+		if strings.HasPrefix(st.Text, ".") || st.EndLine != st.Line {
+			return false
+		}
+		var scratch ir.Diags
+		if e, ok := p.element(st, &scratch); ok && validForTitleRule(e, p.fam) && scratch.Len() == 0 {
+			return false
+		}
+	}
+	loc := relLoc(st)
+	it := p.add(item.Item{Kind: item.Title, Loc: loc, Text: st.Text})
+	it.Diags.Addf("LEX-I-TITLE", &loc, "first line treated as title: %q", st.Text)
+	return true
+}
+
+func (p *chunkParser) statement(st lex.Statement) {
+	loc := relLoc(st)
+	switch st.Err {
+	case lex.TooLong:
+		p.diag("LEX-E-LINE-TOO-LONG", loc, "statement longer than %d bytes; skipped", lex.MaxStatement)
+		return
+	case lex.Unbalanced:
+		p.diag("LEX-E-UNBALANCED", loc, "unbalanced quote or brace; statement skipped")
+		return
+	case lex.OrphanContinuation:
+		p.diag("LEX-W-CONTINUATION", loc, "continuation line without a statement; ignored")
+		return
+	}
+	if st.Directive {
+		p.cdlDirective(st, loc)
+		return
+	}
+	if st.Text == "" {
+		return
+	}
+	c := st.Text[0]
+	switch {
+	case c == '.':
+		p.dot(st, loc)
+	case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
+		var d ir.Diags
+		e, ok := p.element(st, &d)
+		r := p.run()
+		r.Diags.Append(&d)
+		if ok {
+			r.Elements = append(r.Elements, e)
+		}
+	default:
+		p.diag("PAR-E-SYNTAX", loc, "statement could not be parsed: %q", clip(st.Text))
+	}
+}
+
+func clip(s string) string {
+	if len(s) > 60 {
+		return s[:57] + "..."
+	}
+	return s
+}

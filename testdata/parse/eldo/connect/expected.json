@@ -1,0 +1,51 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 51,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "vdd",
+          "vss"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:4:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "globals": [
+    "vdd"
+  ],
+  "shorts": [
+    [
+      "vss",
+      "0"
+    ]
+  ],
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": []
+}

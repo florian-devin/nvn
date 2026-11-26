@@ -1,0 +1,51 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 27,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 2
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "Simple",
+        "nodes": [
+          "RC",
+          "filter"
+        ],
+        "kind": "other",
+        "loc": "0:1:1"
+      },
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,5 @@
+* PEX netlist
+.option post probe
+.subckt inv a y vdd vss
+MM0 y a vss vss nch w='1u*2' l=0.1u $ device
+.ends

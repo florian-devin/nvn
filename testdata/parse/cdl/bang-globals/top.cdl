@@ -1,0 +1,5 @@
+*.GLOBAL gnd!
+.SUBCKT inv a y
+MM0 y a vss! vss! nch
+MM1 y a vdd! vdd! pch
+.ENDS

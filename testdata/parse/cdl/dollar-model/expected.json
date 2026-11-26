@@ -1,0 +1,107 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 132,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R0",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "rppoly",
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "0.4u",
+              "num": 4e-7
+            },
+            "loc": "0:2:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "2u",
+              "num": 0.000002
+            },
+            "loc": "0:2:1"
+          }
+        ],
+        "sub": "vss",
+        "kind": "res",
+        "loc": "0:2:1"
+      },
+      {
+        "name": "C0",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "cmom",
+        "value": {
+          "raw": "10f",
+          "num": 1e-14
+        },
+        "kind": "cap",
+        "loc": "0:3:1"
+      },
+      {
+        "name": "D0",
+        "nodes": [
+          "a",
+          "k"
+        ],
+        "master": "ndio",
+        "params": [
+          {
+            "name": "area",
+            "value": {
+              "raw": "1p",
+              "num": 1e-12
+            },
+            "loc": "0:4:1"
+          }
+        ],
+        "kind": "diode",
+        "loc": "0:4:1"
+      },
+      {
+        "name": "D1",
+        "nodes": [
+          "a",
+          "k"
+        ],
+        "master": "ndio",
+        "sub": "vss",
+        "kind": "diode",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

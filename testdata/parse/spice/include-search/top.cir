@@ -1,0 +1,4 @@
+* search
+.include "sub/a.inc"
+.include "only_in_user.inc"
+.include "both.inc"

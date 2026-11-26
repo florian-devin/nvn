@@ -1,0 +1,69 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 80,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MM0",
+          "nodes": [
+            "y",
+            "a",
+            "vss!",
+            "vss!"
+          ],
+          "master": "nch",
+          "kind": "nmos",
+          "loc": "0:3:1"
+        },
+        {
+          "name": "MM1",
+          "nodes": [
+            "y",
+            "a",
+            "vdd!",
+            "vdd!"
+          ],
+          "master": "pch",
+          "kind": "pmos",
+          "loc": "0:4:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "globals": [
+    "gnd!",
+    "vss!",
+    "vdd!"
+  ],
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": []
+}

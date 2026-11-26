@@ -1,0 +1,5 @@
+* models
+R0 a b 1k $[rppoly] $W=0.4u $L=2u $SUB=vss $X=10 $Y=20 $ comment
+C0 a b 10f $[cmom]
+D0 a k ndio 1p
+D1 a k $[ndio] $SUB=vss

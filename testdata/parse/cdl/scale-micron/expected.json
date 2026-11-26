@@ -1,0 +1,76 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 56,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "MM0",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "W",
+            "value": {
+              "raw": "0.42",
+              "num": 0.42
+            },
+            "loc": "0:3:1"
+          },
+          {
+            "name": "L",
+            "value": {
+              "raw": "0.04",
+              "num": 0.04
+            },
+            "loc": "0:3:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:3:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "options": {
+    "cdl.equation": {
+      "raw": ""
+    },
+    "cdl.scale": {
+      "raw": "micron",
+      "str": "micron"
+    }
+  },
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "",
+      "message": "*.EQUATION is recorded but not applied; values that depend on it are compared as written",
+      "loc": "0:2:1"
+    }
+  ]
+}

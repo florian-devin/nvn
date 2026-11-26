@@ -1,0 +1,4 @@
+.SUBCKT inv a y vdd vss
+*.PININFO a:I y:O
+MM0 y a vss vss nch W=1u L=0.1u
+.ENDS

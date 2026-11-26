@@ -1,0 +1,88 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 126,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 13
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "a": {
+      "name": "a",
+      "ports": [
+        "x",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "x",
+            "y"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "kind": "res",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    },
+    "b": {
+      "name": "b",
+      "ports": [
+        "x",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "x",
+            "y"
+          ],
+          "value": {
+            "raw": "2k",
+            "num": 2000
+          },
+          "kind": "res",
+          "loc": "0:12:1"
+        }
+      ],
+      "loc": "0:11:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 12
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-DUP-SUBCKT",
+      "severity": "warning",
+      "side": "",
+      "message": "subcircuit b is defined several times with different content; last definition used",
+      "loc": "0:11:1",
+      "related": [
+        "0:8:1"
+      ]
+    }
+  ]
+}

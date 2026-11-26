@@ -1,0 +1,110 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 100,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:4:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "2u",
+              "num": 0.000002
+            },
+            "loc": "0:4:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:4:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "nch.1": {
+      "name": "nch.1",
+      "type": "nmos",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "lmin",
+          "value": {
+            "raw": "0",
+            "num": 0
+          },
+          "loc": "0:2:1"
+        },
+        {
+          "name": "lmax",
+          "value": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "bin_of": "nch",
+      "loc": "0:2:1"
+    },
+    "nch.2": {
+      "name": "nch.2",
+      "type": "nmos",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "lmin",
+          "value": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:3:1"
+        },
+        {
+          "name": "lmax",
+          "value": {
+            "raw": "10u",
+            "num": 0.00001
+          },
+          "loc": "0:3:1"
+        }
+      ],
+      "bin_of": "nch",
+      "loc": "0:3:1"
+    }
+  },
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": []
+}

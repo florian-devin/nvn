@@ -42,8 +42,14 @@ func SeverityOf(code string) Severity {
 }
 
 // NewDiag builds a diagnostic; loc may be nil.
+// The location is copied.
 func NewDiag(code string, loc *Loc, format string, a ...any) Diagnostic {
-	return Diagnostic{Code: code, Severity: SeverityOf(code), Message: fmt.Sprintf(format, a...), Loc: loc}
+	d := Diagnostic{Code: code, Severity: SeverityOf(code), Message: fmt.Sprintf(format, a...)}
+	if loc != nil {
+		l := *loc
+		d.Loc = &l
+	}
+	return d
 }
 
 // Diags is an ordered, bounded list of diagnostics: at most

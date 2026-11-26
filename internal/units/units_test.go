@@ -39,6 +39,14 @@ func TestParseSPICE(t *testing.T) {
 	}
 }
 
+func TestSuffixesAreExact(t *testing.T) {
+	for in, want := range map[string]float64{"10u": 1e-5, "0.42u": 0.42e-6, "10f": 1e-14, "1.5e+06u": 1.5, "3.3e-1m": 3.3e-4} {
+		if got, _ := Parse(in, SPICE); got != want {
+			t.Errorf("Parse(%s) = %v, want exactly %v", in, got, want)
+		}
+	}
+}
+
 func TestParseHSPICEX(t *testing.T) {
 	if v, ok := Parse("2x", HSPICE); !ok || !near(v, 2e6) {
 		t.Errorf("Parse(2x, HSPICE) = %g, %v", v, ok)

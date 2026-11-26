@@ -1,0 +1,105 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 24,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 2
+    },
+    {
+      "id": 1,
+      "path": "./l1.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 25,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 2
+    },
+    {
+      "id": 2,
+      "path": "./l2.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 25,
+      "included_at": "1:1:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 2
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "l1.inc",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "1:1:1",
+      "path": "l2.inc",
+      "file": 2,
+      "status": "ok"
+    },
+    {
+      "at": "2:1:1",
+      "path": "l3.inc",
+      "file": -1,
+      "status": "depth"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2",
+          "num": 2
+        },
+        "kind": "res",
+        "loc": "2:2:1"
+      },
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "1:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": [
+    {
+      "code": "INC-E-DEPTH",
+      "severity": "error",
+      "side": "",
+      "message": "include depth limit (2) reached at ./l3.inc; skipped",
+      "loc": "2:1:1"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+* comment
+.subckt cell a b vdd!
+M1 a b net$1 vdd!
+* comment between a statement and its continuation
+
++ nch w=1u  $ inline comment
++ l=40n ; another comment
+R1 net$1 b 1k
+.ends

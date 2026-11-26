@@ -1,0 +1,67 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 75,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 2
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X0",
+        "nodes": [
+          "VGND",
+          "A",
+          "Y",
+          "VNB"
+        ],
+        "master": "sky130_fd_pr__nfet_01v8",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "650000u",
+              "num": 0.65
+            },
+            "loc": "0:2:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "150000u",
+              "num": 0.15
+            },
+            "loc": "0:2:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 1
+  },
+  "diagnostics": [
+    {
+      "code": "VAL-W-SUSPICIOUS-GEOMETRY",
+      "severity": "warning",
+      "side": "",
+      "message": "X0: w=650000u is 0.65 m after scaling; a scale option is probably missing (set netlist.scale)",
+      "loc": "0:2:1"
+    }
+  ]
+}

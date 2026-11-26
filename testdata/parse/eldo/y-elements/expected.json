@@ -1,0 +1,61 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 66,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "YFILT",
+        "nodes": [
+          "in",
+          "out",
+          "0"
+        ],
+        "master": "filter",
+        "params": [
+          {
+            "name": "f0",
+            "value": {
+              "raw": "1k",
+              "num": 1000
+            },
+            "loc": "0:2:1"
+          }
+        ],
+        "kind": "other",
+        "loc": "0:2:1"
+      },
+      {
+        "name": "YADC",
+        "nodes": [
+          "adc",
+          "in",
+          "clk",
+          "out"
+        ],
+        "kind": "other",
+        "loc": "0:3:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": []
+}

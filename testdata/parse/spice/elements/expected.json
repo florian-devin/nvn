@@ -1,0 +1,430 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 419,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 25
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "M2",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:6:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:6:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:6:1"
+      },
+      {
+        "name": "M3",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b",
+          "e",
+          "f"
+        ],
+        "master": "nch",
+        "kind": "nmos",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "D1",
+        "nodes": [
+          "a",
+          "k"
+        ],
+        "master": "d1",
+        "params": [
+          {
+            "name": "area",
+            "value": {
+              "raw": "2",
+              "num": 2
+            },
+            "loc": "0:8:1"
+          }
+        ],
+        "kind": "diode",
+        "loc": "0:8:1"
+      },
+      {
+        "name": "Q1",
+        "nodes": [
+          "c",
+          "b",
+          "e"
+        ],
+        "master": "qn",
+        "kind": "bjt",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "Q2",
+        "nodes": [
+          "c",
+          "b",
+          "e",
+          "s"
+        ],
+        "master": "qn",
+        "params": [
+          {
+            "name": "area",
+            "value": {
+              "raw": "1.5",
+              "num": 1.5
+            },
+            "loc": "0:10:1"
+          }
+        ],
+        "kind": "bjt",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "J1",
+        "nodes": [
+          "d",
+          "g",
+          "s"
+        ],
+        "master": "jmod",
+        "kind": "jfet",
+        "loc": "0:11:1"
+      },
+      {
+        "name": "V1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "value": {
+          "raw": "1.8",
+          "num": 1.8
+        },
+        "kind": "vsrc",
+        "loc": "0:12:1"
+      },
+      {
+        "name": "V2",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "value": {
+          "raw": "DC 0 PWL(0 0 1n 1)",
+          "str": "DC 0 PWL(0 0 1n 1)"
+        },
+        "kind": "vsrc",
+        "loc": "0:13:1"
+      },
+      {
+        "name": "I1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "value": {
+          "raw": "1m",
+          "num": 0.001
+        },
+        "kind": "isrc",
+        "loc": "0:14:1"
+      },
+      {
+        "name": "E1",
+        "nodes": [
+          "o",
+          "0",
+          "i",
+          "0"
+        ],
+        "value": {
+          "raw": "2",
+          "num": 2
+        },
+        "kind": "ctrl",
+        "loc": "0:15:1"
+      },
+      {
+        "name": "G1",
+        "nodes": [
+          "o",
+          "0",
+          "i",
+          "0"
+        ],
+        "value": {
+          "raw": "1m",
+          "num": 0.001
+        },
+        "kind": "ctrl",
+        "loc": "0:16:1"
+      },
+      {
+        "name": "F1",
+        "nodes": [
+          "o",
+          "0"
+        ],
+        "master": "vsense",
+        "value": {
+          "raw": "3",
+          "num": 3
+        },
+        "kind": "ctrl",
+        "loc": "0:17:1"
+      },
+      {
+        "name": "H1",
+        "nodes": [
+          "o",
+          "0"
+        ],
+        "master": "vsense",
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "ctrl",
+        "loc": "0:18:1"
+      },
+      {
+        "name": "E2",
+        "nodes": [
+          "o",
+          "0"
+        ],
+        "params": [
+          {
+            "name": "VALUE",
+            "value": {
+              "raw": "{V(i)*2}",
+              "expr": "(V(i)*2)"
+            },
+            "loc": "0:19:1"
+          }
+        ],
+        "kind": "ctrl",
+        "loc": "0:19:1"
+      },
+      {
+        "name": "L1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1n",
+          "num": 1e-9
+        },
+        "kind": "ind",
+        "loc": "0:20:1"
+      },
+      {
+        "name": "L2",
+        "nodes": [
+          "c",
+          "d"
+        ],
+        "value": {
+          "raw": "1n",
+          "num": 1e-9
+        },
+        "kind": "ind",
+        "loc": "0:21:1"
+      },
+      {
+        "name": "K1",
+        "nodes": [
+          "L1",
+          "L2"
+        ],
+        "value": {
+          "raw": "0.9",
+          "num": 0.9
+        },
+        "kind": "mutual",
+        "loc": "0:22:1"
+      },
+      {
+        "name": "B1",
+        "nodes": [
+          "o",
+          "0"
+        ],
+        "params": [
+          {
+            "name": "V",
+            "value": {
+              "raw": "V(a)*2",
+              "expr": "(V(a)*2)"
+            },
+            "loc": "0:23:1"
+          }
+        ],
+        "kind": "other",
+        "loc": "0:23:1"
+      },
+      {
+        "name": "S1",
+        "nodes": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "swmod"
+        ],
+        "kind": "other",
+        "loc": "0:24:1"
+      },
+      {
+        "name": "T1",
+        "nodes": [
+          "a",
+          "0",
+          "b",
+          "0"
+        ],
+        "params": [
+          {
+            "name": "Z0",
+            "value": {
+              "raw": "50",
+              "num": 50
+            },
+            "loc": "0:25:1"
+          },
+          {
+            "name": "TD",
+            "value": {
+              "raw": "1n",
+              "num": 1e-9
+            },
+            "loc": "0:25:1"
+          }
+        ],
+        "kind": "other",
+        "loc": "0:25:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "d1": {
+      "name": "d1",
+      "type": "d",
+      "kind": "diode",
+      "params": [
+        {
+          "name": "is",
+          "value": {
+            "raw": "1e-14",
+            "num": 1e-14
+          },
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:3:1"
+    },
+    "nch": {
+      "name": "nch",
+      "type": "nmos",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "level",
+          "value": {
+            "raw": "54",
+            "num": 54
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:2:1"
+    },
+    "qn": {
+      "name": "qn",
+      "type": "npn",
+      "kind": "bjt",
+      "params": [
+        {
+          "name": "bf",
+          "value": {
+            "raw": "100",
+            "num": 100
+          },
+          "loc": "0:4:1"
+        }
+      ],
+      "loc": "0:4:1"
+    }
+  },
+  "stats": {
+    "statements": 24
+  },
+  "diagnostics": []
+}

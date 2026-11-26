@@ -1,0 +1,131 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 116,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "in",
+          "out"
+        ],
+        "master": "inv",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "2u",
+              "num": 0.000002
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "X2",
+        "nodes": [
+          "in",
+          "out"
+        ],
+        "master": "inv",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "3u",
+              "num": 0.000003
+            },
+            "loc": "0:6:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:6:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "params": [
+        {
+          "name": "w",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:2:1"
+        },
+        {
+          "name": "l",
+          "default": {
+            "raw": "40n",
+            "num": 4e-8
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "y",
+            "a",
+            "0",
+            "0"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "w",
+                "expr": "w",
+                "str": "w"
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "l",
+                "expr": "l",
+                "str": "l"
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": []
+}

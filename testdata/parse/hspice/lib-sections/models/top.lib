@@ -1,0 +1,16 @@
+* corners
+.lib tt
+.param vth=0.3
+.lib 'top.lib' common
+.model nch nmos vth0=vth
+.endl tt
+.lib ff
+.model nch nmos vth0=0.2
+.model ffonly nmos
+.endl ff
+.lib common
+.model pch pmos
+.subckt nch_mac d g s b
+M0 d g s b nch
+.ends
+.endl common

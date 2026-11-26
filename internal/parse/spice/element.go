@@ -1,0 +1,255 @@
+package spice
+
+import (
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/lex"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// element parses an element statement (specs/parsing/device-classification.md).
+func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bool) {
+	loc := relLoc(st)
+	toks, ok := lex.Tokenize(st.Text)
+	if !ok {
+		diags.Addf("LEX-E-UNBALANCED", &loc, "unbalanced quote or brace; statement skipped")
+		return ir.Element{}, false
+	}
+	if toks[0].Kind != lex.Word {
+		diags.Addf("PAR-E-SYNTAX", &loc, "statement could not be parsed: %q", clip(st.Text))
+		return ir.Element{}, false
+	}
+	e := ir.Element{Name: toks[0].Text, Prefix: strings.ToLower(toks[0].Text[:1]), Loc: loc}
+	prefix := e.Prefix[0]
+	body := toks[1:]
+	var pinNodes []string
+	if prefix == 'y' {
+		// Eldo special models: "Yname type [GENERIC: params] PIN: nodes…".
+		for i, t := range body {
+			if t.Kind == lex.Word && strings.EqualFold(t.Text, "pin:") {
+				pinNodes = words(body[i+1:])
+				if pinNodes == nil {
+					pinNodes = []string{}
+				}
+				body = body[:i]
+				break
+			}
+		}
+	}
+	pos, ps := params(st.Text, body, p.fam, loc, diags)
+
+	// CDL '$' extension parameters.
+	kept := ps[:0]
+	for _, pr := range ps {
+		if !strings.HasPrefix(pr.Name, "$") {
+			kept = append(kept, pr)
+			continue
+		}
+		switch strings.ToLower(pr.Name) {
+		case "$w":
+			kept = append(kept, ir.Param{Name: "w", Value: pr.Value, Loc: pr.Loc})
+		case "$l":
+			kept = append(kept, ir.Param{Name: "l", Value: pr.Value, Loc: pr.Loc})
+		case "$sub":
+			e.Sub = pr.Value.Raw
+		case "$.model":
+			e.Master = pr.Value.Raw
+		case "$x", "$y", "$d", "$t":
+			// Layout annotations (coordinates, orientation): not part of
+			// the netlist.
+		default:
+			kept = append(kept, pr)
+		}
+	}
+	e.Params = kept
+
+	// Positional tokens: drop node-list separators and PARAMS: keywords,
+	// take CDL $[model] as the master.
+	var words []lex.Token
+	slash := -1
+	for _, t := range pos {
+		switch t.Kind {
+		case lex.LParen, lex.RParen, lex.Comma:
+			if prefix == 'v' || prefix == 'i' || p.isOtherWithRaw(prefix) {
+				words = append(words, t)
+			}
+			continue
+		}
+		if t.Kind == lex.Word {
+			lw := strings.ToLower(t.Text)
+			switch {
+			case lw == "params:" || lw == "param:" || lw == "generic:":
+				continue
+			case strings.HasPrefix(t.Text, "$[") && strings.HasSuffix(t.Text, "]"):
+				e.Master = t.Text[2 : len(t.Text)-1]
+				continue
+			case t.Text == "/" && prefix == 'x':
+				slash = len(words)
+				continue
+			}
+		}
+		words = append(words, t)
+	}
+
+	fail := func(msg string) (ir.Element, bool) {
+		diags.Addf("PAR-E-SYNTAX", &loc, "%s: %q", msg, clip(st.Text))
+		return ir.Element{}, false
+	}
+	nodes := func(ts []lex.Token) []string {
+		out := make([]string, len(ts))
+		for i, t := range ts {
+			out[i] = t.Text
+		}
+		return out
+	}
+
+	switch prefix {
+	case 'm', 'x', 'd', 'q', 'j':
+		// REQ-PAR-030: nodes, then the master. A trailing number on D, Q
+		// and J is the area.
+		if (prefix == 'd' || prefix == 'q' || prefix == 'j') && len(words) > 1 && isNumberLike(words[len(words)-1], p.fam) {
+			v, _ := MakeValue(words[len(words)-1].Text, p.fam)
+			e.Params = append(e.Params, ir.Param{Name: "area", Value: v, Loc: loc})
+			words = words[:len(words)-1]
+		}
+		switch {
+		case slash >= 0:
+			if slash >= len(words) {
+				return fail("missing cell name after '/'")
+			}
+			e.Nodes = nodes(words[:slash])
+			e.Master = words[slash].Text
+			if len(words) > slash+1 {
+				return fail("unexpected tokens after the cell name")
+			}
+		case e.Master != "": // CDL $[model]
+			e.Nodes = nodes(words)
+		default:
+			if len(words) == 0 {
+				return fail("missing master name")
+			}
+			e.Nodes = nodes(words[:len(words)-1])
+			e.Master = words[len(words)-1].Text
+		}
+		minNodes := map[byte]int{'m': 3, 'd': 2, 'q': 3, 'j': 3, 'x': 0}[prefix]
+		if len(e.Nodes) < minNodes {
+			return fail("too few nodes")
+		}
+		if prefix == 'm' && len(e.Nodes) > 6 {
+			return fail("too many nodes for a MOSFET")
+		}
+		for _, w := range words {
+			if w.Kind != lex.Word {
+				return fail("invalid node or master name")
+			}
+		}
+	case 'r', 'c', 'l':
+		if len(words) < 2 {
+			return fail("too few nodes")
+		}
+		e.Nodes = nodes(words[:2])
+		for _, w := range words[2:] {
+			if w.Kind == lex.Word {
+				e.Pending = append(e.Pending, w.Text)
+			} else {
+				e.Pending = append(e.Pending, st.Text[w.Off:w.End])
+			}
+		}
+	case 'k':
+		if len(words) < 3 {
+			return fail("mutual inductance needs two inductors and a coupling")
+		}
+		e.Nodes = nodes(words[:2])
+		v, _ := MakeValue(st.Text[words[2].Off:words[len(words)-1].End], p.fam)
+		e.Value = &v
+	case 'v', 'i':
+		if len(words) < 2 {
+			return fail("too few nodes")
+		}
+		e.Nodes = nodes(words[:2])
+		if len(words) > 2 {
+			raw := st.Text[words[2].Off:words[len(words)-1].End]
+			v := ir.Value{Raw: raw, Str: raw}
+			if n, ok := units.Parse(raw, p.fam); ok {
+				v = ir.Value{Raw: raw, Num: n, IsNum: true}
+			}
+			e.Value = &v
+		}
+	case 'e', 'g':
+		if len(words) < 2 {
+			return fail("too few nodes")
+		}
+		if len(words) == 5 && isNumberLike(words[4], p.fam) {
+			e.Nodes = nodes(words[:4])
+			v, _ := MakeValue(words[4].Text, p.fam)
+			e.Value = &v
+		} else {
+			e.Nodes = nodes(words[:2])
+			if len(words) > 2 {
+				raw := st.Text[words[2].Off:words[len(words)-1].End]
+				e.Value = &ir.Value{Raw: raw, Str: raw}
+			}
+		}
+	case 'f', 'h':
+		if len(words) < 2 {
+			return fail("too few nodes")
+		}
+		e.Nodes = nodes(words[:2])
+		if len(words) == 4 && isNumberLike(words[3], p.fam) {
+			e.Master = words[2].Text
+			v, _ := MakeValue(words[3].Text, p.fam)
+			e.Value = &v
+		} else if len(words) > 2 {
+			raw := st.Text[words[2].Off:words[len(words)-1].End]
+			e.Value = &ir.Value{Raw: raw, Str: raw}
+		}
+	case 'y':
+		if pinNodes != nil {
+			if len(words) > 0 {
+				e.Master = words[0].Text
+			}
+			e.Nodes = pinNodes
+		} else {
+			e.Nodes = nodes(words)
+		}
+	default:
+		// Behavioural, switches, lines and other elements: nodes only.
+		var ns []lex.Token
+		for _, w := range words {
+			if w.Kind == lex.Word {
+				ns = append(ns, w)
+			}
+		}
+		e.Nodes = nodes(ns)
+	}
+	return e, true
+}
+
+func (p *chunkParser) isOtherWithRaw(prefix byte) bool {
+	return prefix == 'e' || prefix == 'g' || prefix == 'f' || prefix == 'h' || prefix == 'b'
+}
+
+// validForTitleRule decides, for the title-line rule, whether a first line
+// that parsed as an element really looks like one. Elements of kind other
+// (B, S, T, U, W, …) and resistors, capacitors or inductors whose value is
+// a bare word never count: "Simple RC filter" and "Ring oscillator test
+// bench" are titles.
+func validForTitleRule(e ir.Element, fam units.Family) bool {
+	switch e.Prefix[0] {
+	case 'm', 'x', 'd', 'q', 'j', 'k', 'e', 'f', 'g', 'h':
+		return true
+	case 'v', 'i':
+		return e.Value != nil
+	case 'r', 'c', 'l':
+		if len(e.Params) > 0 || e.Master != "" {
+			return true
+		}
+		if len(e.Pending) == 0 {
+			return false
+		}
+		_, ok := units.Parse(e.Pending[0], fam)
+		return ok || strings.HasPrefix(e.Pending[0], "'") || strings.HasPrefix(e.Pending[0], "{")
+	}
+	return false
+}

@@ -71,20 +71,66 @@ func ParseNumber(s string, f Family) (n Number, ok bool) {
 			i = k
 		}
 	}
-	v, err := strconv.ParseFloat(s[:i], 64)
+	rest := s[i:]
+	factor, sl := suffix(rest, f)
+	v, err := scaled(s[:i], factor)
 	if err != nil {
 		// Out of range: ParseFloat returns ±Inf with an error.
 		if ne, isNum := err.(*strconv.NumError); !isNum || ne.Err != strconv.ErrRange {
 			return n, false
 		}
 	}
-	rest := s[i:]
-	factor, sl := suffix(rest, f)
 	end := i + sl
 	for end < len(s) && isLetter(s[end]) {
 		end++
 	}
-	return Number{Value: v * factor, Trailing: s[i+sl : end], N: end}, true
+	return Number{Value: v, Trailing: s[i+sl : end], N: end}, true
+}
+
+// scaled returns the mantissa text times a scale factor. Powers of ten are
+// applied to the decimal exponent before conversion, so that 10u is
+// exactly the double nearest to 1e-5 (not 10 × 1e-6).
+func scaled(mant string, factor float64) (float64, error) {
+	exp := 0
+	switch factor {
+	case 1:
+		return strconv.ParseFloat(mant, 64)
+	case 1e12:
+		exp = 12
+	case 1e9:
+		exp = 9
+	case 1e6:
+		exp = 6
+	case 1e3:
+		exp = 3
+	case 1e-2:
+		exp = -2
+	case 1e-3:
+		exp = -3
+	case 1e-6:
+		exp = -6
+	case 1e-9:
+		exp = -9
+	case 1e-12:
+		exp = -12
+	case 1e-15:
+		exp = -15
+	case 1e-18:
+		exp = -18
+	default:
+		v, err := strconv.ParseFloat(mant, 64)
+		return v * factor, err
+	}
+	base, e := mant, 0
+	if k := strings.IndexAny(mant, "eE"); k >= 0 {
+		base = mant[:k]
+		var err error
+		if e, err = strconv.Atoi(strings.TrimPrefix(mant[k+1:], "+")); err != nil {
+			v, perr := strconv.ParseFloat(mant, 64)
+			return v * factor, perr
+		}
+	}
+	return strconv.ParseFloat(base+"e"+strconv.Itoa(e+exp), 64)
 }
 
 // Parse parses a whole token as a number. ok is false when the token is not

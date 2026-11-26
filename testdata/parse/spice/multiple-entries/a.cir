@@ -1,0 +1,6 @@
+* first entry
+.subckt inv a y
+M1 y a 0 0 nch
+.ends
+.end
+R9 never read 1

@@ -1,0 +1,12 @@
+* control
+R1 a b 1k
+.tran 1u 20m
+.control
+tran 1u 20m
+plot V(a) V(b)
+R99 x y 1
+.endc
+.op
+C1 b 0 1p
+.end
+R2 after end 1

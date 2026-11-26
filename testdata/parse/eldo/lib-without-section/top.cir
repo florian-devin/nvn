@@ -1,0 +1,3 @@
+* lib
+.lib "models.lib"
+.lib key=mos "more.lib"

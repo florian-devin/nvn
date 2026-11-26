@@ -1,0 +1,135 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 149,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    },
+    {
+      "id": 1,
+      "path": "./pdk/models.lib",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 16,
+      "included_at": "0:2:1",
+      "resolution": "absolute path",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 2,
+      "path": "./pdk/models2.lib",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 16,
+      "included_at": "0:3:1",
+      "resolution": "absolute path",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 3,
+      "path": "./home/home.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 9,
+      "included_at": "0:4:1",
+      "resolution": "absolute path",
+      "mode": "full",
+      "lines": 1
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "$PDK/models.lib",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "${PDK}/models2.lib",
+      "file": 2,
+      "status": "ok"
+    },
+    {
+      "at": "0:4:1",
+      "path": "~/home.inc",
+      "file": 3,
+      "status": "ok"
+    },
+    {
+      "at": "0:5:1",
+      "path": "$NOPE/x.inc",
+      "file": -1,
+      "status": "undefined-env"
+    },
+    {
+      "at": "0:6:1",
+      "path": "http://example.com/models.lib",
+      "file": -1,
+      "status": "not-a-file"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "3:1:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "nch": {
+      "name": "nch",
+      "type": "nmos",
+      "kind": "nmos",
+      "loc": "1:1:1"
+    },
+    "pch": {
+      "name": "pch",
+      "type": "pmos",
+      "kind": "pmos",
+      "loc": "2:1:1"
+    }
+  },
+  "stats": {
+    "statements": 8
+  },
+  "diagnostics": [
+    {
+      "code": "INC-E-UNDEFINED-ENV",
+      "severity": "error",
+      "side": "",
+      "message": "include $NOPE/x.inc: environment variable NOPE is not defined",
+      "loc": "0:5:1"
+    },
+    {
+      "code": "INC-E-NOT-A-FILE",
+      "severity": "error",
+      "side": "",
+      "message": "include http://example.com/models.lib: URLs are never fetched",
+      "loc": "0:6:1"
+    }
+  ]
+}

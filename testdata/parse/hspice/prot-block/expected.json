@@ -1,0 +1,57 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 83,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 7
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "0:7:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "visible": {
+      "name": "visible",
+      "type": "nmos",
+      "kind": "nmos",
+      "loc": "0:2:1"
+    }
+  },
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": [
+    {
+      "code": "INC-W-ENCRYPTED",
+      "severity": "warning",
+      "side": "",
+      "message": "encrypted block skipped",
+      "loc": "0:3:1"
+    }
+  ]
+}

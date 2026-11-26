@@ -1,0 +1,153 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 78,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    },
+    {
+      "id": 1,
+      "path": "./sub/a.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 20,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 2,
+      "path": "./sub/both.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 9,
+      "included_at": "1:1:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 3,
+      "path": "./user/only_in_user.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 9,
+      "included_at": "0:3:1",
+      "resolution": "user search path",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 4,
+      "path": "./both.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 9,
+      "included_at": "0:4:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "sub/a.inc",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "1:1:1",
+      "path": "both.inc",
+      "file": 2,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "only_in_user.inc",
+      "file": 3,
+      "status": "ok"
+    },
+    {
+      "at": "0:4:1",
+      "path": "both.inc",
+      "file": 4,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "2:1:1"
+      },
+      {
+        "name": "R3",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "3",
+          "num": 3
+        },
+        "kind": "res",
+        "loc": "3:1:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2",
+          "num": 2
+        },
+        "kind": "res",
+        "loc": "4:1:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 7
+  },
+  "diagnostics": [
+    {
+      "code": "INC-W-AMBIGUOUS",
+      "severity": "warning",
+      "side": "",
+      "message": "include both.inc resolves to different files; using ./sub/both.inc (including file directory), also found ./both.inc (entry file directory), ./user/both.inc (user search path)",
+      "loc": "1:1:1"
+    },
+    {
+      "code": "INC-W-AMBIGUOUS",
+      "severity": "warning",
+      "side": "",
+      "message": "include both.inc resolves to different files; using ./both.inc (including file directory), also found ./user/both.inc (user search path)",
+      "loc": "0:4:1"
+    }
+  ]
+}
