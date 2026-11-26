@@ -20,7 +20,7 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   | Strategy | Applies to | How the net is found | Memory per element |
   | --- | --- | --- | --- |
   | `section` | Nodes declared in a DSPF `*\|NET` section | The section's net ([REQ-DIA-001](../parsing/dialects/dspf.md#net-sections)) | none |
-  | `naming` | Nodes matching the sub-node pattern (DSPF delimiter, or `subnode_pattern`) whose base name is a known net | The base name (`BL:3`, `BL#3` → `BL`) | none |
+  | `naming` | Nodes matching the sub-node pattern (DSPF delimiter, or `subnode_pattern`) whose base name is a known net | The base name (`BL:3`, `BL#3`, Magic `BL.n3` → `BL`) | none |
   | `network` | Any other node of a parasitic resistor | Union-find over the parasitic resistor network, after parsing | ≤ 64 bytes per node |
 
 - A **named net** is a port, a global, a DSPF `*|NET`, or a node whose name is

@@ -94,6 +94,7 @@ Under `[netlist]`, with optional per-side overrides in `[netlist.a]` and
 | `device_type_rules` | built-in list | device classification |
 | `parasitic_name_patterns`, `subnode_pattern` | built-in | [device classification](../parsing/device-classification.md#parasitic-elements) |
 | `cdl_bang_is_global` | `true` | [CDL](../parsing/dialects/cdl.md) |
+| `scale` | none (from the netlist) | [values](../parsing/values-units-expressions.md#geometry-scaling) |
 
 ## Built-in presets
 

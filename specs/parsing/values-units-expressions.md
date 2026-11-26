@@ -64,6 +64,14 @@ scale suffix and optional unit letters.
 - CDL `*.SCALE MICRON` means geometric values without a scale suffix are in
   micrometres (areas in µm²); `*.SCALE METER` is the default.
 - The comparison option `apply_scale` (default on) allows turning this off.
+- **REQ-PAR-024** Layout extractions often rely on a `scale` option defined
+  in a test bench that is not part of the compared files (Magic sky130 output
+  writes `w=0.65 l=0.15` or `w=1.5e+06u`, meant for `.option scale=1e-6` or
+  a smaller unit). The netlist option `scale` (per side,
+  `[netlist.a] scale = 1e-6`, or `--set netlist.b.scale=1e-6`) supplies it when
+  the files do not. When MOS widths or lengths look implausible (below
+  1e-9 m or above 1e-3 m after scaling), `VAL-W-SUSPICIOUS-GEOMETRY`
+  suggests setting `scale`.
 
 ## Parameters and scopes
 

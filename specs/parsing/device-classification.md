@@ -71,12 +71,16 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 
   ```toml
   [[device_type_rules]]   # first match wins
-  match = '(?i)^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)'
+  match = '(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)'
   kind  = "nmos"
   [[device_type_rules]]
-  match = '(?i)^(p|pch|pmos|pfet|plvt|psvt|phvt)'
+  match = '(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)'
   kind  = "pmos"
   ```
+
+  The first alternative matches PDK device names found in the
+  [test corpus](../quality/test-corpus.md): `sky130_fd_pr__nfet_01v8`,
+  `sky130_fd_pr__pfet_g5v0d10v5`, `sg13_lv_nmos`, `sg13_hv_pmos`.
 
   For an `M` element with no matching rule the kind is `mos` (polarity
   unknown) and `PAR-W-UNKNOWN-POLARITY` is raised.
@@ -84,7 +88,11 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 ## Macro-models and black boxes
 
 PDKs often wrap transistors in subcircuits (`.subckt nch_mac d g s b w=… l=…`)
-and some simulators allow an `M` element to reference such a subcircuit.
+and some simulators allow an `M` element to reference such a subcircuit. Open
+PDKs instantiate their transistors with `X` lines: sky130 netlists use
+`X0 Y A VGND VNB sky130_fd_pr__nfet_01v8 w=… l=…` with no definition of the
+device subcircuit, and IHP SG13G2 test netlists define
+`.subckt sg13_lv_nmos s g d b` wrapping a single `M` element.
 
 - **REQ-PAR-033** A subcircuit is a **black box** (treated as one device of
   kind `blackbox`, or of the model kind for macro-models) when any of:
@@ -92,9 +100,17 @@ and some simulators allow an `M` element to reference such a subcircuit.
   - it was read in declarations-only mode;
   - it is referenced by an `M`, `R`, `C`, `D` or `Q` element (macro-model);
   - its name matches `blackbox_cells` (user globs);
+  - its name matches a `device_type_rules` entry (**PDK device wrapper**),
+    whether it is instantiated by `M` or by `X`, defined or not;
+  - its definition is empty (`.subckt name pins` directly followed by `.ends`,
+    as written by Magic for abstract views) — `PAR-I-EMPTY-SUBCKT`;
   - it is in an encrypted block.
-- A macro-model referenced by `M` takes its kind from `device_type_rules`
-  applied to the subcircuit name.
+- **REQ-PAR-036** A macro-model or PDK device wrapper becomes **one device**
+  whose kind comes from `device_type_rules` applied to the subcircuit name and
+  whose pins take the roles of that kind by position (`d g s b` for MOS; the
+  wrapper's own port order `s g d b` is equivalent because `d` and `s` are
+  permutable). It is never flattened, so `X0 … sky130_fd_pr__nfet_01v8` on one
+  side and `M1 … nch` on the other compare as two MOS devices.
 
 ## Pin roles and permutability
 
@@ -119,9 +135,11 @@ and some simulators allow an `M` element to reference such a subcircuit.
 - **REQ-PAR-035** An `R`, `C` or `L` element is **parasitic** when any of:
   - it is inside a DSPF `*|NET` section;
   - it was read from a file whose header banner identifies an extraction tool
+    (Calibre, StarRC, Quantus, or Magic's `NGSPICE file created from <cell>.ext`)
     and it has no model;
   - one of its nodes is a sub-node (contains the DSPF delimiter, or matches
-    `subnode_pattern`, default `^(.+)[:#](\d+)$`);
+    `subnode_pattern`, default `^(.+?)(?:[:#]|\.n)(\d+)$`, which covers DSPF-style
+    `BL:3`, `BL#3` and Magic's `A.n2`);
   - its name matches `parasitic_name_patterns` (defaults: `^[rc]_?\d+$`,
     `^[rc]_par`, `^rr\d+$`, `^cc\d+$`, case-insensitive).
 - All rules are configurable; the side summary reports how many elements were

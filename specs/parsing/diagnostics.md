@@ -68,6 +68,8 @@ New codes are added here in the pull request that introduces them.
 | `PAR-W-PORT-COUNT` | warning | Instance node count differs from the subcircuit port count. |
 | `VAL-W-TRAILING-UNIT` | warning | Unexpected letters after a Spectre number. |
 | `VAL-I-SCALM` | info | `scalm` option ignored. |
+| `VAL-W-SUSPICIOUS-GEOMETRY` | warning | MOS geometry implausible after scaling; a `scale` option is probably missing. |
+| `PAR-I-EMPTY-SUBCKT` | info | Empty subcircuit definition treated as a black box. |
 | `EXPR-E-UNDEFINED` | error | Expression uses an undefined name or function. |
 | `EXPR-E-CYCLE` | error | Parameters reference each other in a cycle. |
 | `EXPR-E-LIMIT` | error | Expression exceeds a size or depth limit. |
