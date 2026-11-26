@@ -30,6 +30,7 @@ The initial request, and where each point is addressed:
 | SR-11 | Multi-core: detect the cores allocated to the LSF job and use them. | REQ-GEN-030…038, [parallelism and resources](../architecture/parallelism-and-resources.md) |
 | SR-12 | Usable on 100 GB netlists, but no tests at that size. | REQ-GEN-026…029, REQ-PAR-050…053, REQ-CMP-033, REQ-CMP-061, REQ-CMP-062, [performance](../architecture/performance.md), [testing](../quality/testing.md#scaling-tests) |
 | SR-13 | Go is the implementation language. | [ADR-0002](../adr/0002-go-single-binary.md) (accepted) |
+| SR-14 | Test netlists come from open-source projects (no proprietary examples). | REQ-GEN-040, REQ-GEN-041, [test corpus](../quality/test-corpus.md), `testdata/external/` |
 
 ## System requirements
 
@@ -71,6 +72,8 @@ The initial request, and where each point is addressed:
 | REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft |
 | REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Draft |
 | REQ-GEN-039 | No parallel overhead with 1 worker. | [performance](../architecture/performance.md) | M2 | Draft |
+| REQ-GEN-040 | Every external test file has a manifest entry and its licence. | [test corpus](../quality/test-corpus.md) | M0 | Implemented |
+| REQ-GEN-041 | Only permissive files committed; copyleft files fetched on demand. | [test corpus](../quality/test-corpus.md) | M0 | Implemented |
 
 ### Command line
 
@@ -117,12 +120,14 @@ The initial request, and where each point is addressed:
 | REQ-PAR-021 | Geometry `scale` option applied. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
 | REQ-PAR-022 | Parameter resolution order. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
 | REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
+| REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Draft |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Draft |
+| REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Draft |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Draft |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Draft |

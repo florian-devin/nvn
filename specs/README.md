@@ -68,7 +68,8 @@ specs/
 ├── reports/
 │   └── exports.md             HTML, CSV, JSON outputs
 ├── quality/
-│   └── testing.md             test strategy and fixtures
+│   ├── testing.md             test strategy and fixtures
+│   └── test-corpus.md         open-source netlists used as test inputs
 └── adr/                       architecture decision records
 ```
 

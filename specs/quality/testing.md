@@ -33,6 +33,9 @@ pull request like code.
   with sub-nodes and coupling caps. Every pair of schematic dialects must
   compare as identical; schematic vs extracted must give the documented,
   expected differences.
+- **Open-source corpus** — real netlists from open PDKs and tools, with
+  licences and provenance, in `testdata/external/`
+  ([test corpus](test-corpus.md)).
 - Proprietary netlists never enter the repository. `testdata/private/` is
   git-ignored for local regression runs.
 
