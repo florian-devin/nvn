@@ -1,0 +1,133 @@
+package expr
+
+import (
+	"errors"
+	"strings"
+)
+
+// Scope is a set of parameter definitions evaluated lazily and memoised,
+// chained to an enclosing scope. It implements the resolution order of
+// REQ-PAR-022: a scope is searched first, then its parent.
+//
+// A Scope is not safe for concurrent use.
+type Scope struct {
+	parent *Scope
+	fold   bool
+	defs   map[string]*entry
+	funcs  map[string]*Func
+	// active counts the definitions being evaluated, for the chain limit.
+	active *int
+}
+
+type entry struct {
+	name  string
+	node  *Node
+	env   Env // where the definition is evaluated; nil = the scope itself
+	state uint8
+	val   float64
+	err   error
+}
+
+const (
+	unevaluated uint8 = iota
+	evaluating
+	done
+)
+
+// NewScope returns a scope chained to parent (nil for the global scope).
+// fold makes names case-insensitive (SPICE family).
+func NewScope(parent *Scope, fold bool) *Scope {
+	s := &Scope{parent: parent, fold: fold, defs: map[string]*entry{}}
+	if parent != nil {
+		s.active = parent.active
+	} else {
+		s.active = new(int)
+	}
+	return s
+}
+
+func (s *Scope) key(name string) string {
+	if s.fold {
+		return strings.ToLower(name)
+	}
+	return name
+}
+
+// Define adds or replaces a definition evaluated in this scope.
+func (s *Scope) Define(name string, n *Node) {
+	s.defs[s.key(name)] = &entry{name: name, node: n}
+}
+
+// DefineIn adds a definition evaluated in env instead of this scope:
+// instance overrides are evaluated in the caller's scope.
+func (s *Scope) DefineIn(name string, n *Node, env Env) {
+	s.defs[s.key(name)] = &entry{name: name, node: n, env: env}
+}
+
+// DefineValue adds a definition with a known value.
+func (s *Scope) DefineValue(name string, v float64) {
+	s.defs[s.key(name)] = &entry{name: name, state: done, val: v}
+}
+
+// DefineFunc adds a user function.
+func (s *Scope) DefineFunc(f *Func) {
+	if s.funcs == nil {
+		s.funcs = map[string]*Func{}
+	}
+	s.funcs[s.key(f.Name)] = f
+}
+
+// Defines reports whether name is defined in this scope or a parent.
+func (s *Scope) Defines(name string) bool {
+	for c := s; c != nil; c = c.parent {
+		if _, ok := c.defs[c.key(name)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// Param implements Env.
+func (s *Scope) Param(name string) (float64, error) {
+	for c := s; c != nil; c = c.parent {
+		e, ok := c.defs[c.key(name)]
+		if !ok {
+			continue
+		}
+		switch e.state {
+		case done:
+			return e.val, e.err
+		case evaluating:
+			return 0, &CycleError{Name: e.name}
+		}
+		if *c.active >= MaxChainDepth {
+			return 0, ErrLimit
+		}
+		e.state = evaluating
+		*c.active++
+		var env Env = c
+		if e.env != nil {
+			env = e.env
+		}
+		e.val, e.err = Eval(e.node, env)
+		*c.active--
+		var cyc *CycleError
+		if errors.As(e.err, &cyc) {
+			// Report the cycle on every member, not as undefined.
+			e.err = &CycleError{Name: e.name}
+		}
+		e.state = done
+		return e.val, e.err
+	}
+	return 0, &UndefinedError{Name: name}
+}
+
+// Func implements Env.
+func (s *Scope) Func(name string) (*Func, bool) {
+	for c := s; c != nil; c = c.parent {
+		if f, ok := c.funcs[c.key(name)]; ok {
+			return f, true
+		}
+	}
+	return nil, false
+}

@@ -1,0 +1,402 @@
+// Package expr parses and evaluates parameter expressions
+// (specs/parsing/values-units-expressions.md#expressions).
+package expr
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// Limits (specs/parsing/values-units-expressions.md#expressions).
+const (
+	MaxLength     = 64 << 10
+	MaxDepth      = 256
+	MaxChainDepth = 1000
+)
+
+// Op is the kind of a node.
+type Op uint8
+
+// Node kinds.
+const (
+	OpNum Op = iota
+	OpIdent
+	OpCall
+	OpNeg
+	OpPlus
+	OpNot
+	OpPow
+	OpMul
+	OpDiv
+	OpAdd
+	OpSub
+	OpLT
+	OpLE
+	OpGT
+	OpGE
+	OpEQ
+	OpNE
+	OpAnd
+	OpOr
+	OpCond
+)
+
+var opText = [...]string{
+	OpNeg: "-", OpPlus: "+", OpNot: "!", OpPow: "**", OpMul: "*", OpDiv: "/",
+	OpAdd: "+", OpSub: "-", OpLT: "<", OpLE: "<=", OpGT: ">", OpGE: ">=",
+	OpEQ: "==", OpNE: "!=", OpAnd: "&&", OpOr: "||",
+}
+
+// Node is an expression tree node.
+type Node struct {
+	Op   Op
+	Num  float64 // OpNum
+	Name string  // OpIdent, OpCall: as written
+	Args []*Node // operands or call arguments
+}
+
+// String returns a normalised text of the expression: numbers in shortest
+// form, names lower-cased when fold is set, minimal spaces, full
+// parenthesisation of binary operators. Two expressions with the same
+// normalised text are the same expression.
+func (n *Node) String() string { return n.text(true) }
+
+// Text is String with the case of names kept.
+func (n *Node) Text() string { return n.text(false) }
+
+func (n *Node) text(fold bool) string {
+	var b strings.Builder
+	n.write(&b, fold)
+	return b.String()
+}
+
+func (n *Node) write(b *strings.Builder, fold bool) {
+	name := func(s string) string {
+		if fold {
+			return strings.ToLower(s)
+		}
+		return s
+	}
+	switch n.Op {
+	case OpNum:
+		b.WriteString(strconv.FormatFloat(n.Num, 'g', -1, 64))
+	case OpIdent:
+		b.WriteString(name(n.Name))
+	case OpCall:
+		b.WriteString(name(n.Name))
+		b.WriteByte('(')
+		for i, a := range n.Args {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			a.write(b, fold)
+		}
+		b.WriteByte(')')
+	case OpNeg, OpPlus, OpNot:
+		b.WriteString(opText[n.Op])
+		n.Args[0].writeOperand(b, fold)
+	case OpCond:
+		b.WriteByte('(')
+		n.Args[0].write(b, fold)
+		b.WriteByte('?')
+		n.Args[1].write(b, fold)
+		b.WriteByte(':')
+		n.Args[2].write(b, fold)
+		b.WriteByte(')')
+	default:
+		b.WriteByte('(')
+		n.Args[0].write(b, fold)
+		b.WriteString(opText[n.Op])
+		n.Args[1].write(b, fold)
+		b.WriteByte(')')
+	}
+}
+
+func (n *Node) writeOperand(b *strings.Builder, fold bool) {
+	if n.Op == OpNum || n.Op == OpIdent || n.Op == OpCall {
+		n.write(b, fold)
+		return
+	}
+	b.WriteByte('(')
+	n.write(b, fold)
+	b.WriteByte(')')
+}
+
+// Idents calls fn for every identifier (not function names) in the tree.
+func (n *Node) Idents(fn func(name string)) {
+	if n.Op == OpIdent {
+		fn(n.Name)
+	}
+	for _, a := range n.Args {
+		a.Idents(fn)
+	}
+}
+
+// SyntaxError is returned by Parse.
+type SyntaxError struct {
+	Pos int
+	Msg string
+}
+
+func (e *SyntaxError) Error() string { return fmt.Sprintf("column %d: %s", e.Pos+1, e.Msg) }
+
+// ErrLimit is returned when an expression exceeds a size or depth limit
+// (EXPR-E-LIMIT).
+var ErrLimit = errors.New("expression exceeds a size or depth limit")
+
+type parser struct {
+	s     string
+	pos   int
+	fam   units.Family
+	depth int
+	err   error
+}
+
+// Parse parses an expression. Delimiters ('…', {…}, "…") must already be
+// removed. fam selects the number suffix rules.
+func Parse(s string, fam units.Family) (*Node, error) {
+	if len(s) > MaxLength {
+		return nil, ErrLimit
+	}
+	p := &parser{s: s, fam: fam}
+	n := p.cond()
+	if p.err != nil {
+		return nil, p.err
+	}
+	p.space()
+	if p.pos < len(p.s) {
+		return nil, &SyntaxError{p.pos, fmt.Sprintf("unexpected %q", p.s[p.pos:p.pos+1])}
+	}
+	return n, nil
+}
+
+func (p *parser) fail(msg string) *Node {
+	if p.err == nil {
+		p.err = &SyntaxError{p.pos, msg}
+	}
+	return &Node{Op: OpNum}
+}
+
+func (p *parser) space() {
+	for p.pos < len(p.s) && (p.s[p.pos] == ' ' || p.s[p.pos] == '\t' || p.s[p.pos] == '\n' || p.s[p.pos] == '\r') {
+		p.pos++
+	}
+}
+
+// accept consumes tok when it is next.
+func (p *parser) accept(tok string) bool {
+	p.space()
+	if strings.HasPrefix(p.s[p.pos:], tok) {
+		p.pos += len(tok)
+		return true
+	}
+	return false
+}
+
+func (p *parser) enter() bool {
+	p.depth++
+	if p.depth > MaxDepth {
+		if p.err == nil {
+			p.err = ErrLimit
+		}
+		return false
+	}
+	return true
+}
+
+func (p *parser) cond() *Node {
+	if !p.enter() {
+		return &Node{}
+	}
+	defer func() { p.depth-- }()
+	c := p.or()
+	if p.err == nil && p.accept("?") {
+		a := p.cond()
+		if !p.accept(":") {
+			return p.fail("expected ':'")
+		}
+		b := p.cond()
+		return &Node{Op: OpCond, Args: []*Node{c, a, b}}
+	}
+	return c
+}
+
+func (p *parser) or() *Node {
+	n := p.and()
+	for p.err == nil && p.accept("||") {
+		n = &Node{Op: OpOr, Args: []*Node{n, p.and()}}
+	}
+	return n
+}
+
+func (p *parser) and() *Node {
+	n := p.equality()
+	for p.err == nil && p.accept("&&") {
+		n = &Node{Op: OpAnd, Args: []*Node{n, p.equality()}}
+	}
+	return n
+}
+
+func (p *parser) equality() *Node {
+	n := p.relational()
+	for p.err == nil {
+		switch {
+		case p.accept("=="):
+			n = &Node{Op: OpEQ, Args: []*Node{n, p.relational()}}
+		case p.accept("!="):
+			n = &Node{Op: OpNE, Args: []*Node{n, p.relational()}}
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+func (p *parser) relational() *Node {
+	n := p.additive()
+	for p.err == nil {
+		switch {
+		case p.accept("<="):
+			n = &Node{Op: OpLE, Args: []*Node{n, p.additive()}}
+		case p.accept(">="):
+			n = &Node{Op: OpGE, Args: []*Node{n, p.additive()}}
+		case p.accept("<"):
+			n = &Node{Op: OpLT, Args: []*Node{n, p.additive()}}
+		case p.accept(">"):
+			n = &Node{Op: OpGT, Args: []*Node{n, p.additive()}}
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+func (p *parser) additive() *Node {
+	n := p.multiplicative()
+	for p.err == nil {
+		switch {
+		case p.accept("+"):
+			n = &Node{Op: OpAdd, Args: []*Node{n, p.multiplicative()}}
+		case p.accept("-"):
+			n = &Node{Op: OpSub, Args: []*Node{n, p.multiplicative()}}
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+func (p *parser) multiplicative() *Node {
+	n := p.unary()
+	for p.err == nil {
+		switch {
+		case p.accept("*"):
+			n = &Node{Op: OpMul, Args: []*Node{n, p.unary()}}
+		case p.accept("/"):
+			n = &Node{Op: OpDiv, Args: []*Node{n, p.unary()}}
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+func (p *parser) unary() *Node {
+	if !p.enter() {
+		return &Node{}
+	}
+	defer func() { p.depth-- }()
+	p.space()
+	if p.pos < len(p.s) {
+		switch c := p.s[p.pos]; {
+		case c == '-':
+			p.pos++
+			return &Node{Op: OpNeg, Args: []*Node{p.unary()}}
+		case c == '+':
+			p.pos++
+			return &Node{Op: OpPlus, Args: []*Node{p.unary()}}
+		case c == '!' && !strings.HasPrefix(p.s[p.pos:], "!="):
+			p.pos++
+			return &Node{Op: OpNot, Args: []*Node{p.unary()}}
+		}
+	}
+	return p.power()
+}
+
+// power is right-associative and binds tighter than unary minus on its
+// left operand: -2**2 = -(2**2).
+func (p *parser) power() *Node {
+	base := p.primary()
+	if p.err != nil {
+		return base
+	}
+	if p.accept("**") || p.accept("^") {
+		return &Node{Op: OpPow, Args: []*Node{base, p.unary()}}
+	}
+	return base
+}
+
+func (p *parser) primary() *Node {
+	p.space()
+	if p.pos >= len(p.s) {
+		return p.fail("unexpected end of expression")
+	}
+	c := p.s[p.pos]
+	switch {
+	case c == '(':
+		p.pos++
+		n := p.cond()
+		if !p.accept(")") {
+			return p.fail("expected ')'")
+		}
+		return n
+	case c >= '0' && c <= '9' || c == '.':
+		num, ok := units.ParseNumber(p.s[p.pos:], p.fam)
+		if !ok {
+			return p.fail("invalid number")
+		}
+		p.pos += num.N
+		return &Node{Op: OpNum, Num: num.Value}
+	case isIdentStart(c):
+		start := p.pos
+		for p.pos < len(p.s) && isIdentChar(p.s[p.pos]) {
+			p.pos++
+		}
+		name := p.s[start:p.pos]
+		p.space()
+		if p.pos < len(p.s) && p.s[p.pos] == '(' {
+			p.pos++
+			call := &Node{Op: OpCall, Name: name}
+			if p.accept(")") {
+				return call
+			}
+			for {
+				call.Args = append(call.Args, p.cond())
+				if p.err != nil {
+					return call
+				}
+				if p.accept(",") {
+					continue
+				}
+				if p.accept(")") {
+					return call
+				}
+				return p.fail("expected ',' or ')'")
+			}
+		}
+		return &Node{Op: OpIdent, Name: name}
+	}
+	return p.fail(fmt.Sprintf("unexpected %q", string(c)))
+}
+
+func isIdentStart(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'
+}
+
+func isIdentChar(c byte) bool {
+	return isIdentStart(c) || c >= '0' && c <= '9'
+}
