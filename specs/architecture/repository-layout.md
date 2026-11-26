@@ -34,8 +34,12 @@ nvn/
 │   ├── result/              result store, indexes, paging, facets
 │   ├── config/              config files, presets, waivers
 │   ├── export/              HTML, CSV, JSON writers
+│   ├── policy/              tests of repository-wide rules (imports, vendoring)
 │   └── server/              HTTP API, auth, SSE, static assets
+│       └── api/             API types (source of web/src/api/types.gen.ts)
 ├── web/                     front-end (TypeScript)
+│   ├── embed.go             Go package embedding dist/ into the binary
+│   ├── e2e/                 Playwright end-to-end tests
 │   ├── src/
 │   │   ├── app/             routing, session state
 │   │   ├── api/             typed API client (generated types)
@@ -44,16 +48,21 @@ nvn/
 │   │   ├── query/           query box, syntax highlighting, completion
 │   │   └── styles/          tokens.css and global styles
 │   ├── public/fonts/        vendored WOFF2 fonts + licences
+│   ├── src/strings.ts       every UI string (REQ-UI-001)
 │   └── dist/                build output (git-ignored), embedded by Go
 ├── docs/
+│   ├── release/             README shipped in the release archives
 │   └── user-guide/          end-user documentation, embedded, served at /docs
 ├── testdata/
 │   ├── parse/<dialect>/<case>/      input files + expected IR (JSON)
 │   ├── compare/<case>/              a/, b/, options.toml, expected result
 │   └── query/                       query parsing and evaluation cases
 ├── tools/
-│   └── gennetlist/          synthetic netlist generator for benchmarks
-├── scripts/                 build, release and offline-check scripts
+│   ├── gennetlist/          synthetic netlist generator for benchmarks
+│   ├── gentypes/            Go API types → TypeScript (REQ-API-001)
+│   ├── offlinecheck/        remote URL check of the built bundle (REQ-GEN-007)
+│   └── reqcheck/            requirement traceability
+├── scripts/                 release.sh, offline-run.sh (loopback-only namespace)
 ├── specs/                   this specification
 ├── Makefile
 ├── go.mod / go.sum

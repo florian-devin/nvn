@@ -38,19 +38,19 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-GEN-001 | No outbound network connection at runtime. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-002 | No DNS, update check, telemetry or licence check. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-003 | All UI assets embedded and served locally. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-004 | Strict Content-Security-Policy. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-005 | No runtime dependency but the kernel (and Firefox for the UI). | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-006 | Go modules vendored; offline-buildable source archive. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-007 | CI fails on external URLs in the bundle. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-008 | E2E tests run without external network. | [offline](../architecture/offline-and-packaging.md) | M1 | Draft |
-| REQ-GEN-010 | Bind to 127.0.0.1 by default. | [security](../architecture/security.md) | M1 | Draft |
-| REQ-GEN-011 | 256-bit session token in the launch URL, moved to a cookie. | [security](../architecture/security.md) | M1 | Draft |
-| REQ-GEN-012 | Every request authenticated. | [security](../architecture/security.md) | M1 | Draft |
-| REQ-GEN-013 | Host header check (DNS rebinding). | [security](../architecture/security.md) | M1 | Draft |
-| REQ-GEN-014 | Writes only to config, private temp dir and chosen exports. | [security](../architecture/security.md) | M1 | Draft |
+| REQ-GEN-001 | No outbound network connection at runtime. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-002 | No DNS, update check, telemetry or licence check. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-003 | All UI assets embedded and served locally. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-004 | Strict Content-Security-Policy. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-005 | No runtime dependency but the kernel (and Firefox for the UI). | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-006 | Go modules vendored; offline-buildable source archive. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-007 | CI fails on external URLs in the bundle. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-008 | E2E tests run without external network. | [offline](../architecture/offline-and-packaging.md) | M1 | Implemented |
+| REQ-GEN-010 | Bind to 127.0.0.1 by default. | [security](../architecture/security.md) | M1 | Implemented |
+| REQ-GEN-011 | 256-bit session token in the launch URL, moved to a cookie. | [security](../architecture/security.md) | M1 | Implemented |
+| REQ-GEN-012 | Every request authenticated. | [security](../architecture/security.md) | M1 | Implemented |
+| REQ-GEN-013 | Host header check (DNS rebinding). | [security](../architecture/security.md) | M1 | Implemented |
+| REQ-GEN-014 | Writes only to config, private temp dir and chosen exports. | [security](../architecture/security.md) | M1 | Implemented |
 | REQ-GEN-015 | Limits produce diagnostics, never crashes or unbounded memory. | [security](../architecture/security.md) | M2 | Draft |
 | REQ-GEN-020 | Parsing ≥ 50 MB/s per worker, also within one large file. | [performance](../architecture/performance.md) | M2 | Draft |
 | REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft |
@@ -62,13 +62,13 @@ The initial request, and where each point is addressed:
 | REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M4 | Draft |
 | REQ-GEN-029 | No test input larger than 2 GB. | [testing](../quality/testing.md#scaling-tests) | M1 | Draft |
-| REQ-GEN-030 | Worker count = min(affinity, cgroup quota, scheduler slots) or override. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
-| REQ-GEN-031 | LSF slots on this host from `LSB_MCPU_HOSTS` and fallbacks. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
-| REQ-GEN-032 | Multi-host LSF allocation: local slots only, with a note. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
-| REQ-GEN-033 | Oversubscription warning for `-j` above the allocation. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
-| REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-030 | Worker count = min(affinity, cgroup quota, scheduler slots) or override. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
+| REQ-GEN-031 | LSF slots on this host from `LSB_MCPU_HOSTS` and fallbacks. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
+| REQ-GEN-032 | Multi-host LSF allocation: local slots only, with a note. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
+| REQ-GEN-033 | Oversubscription warning for `-j` above the allocation. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
+| REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Draft |
-| REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Draft |
+| REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented (terminal, UI; exports and `nvn parse` when they exist) |
 | REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft |
 | REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Draft |
 | REQ-GEN-039 | No parallel overhead with 1 worker. | [performance](../architecture/performance.md) | M2 | Draft |
@@ -79,13 +79,13 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-CLI-001 | `nvn` starts the server and opens Firefox. | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-001 | `nvn` starts the server and opens Firefox. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-002 | Inputs start loading immediately. | [CLI](../cli/nvn-command.md) | M2 | Draft |
-| REQ-CLI-003 | Browser selection order (`--browser`, `NVN_BROWSER`, firefox, firefox-esr, xdg-open). | [CLI](../cli/nvn-command.md) | M1 | Draft |
-| REQ-CLI-004 | No display → print URL and SSH forwarding hint. | [CLI](../cli/nvn-command.md) | M1 | Draft |
-| REQ-CLI-005 | Server exit conditions (signals, Quit, idle timeout). | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-003 | Browser selection order (`--browser`, `NVN_BROWSER`, firefox, firefox-esr, xdg-open). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
+| REQ-CLI-004 | No display → print URL and SSH forwarding hint. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
+| REQ-CLI-005 | Server exit conditions (signals, Quit, idle timeout). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-006 | Byte-identical batch JSON for identical inputs. | [CLI](../cli/nvn-command.md) | M7 | Draft |
-| REQ-CLI-007 | Exit codes. | [CLI](../cli/nvn-command.md) | M1 | Draft |
+| REQ-CLI-007 | Exit codes. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 
 ### Inputs and includes
 
@@ -176,12 +176,12 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-UI-001 | All UI text in English, in one strings module. | [interaction](../ui/interaction-and-accessibility.md) | M1 | Draft |
+| REQ-UI-001 | All UI text in English, in one strings module. | [interaction](../ui/interaction-and-accessibility.md) | M1 | Implemented |
 | REQ-UI-002 | Semantic, labelled controls. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
 | REQ-UI-003 | Colour never the only signal. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
 | REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
 | REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Draft |
-| REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Draft |
+| REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Draft |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Draft |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Draft |

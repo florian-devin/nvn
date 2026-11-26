@@ -68,8 +68,10 @@ forwarding is involved.
   **never** run through a shell. If a word is exactly `%u`, it is replaced by
   the URL; otherwise the URL is appended. Default Firefox arguments:
   `firefox --new-tab <url>`.
-- The browser is started detached (new process group, stdin/stdout/stderr
-  redirected to `/dev/null`); nvn does not wait for it.
+- The browser is started detached (new process group, stdin and stdout
+  redirected to `/dev/null`, stderr to a file in the private temporary
+  directory so that a quick failure can be diagnosed); nvn does not wait for
+  it.
 - **REQ-CLI-004** If neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, nvn MUST
   NOT try to launch a browser. It prints the URL and an SSH port-forwarding
   example:
@@ -81,8 +83,12 @@ forwarding is involved.
   ```
 
 - If the browser command exits with an error within 3 seconds, nvn prints the
-  URL and, when the error mentions a locked profile (shared NFS home used from
-  another host), suggests `--browser "firefox --no-remote -P nvn %u"`.
+  URL and, when its error output mentions a locked profile or an instance
+  already running (shared NFS home used from another host), suggests
+  `--browser "firefox --no-remote -P nvn %u"`.
+- `--host` takes an IP address (`localhost` is read as `127.0.0.1`), so that
+  binding never needs a name lookup (REQ-GEN-002). A non-loopback address
+  without `--allow-remote` is a usage error.
 
 ### Lifecycle
 
@@ -148,6 +154,20 @@ debugging include paths and dialect detection.
 
 Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
 `--port N`, `--host ADDR`, `--allow-remote`, `--idle-timeout DURATION`.
+Using one of them with a sub-command is a usage error.
+
+Options are GNU style: `--name VALUE`, `--name=VALUE`, `-j 4`, `-j4`,
+grouped flags, options anywhere on the line, and `--` to end options. The
+default log level is `warn`; `-v` selects `info` and `-q` `error`.
+
+### Implementation status
+
+Until a milestone delivers them, `compare`, `parse` and `presets` answer
+that they are not available yet (exit code 2), and options of later
+milestones are unknown options. M1 implements the interactive mode with
+`-a`, `-b`, `-j`, `--memory-limit`, `-v`, `-q`, `--log-level`,
+`--log-file` and the interactive-only options except `--run`; input paths
+are checked and listed but not loaded yet.
 
 ## Environment variables
 
