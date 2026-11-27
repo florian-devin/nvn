@@ -123,9 +123,14 @@ both sides (A and B vertices together), so that a colour is a class and
 - Refinement splits classes by the multiset of pin classes of their edges
   to a splitter class (a 64-bit sum of per-pin-class hashes), and only
   the smaller parts of a split become splitters (Hopcroft), so a pass is
-  O((V + E) log V) (REQ-CMP-043). Splitters are processed in rounds; after
-  each round, every class with one A and one B vertex is committed and
-  frozen: it is never split again.
+  O((V + E) log V) (REQ-CMP-043). Splitters are processed in rounds; a
+  class with one A and one B vertex is committed and frozen (never split
+  again) once it has survived one more round, or when refinement is
+  stable. Next to a structural difference, two unrelated vertices can
+  look unique together for a round (a net that lost a pin on one side has
+  the degree of a net that gained one); waiting one round avoids freezing
+  such a pair. On random circuits with one mutation, 2 cases in 500 still
+  spread beyond the mutated device, against 6 when committing at once.
 - Anchors start as frozen pairs; other devices start in one class per
   label, nets that are connected (or anchored) in one free class. Nets
   without pins take no part in matching and are not reported.
@@ -140,8 +145,11 @@ both sides (A and B vertices together), so that a colour is a class and
   64 × 64 are solved with the Hungarian algorithm (score first, then
   parameter distance); larger groups are paired greedily among candidates
   that share one of the two least connected paired nets of the device.
-  A local assignment with score 1 is recorded as `topology` (every pin is
-  on the counterpart net); only scores below 1 are `partial`.
+  Each pass commits only the pairs with the best score found in it, then
+  refinement runs again. A pair whose pins are all on counterpart nets
+  once matching ends is recorded as `topology`; only pairs whose final
+  score is below 1 are `partial`, and only those and tie-breaks count for
+  `CMP-W-PARTIAL-MATCH`.
 - When neither tie-breaking nor partial pairing makes a pair, nets are
   paired by vote (step 8) and frozen into the partition, and the loop
   resumes: a difference can leave nets with no paired neighbour, whose

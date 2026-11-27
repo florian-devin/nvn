@@ -130,12 +130,12 @@
       "total_b": 1.2e-14
     },
     "matching": {
-      "rounds": 2,
+      "rounds": 3,
       "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
       "heuristic_pairs": 0,
-      "edge_visits": 64
+      "edge_visits": 72
     },
     "a": {
       "elaboration": {

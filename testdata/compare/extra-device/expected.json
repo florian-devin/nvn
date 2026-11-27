@@ -124,7 +124,8 @@
       "unpaired_b": 0,
       "by_method": {
         "anchor-port": 6,
-        "topology": 3
+        "topology": 2,
+        "vote": 1
       }
     },
     "capacitance": {
@@ -136,12 +137,12 @@
       "total_b": 0
     },
     "matching": {
-      "rounds": 2,
+      "rounds": 5,
       "tie_breaks": 0,
-      "partial": 0,
-      "votes": 0,
+      "partial": 5,
+      "votes": 1,
       "heuristic_pairs": 0,
-      "edge_visits": 156
+      "edge_visits": 239
     },
     "a": {
       "elaboration": {
@@ -221,7 +222,6 @@
         ]
       },
       "method": "topology",
-      "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
@@ -290,7 +290,6 @@
         ]
       },
       "method": "topology",
-      "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
@@ -359,7 +358,6 @@
         ]
       },
       "method": "topology",
-      "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
@@ -497,7 +495,6 @@
         ]
       },
       "method": "topology",
-      "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
@@ -635,7 +632,6 @@
         ]
       },
       "method": "topology",
-      "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
@@ -877,7 +873,7 @@
     {
       "net_a": "n1",
       "net_b": "nx",
-      "method": "topology",
+      "method": "vote",
       "pins_a": 5,
       "pins_b": 6,
       "ctotal_a": 0,

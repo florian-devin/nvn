@@ -115,6 +115,11 @@ type matcher struct {
 
 	next    []int32
 	changed []int32
+	// pending are classes with one vertex per side, committed when they
+	// survived confirmRounds more rounds (or when refinement is stable);
+	// age counts the rounds survived.
+	pending []int32
+	age     map[int32]int
 	mark    []int32
 	epoch   int32
 	sig     []uint64
@@ -518,17 +523,47 @@ func (m *matcher) refine() {
 	}
 }
 
+// confirmRounds is the number of rounds a class with one vertex per side
+// must survive before it is committed: a structural difference can make
+// two unrelated vertices look unique together for a round or two, and a
+// wrong early commit would then be frozen.
+const confirmRounds = 1
+
 func (m *matcher) commit() {
+	stable := len(m.next) == 0
+	unique := func(c int32) bool {
+		return !m.frozen[c] && m.end[c]-m.start[c] == 2 && m.cntA[c] == 1
+	}
+	if m.age == nil {
+		m.age = map[int32]int{}
+	}
 	ch := m.changed
 	m.changed = nil
-	sort.Slice(ch, func(i, j int) bool { return ch[i] < ch[j] })
-	for i, c := range ch {
-		if i > 0 && ch[i-1] == c {
+	for _, c := range ch {
+		if unique(c) {
+			if _, ok := m.age[c]; !ok {
+				m.age[c] = 0
+				m.pending = append(m.pending, c)
+			}
+		}
+	}
+	var cands, keep []int32
+	for _, c := range m.pending {
+		if !unique(c) {
+			delete(m.age, c)
 			continue
 		}
-		if m.frozen[c] || m.end[c]-m.start[c] != 2 || m.cntA[c] != 1 {
+		if stable || m.age[c] >= confirmRounds {
+			cands = append(cands, c)
+			delete(m.age, c)
 			continue
 		}
+		m.age[c]++
+		keep = append(keep, c)
+	}
+	m.pending = keep
+	sort.Slice(cands, func(i, j int) bool { return cands[i] < cands[j] })
+	for _, c := range cands {
 		x, y := m.elems[m.start[c]], m.elems[m.start[c]+1]
 		if !m.isA(x) {
 			x, y = y, x
@@ -536,6 +571,10 @@ func (m *matcher) commit() {
 		m.frozen[c] = true
 		m.pair(x, y, Topology, 2, 1)
 		m.enqueue(c)
+	}
+	// Classes that are still waiting keep refinement going.
+	if len(m.next) == 0 && len(m.pending) > 0 {
+		m.changed = append(m.changed, m.pending[0])
 	}
 }
 
@@ -934,31 +973,40 @@ func (m *matcher) partialPass() int {
 		}
 	}
 	pf := m.partnerFn(true)
-	n := 0
+	var all []cand
 	for _, lab := range order {
 		as, bs := groupsA[lab], groupsB[lab]
 		if len(bs) == 0 {
 			continue
 		}
-		var picks []cand
 		if len(as) <= 64 && len(bs) <= 64 {
-			picks = m.assign(as, bs, pf)
+			all = append(all, m.assign(as, bs, pf)...)
 		} else {
-			picks = m.greedy(as, pf)
+			all = append(all, m.greedy(as, pf)...)
 		}
-		for _, c := range picks {
-			if c.score < m.o.PartialThreshold || c.score <= 0 || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
-				continue
-			}
-			meth := Partial
-			if c.score >= 1 {
-				meth = Topology
-			} else {
-				m.st.Heuristic++
-			}
-			m.commitPair(c.a, c.b, meth, 0, c.score)
-			n++
+	}
+	// Most confident first: only the best score of this pass is
+	// committed; refinement then sharpens the others.
+	best := 0.0
+	for _, c := range all {
+		best = math.Max(best, c.score)
+	}
+	n := 0
+	if best < m.o.PartialThreshold || best <= 0 {
+		return 0
+	}
+	for _, c := range all {
+		if c.score < best-1e-12 || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
+			continue
 		}
+		meth := Partial
+		if c.score >= 1 {
+			meth = Topology
+		} else {
+			m.st.Heuristic++
+		}
+		m.commitPair(c.a, c.b, meth, 0, c.score)
+		n++
 	}
 	m.st.Partial += n
 	return n
@@ -1169,6 +1217,28 @@ func (m *matcher) result() *Result {
 		m.st.Votes += k
 		if k == 0 {
 			break
+		}
+	}
+	// A partial pair whose terminals all landed on counterpart nets in the
+	// end is a pair by connectivity; only the others depend on the
+	// heuristic.
+	pf := m.partnerFn(true)
+	m.st.Heuristic = 0
+	for i := int32(0); i < m.nda; i++ {
+		p := m.partner[i]
+		if p < 0 {
+			continue
+		}
+		switch m.method[i] {
+		case Partial:
+			if sc := Score(m.device(i), m.device(p), pf); sc >= 1 {
+				m.method[i], m.method[p], m.score[i], m.score[p] = Topology, Topology, 1, 1
+			} else {
+				m.score[i], m.score[p] = sc, sc
+				m.st.Heuristic++
+			}
+		case TieBreak:
+			m.st.Heuristic++
 		}
 	}
 	r := &Result{Stats: m.st}
