@@ -39,6 +39,17 @@ jobs:
       - name: Cross-compile arm64
         run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /dev/null ./cmd/nvn
 
+  scaling:
+    name: Scaling tests (up to 400 MB)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Flat parasitic memory (REQ-CMP-033, REQ-GEN-022)
+        run: NVN_SCALING_MAX_MB=400 go test ./internal/parse -run TestScaling -count=1 -v
+
   web:
     name: Front end lint, tests and build
     runs-on: ubuntu-24.04

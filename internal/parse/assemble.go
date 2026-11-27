@@ -628,25 +628,26 @@ func (a *assembler) dspfItem(it *item.Item, f *frame) {
 			return
 		}
 		n := &d.Nets[f.dspfNet]
-		netKey, key := ir.Key(n.Name), ir.Key(it.Name)
+		netKey := ir.Key(n.Name)
 		if it.Kind == item.DSPFSubNode {
-			n.SubNodes++
-			delim := byte(':')
-			if fi := a.fileInfo[f.id][0]; fi != nil {
-				delim = fi.Delim
-			}
-			if !para.FollowsNaming(it.Name, n.Name, delim, false) {
-				a.dspf.pins[key] = netKey
+			// Sub-nodes named net<delim>index belong to their net by name;
+			// a sub-node named after another net is resolved by its name.
+			n.SubNodes += it.Count
+			for _, node := range it.Names {
+				a.dspf.pins[ir.Key(node)] = netKey
 			}
 			return
 		}
-		n.Nodes = append(n.Nodes, ir.DSPFNode{Node: it.Name, Kind: it.Names[0], Inst: it.Names[1], Pin: it.Names[2], Loc: it.Loc})
-		if key != netKey {
-			a.dspf.pins[key] = netKey
-		}
-		if it.Names[0] == "I" {
-			s := a.scope()
-			a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: it.Names[1], loc: it.Loc})
+		for i := 0; i+3 < len(it.Names); i += 4 {
+			node, kind, inst, pin := it.Names[i], it.Names[i+1], it.Names[i+2], it.Names[i+3]
+			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Loc: it.Locs[i/4]})
+			if key := ir.Key(node); key != netKey {
+				a.dspf.pins[key] = netKey
+			}
+			if kind == "I" {
+				s := a.scope()
+				a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: inst, loc: it.Locs[i/4]})
+			}
 		}
 	case item.InstanceSection:
 		f.dspfNet = -1

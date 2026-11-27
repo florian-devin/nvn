@@ -147,9 +147,10 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			continue
 		}
 		// A node that only parasitic elements use is not a net of its
-		// own: it is folded through the resistor network. Without
-		// folding, every node is its own net.
-		if !rules.Fold {
+		// own, unless it has sub-nodes (BL with BL:1): it is folded
+		// through the resistor network. Without folding, every node is
+		// its own net.
+		if !rules.Fold || info.Raw && (info.Base || info.DSPF) && !pinlike(info.Name) {
 			f.named[i] = true
 		}
 	}

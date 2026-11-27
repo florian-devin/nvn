@@ -101,6 +101,7 @@ func ParseChunk(data []byte, o Options) []*item.Item {
 		p.statement(st)
 	}
 	p.closeRun()
+	item.Compact(p.items, p.elems)
 	return p.items
 }
 

@@ -75,6 +75,7 @@ func ParseChunk(data []byte, hook func(*ir.Element, *item.Item) bool) []*item.It
 		p.statement(st)
 	}
 	p.closeRun()
+	item.Compact(p.items, p.elems)
 	return p.items
 }
 

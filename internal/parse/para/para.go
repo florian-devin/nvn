@@ -208,6 +208,12 @@ func digits(s string) bool {
 	return s != ""
 }
 
+// NamedLike reports whether a node is named base<delim>index.
+func NamedLike(node string, delim byte) bool {
+	i := strings.LastIndexByte(node, delim)
+	return i > 0 && digits(node[i+1:])
+}
+
 // FollowsNaming reports whether node is net<delim>index for the given net
 // (DSPF *|S records that follow it need not be remembered).
 func FollowsNaming(node, net string, delim byte, spectre bool) bool {

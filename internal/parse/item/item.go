@@ -43,8 +43,8 @@ const (
 	BlockClose                  // Spectre '}'
 	DSPFHeader                  // DSPF header record: Name (keyword), Text (value)
 	DSPFNet                     // *|NET: Name, Text (total capacitance)
-	DSPFNode                    // *|P, *|I: Name (node), Names [kind, inst, pin]
-	DSPFSubNode                 // *|S: Name (node)
+	DSPFNode                    // consecutive *|P, *|I: Names [node, kind, inst, pin]…, Locs
+	DSPFSubNode                 // consecutive *|S: Count, Names (nodes not named net<delim>index)
 	InstanceSection             // DSPF instance section starts
 )
 
@@ -75,6 +75,9 @@ type Item struct {
 	// names); Inline marks a Spectre inline subckt.
 	Spectre bool
 	Inline  bool
+	// Count and Locs belong to DSPF record blocks.
+	Count int
+	Locs  []ir.Loc
 	// Diags are the diagnostics of the item; they are dropped with it when
 	// it falls in a skipped region.
 	Diags ir.Diags
@@ -89,5 +92,37 @@ func (it *Item) Statements() int {
 		}
 		return n
 	}
+	switch it.Kind {
+	case DSPFSubNode:
+		return it.Count
+	case DSPFNode:
+		return len(it.Locs)
+	}
 	return 1
+}
+
+// Compact moves the elements of the runs into a right-sized array when
+// the chunk's element buffer is much larger than what it holds (most
+// statements of an extraction output are parasitic elements, which are
+// reduced, not stored): the runs would otherwise keep the whole buffer
+// alive. Runs hold consecutive parts of elems, in order.
+func Compact(items []*Item, elems []ir.Element) {
+	if cap(elems)-len(elems) < 64 || cap(elems) < 2*len(elems) {
+		return
+	}
+	fresh := make([]ir.Element, len(elems))
+	copy(fresh, elems)
+	off := 0
+	for _, it := range items {
+		if it.Kind != Run {
+			continue
+		}
+		if len(it.Elements) == 0 {
+			it.Elements = nil // an empty slice would keep the buffer alive
+			continue
+		}
+		n := len(it.Elements)
+		it.Elements = fresh[off : off+n : off+n]
+		off += n
+	}
 }

@@ -84,6 +84,22 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 	return true
 }
 
+// block returns the record block item of a kind that the previous item
+// is, or a new one: consecutive records share one item.
+func (p *chunkParser) block(k item.Kind, loc ir.Loc) *item.Item {
+	if n := len(p.items); n > 0 && p.items[n-1].Kind == k {
+		return p.items[n-1]
+	}
+	return p.add(item.Item{Kind: k, Loc: loc})
+}
+
+func (p *chunkParser) delim() byte {
+	if p.o.Reducer != nil && p.o.Reducer.File.DSPF {
+		return p.o.Reducer.File.Delim
+	}
+	return ':'
+}
+
 // dspfRecord handles a DSPF "*|" record (specs/parsing/dialects/dspf.md).
 func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 	if st.Text == lex.InstanceSection {
@@ -126,18 +142,28 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 			p.diag("PAR-E-SYNTAX", loc, "*|%s record with too few fields: %q", kw, Clip(st.Text))
 			return
 		}
-		it := item.Item{Kind: item.DSPFNode, Loc: loc, Name: fs[0], Names: []string{kw, "", ""}}
+		inst, pin := "", ""
 		if kw == "I" {
-			it.Names[1], it.Names[2] = fs[1], fs[2]
+			inst, pin = fs[1], fs[2]
 		}
-		p.add(it)
+		it := p.block(item.DSPFNode, loc)
+		it.Names = append(it.Names, fs[0], kw, inst, pin)
+		it.Locs = append(it.Locs, loc)
 	case "S":
 		fs := fields()
 		if len(fs) < 1 {
 			p.diag("PAR-E-SYNTAX", loc, "*|S record without a node: %q", Clip(st.Text))
 			return
 		}
-		p.add(item.Item{Kind: item.DSPFSubNode, Loc: loc, Name: fs[0]})
+		// Sub-nodes are counted; only the names that do not look like
+		// net<delim>index are kept, so that memory does not grow with
+		// their number.
+		it := p.block(item.DSPFSubNode, loc)
+		it.Count++
+		if !para.NamedLike(fs[0], p.delim()) {
+			it.Names = append(it.Names, fs[0])
+			it.Locs = append(it.Locs, loc)
+		}
 	case "DSPF", "DESIGN", "DATE", "VENDOR", "PROGRAM", "VERSION", "DIVIDER", "DELIMITER", "BUSBIT", "GROUND_NET":
 		p.add(item.Item{Kind: item.DSPFHeader, Loc: loc, Name: kw, Text: include.Unquote(rest)})
 	case "RSPF":

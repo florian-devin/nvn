@@ -349,6 +349,9 @@ func fixItem(it *item.Item, id ir.FileID, base int32) {
 	if it.Func != nil {
 		fixLoc(&it.Func.Loc, id, base)
 	}
+	for i := range it.Locs {
+		fixLoc(&it.Locs[i], id, base)
+	}
 	for i := range it.Diags.List {
 		if l := it.Diags.List[i].Loc; l != nil {
 			fixLoc(l, id, base)
