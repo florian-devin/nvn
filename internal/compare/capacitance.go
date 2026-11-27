@@ -6,6 +6,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 )
 
 // CapContributor is one of the largest capacitors of a pair.
@@ -111,8 +112,19 @@ func capSide(d *elab.Design, p *elab.CapPair) *CapSide {
 // capacitance of every net per side.
 func (c *Compare) capacitance(r *Result) [2][]float64 {
 	a, b, m := c.A.Design, c.B.Design, c.Match
-	pa, _ := sideCaps(a, c.Options.TopContributors)
-	pb, ib := sideCaps(b, c.Options.TopContributors)
+	pool := c.pool
+	if pool == nil {
+		pool = parallel.New(1)
+	}
+	var pa, pb []elab.CapPair
+	var ib map[[2]elab.NetID]int
+	pool.For(2, func(i int) {
+		if i == 0 {
+			pa, _ = sideCaps(a, c.Options.TopContributors)
+		} else {
+			pb, ib = sideCaps(b, c.Options.TopContributors)
+		}
+	})
 	totals := [2][]float64{make([]float64, len(a.Nets)), make([]float64, len(b.Nets))}
 	var sum CapSummary
 	var ta, tb ir.CapSum
@@ -131,64 +143,99 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 		tb.AddSum(p.Sum)
 	}
 	rel, abs := c.Options.EffectiveCapTolerance(), c.Options.CapAbsTolerance
-	used := make([]bool, len(pb))
-	row := func(ra *CapSide, rb *CapSide, unmatched, ground bool) {
-		x := CapRow{A: ra, B: rb, Unmatched: unmatched, Ground: ground}
-		if ra != nil {
-			x.CA = ra.Sum.Float64()
-		}
-		if rb != nil {
-			x.CB = rb.Sum.Float64()
-		}
-		switch {
-		case x.CA != 0:
-			x.Delta = (x.CB - x.CA) / math.Abs(x.CA)
-		default:
-			x.Delta, x.New = x.CB, x.CB != 0
-		}
-		x.Removed = x.CA != 0 && x.CB == 0 && !unmatched
-		if !unmatched {
-			x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
-		}
-		if x.Outside {
-			sum.Outside++
-		}
-		r.Capacitance = append(r.Capacitance, x)
+	// Each A pair finds its B pair; the rows (A pairs in order, then the
+	// B pairs left over) are then built in parallel over fixed shards.
+	type job struct {
+		a, b      int // pair indexes, -1 when absent
+		unmatched bool
+		k         [2]elab.NetID // B nets of an A pair without B pair, or A nets of a B pair
 	}
+	jobs := make([]job, len(pa), len(pa)+len(pb))
+	used := make([]bool, len(pb))
 	for i := range pa {
 		p := &pa[i]
-		ground := a.Nets[p.Nets[0]].Ground || a.Nets[p.Nets[1]].Ground
 		n0, n1 := m.NetA[p.Nets[0]], m.NetA[p.Nets[1]]
 		if n0 < 0 || n1 < 0 {
-			row(capSide(a, p), nil, true, ground)
+			jobs[i] = job{a: i, b: -1, unmatched: true}
 			continue
 		}
 		k := [2]elab.NetID{min(n0, n1), max(n0, n1)}
-		var sb *CapSide
-		if j, ok := ib[k]; ok {
-			used[j] = true
-			sb = capSide(b, &pb[j])
+		j, ok := ib[k]
+		if !ok {
+			j = -1
 		} else {
-			sb = &CapSide{Nets: [2]string{b.Nets[k[0]].Name, b.Nets[k[1]].Name}, Top: []CapContributor{}}
+			used[j] = true
 		}
-		row(capSide(a, p), sb, false, ground)
+		jobs[i] = job{a: i, b: j, k: k}
 	}
 	for j := range pb {
 		if used[j] {
 			continue
 		}
 		p := &pb[j]
-		ground := b.Nets[p.Nets[0]].Ground || b.Nets[p.Nets[1]].Ground
 		n0, n1 := m.NetB[p.Nets[0]], m.NetB[p.Nets[1]]
 		if n0 < 0 || n1 < 0 {
-			row(nil, capSide(b, p), true, ground)
+			jobs = append(jobs, job{a: -1, b: j, unmatched: true})
 			continue
 		}
-		sa := &CapSide{Nets: [2]string{a.Nets[min(n0, n1)].Name, a.Nets[max(n0, n1)].Name}, Top: []CapContributor{}}
-		row(sa, capSide(b, p), false, ground)
+		jobs = append(jobs, job{a: -1, b: j, k: [2]elab.NetID{min(n0, n1), max(n0, n1)}})
 	}
-	sum.Pairs = len(r.Capacitance)
+	rows := make([]CapRow, len(jobs))
+	shards := parallel.Shards(len(jobs), rowShard)
+	pool.For(len(shards), func(si int) {
+		for x := shards[si][0]; x < shards[si][1]; x++ {
+			jb := jobs[x]
+			var ra, rb *CapSide
+			ground := false
+			if jb.a >= 0 {
+				p := &pa[jb.a]
+				ra = capSide(a, p)
+				ground = a.Nets[p.Nets[0]].Ground || a.Nets[p.Nets[1]].Ground
+			}
+			if jb.b >= 0 {
+				p := &pb[jb.b]
+				rb = capSide(b, p)
+				ground = ground || jb.a < 0 && (b.Nets[p.Nets[0]].Ground || b.Nets[p.Nets[1]].Ground)
+			}
+			switch {
+			case jb.unmatched:
+			case ra == nil:
+				ra = &CapSide{Nets: [2]string{a.Nets[jb.k[0]].Name, a.Nets[jb.k[1]].Name}, Top: []CapContributor{}}
+			case rb == nil:
+				rb = &CapSide{Nets: [2]string{b.Nets[jb.k[0]].Name, b.Nets[jb.k[1]].Name}, Top: []CapContributor{}}
+			}
+			rows[x] = capRow(ra, rb, jb.unmatched, ground, rel, abs)
+		}
+	})
+	for _, x := range rows {
+		if x.Outside {
+			sum.Outside++
+		}
+	}
+	r.Capacitance = rows
+	sum.Pairs = len(rows)
 	sum.TotalA, sum.TotalB = ta.Float64(), tb.Float64()
 	r.Summary.Capacitance = sum
 	return totals
+}
+
+func capRow(ra, rb *CapSide, unmatched, ground bool, rel, abs float64) CapRow {
+	x := CapRow{A: ra, B: rb, Unmatched: unmatched, Ground: ground}
+	if ra != nil {
+		x.CA = ra.Sum.Float64()
+	}
+	if rb != nil {
+		x.CB = rb.Sum.Float64()
+	}
+	switch {
+	case x.CA != 0:
+		x.Delta = (x.CB - x.CA) / math.Abs(x.CA)
+	default:
+		x.Delta, x.New = x.CB, x.CB != 0
+	}
+	x.Removed = x.CA != 0 && x.CB == 0 && !unmatched
+	if !unmatched {
+		x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
+	}
+	return x
 }

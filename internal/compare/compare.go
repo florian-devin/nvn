@@ -56,7 +56,12 @@ type Compare struct {
 	Options Options
 	Diags   ir.Diags
 	Fatal   bool
+	pool    *parallel.Pool
 }
+
+// rowShard is the number of rows per classification task, fixed so that
+// results do not depend on the number of workers (REQ-GEN-038).
+const rowShard = 4096
 
 // Run runs stages 1 to 6 (elaboration to matching).
 func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
@@ -68,7 +73,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 			env.Progress(s)
 		}
 	}
-	c := &Compare{Options: o}
+	c := &Compare{Options: o, pool: env.Pool}
 	if o.Hierarchy == "per_subckt" {
 		c.Diags.Addf("CMP-E-UNSUPPORTED", nil, "hierarchy = per_subckt is not available in this version; use flatten")
 		c.Fatal = true
@@ -318,40 +323,59 @@ func (c *Compare) Classify(version string) *Result {
 	a, b, m := c.A.Design, c.B.Design, c.Match
 	ctx := &diff.Context{A: a, B: b, M: m, O: c.Options.diffOptions()}
 	counts := DeviceCounts{ByStatus: map[string]int{}, ByMethod: map[string]int{}, DevicesA: len(a.Devices), DevicesB: len(b.Devices)}
-	add := func(row DeviceRow) {
-		row.ID = len(r.Devices)
-		row.UnderlyingStatus = row.Status
+	// Rows: every A device, then the B devices without a pair. Rows are
+	// classified in parallel over fixed shards and kept in this order.
+	type job struct{ a, b int32 }
+	jobs := make([]job, 0, len(a.Devices)+len(b.Devices))
+	for i := range a.Devices {
+		jobs = append(jobs, job{int32(i), m.DevA[i]})
+	}
+	for i := range b.Devices {
+		if m.DevB[i] < 0 {
+			jobs = append(jobs, job{-1, int32(i)})
+		}
+	}
+	rows := make([]DeviceRow, len(jobs))
+	pool := c.pool
+	if pool == nil {
+		pool = parallel.New(1)
+	}
+	shards := parallel.Shards(len(jobs), rowShard)
+	pool.For(len(shards), func(si int) {
+		for k := shards[si][0]; k < shards[si][1]; k++ {
+			ia, ib := jobs[k].a, jobs[k].b
+			var row DeviceRow
+			if ia >= 0 {
+				row = DeviceRow{Row: ctx.Device(ia, ib), Kind: a.Devices[ia].Kind, A: deviceSide(a, ia)}
+				if ib >= 0 {
+					row.B = deviceSide(b, ib)
+					row.Method, row.ClassSize = m.DevMethod[ia], m.DevClass[ia]
+					if row.Method == match.Partial {
+						row.Score = m.DevScore[ia]
+					}
+				} else if cl := m.ClosestA[ia]; cl >= 0 {
+					row.Closest = b.Devices[cl].Path
+				}
+			} else {
+				row = DeviceRow{Row: ctx.Device(-1, ib), Kind: b.Devices[ib].Kind, B: deviceSide(b, ib)}
+				if cl := m.ClosestB[ib]; cl >= 0 {
+					row.Closest = a.Devices[cl].Path
+				}
+			}
+			row.ID = k
+			row.UnderlyingStatus = row.Status
+			rows[k] = row
+		}
+	})
+	r.Devices = rows
+	for _, row := range rows {
 		counts.ByStatus[row.Status]++
 		if row.Method != "" {
 			counts.ByMethod[string(row.Method)]++
 		}
-		r.Devices = append(r.Devices, row)
-	}
-	for i := range a.Devices {
-		ia := int32(i)
-		ib := m.DevA[i]
-		row := DeviceRow{Row: ctx.Device(ia, ib), Kind: a.Devices[i].Kind, A: deviceSide(a, ia)}
-		if ib >= 0 {
-			row.B = deviceSide(b, ib)
-			row.Method, row.ClassSize = m.DevMethod[i], m.DevClass[i]
-			if row.Method == match.Partial {
-				row.Score = m.DevScore[i]
-			}
+		if row.A != nil && row.B != nil {
 			counts.Matched++
-		} else if k := m.ClosestA[i]; k >= 0 {
-			row.Closest = b.Devices[k].Path
 		}
-		add(row)
-	}
-	for i := range b.Devices {
-		if m.DevB[i] >= 0 {
-			continue
-		}
-		row := DeviceRow{Row: ctx.Device(-1, int32(i)), Kind: b.Devices[i].Kind, B: deviceSide(b, int32(i))}
-		if k := m.ClosestB[i]; k >= 0 {
-			row.Closest = a.Devices[k].Path
-		}
-		add(row)
 	}
 	counts.Total = len(r.Devices)
 	r.Summary.Devices = counts

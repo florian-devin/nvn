@@ -50,7 +50,10 @@ criteria pass in CI.
   (REQ-GEN-025) to M5; presets beyond the four built-in ones, option
   files, waivers, HTML and CSV reports to M7; the design-growth memory
   check, parallel efficiency and linear-time fits (REQ-GEN-022, -027,
-  -028) and parallel matching (REQ-GEN-037) to M8.
+  -028) and parallel matching (REQ-GEN-037) to M8. Device classification
+  and capacitance rows run in parallel over fixed shards; the remaining
+  sequential parts of those stages are linear passes (counting, per-net
+  totals, the B-pair lookup).
 
 ## After 1.0 (candidates)
 

@@ -69,7 +69,7 @@ The initial request, and where each point is addressed:
 | REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Implemented (estimate from head samples, terminal and IR; UI banner in M5; ±25 % accuracy check in M8) |
 | REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented (terminal, UI, `nvn parse`; exports when they exist) |
-| REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft (parsing, elaboration, normalisation and the MOS merge run in parallel since M4; matching and classification run on one worker until M8) |
+| REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft (parsing, elaboration, normalisation, the MOS merge, device classification and capacitance rows run in parallel since M4; matching runs on one worker until M8) |
 | REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Implemented (parsing; comparison since M4) |
 | REQ-GEN-039 | No parallel overhead with 1 worker. | [performance](../architecture/performance.md) | M2 | Implemented |
 | REQ-GEN-040 | Every external test file has a manifest entry and its licence. | [test corpus](../quality/test-corpus.md) | M0 | Implemented |
