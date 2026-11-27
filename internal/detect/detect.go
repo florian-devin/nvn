@@ -182,3 +182,14 @@ func leadingComments(head []byte) []byte {
 	}
 	return head[:min(off, len(head))]
 }
+
+// reExtraction matches the extraction tools named in leading comments
+// (REQ-PAR-035): their R, C and L elements without a model are parasitic.
+var reExtraction = regexp.MustCompile(`(?i)\b(calibre|star-?rc\w*|quantus|ngspice file created from)\b`)
+
+// ExtractionBanner reports whether the leading comments of a file name an
+// extraction tool (Calibre, StarRC, Quantus, Magic's "NGSPICE file created
+// from <cell>.ext").
+func ExtractionBanner(head []byte) bool {
+	return reExtraction.Match(leadingComments(head))
+}

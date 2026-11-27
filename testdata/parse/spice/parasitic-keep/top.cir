@@ -1,0 +1,7 @@
+* parasitic_resistors = keep
+.subckt net a b
+R1 a a:1 5
+R2 a:1 b 5
+C1 a:1 0 1f
+C2 a:1 b 2f
+.ends

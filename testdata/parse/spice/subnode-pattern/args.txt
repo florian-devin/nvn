@@ -1,0 +1,1 @@
+--set subnode_pattern=^(.+)_s(\d+)$

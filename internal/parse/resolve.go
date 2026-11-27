@@ -10,6 +10,7 @@ import (
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/parse/spectre"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/units"
@@ -115,6 +116,97 @@ func (a *assembler) resolve() {
 		for _, n := range b {
 			a.addGlobal(n)
 		}
+	}
+	a.fold(scopes)
+}
+
+// fold resolves the parasitic aggregates of every scope to nets, replaces
+// the nodes of designed elements by their nets and adds the resistors
+// that could not be folded (REQ-CMP-030, REQ-CMP-031, REQ-CMP-033). Scopes
+// are independent and folded in parallel; diagnostics are appended in
+// scope order.
+func (a *assembler) fold(scopes []*ir.Subckt) {
+	var todo []*ir.Subckt
+	for _, s := range scopes {
+		if len(a.paras[s]) > 0 || len(a.dspf.insts[s]) > 0 || len(a.dspf.pins) > 0 && len(s.Elements) > 0 {
+			todo = append(todo, s)
+		}
+	}
+	ground := ""
+	if a.nl.DSPF != nil && a.nl.DSPF.GroundNet != "" {
+		ground = ir.Key(a.nl.DSPF.GroundNet)
+	}
+	eval := func(v ir.Value) (float64, bool) {
+		if v.IsNum {
+			return v.Num, true
+		}
+		if v.Expr == nil {
+			return 0, false
+		}
+		n, err := expr.Eval(v.Expr, a.global)
+		return n, err == nil
+	}
+	out := make([]ir.Diags, len(todo))
+	a.o.Pool.For(len(todo), func(i int) {
+		s := todo[i]
+		sc := &para.Scope{Name: s.Name, Runs: a.paras[s], Ports: s.Ports, Globals: a.nl.Globals, Spectre: s.Spectre,
+			Pins: a.dspf.pins, Nets: a.dspf.nets, Ground: ground, Eval: eval}
+		designed := func(yield func(string)) {
+			for j := range s.Elements {
+				if e := &s.Elements[j]; e.Kind != ir.KindMutual {
+					for _, n := range e.Nodes {
+						yield(n)
+					}
+				}
+			}
+		}
+		fd := para.Fold(sc, &a.o.rules, designed)
+		if len(sc.Runs) > 0 {
+			s.Parasitics = fd.P
+		}
+		names := map[string]bool{}
+		for j := range s.Elements {
+			e := &s.Elements[j]
+			names[ir.Key(e.Name)] = true
+			if e.Kind == ir.KindMutual {
+				continue
+			}
+			info := a.fileInfo[e.Loc.File]
+			file := info[0]
+			if e.Spectre {
+				file = info[1]
+			}
+			if file == nil {
+				continue
+			}
+			var nodes []string
+			for k, n := range e.Nodes {
+				if net, ok := fd.Net(n, file); ok {
+					if nodes == nil {
+						nodes = append([]string(nil), e.Nodes...)
+					}
+					nodes[k] = net
+				}
+			}
+			if nodes != nil {
+				e.Written, e.Nodes = e.Nodes, nodes
+			}
+		}
+		s.Elements = append(s.Elements, fd.Kept...)
+		out[i].Append(&fd.Diags)
+		seen := map[string]bool{}
+		for _, in := range a.dspf.insts[s] {
+			k := ir.Key(in.inst)
+			if names[k] || seen[k] {
+				continue
+			}
+			seen[k] = true
+			l := in.loc
+			out[i].Addf("DSPF-W-MISSING-INSTANCE", &l, "*|I record refers to instance %s, which is not in the instance section", in.inst)
+		}
+	})
+	for i := range out {
+		a.diags.Append(&out[i])
 	}
 }
 
@@ -353,7 +445,7 @@ func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
 			break
 		}
 		e.Kind = ir.KindInstance
-		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 || matchCells(r.a.o.BlackboxCells, d.Name) {
+		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0 || matchCells(r.a.o.BlackboxCells, d.Name) {
 			e.Kind = ir.KindBlackBox
 		}
 	default:
@@ -549,7 +641,7 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 		case d == nil:
 			r.diags.Addf("PAR-W-UNDEFINED-SUBCKT", &l, "%s: subcircuit %s is not defined; treated as a black box", e.Name, e.Master)
 			return ir.KindBlackBox
-		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0,
+		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0,
 			matchCells(r.a.o.BlackboxCells, d.Name):
 			return ir.KindBlackBox
 		}

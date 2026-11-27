@@ -1,0 +1,15 @@
+*|DSPF 1.3
+*|DIVIDER .
+*|DELIMITER #
+.SUBCKT top N1 VSS
+*|GROUND_NET VSS
+*|NET N1 0.01PF
+*|P (N1 I 0 0 0)
+*|I (X1.M3#G X1.M3 G I 0 0 0)
+*|S (N1#1 0 0)
+R1 N1 N1#1 1
+R2 N1#1 X1.M3#G 1
+C1 N1#1 VSS 1f
+* Instance Section
+X1.M3 n2 X1.M3#G VSS VSS nch w=1u l=0.1u
+.ENDS

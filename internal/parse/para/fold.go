@@ -1,0 +1,404 @@
+package para
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/ir"
+)
+
+// Scope is the input of Fold for one subcircuit body.
+type Scope struct {
+	Name    string
+	Runs    []*Run
+	Ports   []string
+	Globals []string
+	Spectre bool // names of the body are case-sensitive
+	// Pins maps the keys of DSPF instance pins, ports and sub-nodes that
+	// do not follow the naming of their net to the key of their net
+	// (REQ-DIA-001); Nets are the keys of the DSPF nets with their names.
+	Pins   map[string]string
+	Nets   map[string]string
+	Ground string // DSPF ground net key, "" if none
+	// Eval evaluates the value of a deferred capacitor.
+	Eval func(ir.Value) (float64, bool)
+}
+
+// Folding is the result of Fold: the nets of the scope's names.
+type Folding struct {
+	sc      *Scope
+	rules   *Rules
+	ids     map[string]int32
+	keys    []string // by id
+	names   []string // spelling, by id
+	parent  []int32
+	named   []bool  // the key is a named net
+	pinned  []int32 // id of the net a pin maps to, or -1
+	rep     []int32 // representative of each root (named net or best member)
+	P       *ir.Parasitics
+	Kept    []ir.Element // resistors and inductors not folded (REQ-CMP-031)
+	Diags   ir.Diags
+	network map[int32]bool
+}
+
+func (f *Folding) key(name string) string {
+	if f.sc.Spectre {
+		return name
+	}
+	return lower(name)
+}
+
+func (f *Folding) id(k, name string) int32 {
+	if i, ok := f.ids[k]; ok {
+		return i
+	}
+	i := int32(len(f.keys))
+	f.ids[k] = i
+	f.keys = append(f.keys, k)
+	f.names = append(f.names, name)
+	f.parent = append(f.parent, i)
+	f.named = append(f.named, false)
+	f.pinned = append(f.pinned, -1)
+	return i
+}
+
+func (f *Folding) find(i int32) int32 {
+	for f.parent[i] != i {
+		f.parent[i] = f.parent[f.parent[i]]
+		i = f.parent[i]
+	}
+	return i
+}
+
+// pinlike reports whether a node name looks like an instance pin
+// (inst:pin with a pin name that is not an index): it is not a named net.
+func pinlike(s string) bool {
+	i := strings.LastIndexByte(s, ':')
+	return i > 0 && i < len(s)-1 && !digits(s[i+1:])
+}
+
+// Fold resolves the candidate names of a scope's parasitic elements to
+// nets (REQ-CMP-030, REQ-CMP-031) and aggregates the capacitors per net
+// pair (REQ-CMP-060, REQ-CMP-062). designed lists the nodes of the scope's
+// designed elements, which name nets too.
+func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Folding {
+	f := &Folding{sc: sc, rules: rules, ids: map[string]int32{}, P: &ir.Parasitics{CapPairs: []ir.CapPair{}}}
+	declared := map[string]bool{}
+	addNamed := func(name string) {
+		k := f.key(name)
+		declared[k] = true
+		f.named[f.id(k, name)] = true
+	}
+	for _, p := range sc.Ports {
+		addNamed(p)
+	}
+	for _, g := range sc.Globals {
+		addNamed(g)
+	}
+	for k, n := range sc.Nets {
+		declared[k] = true
+		f.named[f.id(k, n)] = true
+	}
+	addNamed("0")
+	if sc.Ground != "" {
+		addNamed(sc.Ground)
+	}
+	// Candidate names of the parasitic elements, in run order.
+	merged := map[string]*Key{}
+	var order []string
+	for _, r := range sc.Runs {
+		f.P.Resistors += r.Resistors
+		f.P.Inductors += r.Inductors
+		f.P.Capacitors += r.Capacitors
+		f.P.IntraNet += r.IntraNet
+		f.P.BelowMinCap += r.BelowMin
+		ks := make([]string, 0, len(r.Keys))
+		for k := range r.Keys {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		for _, k := range ks {
+			info := r.Keys[k]
+			m := merged[k]
+			if m == nil {
+				c := *info
+				merged[k] = &c
+				order = append(order, k)
+				continue
+			}
+			m.Raw, m.Base, m.DSPF = m.Raw || info.Raw, m.Base || info.Base, m.DSPF || info.DSPF
+			m.InSection = m.InSection || info.InSection
+			m.RawEnds += info.RawEnds
+			m.BaseEnds += info.BaseEnds
+			m.DSPFEnds += info.DSPFEnds
+			if locBefore(info.First, m.First) {
+				m.First, m.Name = info.First, info.Name
+			}
+		}
+	}
+	sort.Slice(order, func(i, j int) bool {
+		return locBefore(merged[order[i]].First, merged[order[j]].First) || merged[order[i]].First == merged[order[j]].First && order[i] < order[j]
+	})
+	for _, k := range order {
+		info := merged[k]
+		i := f.id(k, info.Name)
+		if net, ok := sc.Pins[k]; ok && rules.Fold {
+			f.pinned[i] = f.id(net, f.netName(net))
+			continue
+		}
+		// A node that only parasitic elements use is not a net of its
+		// own: it is folded through the resistor network. Without
+		// folding, every node is its own net.
+		if !rules.Fold {
+			f.named[i] = true
+		}
+	}
+	if designed != nil {
+		designed(func(node string) {
+			k := f.key(node)
+			if _, ok := sc.Pins[k]; ok || pinlike(node) {
+				return
+			}
+			if i, ok := f.ids[k]; ok {
+				f.named[i] = true
+			}
+		})
+	}
+
+	// Network folding, in source order (REQ-CMP-031).
+	for _, r := range sc.Runs {
+		for ei := range r.Edges {
+			e := &r.Edges[ei]
+			a, b := f.find(f.resolve(e.A)), f.find(f.resolve(e.B))
+			if a == b {
+				continue
+			}
+			na, nb := f.namedRoot(a), f.namedRoot(b)
+			if na >= 0 && nb >= 0 {
+				f.keep(e, na, nb)
+				continue
+			}
+			if nb >= 0 || a < b && na < 0 {
+				a, b = b, a
+			}
+			f.parent[b] = a
+		}
+	}
+	f.representatives()
+
+	// Strategy counts and unknown DSPF nodes.
+	for _, k := range order {
+		info := merged[k]
+		i := f.ids[k]
+		switch {
+		case f.pinned[i] >= 0:
+			f.P.Endpoints.Section += info.RawEnds
+		case f.named[i]:
+			if _, ok := sc.Nets[k]; ok {
+				f.P.Endpoints.Section += info.DSPFEnds
+			} else {
+				f.P.Endpoints.Naming += info.DSPFEnds
+			}
+			f.P.Endpoints.Naming += info.BaseEnds
+		default:
+			f.P.Endpoints.Network += info.RawEnds + info.BaseEnds + info.DSPFEnds
+			f.P.NetworkNodes++
+		}
+		if info.InSection && rules.Fold && !declared[k] && f.pinned[i] < 0 {
+			l := info.First
+			f.Diags.Addf("DSPF-W-UNKNOWN-NODE", &l, "node %s is not declared in a DSPF net section; folded by its name or through the resistor network", info.Name)
+		}
+	}
+	if f.P.NetworkNodes > 0 {
+		f.Diags.Addf("CMP-I-FOLD-NETWORK", nil, "%s: network folding resolved %d parasitic nodes (about %d KB); set subnode_pattern if their names follow a scheme",
+			scopeName(sc.Name), f.P.NetworkNodes, (f.P.NetworkNodes*64+1023)/1024)
+	}
+
+	// Capacitors per net pair.
+	pairs := map[[2]int32]*Pair{}
+	add := func(a, b string, p *Pair) {
+		x, y := f.rep[f.find(f.resolve(a))], f.rep[f.find(f.resolve(b))]
+		if x == y {
+			f.P.IntraNet += p.Count
+			return
+		}
+		if f.keys[y] < f.keys[x] {
+			x, y = y, x
+		}
+		q := pairs[[2]int32{x, y}]
+		if q == nil {
+			q = &Pair{}
+			pairs[[2]int32{x, y}] = q
+		}
+		q.Sum.AddSum(p.Sum)
+		q.Count += p.Count
+		for _, c := range p.Top {
+			keepTop(&q.Top, c, rules.Top, false)
+		}
+	}
+	for _, r := range sc.Runs {
+		for ab, p := range r.Pairs {
+			add(ab[0], ab[1], p)
+		}
+		for _, d := range r.Deferred {
+			c, ok := 0.0, false
+			if sc.Eval != nil {
+				c, ok = sc.Eval(d.Value)
+				if ok && d.HasM {
+					m, mok := sc.Eval(d.M)
+					c, ok = c*m, mok
+				}
+			}
+			if !ok {
+				l := d.Loc
+				f.Diags.Addf("EXPR-E-UNDEFINED", &l, "parasitic capacitor %s: value %q could not be evaluated; capacitor ignored", d.Name, d.Value.Raw)
+				continue
+			}
+			if abs(c) < rules.MinCap {
+				f.P.BelowMinCap++
+				continue
+			}
+			p := &Pair{Count: 1, Top: []ir.Contributor{{Name: d.Name, Value: c, Loc: d.Loc}}}
+			p.Sum.Add(c)
+			add(d.A, d.B, p)
+		}
+	}
+	ids := make([][2]int32, 0, len(pairs))
+	for ab := range pairs {
+		ids = append(ids, ab)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := ids[i], ids[j]
+		if f.keys[a[0]] != f.keys[b[0]] {
+			return f.keys[a[0]] < f.keys[b[0]]
+		}
+		return f.keys[a[1]] < f.keys[b[1]]
+	})
+	for _, ab := range ids {
+		p := pairs[ab]
+		f.P.Aggregated += p.Count
+		f.P.CapPairs = append(f.P.CapPairs, ir.CapPair{Nets: [2]string{f.names[ab[0]], f.names[ab[1]]},
+			Sum: p.Sum, Count: p.Count, Top: p.Top})
+	}
+	f.P.Unfolded = len(f.Kept)
+	return f
+}
+
+func scopeName(s string) string {
+	if s == "" {
+		return "top level"
+	}
+	return "subcircuit " + s
+}
+
+func locBefore(a, b ir.Loc) bool {
+	if a.File != b.File {
+		return a.File < b.File
+	}
+	if a.Line != b.Line {
+		return a.Line < b.Line
+	}
+	return a.Col < b.Col
+}
+
+func (f *Folding) netName(k string) string {
+	if n, ok := f.sc.Nets[k]; ok {
+		return n
+	}
+	if i, ok := f.ids[k]; ok {
+		return f.names[i]
+	}
+	return k
+}
+
+// resolve maps a key to its id, through the DSPF membership.
+func (f *Folding) resolve(k string) int32 {
+	i, ok := f.ids[k]
+	if !ok {
+		i = f.id(k, k)
+	}
+	if p := f.pinned[i]; p >= 0 {
+		return p
+	}
+	return i
+}
+
+// namedRoot returns the named net of a component, or -1. A component holds
+// at most one named net, since folding never merges two of them.
+func (f *Folding) namedRoot(root int32) int32 {
+	if f.named[root] {
+		return root
+	}
+	return -1
+}
+
+// representatives chooses the name of every component: its named net, or
+// else its shortest member name (then the smallest key).
+func (f *Folding) representatives() {
+	f.rep = make([]int32, len(f.keys))
+	for i := range f.rep {
+		f.rep[i] = -1
+	}
+	for i := range f.keys {
+		r := f.find(int32(i))
+		cur := f.rep[r]
+		switch {
+		case f.named[r]:
+			f.rep[r] = r
+		case cur < 0 || betterName(f.names[i], f.keys[i], f.names[cur], f.keys[cur]):
+			f.rep[r] = int32(i)
+		}
+	}
+	for i := range f.keys {
+		f.rep[i] = f.rep[f.find(int32(i))]
+	}
+}
+
+func betterName(n, k, curN, curK string) bool {
+	if len(n) != len(curN) {
+		return len(n) < len(curN)
+	}
+	return k < curK
+}
+
+// keep turns a resistor that would join two named nets into a device.
+func (f *Folding) keep(e *Edge, na, nb int32) {
+	l := e.Loc
+	f.Diags.Addf("CMP-W-FOLD-MERGES-NETS", &l, "parasitic %s %s joins nets %s and %s; kept as a device (a designed element classified as parasitic?)",
+		map[bool]string{true: "inductor", false: "resistor"}[e.Inductor], e.Name, f.names[na], f.names[nb])
+	el := ir.Element{Name: e.Name, Prefix: "r", Kind: ir.KindRes, Parasitic: true, Loc: e.Loc,
+		Nodes: []string{f.names[na], f.names[nb]}}
+	if f.key(e.Nodes[0]) != f.keys[na] || f.key(e.Nodes[1]) != f.keys[nb] {
+		el.Written = []string{e.Nodes[0], e.Nodes[1]}
+	}
+	if e.Inductor {
+		el.Prefix, el.Kind = "l", ir.KindInd
+	}
+	v := e.Value
+	el.Value = &v
+	f.Kept = append(f.Kept, el)
+}
+
+// Net returns the net a node of a designed element belongs to, and
+// whether folding changed it. file describes the element's file.
+func (f *Folding) Net(node string, file *File) (string, bool) {
+	if !f.rules.Fold {
+		return node, false
+	}
+	k := f.key(node)
+	if net, ok := f.sc.Pins[k]; ok {
+		i := f.resolve(net)
+		return f.names[f.rep[f.find(i)]], true
+	}
+	name, _ := file.Candidate(node, f.rules)
+	ck := f.key(name)
+	i, ok := f.ids[ck]
+	if !ok {
+		return node, false
+	}
+	r := f.rep[f.find(i)]
+	if f.keys[r] == k {
+		return node, false
+	}
+	return f.names[r], true
+}

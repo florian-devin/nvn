@@ -1,0 +1,470 @@
+// Package para classifies parasitic elements and reduces them while their
+// chunk is parsed: resistors and inductors are folded into the nets of
+// their nodes, capacitors are summed per net pair. The elements themselves
+// are never stored (specs/comparison/reduction.md#streaming-reduction,
+// ADR-0007).
+//
+// A chunk only knows candidate names for the nodes it sees: a sub-node is
+// replaced by its base name, other nodes are kept as they are. Fold, run
+// once the side is parsed, resolves candidates to nets (DSPF membership,
+// naming, then a union-find over the remaining resistor network) and
+// re-aggregates the capacitors per net pair.
+package para
+
+import (
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/ir"
+)
+
+// Rules are the parasitic options of a side.
+type Rules struct {
+	// Fold is parasitic_resistors = fold (default); with keep, parasitic
+	// resistors and inductors stay elements and nodes are not folded.
+	Fold bool
+	// MinCap drops parasitic capacitors below this value (min_cap).
+	MinCap float64
+	// Top is the number of contributors kept per net pair
+	// (top_contributors).
+	Top int
+	// Subnode splits a sub-node into its base name (subnode_pattern).
+	Subnode func(string) (string, bool)
+	// Name matches parasitic element names (parasitic_name_patterns).
+	Name func(string) bool
+}
+
+// DefaultTop is the default number of contributors kept per pair.
+const DefaultTop = 16
+
+// DefaultSubnodePattern is the default subnode_pattern.
+const DefaultSubnodePattern = `^(.+?)(?:[:#]|\.n)(\d+)$`
+
+// DefaultNamePatterns are the default parasitic_name_patterns.
+var DefaultNamePatterns = []string{`(?i)^[rc]_par`, `(?i)^[rc]_\d+$`}
+
+// DefaultRules returns the default rules.
+func DefaultRules() Rules {
+	return Rules{Fold: true, Top: DefaultTop, Subnode: defaultSubnode, Name: defaultName}
+}
+
+// defaultSubnode is DefaultSubnodePattern without a regular expression:
+// the hot path of the parser never runs one (BL:3, BL#3, A.n2).
+func defaultSubnode(s string) (string, bool) {
+	i := len(s)
+	for i > 0 && s[i-1] >= '0' && s[i-1] <= '9' {
+		i--
+	}
+	if i == len(s) || i == 0 {
+		return "", false
+	}
+	switch {
+	case s[i-1] == ':' || s[i-1] == '#':
+		i--
+	case i >= 2 && s[i-2] == '.' && s[i-1] == 'n':
+		i -= 2
+	default:
+		return "", false
+	}
+	if i == 0 {
+		return "", false
+	}
+	return s[:i], true
+}
+
+// defaultName is DefaultNamePatterns without a regular expression.
+func defaultName(s string) bool {
+	if len(s) < 3 || s[0]|0x20 != 'r' && s[0]|0x20 != 'c' || s[1] != '_' {
+		return false
+	}
+	if len(s) >= 5 && strings.EqualFold(s[2:5], "par") {
+		return true
+	}
+	for i := 2; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// SubnodeMatcher compiles a subnode_pattern: the first group is the base
+// name.
+func SubnodeMatcher(pattern string) (func(string) (string, bool), error) {
+	if pattern == "" || pattern == DefaultSubnodePattern {
+		return defaultSubnode, nil
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+	return func(s string) (string, bool) {
+		m := re.FindStringSubmatch(s)
+		if len(m) < 2 || m[1] == "" {
+			return "", false
+		}
+		return m[1], true
+	}, nil
+}
+
+// NameMatcher compiles parasitic_name_patterns.
+func NameMatcher(patterns []string) (func(string) bool, error) {
+	if patterns == nil {
+		return defaultName, nil
+	}
+	var res []*regexp.Regexp
+	for _, p := range patterns {
+		re, err := regexp.Compile(p)
+		if err != nil {
+			return nil, err
+		}
+		res = append(res, re)
+	}
+	return func(s string) bool {
+		for _, re := range res {
+			if re.MatchString(s) {
+				return true
+			}
+		}
+		return false
+	}, nil
+}
+
+// File is what the chunks of a file need to know about it.
+type File struct {
+	// Banner is set when the file's leading comments name an extraction
+	// tool: its R, C and L elements without a model are parasitic.
+	Banner bool
+	// DSPF is set for a DSPF file; Delim is its delimiter (*|DELIMITER).
+	DSPF  bool
+	Delim byte
+	// Spectre names are case-sensitive.
+	Spectre bool
+}
+
+// Kinds of candidate names.
+const (
+	candRaw  uint8 = iota // the node itself
+	candBase              // base name by subnode_pattern (naming)
+	candDSPF              // base name by the DSPF delimiter: net<delim>index
+)
+
+// Candidate returns the candidate net of a node: its base name for a
+// sub-node (DSPF naming net<delim>index first in DSPF files, then
+// subnode_pattern), the node itself otherwise.
+func (f *File) Candidate(node string, rules *Rules) (name string, kind uint8) {
+	if f.DSPF {
+		if i := strings.LastIndexByte(node, f.Delim); i > 0 && i < len(node)-1 && digits(node[i+1:]) {
+			return node[:i], candDSPF
+		}
+	}
+	if rules.Subnode != nil {
+		if b, ok := rules.Subnode(node); ok {
+			return b, candBase
+		}
+	}
+	return node, candRaw
+}
+
+// IsSubnode reports whether a node is a sub-node for the parasitic rule:
+// it contains the DSPF delimiter, or matches subnode_pattern.
+func (f *File) IsSubnode(node string, rules *Rules) bool {
+	if f.DSPF && strings.IndexByte(node, f.Delim) > 0 {
+		return true
+	}
+	if rules.Subnode != nil {
+		_, ok := rules.Subnode(node)
+		return ok
+	}
+	return false
+}
+
+// key returns the identity key of a name.
+func (f *File) key(name string) string {
+	if f.Spectre {
+		return name
+	}
+	return lower(name)
+}
+
+// lower is strings.ToLower without an allocation for names that are
+// already in lower case.
+func lower(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c >= 'A' && c <= 'Z' || c >= 0x80 {
+			return strings.ToLower(s)
+		}
+	}
+	return s
+}
+
+func digits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// FollowsNaming reports whether node is net<delim>index for the given net
+// (DSPF *|S records that follow it need not be remembered).
+func FollowsNaming(node, net string, delim byte, spectre bool) bool {
+	i := strings.LastIndexByte(node, delim)
+	if i <= 0 || !digits(node[i+1:]) {
+		return false
+	}
+	if spectre {
+		return node[:i] == net
+	}
+	return strings.EqualFold(node[:i], net)
+}
+
+// Key is what a run knows about one candidate name.
+type Key struct {
+	Name string // spelling of the first occurrence
+	// Raw is set when the name appeared as a node itself; Base (DSPF)
+	// when it was the base name of a sub-node by subnode_pattern (by the
+	// DSPF delimiter).
+	Raw, Base, DSPF bool
+	// InSection is set when an endpoint was in a DSPF net section.
+	InSection bool
+	// Endpoints counts element ends by candidate kind.
+	RawEnds, BaseEnds, DSPFEnds int64
+	First                       ir.Loc
+}
+
+// Pair is the aggregate of the capacitors between two candidate names.
+type Pair struct {
+	Sum   ir.CapSum
+	Count int64
+	Top   []ir.Contributor
+}
+
+// Edge is a parasitic resistor or inductor whose ends have different
+// candidate names: it is folded, or kept, once nets are known.
+type Edge struct {
+	A, B     string // keys
+	Name     string
+	Nodes    [2]string // as written
+	Value    ir.Value
+	Inductor bool
+	Loc      ir.Loc
+}
+
+// Deferred is a parasitic capacitor whose value is an expression: it is
+// evaluated when the side's parameters are known.
+type Deferred struct {
+	A, B  string
+	Name  string
+	Value ir.Value
+	M     ir.Value
+	HasM  bool
+	Loc   ir.Loc
+}
+
+// Run is the aggregate of the parasitic elements of one run of elements.
+type Run struct {
+	Resistors, Inductors, Capacitors int64
+	// SameNet counts resistors and inductors folded in the chunk (both
+	// ends have the same candidate); IntraNet the capacitors whose ends
+	// have the same candidate; BelowMin those dropped by min_cap.
+	SameNet, IntraNet, BelowMin int64
+	Keys                        map[string]*Key
+	Pairs                       map[[2]string]*Pair
+	Edges                       []Edge
+	Deferred                    []Deferred
+}
+
+// Empty reports whether the run holds no parasitic element.
+func (r *Run) Empty() bool { return r == nil || r.Resistors+r.Inductors+r.Capacitors == 0 }
+
+// Shift adds a line offset to every location of the run (chunk-relative
+// locations are fixed up after the parse).
+func (r *Run) Shift(fix func(*ir.Loc)) {
+	for _, k := range r.Keys {
+		fix(&k.First)
+	}
+	for _, p := range r.Pairs {
+		for i := range p.Top {
+			fix(&p.Top[i].Loc)
+		}
+	}
+	for i := range r.Edges {
+		fix(&r.Edges[i].Loc)
+	}
+	for i := range r.Deferred {
+		fix(&r.Deferred[i].Loc)
+	}
+}
+
+// Element is a parasitic element handed to a Reducer.
+type Element struct {
+	Name     string
+	Kind     byte // 'r', 'c', 'l'
+	Nodes    [2]string
+	Value    ir.Value // c, r or l
+	M        ir.Value // multiplier, when HasM
+	HasM     bool
+	Loc      ir.Loc
+	Section  bool // in a DSPF net section
+	Spectre  bool
+	Original *ir.Element
+}
+
+// Reducer reduces the parasitic elements of a chunk into runs.
+type Reducer struct {
+	Rules *Rules
+	File  *File
+}
+
+// Parasitic applies the parasitic rules (REQ-PAR-035) that do not depend
+// on the DSPF section: banner, sub-node and name rules. noModel tells
+// whether the element has no model.
+func (rd *Reducer) Parasitic(name string, nodes []string, noModel bool) bool {
+	if rd.File.Banner && noModel {
+		return true
+	}
+	for _, n := range nodes {
+		if rd.File.IsSubnode(n, rd.Rules) {
+			return true
+		}
+	}
+	return noModel && rd.Rules.Name != nil && rd.Rules.Name(name)
+}
+
+func (rd *Reducer) cand(r *Run, node string, e *Element) string {
+	name, kind := node, candRaw
+	if rd.Rules.Fold {
+		name, kind = rd.File.Candidate(node, rd.Rules)
+	}
+	k := rd.File.key(name)
+	info := r.Keys[k]
+	if info == nil {
+		if r.Keys == nil {
+			r.Keys = map[string]*Key{}
+		}
+		k = strings.Clone(k)
+		info = &Key{Name: strings.Clone(name), First: e.Loc}
+		r.Keys[k] = info
+	}
+	switch kind {
+	case candRaw:
+		info.Raw = true
+		info.RawEnds++
+	case candBase:
+		info.Base = true
+		info.BaseEnds++
+	case candDSPF:
+		info.DSPF = true
+		info.DSPFEnds++
+	}
+	info.InSection = info.InSection || e.Section
+	return k
+}
+
+// Add reduces a parasitic element into a run.
+func (rd *Reducer) Add(r *Run, e *Element) {
+	a := rd.cand(r, e.Nodes[0], e)
+	b := rd.cand(r, e.Nodes[1], e)
+	switch e.Kind {
+	case 'c':
+		r.Capacitors++
+		if !e.Value.IsNum || e.HasM && !e.M.IsNum {
+			r.Deferred = append(r.Deferred, Deferred{A: a, B: b, Name: strings.Clone(e.Name),
+				Value: cloneValue(e.Value), M: cloneValue(e.M), HasM: e.HasM, Loc: e.Loc})
+			return
+		}
+		c := e.Value.Num
+		if e.HasM {
+			c *= e.M.Num
+		}
+		rd.addCap(r, a, b, e.Name, c, e.Loc)
+	default:
+		if e.Kind == 'l' {
+			r.Inductors++
+		} else {
+			r.Resistors++
+		}
+		if a == b {
+			r.SameNet++
+			return
+		}
+		r.Edges = append(r.Edges, Edge{A: a, B: b, Name: strings.Clone(e.Name),
+			Nodes: [2]string{strings.Clone(e.Nodes[0]), strings.Clone(e.Nodes[1])},
+			Value: cloneValue(e.Value), Inductor: e.Kind == 'l', Loc: e.Loc})
+	}
+}
+
+func cloneValue(v ir.Value) ir.Value {
+	v.Raw = strings.Clone(v.Raw)
+	v.Str = strings.Clone(v.Str)
+	return v
+}
+
+// addCap adds a capacitor of value c between candidates a and b.
+func (rd *Reducer) addCap(r *Run, a, b, name string, c float64, loc ir.Loc) {
+	if abs(c) < rd.Rules.MinCap {
+		r.BelowMin++
+		return
+	}
+	if a == b {
+		r.IntraNet++
+		return
+	}
+	if b < a {
+		a, b = b, a
+	}
+	if r.Pairs == nil {
+		r.Pairs = map[[2]string]*Pair{}
+	}
+	p := r.Pairs[[2]string{a, b}]
+	if p == nil {
+		p = &Pair{}
+		r.Pairs[[2]string{a, b}] = p
+	}
+	p.Sum.Add(c)
+	p.Count++
+	keepTop(&p.Top, ir.Contributor{Name: name, Value: c, Loc: loc}, rd.Rules.Top, true)
+}
+
+func abs(x float64) float64 {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+// before orders contributors: larger |value| first, then source order.
+func before(x, y ir.Contributor) bool {
+	if ax, ay := abs(x.Value), abs(y.Value); ax != ay {
+		return ax > ay
+	}
+	if x.Loc.File != y.Loc.File {
+		return x.Loc.File < y.Loc.File
+	}
+	if x.Loc.Line != y.Loc.Line {
+		return x.Loc.Line < y.Loc.Line
+	}
+	return x.Name < y.Name
+}
+
+// keepTop inserts c into the sorted list of the n largest contributors.
+// clone copies the name of a contributor that is kept.
+func keepTop(top *[]ir.Contributor, c ir.Contributor, n int, clone bool) {
+	t := *top
+	if n <= 0 || len(t) == n && !before(c, t[n-1]) {
+		return
+	}
+	if clone {
+		c.Name = strings.Clone(c.Name)
+	}
+	i := sort.Search(len(t), func(i int) bool { return before(c, t[i]) })
+	if len(t) < n {
+		t = append(t, ir.Contributor{})
+	}
+	copy(t[i+1:], t[i:len(t)-1])
+	t[i] = c
+	*top = t
+}

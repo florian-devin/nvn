@@ -4,7 +4,10 @@
 // file and chunk order (specs/parsing/chunked-parsing.md).
 package item
 
-import "github.com/florian-devin/nvn/internal/ir"
+import (
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parse/para"
+)
 
 // Kind is the kind of an item.
 type Kind uint8
@@ -51,6 +54,9 @@ type Item struct {
 	Loc  ir.Loc
 	// Run
 	Elements []ir.Element
+	// Para aggregates the parasitic elements of the run, which are not in
+	// Elements (REQ-CMP-033).
+	Para *para.Run
 	// Directives
 	Name    string
 	Names   []string
@@ -77,7 +83,11 @@ type Item struct {
 // Statements is the number of statements an item stands for.
 func (it *Item) Statements() int {
 	if it.Kind == Run {
-		return len(it.Elements)
+		n := len(it.Elements)
+		if it.Para != nil {
+			n += int(it.Para.Resistors + it.Para.Inductors + it.Para.Capacitors)
+		}
+		return n
 	}
 	return 1
 }

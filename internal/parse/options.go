@@ -4,6 +4,7 @@
 package parse
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/source"
 )
 
@@ -61,6 +63,44 @@ type Options struct {
 	// Cwd is the working directory for include resolution.
 	Cwd      string
 	Expander include.Expander
+
+	// ParasiticResistors is "fold" (default) or "keep" (REQ-CMP-030).
+	ParasiticResistors string
+	// MinCap drops parasitic capacitors below this value (farads).
+	MinCap float64
+	// TopContributors is the number of largest capacitors kept per net
+	// pair (default 16).
+	TopContributors int
+	// SubnodePattern is the sub-node regular expression; "" is the
+	// default (para.DefaultSubnodePattern).
+	SubnodePattern string
+	// ParasiticNamePatterns are the parasitic element name patterns; nil
+	// is the default (para.DefaultNamePatterns).
+	ParasiticNamePatterns []string
+	// Recursive scans folder entry paths recursively (REQ-IN-004).
+	Recursive bool
+	// MemoryLimit is the memory limit of the job in bytes (0 = unknown),
+	// for the memory pre-check (REQ-GEN-035).
+	MemoryLimit int64
+
+	rules para.Rules
+}
+
+// Validate checks the options that can be invalid: the regular
+// expressions and the parasitic mode.
+func (o *Options) Validate() error {
+	if _, err := para.SubnodeMatcher(o.SubnodePattern); err != nil {
+		return fmt.Errorf("subnode_pattern: %v", err)
+	}
+	if _, err := para.NameMatcher(o.ParasiticNamePatterns); err != nil {
+		return fmt.Errorf("parasitic_name_patterns: %v", err)
+	}
+	switch o.ParasiticResistors {
+	case "", "fold", "keep":
+	default:
+		return fmt.Errorf("parasitic_resistors: expected fold or keep, not %q", o.ParasiticResistors)
+	}
+	return nil
 }
 
 // DefaultOptions returns the defaults of the spec.
@@ -77,6 +117,9 @@ func DefaultOptions() Options {
 		ChunkSize:       source.DefaultChunkSize,
 		Cwd:             cwd,
 		Expander:        include.SystemExpander(),
+
+		ParasiticResistors: "fold",
+		TopContributors:    para.DefaultTop,
 	}
 }
 
@@ -105,6 +148,22 @@ func (o *Options) fill() {
 	}
 	if o.Expander.LookupEnv == nil {
 		o.Expander = d.Expander
+	}
+	if o.ParasiticResistors == "" {
+		o.ParasiticResistors = d.ParasiticResistors
+	}
+	if o.TopContributors <= 0 {
+		o.TopContributors = d.TopContributors
+	}
+	o.rules = para.DefaultRules()
+	o.rules.Fold = o.ParasiticResistors != "keep"
+	o.rules.MinCap = o.MinCap
+	o.rules.Top = o.TopContributors
+	if m, err := para.SubnodeMatcher(o.SubnodePattern); err == nil {
+		o.rules.Subnode = m
+	}
+	if m, err := para.NameMatcher(o.ParasiticNamePatterns); err == nil {
+		o.rules.Name = m
 	}
 }
 

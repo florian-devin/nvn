@@ -13,6 +13,7 @@ import (
 	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/source"
 	"github.com/florian-devin/nvn/internal/units"
@@ -39,6 +40,25 @@ type assembler struct {
 	// runs collects the element runs of each scope; they are copied once
 	// into Subckt.Elements when the scope is complete.
 	runs map[*ir.Subckt][][]ir.Element
+	// paras collects the parasitic aggregates of each scope's runs, in
+	// order; they are folded once the side is read.
+	paras map[*ir.Subckt][]*para.Run
+	// fileInfo describes each file for parasitic folding: its SPICE and
+	// its Spectre parts.
+	fileInfo map[ir.FileID][2]*para.File
+	dspf     dspfState
+}
+
+// dspfState is what the DSPF sections of a side declare, for folding.
+type dspfState struct {
+	pins  map[string]string // node key → net key (REQ-DIA-001)
+	nets  map[string]string // net key → name
+	insts map[*ir.Subckt][]dspfInst
+}
+
+type dspfInst struct {
+	inst string
+	loc  ir.Loc
 }
 
 // copyElements deep-copies what the resolution pass changes in place:
@@ -98,6 +118,7 @@ type frame struct {
 	found   bool   // the selected section was seen
 	inDef   bool   // inside a .lib definition
 	inSel   bool   // inside the selected section
+	dspfNet int    // index of the DSPF net section in effect, or -1
 	region  string // skipped region (control, protect, data)
 	ifs     []ifState
 	ended   bool
@@ -125,6 +146,10 @@ func Load(o Options) *ir.Netlist {
 		defined: map[string]bool{},
 		runs:    map[*ir.Subckt][][]ir.Element{},
 		used:    map[*fileResult]int{},
+		paras:   map[*ir.Subckt][]*para.Run{},
+
+		fileInfo: map[ir.FileID][2]*para.File{},
+		dspf:     dspfState{pins: map[string]string{}, nets: map[string]string{}, insts: map[*ir.Subckt][]dspfInst{}},
 	}
 	for _, d := range o.Defines {
 		v, ok := spice.MakeValue(d.Value, units.SPICE)
@@ -195,7 +220,7 @@ func (a *assembler) entry(path string) {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return
 	}
-	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1}
 	a.assemble(r, f)
 	// Each entry file closes its own subcircuits.
 	for len(a.scopes) > 1 {
@@ -240,6 +265,9 @@ func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.Rea
 		r.fixup(a.o.Pool, id)
 		if !ok {
 			f.Lines, f.Checkpoints = r.lines, r.checkpoints
+			if r.para != nil {
+				a.fileInfo[id] = [2]*para.File{r.para, r.spectrePara}
+			}
 		}
 	}
 	if section != "" {
@@ -395,13 +423,16 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return // bodies and top-level elements of model libraries
 		}
 		a.diags.Append(&it.Diags)
+		s := a.scope()
 		if len(it.Elements) > 0 {
 			els := it.Elements
 			if f.copyRuns {
 				els = copyElements(els)
 			}
-			s := a.scope()
 			a.runs[s] = append(a.runs[s], els)
+		}
+		if !it.Para.Empty() {
+			a.paras[s] = append(a.paras[s], it.Para)
 		}
 		return
 	case item.Subckt, item.Ends:
@@ -419,7 +450,10 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		l := it.Loc
 		a.diags.Addf("LEX-I-ALTER", &l, "reading stopped at .alter; later variants are ignored")
 		f.ended = true
+	case item.DSPFHeader, item.DSPFNet, item.DSPFNode, item.DSPFSubNode, item.InstanceSection:
+		a.dspfItem(it, f)
 	case item.Subckt:
+		f.dspfNet = -1
 		body := ir.BodyFull
 		if decl {
 			body = ir.BodyDeclarations
@@ -439,6 +473,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			a.diags.Addf("PAR-E-SYNTAX", &l, ".ends without .subckt")
 			return
 		}
+		f.dspfNet = -1
 		a.endSubckt(f)
 	case item.Model:
 		m := *it.Model
@@ -540,6 +575,67 @@ func (a *assembler) addGlobal(n string) {
 	a.nl.Globals = append(a.nl.Globals, n)
 }
 
+// dspfItem records a DSPF header or net section record
+// (specs/parsing/dialects/dspf.md).
+func (a *assembler) dspfItem(it *item.Item, f *frame) {
+	d := a.nl.DSPF
+	if d == nil {
+		d = &ir.DSPFInfo{Header: map[string]string{}, Divider: "/", Delimiter: ":", Nets: []ir.DSPFNet{}}
+		a.nl.DSPF = d
+	}
+	l := it.Loc
+	switch it.Kind {
+	case item.DSPFHeader:
+		if _, ok := d.Header[it.Name]; ok {
+			return // the first DSPF file of the side gives the header
+		}
+		d.Header[it.Name] = it.Text
+		switch it.Name {
+		case "DIVIDER":
+			d.Divider = it.Text
+		case "DELIMITER":
+			d.Delimiter = it.Text
+		case "BUSBIT":
+			d.BusBit = it.Text
+		case "GROUND_NET":
+			d.GroundNet = it.Text
+		}
+	case item.DSPFNet:
+		v, _ := spice.MakeValue(it.Text, units.SPICE)
+		d.Nets = append(d.Nets, ir.DSPFNet{Name: it.Name, TotalCap: v, Nodes: []ir.DSPFNode{}, Loc: it.Loc})
+		f.dspfNet = len(d.Nets) - 1
+		a.dspf.nets[ir.Key(it.Name)] = it.Name
+	case item.DSPFNode, item.DSPFSubNode:
+		if f.dspfNet < 0 {
+			a.diags.Addf("PAR-E-SYNTAX", &l, "DSPF node record outside a *|NET section; ignored")
+			return
+		}
+		n := &d.Nets[f.dspfNet]
+		netKey, key := ir.Key(n.Name), ir.Key(it.Name)
+		if it.Kind == item.DSPFSubNode {
+			n.SubNodes++
+			delim := byte(':')
+			if fi := a.fileInfo[f.id][0]; fi != nil {
+				delim = fi.Delim
+			}
+			if !para.FollowsNaming(it.Name, n.Name, delim, false) {
+				a.dspf.pins[key] = netKey
+			}
+			return
+		}
+		n.Nodes = append(n.Nodes, ir.DSPFNode{Node: it.Name, Kind: it.Names[0], Inst: it.Names[1], Pin: it.Names[2], Loc: it.Loc})
+		if key != netKey {
+			a.dspf.pins[key] = netKey
+		}
+		if it.Names[0] == "I" {
+			s := a.scope()
+			a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: it.Names[1], loc: it.Loc})
+		}
+	case item.InstanceSection:
+		f.dspfNet = -1
+	}
+}
+
 // condition evaluates a .if/.elseif condition with the parameters known so
 // far. When it cannot be evaluated the branch is taken (LEX-W-CONDITION).
 func (a *assembler) condition(it *item.Item) bool {
@@ -571,7 +667,7 @@ func (a *assembler) endSubckt(f *frame) {
 	s := a.scope()
 	a.scopes = a.scopes[:len(a.scopes)-1]
 	a.materialize(s)
-	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 {
+	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 && len(a.paras[s]) == 0 {
 		l := s.Loc
 		a.diags.Addf("PAR-I-EMPTY-SUBCKT", &l, "empty subcircuit %s treated as a black box", s.Name)
 	}
@@ -737,7 +833,7 @@ func (a *assembler) include(it *item.Item, f *frame) {
 		done(ir.IncSkipped)
 		return
 	}
-	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1}
+	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1}
 	a.assemble(r, sub)
 	if it.Section != "" && sub.found {
 		a.register(r, &it.Loc, res.Rule, mode, it.Section)

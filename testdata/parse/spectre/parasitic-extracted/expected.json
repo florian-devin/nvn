@@ -1,0 +1,151 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 311,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 9
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "sram_ctrl": {
+      "name": "sram_ctrl",
+      "ports": [
+        "BL",
+        "BLB",
+        "WL",
+        "VDD",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "XI3.M0",
+          "nodes": [
+            "BL",
+            "WL",
+            "net014",
+            "VSS"
+          ],
+          "master": "nch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "450n",
+                "num": 4.5e-7
+              },
+              "loc": "0:4:5"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:4:5"
+            },
+            {
+              "name": "nf",
+              "value": {
+                "raw": "1",
+                "num": 1
+              },
+              "loc": "0:4:5"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:5"
+        },
+        {
+          "name": "R0",
+          "nodes": [
+            "BL",
+            "net014"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "kind": "res",
+          "loc": "0:8:5"
+        }
+      ],
+      "parasitics": {
+        "resistors": 1,
+        "capacitors": 2,
+        "aggregated": 2,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 2
+        },
+        "network_nodes": 1,
+        "cap_pairs": [
+          {
+            "nets": [
+              "BL",
+              "BLB"
+            ],
+            "sum": {
+              "f": 9.13e-16,
+              "units_1e-24": "913000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "c_1184",
+                "value": 9.13e-16,
+                "loc": "0:5:5"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "BLB",
+              "VSS"
+            ],
+            "sum": {
+              "f": 4e-16,
+              "units_1e-24": "400000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "c_1185",
+                "value": 4e-16,
+                "loc": "0:7:5"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 7
+  },
+  "diagnostics": [
+    {
+      "code": "CMP-I-FOLD-NETWORK",
+      "severity": "info",
+      "side": "A",
+      "message": "subcircuit sram_ctrl: network folding resolved 1 parasitic nodes (about 1 KB); set subnode_pattern if their names follow a scheme"
+    }
+  ]
+}

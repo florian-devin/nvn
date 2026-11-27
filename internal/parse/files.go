@@ -11,6 +11,7 @@ import (
 	"github.com/florian-devin/nvn/internal/detect"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/source"
 )
@@ -27,6 +28,9 @@ type fileResult struct {
 	gzip       bool
 	err        error
 	chunks     []chunkResult
+	// para describes the file for parasitic reduction.
+	para        *para.File
+	spectrePara *para.File
 
 	fixOnce     sync.Once
 	lines       int64
@@ -46,20 +50,19 @@ type chunkResult struct {
 	// endLang (endNet) when it changes the language (the DSPF section);
 	// netDependent is set when its result depends on the DSPF section in
 	// effect at its start.
-	assumed      chunkCtx
-	langFixed    bool
-	endLang      ir.Dialect
-	netFixed     bool
-	endNet       string
-	netDependent bool
+	assumed          chunkCtx
+	langFixed        bool
+	endLang          ir.Dialect
+	sectionFixed     bool
+	endSection       bool
+	sectionDependent bool
 }
 
 // chunkCtx is the part of the parse state a chunk depends on: the language
-// in effect and, in DSPF files, the net section in effect (net, or "" when
-// outside the net sections).
+// in effect and, in DSPF files, whether a net section is in effect.
 type chunkCtx struct {
-	lang ir.Dialect
-	net  string
+	lang    ir.Dialect
+	section bool
 }
 
 // fileKey identifies a parse: the same file read with another dialect or
@@ -218,14 +221,14 @@ func contexts(chunks []chunkResult, init chunkCtx) map[int]chunkCtx {
 		if c.empty {
 			continue
 		}
-		if c.assumed.lang != ctx.lang || (c.netDependent && c.assumed.net != ctx.net) {
+		if c.assumed.lang != ctx.lang || (c.sectionDependent && c.assumed.section != ctx.section) {
 			redo[i] = ctx
 		}
 		if c.langFixed {
 			ctx.lang = c.endLang
 		}
-		if c.netFixed {
-			ctx.net = c.endNet
+		if c.sectionFixed {
+			ctx.section = c.endSection
 		}
 	}
 	return redo
@@ -324,6 +327,9 @@ func fixLoc(l *ir.Loc, id ir.FileID, base int32) {
 
 func fixItem(it *item.Item, id ir.FileID, base int32) {
 	fixLoc(&it.Loc, id, base)
+	if it.Para != nil {
+		it.Para.Shift(func(l *ir.Loc) { fixLoc(l, id, base) })
+	}
 	for i := range it.Elements {
 		e := &it.Elements[i]
 		fixLoc(&e.Loc, id, base)

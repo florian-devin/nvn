@@ -1,0 +1,13 @@
+*|DSPF 1.3
+*|DIVIDER /
+*|DELIMITER :
+.SUBCKT top A VSS
+*|GROUND_NET VSS
+*|NET A 0.01PF
+*|P (A I 0 0 0)
+*|S (A:1 0 0)
+R1 A A:1 1
+C1 A:1 VSS 1f
+C2 A:1 0 2f
+C3 A 0 3f
+.ENDS

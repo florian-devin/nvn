@@ -1,0 +1,6 @@
+* custom sub-node pattern: net_s<index>
+.subckt rc a b
+R1 a a_s1 1
+R2 a_s1 a_s2 1
+C1 a_s2 b 1f
+.ends

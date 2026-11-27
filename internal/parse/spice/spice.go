@@ -8,6 +8,7 @@ import (
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/lex"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/units"
 )
 
@@ -32,7 +33,7 @@ func LexFlags(d ir.Dialect) lex.Flags {
 	case ir.CDL:
 		return lex.Flags{Dollar: true, CDL: true}
 	case ir.DSPF:
-		return lex.Flags{Dollar: true}
+		return lex.Flags{Dollar: true, DSPF: true}
 	}
 	return lex.Flags{Dollar: true, Semicolon: true}
 }
@@ -52,6 +53,26 @@ func Family(d ir.Dialect) units.Family {
 type Options struct {
 	Dialect ir.Dialect
 	Title   TitleMode
+	// Reducer reduces parasitic elements; nil keeps every element.
+	Reducer *para.Reducer
+	// DSPF is the DSPF section state of a DSPF file, updated by the parse.
+	DSPF *DSPFState
+}
+
+// DSPFState is the DSPF net section state of a chunk: Section is set
+// inside a *|NET section (at the start of the chunk, then as the chunk
+// goes); Marker is set once the chunk changed it; Dependent is set when an
+// element before the first marker would be classified otherwise in the
+// other state, so that the chunk must be parsed again if its start state
+// was wrong.
+type DSPFState struct {
+	Section   bool
+	Marker    bool
+	Dependent bool
+}
+
+func (s *DSPFState) set(section bool) {
+	s.Section, s.Marker = section, true
 }
 
 type chunkParser struct {
@@ -151,6 +172,10 @@ func (p *chunkParser) statement(st lex.Statement) {
 		return
 	}
 	if st.Directive {
+		if strings.HasPrefix(st.Text, "|") {
+			p.dspfRecord(st, loc)
+			return
+		}
 		p.cdlDirective(st, loc)
 		return
 	}
@@ -160,13 +185,18 @@ func (p *chunkParser) statement(st lex.Statement) {
 	c := st.Text[0]
 	switch {
 	case c == '.':
+		if p.o.DSPF != nil {
+			if kw := dotKeyword(st.Text); kw == "subckt" || kw == "ends" || kw == "eom" || kw == "macro" {
+				p.o.DSPF.set(false)
+			}
+		}
 		p.dot(st, loc)
 	case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
 		var d ir.Diags
 		e, ok := p.element(st, &d)
 		r := p.run()
 		r.Diags.Append(&d)
-		if ok {
+		if ok && !p.parasitic(&e, r) {
 			p.elems = append(p.elems, e)
 		}
 	default:
