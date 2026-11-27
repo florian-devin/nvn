@@ -1,0 +1,5 @@
+simulator lang=spectre
+include "models/lib.scs" section=tt
+include "models/lib.scs" section=missing
+ahdl_include "va/res.va"
+M1 (d g 0 0) nch w=1u l=0.1u

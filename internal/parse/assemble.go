@@ -3,16 +3,19 @@ package parse
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 
 	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/discover"
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/source"
 	"github.com/florian-devin/nvn/internal/units"
@@ -39,6 +42,25 @@ type assembler struct {
 	// runs collects the element runs of each scope; they are copied once
 	// into Subckt.Elements when the scope is complete.
 	runs map[*ir.Subckt][][]ir.Element
+	// paras collects the parasitic aggregates of each scope's runs, in
+	// order; they are folded once the side is read.
+	paras map[*ir.Subckt][]*para.Run
+	// fileInfo describes each file for parasitic folding: its SPICE and
+	// its Spectre parts.
+	fileInfo map[ir.FileID][2]*para.File
+	dspf     dspfState
+}
+
+// dspfState is what the DSPF sections of a side declare, for folding.
+type dspfState struct {
+	pins  map[string]string // node key → net key (REQ-DIA-001)
+	nets  map[string]string // net key → name
+	insts map[*ir.Subckt][]dspfInst
+}
+
+type dspfInst struct {
+	inst string
+	loc  ir.Loc
 }
 
 // copyElements deep-copies what the resolution pass changes in place:
@@ -98,9 +120,11 @@ type frame struct {
 	found   bool   // the selected section was seen
 	inDef   bool   // inside a .lib definition
 	inSel   bool   // inside the selected section
+	dspfNet int    // index of the DSPF net section in effect, or -1
 	region  string // skipped region (control, protect, data)
 	ifs     []ifState
 	ended   bool
+	block   int // depth of skipped Spectre { … } blocks
 	// copyRuns is set when the file result was already assembled
 	// (include_once = false): its elements are copied, because the
 	// resolution pass updates elements in place.
@@ -124,6 +148,10 @@ func Load(o Options) *ir.Netlist {
 		defined: map[string]bool{},
 		runs:    map[*ir.Subckt][][]ir.Element{},
 		used:    map[*fileResult]int{},
+		paras:   map[*ir.Subckt][]*para.Run{},
+
+		fileInfo: map[ir.FileID][2]*para.File{},
+		dspf:     dspfState{pins: map[string]string{}, nets: map[string]string{}, insts: map[*ir.Subckt][]dspfInst{}},
 	}
 	for _, d := range o.Defines {
 		v, ok := spice.MakeValue(d.Value, units.SPICE)
@@ -144,15 +172,38 @@ func Load(o Options) *ir.Netlist {
 	if o.Scale > 0 {
 		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
 	}
+	// Entry paths: files, and the entry files of folders (REQ-IN-004).
+	var entries, all []string
 	for i, e := range o.Entries {
 		abs, err := filepath.Abs(e)
 		if err != nil {
 			abs = e
 		}
+		if st, err := os.Stat(abs); err == nil && st.IsDir() {
+			res := discover.Folder(abs, discover.Options{Recursive: o.Recursive, Expander: o.Expander,
+				IncludePaths: o.IncludePaths, Cwd: o.Cwd, Pool: o.Pool})
+			a.nl.Folders = append(a.nl.Folders, res.Folder)
+			a.diags.Append(&res.Diags)
+			entries = append(entries, res.Entries...)
+			for _, f := range res.Folder.Files {
+				if f.Role != "ignored" {
+					all = append(all, f.Path)
+				}
+			}
+			if i == 0 {
+				a.entryDir = abs
+			}
+			continue
+		}
 		if i == 0 {
 			a.entryDir = filepath.Dir(abs)
 		}
-		a.entry(abs)
+		entries = append(entries, abs)
+		all = append(all, abs)
+	}
+	a.precheck(all)
+	for _, p := range entries {
+		a.entry(p)
 	}
 	a.materialize(top)
 	a.resolve()
@@ -194,7 +245,7 @@ func (a *assembler) entry(path string) {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return
 	}
-	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1}
 	a.assemble(r, f)
 	// Each entry file closes its own subcircuits.
 	for len(a.scopes) > 1 {
@@ -239,6 +290,9 @@ func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.Rea
 		r.fixup(a.o.Pool, id)
 		if !ok {
 			f.Lines, f.Checkpoints = r.lines, r.checkpoints
+			if r.para != nil {
+				a.fileInfo[id] = [2]*para.File{r.para, r.spectrePara}
+			}
 		}
 	}
 	if section != "" {
@@ -260,10 +314,6 @@ func (f *frame) ifActive() bool {
 }
 
 func (a *assembler) assemble(r *fileResult, f *frame) {
-	if !r.dialect.SpiceFamily() || r.dialect == ir.DSPF {
-		a.diags.Addf("IN-W-UNSUPPORTED-DIALECT", nil, "%s: %s files are read from milestone M3; file skipped", r.path, r.dialect)
-		return
-	}
 	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
 	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
 	f.baseDeep = len(a.scopes)
@@ -283,6 +333,9 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	}
 	if len(f.ifs) > 0 {
 		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: .if without .endif", r.path)
+	}
+	if f.block > 0 {
+		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: block '{' without '}'", r.path)
 	}
 	if f.section != "" && !f.found {
 		// Reported by the include statement.
@@ -357,6 +410,23 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	if !f.ifActive() {
 		return
 	}
+	// Spectre blocks (statistics, if/else, sweeps) are skipped as a whole.
+	switch it.Kind {
+	case item.BlockOpen:
+		f.block++
+		return
+	case item.BlockClose:
+		if f.block == 0 {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, "'}' without '{'")
+			return
+		}
+		f.block--
+		return
+	}
+	if f.block > 0 {
+		return
+	}
 	if it.Kind == item.SkipStart {
 		f.region = it.Name
 		if it.Name == "protect" {
@@ -378,13 +448,16 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return // bodies and top-level elements of model libraries
 		}
 		a.diags.Append(&it.Diags)
+		s := a.scope()
 		if len(it.Elements) > 0 {
 			els := it.Elements
 			if f.copyRuns {
 				els = copyElements(els)
 			}
-			s := a.scope()
 			a.runs[s] = append(a.runs[s], els)
+		}
+		if !it.Para.Empty() {
+			a.paras[s] = append(a.paras[s], it.Para)
 		}
 		return
 	case item.Subckt, item.Ends:
@@ -402,13 +475,16 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		l := it.Loc
 		a.diags.Addf("LEX-I-ALTER", &l, "reading stopped at .alter; later variants are ignored")
 		f.ended = true
+	case item.DSPFHeader, item.DSPFNet, item.DSPFNode, item.DSPFSubNode, item.InstanceSection:
+		a.dspfItem(it, f)
 	case item.Subckt:
+		f.dspfNet = -1
 		body := ir.BodyFull
 		if decl {
 			body = ir.BodyDeclarations
 		}
 		s := &ir.Subckt{Name: it.Name, Ports: it.Names, Params: it.Params, Body: body, Loc: it.Loc,
-			Elements: []ir.Element{}, Parent: a.scope()}
+			Elements: []ir.Element{}, Parent: a.scope(), Spectre: it.Spectre, Inline: it.Inline}
 		if s.Ports == nil {
 			s.Ports = []string{}
 		}
@@ -422,18 +498,19 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			a.diags.Addf("PAR-E-SYNTAX", &l, ".ends without .subckt")
 			return
 		}
+		f.dspfNet = -1
 		a.endSubckt(f)
 	case item.Model:
 		m := *it.Model
 		m.Kind = modelKind(&m)
 		s := a.scope()
 		if len(a.scopes) == 1 {
-			a.nl.Models[ir.Key(m.Name)] = &m
+			a.nl.Models[ir.KeyIn(m.Name, m.Spectre)] = &m
 		} else {
 			if s.Models == nil {
 				s.Models = map[string]*ir.Model{}
 			}
-			s.Models[ir.Key(m.Name)] = &m
+			s.Models[ir.KeyIn(m.Name, m.Spectre)] = &m
 		}
 	case item.Param:
 		if len(a.scopes) == 1 {
@@ -505,7 +582,11 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		if a.nl.Stats.Ignored == nil {
 			a.nl.Stats.Ignored = map[string]int{}
 		}
-		a.nl.Stats.Ignored["."+it.Name]++
+		if it.Spectre {
+			a.nl.Stats.Ignored[it.Name]++
+		} else {
+			a.nl.Stats.Ignored["."+it.Name]++
+		}
 	case item.Unsupported:
 	}
 }
@@ -517,6 +598,68 @@ func (a *assembler) addGlobal(n string) {
 		}
 	}
 	a.nl.Globals = append(a.nl.Globals, n)
+}
+
+// dspfItem records a DSPF header or net section record
+// (specs/parsing/dialects/dspf.md).
+func (a *assembler) dspfItem(it *item.Item, f *frame) {
+	d := a.nl.DSPF
+	if d == nil {
+		d = &ir.DSPFInfo{Header: map[string]string{}, Divider: "/", Delimiter: ":", Nets: []ir.DSPFNet{}}
+		a.nl.DSPF = d
+	}
+	l := it.Loc
+	switch it.Kind {
+	case item.DSPFHeader:
+		if _, ok := d.Header[it.Name]; ok {
+			return // the first DSPF file of the side gives the header
+		}
+		d.Header[it.Name] = it.Text
+		switch it.Name {
+		case "DIVIDER":
+			d.Divider = it.Text
+		case "DELIMITER":
+			d.Delimiter = it.Text
+		case "BUSBIT":
+			d.BusBit = it.Text
+		case "GROUND_NET":
+			d.GroundNet = it.Text
+		}
+	case item.DSPFNet:
+		v, _ := spice.MakeValue(it.Text, units.SPICE)
+		d.Nets = append(d.Nets, ir.DSPFNet{Name: it.Name, TotalCap: v, Nodes: []ir.DSPFNode{}, Loc: it.Loc})
+		f.dspfNet = len(d.Nets) - 1
+		a.dspf.nets[ir.Key(it.Name)] = it.Name
+	case item.DSPFNode, item.DSPFSubNode:
+		if f.dspfNet < 0 {
+			a.diags.Addf("PAR-E-SYNTAX", &l, "DSPF node record outside a *|NET section; ignored")
+			return
+		}
+		n := &d.Nets[f.dspfNet]
+		netKey := ir.Key(n.Name)
+		if it.Kind == item.DSPFSubNode {
+			// Sub-nodes named net<delim>index belong to their net by name;
+			// a sub-node named after another net is resolved by its name.
+			n.SubNodes += it.Count
+			for _, node := range it.Names {
+				a.dspf.pins[ir.Key(node)] = netKey
+			}
+			return
+		}
+		for i := 0; i+3 < len(it.Names); i += 4 {
+			node, kind, inst, pin := it.Names[i], it.Names[i+1], it.Names[i+2], it.Names[i+3]
+			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Loc: it.Locs[i/4]})
+			if key := ir.Key(node); key != netKey {
+				a.dspf.pins[key] = netKey
+			}
+			if kind == "I" {
+				s := a.scope()
+				a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: inst, loc: it.Locs[i/4]})
+			}
+		}
+	case item.InstanceSection:
+		f.dspfNet = -1
+	}
 }
 
 // condition evaluates a .if/.elseif condition with the parameters known so
@@ -550,7 +693,7 @@ func (a *assembler) endSubckt(f *frame) {
 	s := a.scope()
 	a.scopes = a.scopes[:len(a.scopes)-1]
 	a.materialize(s)
-	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 {
+	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 && len(a.paras[s]) == 0 {
 		l := s.Loc
 		a.diags.Addf("PAR-I-EMPTY-SUBCKT", &l, "empty subcircuit %s treated as a black box", s.Name)
 	}
@@ -562,7 +705,7 @@ func (a *assembler) endSubckt(f *frame) {
 		}
 		reg = p.Subckts
 	}
-	key := ir.Key(s.Name)
+	key := ir.KeyIn(s.Name, s.Spectre)
 	old, dup := reg[key]
 	if !dup {
 		reg[key] = s
@@ -699,7 +842,7 @@ func (a *assembler) include(it *item.Item, f *frame) {
 			mode = a.o.ModelLibraries
 		}
 	}
-	r := a.files.get(fileKey{path: res.Path, dialect: f.dialect})
+	r := a.files.get(fileKey{path: res.Path, dialect: includeDialect(it, f)})
 	if r.err != nil {
 		code := "INC-E-NOT-FOUND"
 		if errors.Is(r.err, source.ErrBinary) {
@@ -716,7 +859,7 @@ func (a *assembler) include(it *item.Item, f *frame) {
 		done(ir.IncSkipped)
 		return
 	}
-	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1}
+	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1}
 	a.assemble(r, sub)
 	if it.Section != "" && sub.found {
 		a.register(r, &it.Loc, res.Rule, mode, it.Section)
@@ -727,6 +870,16 @@ func (a *assembler) include(it *item.Item, f *frame) {
 		return
 	}
 	done(ir.IncOK)
+}
+
+// includeDialect is the language in effect at an include statement: the
+// starting dialect of the included file unless its content decides
+// (REQ-PAR-011, REQ-IN-011).
+func includeDialect(it *item.Item, f *frame) ir.Dialect {
+	if it.Dialect != "" {
+		return it.Dialect
+	}
+	return f.dialect
 }
 
 func describe(path, section string) string {
@@ -790,7 +943,7 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 					continue
 				}
 				if res, err := a.resolvePath(it.Path, f); err == nil {
-					a.files.prefetch(fileKey{path: res.Path, dialect: f.dialect})
+					a.files.prefetch(fileKey{path: res.Path, dialect: includeDialect(it, f)})
 				}
 			}
 		}

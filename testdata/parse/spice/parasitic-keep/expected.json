@@ -1,0 +1,118 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 97,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 7
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "net": {
+      "name": "net",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "a:1"
+          ],
+          "value": {
+            "raw": "5",
+            "num": 5
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:3:1"
+        },
+        {
+          "name": "R2",
+          "nodes": [
+            "a:1",
+            "b"
+          ],
+          "value": {
+            "raw": "5",
+            "num": 5
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:4:1"
+        }
+      ],
+      "parasitics": {
+        "resistors": 0,
+        "same_net": 0,
+        "capacitors": 2,
+        "aggregated": 2,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "a:1"
+            ],
+            "sum": {
+              "f": 1e-15,
+              "units_1e-24": "1000000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1",
+                "value": 1e-15,
+                "loc": "0:5:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "a:1",
+              "b"
+            ],
+            "sum": {
+              "f": 2e-15,
+              "units_1e-24": "2000000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C2",
+                "value": 2e-15,
+                "loc": "0:6:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": []
+}

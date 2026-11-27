@@ -1,0 +1,147 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 154,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    },
+    {
+      "id": 1,
+      "path": "./models/lib.scs",
+      "dialect": "spectre",
+      "confidence": "detected",
+      "size": 258,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "declarations",
+      "sections": [
+        "tt"
+      ],
+      "lines": 12
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "models/lib.scs",
+      "section": "tt",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "models/lib.scs",
+      "section": "missing",
+      "file": 1,
+      "status": "no-section"
+    },
+    {
+      "at": "0:4:1",
+      "path": "va/res.va",
+      "file": -1,
+      "status": "ahdl"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "0",
+          "0"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "nch": {
+      "name": "nch",
+      "type": "bsim4",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "type",
+          "value": {
+            "raw": "n",
+            "expr": "n",
+            "str": "n"
+          },
+          "loc": "1:5:5"
+        },
+        {
+          "name": "vth0",
+          "value": {
+            "raw": "vth0",
+            "expr": "vth0",
+            "str": "vth0"
+          },
+          "loc": "1:5:5"
+        }
+      ],
+      "loc": "1:5:5"
+    }
+  },
+  "params": [
+    {
+      "name": "vth0",
+      "default": {
+        "raw": "0.4",
+        "num": 0.4
+      },
+      "loc": "1:4:5"
+    }
+  ],
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": [
+    {
+      "code": "INC-E-NO-SECTION",
+      "severity": "error",
+      "side": "A",
+      "message": "library section missing not found in ./models/lib.scs",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "INC-I-AHDL",
+      "severity": "info",
+      "side": "A",
+      "message": "Verilog-A file va/res.va recorded, not parsed",
+      "loc": "0:4:1"
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 84,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    },
+    {
+      "id": 1,
+      "path": "./hspice_cells.sp",
+      "dialect": "hspice",
+      "confidence": "detected",
+      "size": 85,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 6
+    },
+    {
+      "id": 2,
+      "path": "./plain.inc",
+      "dialect": "spectre",
+      "confidence": "assumed",
+      "size": 23,
+      "included_at": "0:3:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "hspice_cells.sp",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "plain.inc",
+      "file": 2,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R9",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1M",
+          "num": 1000000
+        },
+        "kind": "res",
+        "loc": "2:1:1"
+      },
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "cellh",
+        "kind": "instance",
+        "loc": "0:4:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "cellh": {
+      "name": "cellh",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "'rv*2'",
+            "num": 2000,
+            "expr": "(rv*2)"
+          },
+          "kind": "res",
+          "loc": "1:4:1"
+        }
+      ],
+      "loc": "1:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "rv",
+      "default": {
+        "raw": "1k",
+        "num": 1000
+      },
+      "loc": "1:6:1"
+    }
+  ],
+  "stats": {
+    "statements": 9
+  },
+  "diagnostics": []
+}

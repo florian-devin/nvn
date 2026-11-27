@@ -1,0 +1,71 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 101,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "rc": {
+      "name": "rc",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [],
+      "parasitics": {
+        "resistors": 2,
+        "same_net": 2,
+        "capacitors": 1,
+        "aggregated": 1,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 4,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "a",
+              "b"
+            ],
+            "sum": {
+              "f": 1e-15,
+              "units_1e-24": "1000000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1",
+                "value": 1e-15,
+                "loc": "0:5:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": []
+}

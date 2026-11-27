@@ -1,0 +1,12 @@
+* inverter chain (CDL)
+.param wn=1u
+.model nch nmos
+.model pch pmos
+.SUBCKT inv A Y VDD VSS w=1u
+*.PININFO A:I Y:O VDD:B VSS:B
+M1 Y A VDD VDD pch W='2*w' L=0.1u
+M2 Y A VSS VSS nch W='w' L=0.1u
+.ENDS
+X1 in n1 vdd 0 / inv w='wn'
+X2 n1 n2 vdd 0 / inv w=2u
+X3 n2 out vdd 0 / inv

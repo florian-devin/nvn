@@ -1,0 +1,22 @@
+simulator lang=spectre
+statistics {
+    process {
+        vary vth dist=gauss std=0.01
+    }
+    mismatch {
+        vary dw dist=gauss std=1n
+    }
+}
+real twice(real x) {
+    return 2*x
+}
+if (a > 1) {
+    R9 (a b) resistor r=9
+} else {
+    R8 (a b) resistor r=8
+}
+sweep1 sweep param=temp values=[0 27 85] {
+    tran1 tran stop=1u
+}
+R1 (a b) resistor r=1
+}

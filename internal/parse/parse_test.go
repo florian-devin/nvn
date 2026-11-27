@@ -37,16 +37,37 @@ func netlist(n int) string {
 	return b.String()
 }
 
-// Covers: REQ-IN-003
+// mixedNetlist builds a Spectre netlist that switches to SPICE and back
+// every few subcircuits.
+func mixedNetlist(n int) string {
+	var b strings.Builder
+	b.WriteString("// generated\nsimulator lang=spectre\nparameters w0=1u\n")
+	for i := 0; i < n; i++ {
+		if i%3 == 1 {
+			fmt.Fprintf(&b, "simulator lang=spice\n.subckt cell%d a b vdd vss\nM1 a b vss vss nch w=1u l=40n\nR1 a b 1M\n.ends\nsimulator lang=spectre\n", i)
+		} else {
+			fmt.Fprintf(&b, "subckt cell%d (a b vdd vss)\n  M1 (a b vss vss) nch w=w0 \\\n    l=40n\n  R1 (a b) resistor r=1M\nends cell%d\n", i, i)
+		}
+		fmt.Fprintf(&b, "X%d (n%d n%d vdd 0) cell%d\n", i, i, i+1, i)
+	}
+	return b.String()
+}
+
+// Covers: REQ-IN-003, REQ-PAR-052
 func TestGzipGivesTheSameIR(t *testing.T) {
+	gzipSameIR(t, "a.sp", netlist(300))
+	gzipSameIR(t, "m.scs", mixedNetlist(100))
+}
+
+func gzipSameIR(t *testing.T, base, netlist string) {
 	dir := t.TempDir()
-	text := []byte(netlist(300))
-	writeFile(t, filepath.Join(dir, "a.sp"), text)
+	text := []byte(netlist)
+	writeFile(t, filepath.Join(dir, base), text)
 	var gz bytes.Buffer
 	zw := gzip.NewWriter(&gz)
 	zw.Write(text)
 	zw.Close()
-	writeFile(t, filepath.Join(dir, "a.sp.gz"), gz.Bytes())
+	writeFile(t, filepath.Join(dir, base+".gz"), gz.Bytes())
 
 	load := func(name string, cs int64, workers int) string {
 		o := DefaultOptions()
@@ -61,10 +82,13 @@ func TestGzipGivesTheSameIR(t *testing.T) {
 		ir.WriteJSON(&b, nl)
 		return b.String()
 	}
-	want := load("a.sp", 1<<20, 1)
+	want := load(base, 1<<20, 1)
 	for _, cs := range []int64{64, 4096} {
-		if got := load("a.sp.gz", cs, 4); got != want {
-			t.Errorf("gzip, chunk size %d: IR differs:\n%s", cs, firstDiff([]byte(want), []byte(got)))
+		if got := load(base, cs, 4); got != want {
+			t.Errorf("%s, chunk size %d: IR differs:\n%s", base, cs, firstDiff([]byte(want), []byte(got)))
+		}
+		if got := load(base+".gz", cs, 4); got != want {
+			t.Errorf("%s.gz, chunk size %d: IR differs:\n%s", base, cs, firstDiff([]byte(want), []byte(got)))
 		}
 	}
 }
@@ -243,4 +267,115 @@ func BenchmarkParse(b *testing.B) {
 		o.Entries = []string{path}
 		Load(o)
 	}
+}
+
+// dspfNetlist builds a DSPF file whose net sections hold elements that are
+// parasitic only because they are in a section (no sub-node, no
+// parasitic name), so chunks inside a section depend on the section
+// state at their start.
+func dspfNetlist(nets, per int) string {
+	var b strings.Builder
+	b.WriteString("*|DSPF 1.3\n*|DIVIDER /\n*|DELIMITER :\n.SUBCKT top VSS")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, " n%d", i)
+	}
+	b.WriteString("\n*|GROUND_NET VSS\n")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, "*|NET n%d 1PF\n*|I (M%d:G M%d G I 0 0 0)\n", i, i, i)
+		for j := 0; j < per; j++ {
+			fmt.Fprintf(&b, "Cx%d_%d n%d VSS %df\n", i, j, i, j+1)
+			if j%4 == 0 {
+				fmt.Fprintf(&b, "Rx%d_%d n%d M%d:G %d\n", i, j, i, i, j+1)
+			}
+		}
+	}
+	b.WriteString("* Instance Section\n")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, "M%d d%d M%d:G VSS VSS nch w=1u l=0.1u\nCd%d d%d VSS 1p\n", i, i, i, i, i)
+	}
+	b.WriteString(".ENDS\n")
+	return b.String()
+}
+
+// Covers: REQ-PAR-052, REQ-CMP-033, REQ-DIA-001
+func TestDSPFSectionStateAcrossChunks(t *testing.T) {
+	gzipSameIR(t, "a.dspf", dspfNetlist(30, 20))
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.dspf"), []byte(dspfNetlist(30, 20)))
+	o := DefaultOptions()
+	o.Entries = []string{filepath.Join(dir, "a.dspf")}
+	nl := Load(o)
+	top := nl.Subckts["top"]
+	if top == nil || top.Parasitics == nil {
+		t.Fatal("no parasitics")
+	}
+	if p := top.Parasitics; p.Capacitors != 600 || p.Resistors != 150 || len(p.CapPairs) != 30 {
+		t.Errorf("parasitics: %d C, %d R, %d pairs", p.Capacitors, p.Resistors, len(p.CapPairs))
+	}
+	// Designed: 30 MOS and 30 capacitors of the instance section.
+	if len(top.Elements) != 60 || top.Elements[0].Nodes[1] != "n0" {
+		t.Errorf("elements: %d, %v", len(top.Elements), top.Elements[0].Nodes)
+	}
+}
+
+// Covers: REQ-GEN-035
+func TestMemoryPrecheck(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.sp")
+	writeFile(t, p, []byte(netlist(500)))
+	e := EstimateMemory([]string{p}, 2, 16<<20)
+	if e.Devices < 1000 || e.Devices > 3000 || e.Bytes < 256<<20 {
+		t.Errorf("estimate: %+v", e)
+	}
+	o := DefaultOptions()
+	o.Entries = []string{p}
+	o.MemoryLimit, o.MemoryLimitSource = 200<<20, "test"
+	nl := Load(o)
+	if len(nl.Diags) == 0 || nl.Diags[0].Code != "RES-W-MEMORY" {
+		t.Errorf("diagnostics: %+v", nl.Diags)
+	}
+	o.MemoryLimit = 64 << 30
+	if nl := Load(o); len(nl.Diags) != 0 {
+		t.Errorf("diagnostics with a large limit: %+v", nl.Diags)
+	}
+	// An extraction output: parasitic elements cost nothing.
+	q := filepath.Join(dir, "b.dspf")
+	writeFile(t, q, []byte(dspfNetlist(30, 50)))
+	if e := EstimateMemory([]string{q}, 1, 16<<20); e.Devices > 100 {
+		t.Errorf("DSPF estimate: %+v", e)
+	}
+	// Spectre instances are counted whatever their first letter.
+	sp := filepath.Join(dir, "c.scs")
+	writeFile(t, sp, []byte(mixedNetlist(300)))
+	if e := EstimateMemory([]string{sp}, 1, 16<<20); e.Devices < 500 {
+		t.Errorf("Spectre estimate: %+v", e)
+	}
+}
+
+// FuzzLoad parses arbitrary input in every dialect: it must never panic,
+// and 64-byte chunks on 4 workers must give the IR of one chunk
+// (REQ-PAR-052).
+func FuzzLoad(f *testing.F) {
+	f.Add([]byte(mixedNetlist(3)), uint8(4))
+	f.Add([]byte(dspfNetlist(2, 3)), uint8(5))
+	f.Add([]byte("simulator lang=spectre\nstatistics {\n} }\nR1 (a b:1) resistor r=1\nsubckt x (a)\nends\n"), uint8(4))
+	f.Add([]byte("*|DSPF\n*|NET a 1\n*|S (q)\nR1 a q 1\nC1 q 0 'x'\n* instance section\nM1 a q 0 0 n\n"), uint8(5))
+	f.Fuzz(func(t *testing.T, data []byte, d uint8) {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "in")
+		writeFile(t, p, data)
+		load := func(cs int64, w int) string {
+			o := DefaultOptions()
+			o.Entries = []string{p}
+			o.Dialect = ir.Dialects[int(d)%len(ir.Dialects)]
+			o.Cwd = dir
+			o.ChunkSize, o.Pool = cs, parallel.New(w)
+			var b bytes.Buffer
+			ir.WriteJSON(&b, Load(o))
+			return b.String()
+		}
+		if a, b := load(1<<20, 1), load(64, 4); a != b {
+			t.Fatalf("64-byte chunks give another IR:\n%s", firstDiff([]byte(a), []byte(b)))
+		}
+	})
 }

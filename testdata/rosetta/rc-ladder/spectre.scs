@@ -1,0 +1,13 @@
+// RC ladder (Spectre)
+simulator lang=spectre
+subckt ladder (in out gnd)
+    R1 (in n1) resistor r=1k
+    C1 (n1 gnd) capacitor c=1p
+    R2 (n1 n2) resistor r=1k
+    C2 (n2 gnd) capacitor c=1p
+    R3 (n2 n3) resistor r=1k
+    C3 (n3 gnd) capacitor c=1p
+    R4 (n3 out) resistor r=1k
+    C4 (out gnd) capacitor c=1p
+ends ladder
+X1 (a b 0) ladder

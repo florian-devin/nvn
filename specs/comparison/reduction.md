@@ -23,8 +23,13 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   | `naming` | Nodes matching the sub-node pattern (DSPF delimiter, or `subnode_pattern`) whose base name is a known net | The base name (`BL:3`, `BL#3`, Magic `BL.n3` → `BL`) | none |
   | `network` | Any other node of a parasitic resistor | Union-find over the parasitic resistor network, after parsing | ≤ 64 bytes per node |
 
-- A **named net** is a port, a global, a DSPF `*|NET`, or a node whose name is
-  neither a sub-node nor an instance-pin node (`XI0/MN12:D`).
+- A **named net** is a port, a global, a DSPF `*|NET`, the ground (`0`,
+  the DSPF `*|GROUND_NET`), a node of a designed element whose name is
+  neither a sub-node nor an instance-pin node (`XI0/MN12:D`, or any
+  `name:pin` whose pin is not an index), or a node that has sub-nodes
+  (`BL` when `BL:1` exists). A node that only parasitic elements use and
+  that has no sub-nodes (`BLB_1` in `R_par_2194 (BLB BLB_1)`) is folded
+  through the network.
 - A `network` component takes the name of its named net (priority: DSPF
   `*|NET` → top port → global → shortest name); other names become aliases.
 - **REQ-CMP-031** Folding MUST NOT merge two distinct named nets. A parasitic
@@ -36,11 +41,14 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 - Parasitic capacitors are attached to the resolved nets. A capacitor whose
   two ends resolve to the same net is **intra-net**: it is dropped from the
   capacitance analysis and counted.
-- The run summary reports how many nodes each strategy resolved;
-  `CMP-I-FOLD-NETWORK` reports the `network` count and its memory, since a
-  large count usually means `subnode_pattern` should be configured.
-- `keep` mode turns parasitic resistors into ordinary devices. It is meant for
-  small inputs; the memory pre-check
+- The run summary reports how many element ends each strategy resolved
+  (counting distinct nodes would mean remembering them); ends that are a
+  named net themselves are not counted. `CMP-I-FOLD-NETWORK` reports the
+  number of distinct `network` nodes and their memory, since a large count
+  usually means `subnode_pattern` should be configured.
+- `keep` mode turns parasitic resistors into ordinary devices (marked
+  `parasitic`), and nodes are not folded: capacitors are aggregated per pair
+  of nodes as written. It is meant for small inputs; the memory pre-check
   ([REQ-GEN-035](../architecture/parallelism-and-resources.md#memory-limit))
   warns when it would not fit.
 
@@ -62,6 +70,32 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   ([REQ-GEN-038](../architecture/parallelism-and-resources.md#how-work-is-parallelised)).
 - Memory therefore depends on the number of nets and net pairs, not on the
   number of parasitic elements ([memory model](../architecture/performance.md#memory-model)).
+
+### Implementation notes (M3)
+
+- In a chunk, each node of a parasitic element is replaced by a
+  **candidate** name: the base name of a sub-node (`net<delimiter>index` in
+  DSPF files, then `subnode_pattern`), otherwise the node itself. Every run
+  of elements keeps, for its parasitic elements: the candidates with their
+  first location and how they appeared, the resistors and inductors whose
+  two candidates differ (name, written nodes, value, location), and per
+  candidate pair the exact capacitance sum, count and largest contributors.
+  Resistors whose ends share a candidate are only counted (`same_net` in
+  the aggregates). A capacitor
+  whose value is an expression is kept as a deferred record and evaluated
+  with the side's parameters.
+- Folding runs once the side is read, per subcircuit body and in parallel
+  over bodies: DSPF membership maps instance pins, ports and remembered
+  sub-nodes to their net; resistor edges are processed in source order with
+  a union-find whose components hold at most one named net; a component
+  without a named net takes its shortest member name. Capacitor aggregates
+  are then re-keyed to nets and merged; contributors are ordered by
+  decreasing `|c × m|`, then source location.
+- Designed element nodes are replaced by their nets; the IR keeps the nodes
+  as written (`written_nodes`). Resistors kept by REQ-CMP-031 are added to
+  the body as `res` (or `ind`) elements marked `parasitic`.
+- The aggregates are in `Parasitics` of the subcircuit in the IR
+  (`parasitics` in `nvn parse --json`).
 
 ## 2. Small capacitors
 

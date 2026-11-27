@@ -124,3 +124,32 @@ func FuzzSplit(f *testing.F) {
 		}
 	})
 }
+
+func TestDSPFRecords(t *testing.T) {
+	in := "*|DSPF 1.3\n*|NET BL 21.06PF $ not a comment\n* plain comment\nR1 BL BL:1 0.82 $ c\n* Instance Section\n*  instance section  *\nM1 d g s b n\n"
+	want := "0-0:1 \"|DSPF 1.3\" dir\n1-1:1 \"|NET BL 21.06PF $ not a comment\" dir\n3-3:1 \"R1 BL BL:1 0.82\"\n" +
+		"4-4:1 \"|INSTANCE SECTION\" dir\n5-5:1 \"|INSTANCE SECTION\" dir\n6-6:1 \"M1 d g s b n\"\n"
+	if got := texts(Split([]byte(in), Flags{Dollar: true, DSPF: true})); got != want {
+		t.Errorf("got\n%swant\n%s", got, want)
+	}
+	// Without the flag, records are comments.
+	if got := texts(Split([]byte(in), Flags{Dollar: true})); strings.Contains(got, "dir") {
+		t.Errorf("records without the DSPF flag: %s", got)
+	}
+}
+
+func TestSpectreStatements(t *testing.T) {
+	in := "// header\nsimulator lang=spectre\nsubckt inv (a y \\\n  vdd vss)  // ports\n" +
+		"* star comment\nparameters a=1\n+ b=2\n\nM1 (y a vss vss) nch w=1u \\\n\n" +
+		"R1 (a b) resistor r=1 // c\nsave \"x // y\" z\n+ orphan\nnet\\<0\\> n\n"
+	want := "1-1:1 \"simulator lang=spectre\"\n2-3:1 \"subckt inv (a y vdd vss)\"\n" +
+		"5-6:1 \"parameters a=1 b=2\"\n8-9:1 \"M1 (y a vss vss) nch w=1u\"\n" +
+		"10-10:1 \"R1 (a b) resistor r=1\"\n11-12:1 \"save \\\"x // y\\\" z orphan\"\n13-13:1 \"net\\\\<0\\\\> n\"\n"
+	if got := texts(SplitSpectre([]byte(in))); got != want {
+		t.Errorf("got\n%swant\n%s", got, want)
+	}
+	st := SplitSpectre([]byte("+ x\nsave \"open\n"))
+	if len(st) != 2 || st[0].Err != OrphanContinuation || st[1].Err != Unbalanced {
+		t.Errorf("errors: %s", texts(st))
+	}
+}

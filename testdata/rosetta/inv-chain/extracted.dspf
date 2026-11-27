@@ -1,0 +1,39 @@
+*|DSPF 1.3
+*|DESIGN "inv_chain"
+*|PROGRAM "hand-written"
+*|DIVIDER /
+*|DELIMITER :
+.SUBCKT inv_chain in out vdd VSS
+*|GROUND_NET VSS
+*|NET n1 0.35FF
+*|I (MX1/M1:D MX1/M1 D O 0 0 0)
+*|I (MX1/M2:D MX1/M2 D O 0 0 0)
+*|I (MX2/M1:G MX2/M1 G I 0 0 0)
+*|I (MX2/M2:G MX2/M2 G I 0 0 0)
+*|S (n1:1 0 0)
+R1 MX1/M1:D n1:1 2.0
+R2 MX1/M2:D n1:1 2.0
+R3 n1:1 MX2/M1:G 1.0
+R4 n1:1 MX2/M2:G 1.0
+C1 n1:1 VSS 0.30f
+C2 n1:1 n2:1 0.05f
+*|NET n2 0.25FF
+*|I (MX2/M1:D MX2/M1 D O 0 0 0)
+*|I (MX2/M2:D MX2/M2 D O 0 0 0)
+*|I (MX3/M1:G MX3/M1 G I 0 0 0)
+*|I (MX3/M2:G MX3/M2 G I 0 0 0)
+*|S (n2:1 0 0)
+R5 MX2/M1:D n2:1 2.0
+R6 MX2/M2:D n2:1 2.0
+C3 n2:1 VSS 0.25f
+*|NET out 0.20FF
+*|P (out O 0 0 0)
+C4 out VSS 0.20f
+* Instance Section
+MX1/M1 MX1/M1:D in vdd vdd pch w=1u l=0.1u
+MX1/M2 MX1/M2:D in VSS VSS nch w=1u l=0.1u
+MX2/M1 MX2/M1:D MX2/M1:G vdd vdd pch w=4u l=0.1u
+MX2/M2 MX2/M2:D MX2/M2:G VSS VSS nch w=2u l=0.1u
+MX3/M1 out MX3/M1:G vdd vdd pch w=2u l=0.1u
+MX3/M2 out MX3/M2:G VSS VSS nch w=1u l=0.1u
+.ENDS

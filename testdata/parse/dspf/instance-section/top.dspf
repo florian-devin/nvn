@@ -1,0 +1,24 @@
+*|DSPF 1.3
+*|DIVIDER /
+*|DELIMITER :
+.SUBCKT inv A Y VDD VSS
+*|GROUND_NET VSS
+*|NET A 0.01PF
+*|P (A I 0 0 0)
+*|I (MP:G MP G I 0 0 0)
+*|I (MN:G MN G I 0 0 0)
+*|I (MX:G MX G I 0 0 0)
+R1 A MP:G 1.5
+R2 A MN:G 1.5
+R3 A MX:G 1.5
+*|NET Y 0.01PF
+*|P (Y O 0 0 0)
+*|I (MP:D MP D O 0 0 0)
+*|I (MN:D MN D O 0 0 0)
+R4 Y MP:D 2
+R5 Y MN:D 2
+MP MP:D MP:G VDD VDD pch w=1u l=0.1u
+MN MN:D MN:G VSS VSS nch w=0.5u l=0.1u
+RD Y VSS 10k
+CD Y VSS 1p
+.ENDS

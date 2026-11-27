@@ -1,0 +1,4 @@
+simulator lang=spectre
+include "hspice_cells.sp"
+include "plain.inc"
+X1 (a b) cellh

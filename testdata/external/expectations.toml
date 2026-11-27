@@ -26,8 +26,7 @@ diagnostics = ["INC-E-NOT-FOUND 1"]
 
 [[file]]
 path = "ihp-open-pdk/transistor_pnpMPA_spectre.scs"
-# Spectre is read from milestone M3.
-diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+diagnostics = []
 
 [[file]]
 path = "skywater-sky130-fd-pr/sky130.lib.spice"
@@ -59,7 +58,8 @@ diagnostics = ["INC-E-NOT-FOUND 2", "PAR-W-UNDEFINED-SUBCKT 9", "VAL-W-SUSPICIOU
 
 [[file]]
 path = "netlist-parser/sample.scs"
-diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+# nand2_x1 is not defined in the file.
+diagnostics = ["PAR-W-UNKNOWN-MASTER 1"]
 
 [[file]]
 path = "netlist-parser/sample.cir"
@@ -79,7 +79,8 @@ diagnostics = []
 
 [[file]]
 path = "pyspectre/example.scs"
-diagnostics = ["IN-W-UNSUPPORTED-DIALECT 1"]
+# The gpdk180 model library is not part of the corpus.
+diagnostics = ["INC-E-NOT-FOUND 1"]
 
 [[file]]
 path = "skywater-sky130-fd-sc-hd/sky130_fd_sc_hd__inv_1.spice"

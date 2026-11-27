@@ -1,0 +1,120 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.dspf",
+      "dialect": "dspf",
+      "confidence": "forced",
+      "size": 208,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 15
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "top": {
+      "name": "top",
+      "ports": [
+        "A",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [],
+      "parasitics": {
+        "resistors": 3,
+        "same_net": 0,
+        "capacitors": 2,
+        "aggregated": 2,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 5,
+          "naming": 0,
+          "network": 2
+        },
+        "network_nodes": 1,
+        "cap_pairs": [
+          {
+            "nets": [
+              "A",
+              "VSS"
+            ],
+            "sum": {
+              "f": 2e-15,
+              "units_1e-24": "2000000000"
+            },
+            "count": 2,
+            "top": [
+              {
+                "name": "C1",
+                "value": 1e-15,
+                "loc": "0:13:1"
+              },
+              {
+                "name": "C2",
+                "value": 1e-15,
+                "loc": "0:14:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:4:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "DELIMITER": ":",
+      "DIVIDER": "/",
+      "DSPF": "1.3",
+      "GROUND_NET": "VSS"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "ground_net": "VSS",
+    "nets": [
+      {
+        "name": "A",
+        "total_cap": {
+          "raw": "0.01PF",
+          "num": 1e-14
+        },
+        "nodes": [
+          {
+            "node": "A",
+            "kind": "P",
+            "loc": "0:7:1"
+          }
+        ],
+        "sub_nodes": 2,
+        "loc": "0:6:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 15
+  },
+  "diagnostics": [
+    {
+      "code": "DSPF-W-UNKNOWN-NODE",
+      "severity": "warning",
+      "side": "A",
+      "message": "node stray5 is not declared in a DSPF net section; folded by its name or through the resistor network",
+      "loc": "0:12:1"
+    },
+    {
+      "code": "CMP-I-FOLD-NETWORK",
+      "severity": "info",
+      "side": "A",
+      "message": "subcircuit top: network folding resolved 1 parasitic nodes (about 1 KB); set subnode_pattern if their names follow a scheme"
+    }
+  ]
+}

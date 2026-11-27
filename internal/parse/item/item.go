@@ -4,38 +4,48 @@
 // file and chunk order (specs/parsing/chunked-parsing.md).
 package item
 
-import "github.com/florian-devin/nvn/internal/ir"
+import (
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parse/para"
+)
 
 // Kind is the kind of an item.
 type Kind uint8
 
 // Item kinds.
 const (
-	Run         Kind = iota // consecutive elements (and their diagnostics)
-	Subckt                  // .subckt header: Name, Names (ports), Params
-	Ends                    // .ends [Name]
-	Model                   // .model: Model
-	Param                   // .param: Params
-	Func                    // .func: Func
-	Global                  // .global, *.GLOBAL: Names
-	Connect                 // .connect, *.CONNECT: Names (two)
-	Include                 // .include, .inc, .lib path [section], .hdl: Path, Section
-	LibDef                  // .lib name (section definition): Name
-	Endl                    // .endl [Name]
-	Option                  // .option: Params
-	If                      // .if: Text (condition)
-	ElseIf                  // .elseif: Text
-	Else                    // .else
-	EndIf                   // .endif
-	End                     // .end
-	Alter                   // .alter
-	SkipStart               // .control, .prot/.protect, .data: Name = region
-	SkipEnd                 // .endc, .unprot/.unprotect, .enddata: Name = region
-	PinInfo                 // *.PININFO: Names "pin:dir"
-	Record                  // CDL directive recorded in the options: Name, Text
-	Ignored                 // analysis or output statement: Name = keyword
-	Unsupported             // recognised but not supported: Name = keyword
-	Title                   // title line: Text
+	Run             Kind = iota // consecutive elements (and their diagnostics)
+	Subckt                      // .subckt header: Name, Names (ports), Params
+	Ends                        // .ends [Name]
+	Model                       // .model: Model
+	Param                       // .param: Params
+	Func                        // .func: Func
+	Global                      // .global, *.GLOBAL: Names
+	Connect                     // .connect, *.CONNECT: Names (two)
+	Include                     // .include, .inc, .lib path [section], .hdl: Path, Section
+	LibDef                      // .lib name (section definition): Name
+	Endl                        // .endl [Name]
+	Option                      // .option: Params
+	If                          // .if: Text (condition)
+	ElseIf                      // .elseif: Text
+	Else                        // .else
+	EndIf                       // .endif
+	End                         // .end
+	Alter                       // .alter
+	SkipStart                   // .control, .prot/.protect, .data: Name = region
+	SkipEnd                     // .endc, .unprot/.unprotect, .enddata: Name = region
+	PinInfo                     // *.PININFO: Names "pin:dir"
+	Record                      // CDL directive recorded in the options: Name, Text
+	Ignored                     // analysis or output statement: Name = keyword
+	Unsupported                 // recognised but not supported: Name = keyword
+	Title                       // title line: Text
+	BlockOpen                   // Spectre '{': blocks are skipped as a whole
+	BlockClose                  // Spectre '}'
+	DSPFHeader                  // DSPF header record: Name (keyword), Text (value)
+	DSPFNet                     // *|NET: Name, Text (total capacitance)
+	DSPFNode                    // consecutive *|P, *|I: Names [node, kind, inst, pin]…, Locs
+	DSPFSubNode                 // consecutive *|S: Count, Names (nodes not named net<delim>index)
+	InstanceSection             // DSPF instance section starts
 )
 
 // Item is one entry of a chunk result.
@@ -44,6 +54,9 @@ type Item struct {
 	Loc  ir.Loc
 	// Run
 	Elements []ir.Element
+	// Para aggregates the parasitic elements of the run, which are not in
+	// Elements (REQ-CMP-033).
+	Para *para.Run
 	// Directives
 	Name    string
 	Names   []string
@@ -54,6 +67,17 @@ type Item struct {
 	Section string
 	Text    string
 	AHDL    bool // .hdl: recorded, not parsed
+	// Dialect is the language in effect at an include statement; it is
+	// the starting dialect of the included file unless the file decides
+	// otherwise (REQ-PAR-011).
+	Dialect ir.Dialect
+	// Spectre marks definitions written in Spectre syntax (case-sensitive
+	// names); Inline marks a Spectre inline subckt.
+	Spectre bool
+	Inline  bool
+	// Count and Locs belong to DSPF record blocks.
+	Count int
+	Locs  []ir.Loc
 	// Diags are the diagnostics of the item; they are dropped with it when
 	// it falls in a skipped region.
 	Diags ir.Diags
@@ -62,7 +86,43 @@ type Item struct {
 // Statements is the number of statements an item stands for.
 func (it *Item) Statements() int {
 	if it.Kind == Run {
-		return len(it.Elements)
+		n := len(it.Elements)
+		if it.Para != nil {
+			n += int(it.Para.Resistors + it.Para.Inductors + it.Para.Capacitors)
+		}
+		return n
+	}
+	switch it.Kind {
+	case DSPFSubNode:
+		return it.Count
+	case DSPFNode:
+		return len(it.Locs)
 	}
 	return 1
+}
+
+// Compact moves the elements of the runs into a right-sized array when
+// the chunk's element buffer is much larger than what it holds (most
+// statements of an extraction output are parasitic elements, which are
+// reduced, not stored): the runs would otherwise keep the whole buffer
+// alive. Runs hold consecutive parts of elems, in order.
+func Compact(items []*Item, elems []ir.Element) {
+	if cap(elems)-len(elems) < 64 || cap(elems) < 2*len(elems) {
+		return
+	}
+	fresh := make([]ir.Element, len(elems))
+	copy(fresh, elems)
+	off := 0
+	for _, it := range items {
+		if it.Kind != Run {
+			continue
+		}
+		if len(it.Elements) == 0 {
+			it.Elements = nil // an empty slice would keep the buffer alive
+			continue
+		}
+		n := len(it.Elements)
+		it.Elements = fresh[off : off+n : off+n]
+		off += n
+	}
 }

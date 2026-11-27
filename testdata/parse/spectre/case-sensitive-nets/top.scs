@@ -1,0 +1,11 @@
+simulator lang=spectre
+subckt inv (A Y VDD VSS)
+    MP (Y A VDD VDD) pch w=2u l=0.1u
+    MN (Y A VSS VSS) nch w=1u l=0.1u
+ends inv
+subckt INV (A Y VDD VSS)
+    MN (Y A vss vss) nch w=1u l=0.1u
+ends INV
+X1 (a b VDD VSS) inv
+X2 (a b VDD vss) INV
+X3 (a b VDD vss) Inv

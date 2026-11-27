@@ -1,0 +1,233 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.dspf",
+      "dialect": "dspf",
+      "confidence": "forced",
+      "size": 612,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 28
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "sense": {
+      "name": "sense",
+      "ports": [
+        "BL",
+        "BLB",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "XI0/MN12",
+          "nodes": [
+            "BL",
+            "WL",
+            "n1",
+            "VSS"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "0.4u",
+                "num": 4e-7
+              },
+              "loc": "0:26:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.04u",
+                "num": 4e-8
+              },
+              "loc": "0:26:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:26:1",
+          "written_nodes": [
+            "XI0/MN12:D",
+            "WL",
+            "n1",
+            "VSS"
+          ]
+        },
+        {
+          "name": "XI0/MN13",
+          "nodes": [
+            "BLB",
+            "WL",
+            "n2",
+            "VSS"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "0.4u",
+                "num": 4e-7
+              },
+              "loc": "0:27:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.04u",
+                "num": 4e-8
+              },
+              "loc": "0:27:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:27:1",
+          "written_nodes": [
+            "XI0/MN13:D",
+            "WL",
+            "n2",
+            "VSS"
+          ]
+        }
+      ],
+      "parasitics": {
+        "resistors": 5,
+        "same_net": 3,
+        "capacitors": 4,
+        "aggregated": 4,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 11,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "BL",
+              "VSS"
+            ],
+            "sum": {
+              "f": 4.2e-16,
+              "units_1e-24": "420000000"
+            },
+            "count": 3,
+            "top": [
+              {
+                "name": "C1",
+                "value": 2.1e-16,
+                "loc": "0:15:1"
+              },
+              {
+                "name": "C2",
+                "value": 1.9e-16,
+                "loc": "0:16:1"
+              },
+              {
+                "name": "C3",
+                "value": 2e-17,
+                "loc": "0:17:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "BLB",
+              "VSS"
+            ],
+            "sum": {
+              "f": 2e-16,
+              "units_1e-24": "200000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C4",
+                "value": 2e-16,
+                "loc": "0:24:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:5:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "DELIMITER": ":",
+      "DESIGN": "sense",
+      "DIVIDER": "/",
+      "DSPF": "1.3",
+      "GROUND_NET": "VSS"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "ground_net": "VSS",
+    "nets": [
+      {
+        "name": "BL",
+        "total_cap": {
+          "raw": "0.42PF",
+          "num": 4.2e-13
+        },
+        "nodes": [
+          {
+            "node": "BL",
+            "kind": "P",
+            "loc": "0:8:1"
+          },
+          {
+            "node": "XI0/MN12:D",
+            "kind": "I",
+            "inst": "XI0/MN12",
+            "pin": "D",
+            "loc": "0:9:1"
+          }
+        ],
+        "sub_nodes": 2,
+        "loc": "0:7:1"
+      },
+      {
+        "name": "BLB",
+        "total_cap": {
+          "raw": "0.40PF",
+          "num": 4e-13
+        },
+        "nodes": [
+          {
+            "node": "BLB",
+            "kind": "P",
+            "loc": "0:19:1"
+          },
+          {
+            "node": "XI0/MN13:D",
+            "kind": "I",
+            "inst": "XI0/MN13",
+            "pin": "D",
+            "loc": "0:20:1"
+          }
+        ],
+        "sub_nodes": 1,
+        "loc": "0:18:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 28
+  },
+  "diagnostics": []
+}

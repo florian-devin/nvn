@@ -63,7 +63,8 @@ func Detect(head []byte, path string) Result {
 	if len(head) > HeadSize {
 		head = head[:HeadSize]
 	}
-	if d, ok := decisive(head); ok {
+	d, ok, spiceFirst := decisive(head)
+	if ok {
 		return Result{Dialect: d, Confidence: ir.Detected, Scores: []Score{{d, 100}}}
 	}
 	s := map[ir.Dialect]int{}
@@ -110,6 +111,11 @@ func Detect(head []byte, path string) Result {
 		}
 	}
 	extensionHint(path, s)
+	if spiceFirst {
+		// "simulator lang=spice" as the first statement: a SPICE family
+		// file, even if it switches to Spectre later.
+		s[ir.Spectre] = 0
+	}
 
 	var scores []Score
 	for _, d := range ir.Dialects {
@@ -120,29 +126,44 @@ func Detect(head []byte, path string) Result {
 	if best.Score >= Threshold && best.Score-scores[1].Score >= 2 {
 		return Result{Dialect: best.Dialect, Confidence: ir.Detected, Scores: scores}
 	}
+	if spiceFirst {
+		return Result{Dialect: ir.Spice, Confidence: ir.Detected, Scores: scores}
+	}
 	return Result{Dialect: ir.Spice, Confidence: ir.Assumed, Scores: scores}
 }
 
-// decisive looks for markers that settle the dialect.
-func decisive(head []byte) (ir.Dialect, bool) {
+// decisive looks for markers that settle the dialect: a "*|DSPF" (or
+// "*|RSPF") line anywhere in the head, or "simulator lang=spectre" as the first
+// statement. spiceFirst is set when the first statement is "simulator
+// lang=spice".
+func decisive(head []byte) (d ir.Dialect, ok, spiceFirst bool) {
+	if bytes.Contains(head, []byte("*|DSPF")) || bytes.Contains(head, []byte("*|RSPF")) {
+		for _, line := range bytes.Split(head, []byte("\n")) {
+			t := bytes.TrimSpace(line)
+			// Reduced SPF is read as DSPF, which reports it unsupported.
+			if bytes.HasPrefix(t, []byte("*|DSPF")) || bytes.HasPrefix(t, []byte("*|RSPF")) {
+				return ir.DSPF, true, false
+			}
+		}
+	}
+	first := true
 	for _, line := range bytes.Split(head, []byte("\n")) {
 		t := bytes.TrimSpace(line)
-		if bytes.HasPrefix(t, []byte("*|DSPF")) {
-			return ir.DSPF, true
-		}
 		if len(t) == 0 || t[0] == '*' || bytes.HasPrefix(t, []byte("//")) {
 			continue
 		}
+		if !first {
+			break
+		}
+		first = false
 		if bytes.HasPrefix(t, []byte("simulator")) && bytes.Contains(t, []byte("lang")) {
 			if bytes.Contains(t, []byte("spectre")) {
-				return ir.Spectre, true
+				return ir.Spectre, true, false
 			}
-			return "", false
+			return "", false, bytes.Contains(t, []byte("spice"))
 		}
-		// The first statement decides only for simulator lang=.
-		return "", false
 	}
-	return "", false
+	return "", false, false
 }
 
 // extensionHint adds the small weight of the file extension.
@@ -165,6 +186,31 @@ func extensionHint(path string, s map[ir.Dialect]int) {
 	}
 }
 
+// Extension returns the hint of a file name for folder discovery
+// (specs/input/format-detection.md#extensions): known reports whether it
+// is a netlist extension. Calibre PEX names (cell.pex.netlist,
+// cell.pex.netlist.pex, cell.pex.netlist.CELL.pxi) are netlists.
+func Extension(path string) (known bool) {
+	name := strings.ToLower(filepath.Base(path))
+	name = strings.TrimSuffix(name, ".gz")
+	if strings.Contains(name, ".pex.netlist") {
+		return true
+	}
+	switch filepath.Ext(name) {
+	case ".scs", ".spectre", ".dspf", ".spf", ".cdl", ".spi", ".sp", ".hsp", ".spice",
+		".cir", ".ckt", ".net", ".netlist", ".inc", ".lib", ".mod", ".l", ".pex", ".pxi":
+		return true
+	}
+	return false
+}
+
+// Sniff reports whether the head of a file without a known extension looks
+// like a netlist: it has a decisive marker or a clear score.
+func Sniff(head []byte) bool {
+	r := Detect(head, "")
+	return r.Confidence == ir.Detected && r.Scores[0].Score >= Threshold
+}
+
 // leadingComments returns the comment lines before the first statement,
 // at most the first 12 lines, where tool banners are written.
 func leadingComments(head []byte) []byte {
@@ -181,4 +227,15 @@ func leadingComments(head []byte) []byte {
 		off += end + 1
 	}
 	return head[:min(off, len(head))]
+}
+
+// reExtraction matches the extraction tools named in leading comments
+// (REQ-PAR-035): their R, C and L elements without a model are parasitic.
+var reExtraction = regexp.MustCompile(`(?i)\b(calibre|star-?rc\w*|quantus|ngspice file created from)\b`)
+
+// ExtractionBanner reports whether the leading comments of a file name an
+// extraction tool (Calibre, StarRC, Quantus, Magic's "NGSPICE file created
+// from <cell>.ext").
+func ExtractionBanner(head []byte) bool {
+	return reExtraction.Match(leadingComments(head))
 }

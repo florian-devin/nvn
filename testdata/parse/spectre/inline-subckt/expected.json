@@ -1,0 +1,162 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 233,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 9
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "nch_mac": {
+      "name": "nch_mac",
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "params": [
+        {
+          "name": "w",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:3:5"
+        },
+        {
+          "name": "l",
+          "default": {
+            "raw": "100n",
+            "num": 1e-7
+          },
+          "loc": "0:3:5"
+        },
+        {
+          "name": "nf",
+          "default": {
+            "raw": "1",
+            "num": 1
+          },
+          "loc": "0:3:5"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "nch_mac",
+          "nodes": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "master": "nch_core",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "w",
+                "expr": "w",
+                "str": "w"
+              },
+              "loc": "0:4:5"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "l",
+                "expr": "l",
+                "str": "l"
+              },
+              "loc": "0:4:5"
+            },
+            {
+              "name": "nf",
+              "value": {
+                "raw": "nf",
+                "expr": "nf",
+                "str": "nf"
+              },
+              "loc": "0:4:5"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:5"
+        }
+      ],
+      "models": {
+        "nch_core": {
+          "name": "nch_core",
+          "type": "bsim4",
+          "kind": "nmos",
+          "params": [
+            {
+              "name": "type",
+              "value": {
+                "raw": "n",
+                "expr": "n",
+                "str": "n"
+              },
+              "loc": "0:5:5"
+            }
+          ],
+          "loc": "0:5:5"
+        }
+      },
+      "inline": true,
+      "loc": "0:2:1"
+    },
+    "top": {
+      "name": "top",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "X1",
+          "nodes": [
+            "a",
+            "b",
+            "0",
+            "0"
+          ],
+          "master": "nch_mac",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "2u",
+                "num": 0.000002
+              },
+              "loc": "0:8:5"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:8:5"
+        }
+      ],
+      "loc": "0:7:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 8
+  },
+  "diagnostics": []
+}

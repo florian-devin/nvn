@@ -27,6 +27,13 @@ criteria pass in CI.
   (`go test ./internal/parse -bench ParseFlat`); the 50 MB/s target of
   REQ-GEN-020 is part of M8 (`chore/perf`). Dialect detection was
   implemented early for the SPICE family; M3 completes it.
+- **M3**: delivered on one branch instead of the five planned ones. The
+  flat-memory scaling test covers parasitic density growth; the check
+  against the memory model when the design grows needs elaborated designs
+  and moves to M4. The memory pre-check (REQ-GEN-035) is implemented; its
+  ±25 % accuracy check needs class M and L inputs (M8). An 84 MB DSPF of
+  the `tools/gennetlist` family parses in 2.4 s with one worker (35 MB/s)
+  and 1.1 s with four.
 
 ## After 1.0 (candidates)
 

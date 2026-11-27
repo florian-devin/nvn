@@ -48,6 +48,7 @@ type options struct {
 	sets         []string
 	strict       bool
 	chunkSize    int64
+	recursive    bool
 }
 
 func defaultOptions() options {
@@ -144,6 +145,8 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.defines = append(o.defines, v); return nil }},
 	{long: "set", arg: "KEY=VALUE", command: "parse", help: "Override a netlist option, e.g. --set netlist.scale=1e-6 (repeatable).",
 		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
+	{long: "recursive", short: 'r', command: "parse", help: "Scan folder paths recursively.",
+		set: func(o *options, _ string) error { o.recursive = true; return nil }},
 	{long: "strict", command: "parse", help: "Treat warnings as input errors (exit code 3).",
 		set: func(o *options, _ string) error { o.strict = true; return nil }},
 	{long: "chunk-size", arg: "BYTES", command: "parse", hidden: true, help: "Nominal chunk size (tests only).",

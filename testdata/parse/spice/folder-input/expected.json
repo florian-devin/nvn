@@ -1,0 +1,204 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./design/extra.sp",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 32,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    },
+    {
+      "id": 1,
+      "path": "./design/top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 62,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    },
+    {
+      "id": 2,
+      "path": "./design/cells/inv.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 92,
+      "included_at": "1:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "includes": [
+    {
+      "at": "1:2:1",
+      "path": "cells/inv.inc",
+      "file": 2,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b",
+          "vdd",
+          "0"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "1:3:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "extra": {
+      "name": "extra",
+      "ports": [
+        "a"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "0"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "kind": "res",
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:1:1"
+    },
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "y",
+            "a",
+            "vdd",
+            "vdd"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "2:2:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "2:2:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "2:2:1"
+        },
+        {
+          "name": "M2",
+          "nodes": [
+            "y",
+            "a",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "2:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "2:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "2:3:1"
+        }
+      ],
+      "loc": "2:1:1"
+    }
+  },
+  "models": {},
+  "folders": [
+    {
+      "path": "./design",
+      "files": [
+        {
+          "path": "./design/cells/inv.inc",
+          "role": "included"
+        },
+        {
+          "path": "./design/extra.sp",
+          "role": "entry"
+        },
+        {
+          "path": "./design/top.cir",
+          "role": "entry"
+        },
+        {
+          "path": "./design/notes.txt",
+          "role": "ignored",
+          "reason": "not a netlist"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "statements": 9
+  },
+  "diagnostics": [
+    {
+      "code": "IN-W-MULTI-ROOT",
+      "severity": "warning",
+      "side": "A",
+      "message": "./design: 2 files are not included by another file; all are entry files: extra.sp, top.cir"
+    },
+    {
+      "code": "IN-I-IGNORED",
+      "severity": "info",
+      "side": "A",
+      "message": "./design/notes.txt: ignored (not a netlist)"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+simulator lang=spectre
+subckt bus (in\<0\> in\<1\> out)
+    R0 (in\<0\> out) resistor r=1k
+    R1 (in\<1\> out) resistor r=1k
+    XI3.M0 (out in\<0\> 0 0) nch w=1u l=0.1u
+ends bus

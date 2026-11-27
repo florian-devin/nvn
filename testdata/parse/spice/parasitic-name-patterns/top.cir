@@ -1,0 +1,11 @@
+* names of extracted elements, no banner
+.param cval=0.5f
+.subckt amp in out vss
+R1 in out 1k
+C1 out vss 1p
+R_par_12 in out 0.5
+c_1184 in out 0.913f
+c_1185 in vss 'cval*2'
+c_1186 in vss 'nosuch*2'
+RR0 in out 2k
+.ends

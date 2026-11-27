@@ -71,10 +71,10 @@ func isNumberLike(t lex.Token, fam units.Family) bool {
 	return false
 }
 
-// params splits tokens into positional tokens and name=value parameters.
+// Params splits tokens into positional tokens and name=value parameters.
 // A value extends until the next top-level "name =" (so unquoted
 // expressions with spaces are kept whole) or an unbalanced ')'.
-func params(text string, toks []lex.Token, fam units.Family, loc ir.Loc, diags *ir.Diags) (pos []lex.Token, ps []ir.Param) {
+func Params(text string, toks []lex.Token, fam units.Family, loc ir.Loc, diags *ir.Diags) (pos []lex.Token, ps []ir.Param) {
 	isParamStart := func(i int) bool {
 		return i+1 < len(toks) && toks[i].Kind == lex.Word && toks[i+1].Kind == lex.Equals
 	}

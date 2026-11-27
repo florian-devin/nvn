@@ -1,0 +1,13 @@
+// inverter chain (Spectre)
+simulator lang=spectre
+parameters wn=1u
+model nch bsim4 type=n
+model pch bsim4 type=p
+subckt inv (a y vdd vss)
+    parameters w=1u
+    M1 (y a vdd vdd) pch w=2*w l=0.1u
+    M2 (y a vss vss) nch w=w l=0.1u
+ends inv
+X1 (in n1 vdd 0) inv w=wn
+X2 (n1 n2 vdd 0) inv w=2u
+X3 (n2 out vdd 0) inv

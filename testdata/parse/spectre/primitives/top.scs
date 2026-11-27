@@ -1,0 +1,14 @@
+simulator lang=spectre
+model dmod diode is=1e-14
+model rpoly resistor rsh=100
+R1 (a b) resistor r=1k
+R2 (a b) rpoly r=2k w=1u l=10u
+C1 (a 0) capacitor c=10f
+L1 (a b) inductor l=1n
+K1 mutual_inductor coupling=0.9 ind1=L1 ind2=L2
+V1 (vdd 0) vsource dc=1.8 type=dc
+I1 (vdd a) isource dc=1u type=pulse val0=0 val1=1u
+E1 (o 0 a 0) vcvs gain=10
+D1 (a 0) dmod area=2
+P1 (a 0) port r=50
+U1 (a b) mystery x=1

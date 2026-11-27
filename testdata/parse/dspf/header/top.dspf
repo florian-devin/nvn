@@ -1,0 +1,15 @@
+*|DSPF 1.5
+*|DESIGN "inv_x1"
+*|DATE "Thu Nov 26 10:00:00 2026"
+*|VENDOR "Example EDA"
+*|PROGRAM "Example Extractor"
+*|VERSION "1.0"
+*|DIVIDER /
+*|DELIMITER :
+*|BUSBIT []
+*|RSPF
+.SUBCKT inv_x1 A Y VDD VSS
+*|GROUND_NET VSS
+M1 Y A VDD VDD pch w=1u l=0.1u
+M2 Y A VSS VSS nch w=0.5u l=0.1u
+.ENDS

@@ -78,6 +78,18 @@ func caseOptions(t *testing.T, dir, dialect string) Options {
 					o.DuplicateSubckt = val
 				case "scale":
 					o.Scale, _ = units.Parse(val, units.SPICE)
+				case "parasitic_resistors":
+					o.ParasiticResistors = val
+				case "min_cap":
+					o.MinCap, _ = units.Parse(val, units.SPICE)
+				case "top_contributors":
+					o.TopContributors, _ = strconv.Atoi(val)
+				case "subnode_pattern":
+					o.SubnodePattern = val
+				case "parasitic_name_patterns":
+					o.ParasiticNamePatterns = strings.Split(val, ",")
+				case "recursive":
+					o.Recursive = val == "true"
 				default:
 					t.Fatalf("args.txt: unknown --set %s", n)
 				}

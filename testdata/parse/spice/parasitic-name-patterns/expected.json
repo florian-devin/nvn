@@ -1,0 +1,170 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 217,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 11
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "amp": {
+      "name": "amp",
+      "ports": [
+        "in",
+        "out",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "kind": "res",
+          "loc": "0:4:1"
+        },
+        {
+          "name": "C1",
+          "nodes": [
+            "out",
+            "vss"
+          ],
+          "value": {
+            "raw": "1p",
+            "num": 1e-12
+          },
+          "kind": "cap",
+          "loc": "0:5:1"
+        },
+        {
+          "name": "RR0",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "value": {
+            "raw": "2k",
+            "num": 2000
+          },
+          "kind": "res",
+          "loc": "0:10:1"
+        },
+        {
+          "name": "R_par_12",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "value": {
+            "raw": "0.5",
+            "num": 0.5
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:6:1"
+        }
+      ],
+      "parasitics": {
+        "resistors": 1,
+        "same_net": 0,
+        "capacitors": 3,
+        "aggregated": 2,
+        "intra_net": 0,
+        "unfolded": 1,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "in",
+              "out"
+            ],
+            "sum": {
+              "f": 9.13e-16,
+              "units_1e-24": "913000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "c_1184",
+                "value": 9.13e-16,
+                "loc": "0:7:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "in",
+              "vss"
+            ],
+            "sum": {
+              "f": 1e-15,
+              "units_1e-24": "1000000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "c_1185",
+                "value": 1e-15,
+                "loc": "0:8:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "cval",
+      "default": {
+        "raw": "0.5f",
+        "num": 5e-16
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 10
+  },
+  "diagnostics": [
+    {
+      "code": "CMP-W-FOLD-MERGES-NETS",
+      "severity": "warning",
+      "side": "A",
+      "message": "parasitic resistor R_par_12 joins nets in and out; kept as a device (a designed element classified as parasitic?)",
+      "loc": "0:6:1"
+    },
+    {
+      "code": "EXPR-E-UNDEFINED",
+      "severity": "error",
+      "side": "A",
+      "message": "parasitic capacitor c_1186: value \"'nosuch*2'\" could not be evaluated; capacitor ignored",
+      "loc": "0:9:1"
+    }
+  ]
+}

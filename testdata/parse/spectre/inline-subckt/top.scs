@@ -1,0 +1,9 @@
+simulator lang=spectre
+inline subckt nch_mac (d g s b)
+    parameters w=1u l=100n nf=1
+    nch_mac (d g s b) nch_core w=w l=l nf=nf
+    model nch_core bsim4 type=n
+ends nch_mac
+subckt top (a b)
+    X1 (a b 0 0) nch_mac w=2u
+ends top

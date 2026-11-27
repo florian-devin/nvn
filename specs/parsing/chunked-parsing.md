@@ -102,6 +102,27 @@ Each worker parses its chunk with the context of its start and produces a
   parsing it as a single chunk. The parser golden tests run twice: with the
   normal chunk size and with a 64-byte chunk size.
 
+## Implementation notes (M3)
+
+- The context a chunk depends on is small: the **language** in effect and,
+  in DSPF files, whether a **net section** is in effect. A chunk is parsed
+  with the file's starting context; it records whether it changes the
+  context (a `simulator lang=` statement; a `*|NET`, an instance section
+  comment, a device, `.subckt` or `.ends` in DSPF) and whether its result
+  depends on the DSPF section state (an R, C or L element before its first
+  marker that no other parasitic rule classifies). Once every chunk of the
+  file is parsed, a sequential pass computes the real context at each chunk
+  start and the chunks parsed with a wrong one are parsed again (read again
+  with `pread`; for a gzip file, decompressed again). Extraction outputs
+  rarely need it: their parasitic elements have sub-node or instance-pin
+  nodes.
+- A chunk is split at its `simulator lang=` lines; each part is parsed by
+  the parser of its language. The statement itself is consumed.
+- Parasitic elements are reduced into the element runs of their chunk
+  ([streaming reduction](../comparison/reduction.md#streaming-reduction)); a
+  chunk keeps only its designed elements, in a buffer compacted after the
+  parse.
+
 ## Line checkpoints
 
 A full line index of a 100 GB file would need gigabytes.

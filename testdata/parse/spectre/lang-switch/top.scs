@@ -1,0 +1,20 @@
+// Spectre top file with a SPICE part (REQ-PAR-011)
+simulator lang=spectre
+global 0 vdd
+parameters wn=1u
+subckt inv (a y vdd vss)
+    MP (y a vdd vdd) pch w=2*wn l=100n
+    MN (y a vss vss) nch w=wn l=100n
+ends inv
+simulator lang=spice
+* SPICE statements: M is milli, names are case-insensitive
+.subckt buf A Y VDD VSS
+XI1 A N VDD VSS inv
+XI2 N Y VDD VSS INV
+R1 A Y 1M
+.ends
+.include "cells.sp"
+simulator lang=spectre
+I0 (in out vdd 0) buf
+I1 (in out2 vdd 0) cell2
+R2 (out 0) resistor r=1M

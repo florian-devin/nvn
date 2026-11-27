@@ -285,6 +285,15 @@ func (f *File) Head(n int) ([]byte, error) {
 	return buf[:m], nil
 }
 
+// Reader returns a sequential reader of the (decompressed) content.
+func (f *File) Reader() (io.ReadCloser, error) {
+	sr := io.NewSectionReader(f.f, 0, f.Size)
+	if !f.Gzip {
+		return io.NopCloser(sr), nil
+	}
+	return gzip.NewReader(sr)
+}
+
 // GzipChunks decompresses a gzip file in one stream and sends chunks of
 // about chunkSize bytes, aligned on statement starts, to out. It closes
 // out when done. Chunk boundaries differ from those of the uncompressed

@@ -1,0 +1,9 @@
+* NGSPICE file created from rc.ext - technology: sky130A
+.subckt rc a b vss
+X0 b a.n2 vss vss sky130_fd_pr__nfet_01v8 w=1 l=0.15
+R0 a a.n1 10
+R1 a.n1 a.n2 10
+C0 a.n1 vss 2e-15
+C1 a.n2 b 1e-15
+C2 a b 3e-15
+.ends

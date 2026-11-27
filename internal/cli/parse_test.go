@@ -42,7 +42,9 @@ func TestParseExitCodes(t *testing.T) {
 		{[]string{"--strict", filepath.Join(dir, "top.sp")}, ExitInput},
 		{[]string{"--strict", filepath.Join(dir, "warn.sp")}, ExitInput},
 		{[]string{filepath.Join(dir, "nope.sp")}, ExitInput},
-		{[]string{dir}, ExitInput}, // folders: M3
+		{[]string{dir}, ExitOK},            // a folder: its entry files
+		{[]string{t.TempDir()}, ExitInput}, // an empty folder
+		{[]string{"--set", "netlist.subnode_pattern=(", filepath.Join(dir, "top.sp")}, ExitUsage},
 		{[]string{}, ExitUsage},
 		{[]string{"--dialect", "verilog", filepath.Join(dir, "top.sp")}, ExitUsage},
 		{[]string{"--set", "netlist.nope=1", filepath.Join(dir, "top.sp")}, ExitUsage},

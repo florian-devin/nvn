@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"sync"
 	"time"
 
 	"github.com/florian-devin/nvn/internal/detect"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/para"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/source"
 )
@@ -26,6 +28,9 @@ type fileResult struct {
 	gzip       bool
 	err        error
 	chunks     []chunkResult
+	// para describes the file for parasitic reduction.
+	para        *para.File
+	spectrePara *para.File
 
 	fixOnce     sync.Once
 	lines       int64
@@ -40,6 +45,24 @@ type chunkResult struct {
 	base  int64 // 1-based line of the chunk's first line, set by fixup
 	// openLine is set when the chunk does not end with '\n'.
 	openLine bool
+
+	// assumed is the context the chunk was parsed with. The chunk sets
+	// endLang (endNet) when it changes the language (the DSPF section);
+	// netDependent is set when its result depends on the DSPF section in
+	// effect at its start.
+	assumed          chunkCtx
+	langFixed        bool
+	endLang          ir.Dialect
+	sectionFixed     bool
+	endSection       bool
+	sectionDependent bool
+}
+
+// chunkCtx is the part of the parse state a chunk depends on: the language
+// in effect and, in DSPF files, whether a net section is in effect.
+type chunkCtx struct {
+	lang    ir.Dialect
+	section bool
 }
 
 // fileKey identifies a parse: the same file read with another dialect or
@@ -133,52 +156,26 @@ func readFile(o *Options, k fileKey) *fileResult {
 	default:
 		r.dialect, r.confidence = det.Dialect, ir.Assumed
 	}
-	if !r.dialect.SpiceFamily() || r.dialect == ir.DSPF {
-		return r // read from M3; reported by the assembler
-	}
-
-	parseChunk := func(c source.Chunk) chunkResult {
-		cr := chunkResult{start: c.Start, empty: len(c.Data) == 0}
-		if cr.empty {
-			return cr
-		}
-		cr.lines = source.ScanLines(c)
-		cr.openLine = c.Data[len(c.Data)-1] != '\n'
-		title := spice.TitleNone
-		if c.Start == 0 && k.entry {
-			title = titleMode(r.dialect, o.TitleLine)
-		}
-		cr.items = spice.ParseChunk(c.Data, spice.Options{Dialect: r.dialect, Title: title})
-		return cr
-	}
+	init := chunkCtx{lang: r.dialect}
+	pc := &chunkParser{o: o, r: r, entry: k.entry}
+	pc.prepare(head)
 
 	if sf.Gzip {
-		ch := make(chan source.Chunk, o.Pool.Workers())
-		errc := make(chan error, 1)
-		go func() { errc <- sf.GzipChunks(o.ChunkSize, ch) }()
-		var mu sync.Mutex
-		results := map[int]chunkResult{}
-		tasks := make(chan func())
-		go func() {
-			for c := range ch {
-				c := c
-				tasks <- func() {
-					cr := parseChunk(c)
-					mu.Lock()
-					results[c.Index] = cr
-					mu.Unlock()
-				}
-			}
-			close(tasks)
-		}()
-		o.Pool.Each(tasks)
-		if err := <-errc; err != nil {
+		res, err := gzipPass(o, sf, nil, func(c source.Chunk) chunkResult { return pc.parse(c, init) })
+		if err != nil {
 			r.err = fmt.Errorf("decompression failed: %w", err)
 			return r
 		}
-		r.chunks = make([]chunkResult, len(results))
-		for i := range r.chunks {
-			r.chunks[i] = results[i]
+		r.chunks = res
+		if redo := contexts(r.chunks, init); len(redo) > 0 {
+			res, err := gzipPass(o, sf, redo, func(c source.Chunk) chunkResult { return pc.parse(c, redo[c.Index]) })
+			if err != nil {
+				r.err = fmt.Errorf("decompression failed: %w", err)
+				return r
+			}
+			for i := range redo {
+				r.chunks[i] = res[i]
+			}
 		}
 		return r
 	}
@@ -187,18 +184,93 @@ func readFile(o *Options, k fileKey) *fileResult {
 	r.chunks = make([]chunkResult, n)
 	errs := make([]error, n)
 	ra := sf.ReaderAt()
-	o.Pool.For(n, func(i int) {
+	read := func(i int, ctx chunkCtx) {
 		c, err := source.ReadChunk(ra, sf.Size, i, o.ChunkSize)
 		if err != nil {
 			errs[i] = err
 			return
 		}
-		r.chunks[i] = parseChunk(c)
-	})
+		r.chunks[i] = pc.parse(c, ctx)
+	}
+	o.Pool.For(n, func(i int) { read(i, init) })
+	if redo := contexts(r.chunks, init); len(redo) > 0 {
+		idx := make([]int, 0, len(redo))
+		for i := range redo {
+			idx = append(idx, i)
+		}
+		sort.Ints(idx)
+		o.Pool.For(len(idx), func(j int) { read(idx[j], redo[idx[j]]) })
+	}
 	if err := errors.Join(errs...); err != nil {
 		r.err = err
 	}
 	return r
+}
+
+// contexts computes, in chunk order, the context in effect at the start of
+// every chunk, and returns the chunks that were parsed with another
+// context than their real one and must be parsed again. The end context of
+// a chunk does not depend on its start context when the chunk changes it
+// (a language switch, a DSPF section marker), so this pass needs no
+// re-parse to go on.
+func contexts(chunks []chunkResult, init chunkCtx) map[int]chunkCtx {
+	redo := map[int]chunkCtx{}
+	ctx := init
+	for i := range chunks {
+		c := &chunks[i]
+		if c.empty {
+			continue
+		}
+		if c.assumed.lang != ctx.lang || (c.sectionDependent && c.assumed.section != ctx.section) {
+			redo[i] = ctx
+		}
+		if c.langFixed {
+			ctx.lang = c.endLang
+		}
+		if c.sectionFixed {
+			ctx.section = c.endSection
+		}
+	}
+	return redo
+}
+
+// gzipPass decompresses a gzip file in one stream and parses its chunks in
+// parallel; with only set, only those chunks are parsed.
+func gzipPass(o *Options, sf *source.File, only map[int]chunkCtx, parse func(source.Chunk) chunkResult) ([]chunkResult, error) {
+	ch := make(chan source.Chunk, o.Pool.Workers())
+	errc := make(chan error, 1)
+	go func() { errc <- sf.GzipChunks(o.ChunkSize, ch) }()
+	var mu sync.Mutex
+	results := map[int]chunkResult{}
+	count := 0
+	tasks := make(chan func())
+	go func() {
+		for c := range ch {
+			c := c
+			count++
+			if only != nil {
+				if _, ok := only[c.Index]; !ok {
+					continue
+				}
+			}
+			tasks <- func() {
+				cr := parse(c)
+				mu.Lock()
+				results[c.Index] = cr
+				mu.Unlock()
+			}
+		}
+		close(tasks)
+	}()
+	o.Pool.Each(tasks)
+	if err := <-errc; err != nil {
+		return nil, err
+	}
+	out := make([]chunkResult, count)
+	for i := range out {
+		out[i] = results[i]
+	}
+	return out, nil
 }
 
 // fixup turns chunk-relative locations into file locations: line numbers
@@ -255,6 +327,9 @@ func fixLoc(l *ir.Loc, id ir.FileID, base int32) {
 
 func fixItem(it *item.Item, id ir.FileID, base int32) {
 	fixLoc(&it.Loc, id, base)
+	if it.Para != nil {
+		it.Para.Shift(func(l *ir.Loc) { fixLoc(l, id, base) })
+	}
 	for i := range it.Elements {
 		e := &it.Elements[i]
 		fixLoc(&e.Loc, id, base)
@@ -273,6 +348,9 @@ func fixItem(it *item.Item, id ir.FileID, base int32) {
 	}
 	if it.Func != nil {
 		fixLoc(&it.Func.Loc, id, base)
+	}
+	for i := range it.Locs {
+		fixLoc(&it.Locs[i], id, base)
 	}
 	for i := range it.Diags.List {
 		if l := it.Diags.List[i].Loc; l != nil {

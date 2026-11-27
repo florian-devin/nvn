@@ -47,7 +47,7 @@ New codes are added here in the pull request that introduces them.
 | `LEX-E-LINE-TOO-LONG` | error | Statement longer than the limit; skipped. |
 | `LEX-E-UNBALANCED` | error | Unbalanced quote, brace or parenthesis; statement skipped. |
 | `LEX-W-CONTINUATION` | warning | Continuation line (`+`) with no statement before it; ignored. |
-| `IN-W-UNSUPPORTED-DIALECT` | warning | File of a dialect not read by this version (Spectre and DSPF until M3); skipped. |
+| `IN-W-UNSUPPORTED-DIALECT` | warning | File of a dialect not read by this version; skipped. Raised by M2 for Spectre and DSPF files; no longer raised since M3. |
 | `INC-E-NOT-FOUND` | error | Include file not found. |
 | `INC-E-NO-SECTION` | error | Library section not found. |
 | `INC-E-CYCLE` | error | Include cycle; cyclic include skipped. |
@@ -78,7 +78,7 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
 | `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen. |
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
-| `DSPF-W-UNKNOWN-NODE` | warning | Element node not declared in its `*\|NET` section. |
+| `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
 | `CMP-W-FOLD-MERGES-NETS` | warning | A parasitic resistor joins two distinct named nets; it is kept as a device. |
 | `CMP-I-FOLD-NETWORK` | info | Parasitic nodes resolved by network folding (count and memory used). |

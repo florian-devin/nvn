@@ -1,0 +1,129 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.dspf",
+      "dialect": "dspf",
+      "confidence": "forced",
+      "size": 291,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 15
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv_x1": {
+      "name": "inv_x1",
+      "ports": [
+        "A",
+        "Y",
+        "VDD",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "Y",
+            "A",
+            "VDD",
+            "VDD"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "0:13:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:13:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:13:1"
+        },
+        {
+          "name": "M2",
+          "nodes": [
+            "Y",
+            "A",
+            "VSS",
+            "VSS"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "0.5u",
+                "num": 5e-7
+              },
+              "loc": "0:14:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:14:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:14:1"
+        }
+      ],
+      "loc": "0:11:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "BUSBIT": "[]",
+      "DATE": "Thu Nov 26 10:00:00 2026",
+      "DELIMITER": ":",
+      "DESIGN": "inv_x1",
+      "DIVIDER": "/",
+      "DSPF": "1.5",
+      "GROUND_NET": "VSS",
+      "PROGRAM": "Example Extractor",
+      "VENDOR": "Example EDA",
+      "VERSION": "1.0"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "busbit": "[]",
+    "ground_net": "VSS",
+    "nets": []
+  },
+  "stats": {
+    "statements": 15
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "reduced SPF (RSPF) is not supported",
+      "loc": "0:10:1"
+    }
+  ]
+}

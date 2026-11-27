@@ -1,0 +1,9 @@
+// sense amp, extracted
+simulator lang=spectre
+subckt sram_ctrl BL BLB WL VDD VSS
+    XI3.M0 (BL WL net014 VSS) nch_svt w=450n l=40n nf=1
+    c_1184 (BLB BL) capacitor c=0.913f
+    R_par_2194 (BLB BLB_1) resistor r=0.8
+    c_1185 (BLB_1 VSS) capacitor c=0.2f m=2
+    R0 (BL net014) resistor r=1k
+ends sram_ctrl

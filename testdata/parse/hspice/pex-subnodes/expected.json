@@ -1,0 +1,226 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 331,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 15
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "in",
+        "out",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MM1",
+          "nodes": [
+            "out",
+            "in",
+            "vdd",
+            "vdd"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:3:1",
+          "written_nodes": [
+            "out:2",
+            "in:1",
+            "vdd",
+            "vdd"
+          ]
+        },
+        {
+          "name": "MM2",
+          "nodes": [
+            "out",
+            "in",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "0.5u",
+                "num": 5e-7
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:1",
+          "written_nodes": [
+            "out:1",
+            "in:2",
+            "vss",
+            "vss"
+          ]
+        },
+        {
+          "name": "Cload",
+          "nodes": [
+            "out",
+            "vss"
+          ],
+          "master": "cmim",
+          "value": {
+            "raw": "1p",
+            "num": 1e-12
+          },
+          "kind": "cap",
+          "loc": "0:14:1"
+        },
+        {
+          "name": "R9",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "value": {
+            "raw": "50",
+            "num": 50
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:13:1"
+        }
+      ],
+      "parasitics": {
+        "resistors": 6,
+        "same_net": 4,
+        "capacitors": 3,
+        "aggregated": 3,
+        "intra_net": 0,
+        "unfolded": 1,
+        "endpoints": {
+          "section": 0,
+          "naming": 10,
+          "network": 1
+        },
+        "network_nodes": 1,
+        "cap_pairs": [
+          {
+            "nets": [
+              "in",
+              "out"
+            ],
+            "sum": {
+              "f": 7e-17,
+              "units_1e-24": "70000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C2",
+                "value": 7e-17,
+                "loc": "0:11:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "in",
+              "vss"
+            ],
+            "sum": {
+              "f": 1.1e-16,
+              "units_1e-24": "110000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1",
+                "value": 1.1e-16,
+                "loc": "0:10:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "out",
+              "vss"
+            ],
+            "sum": {
+              "f": 5e-16,
+              "units_1e-24": "500000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C3",
+                "value": 5e-16,
+                "loc": "0:12:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 14
+  },
+  "diagnostics": [
+    {
+      "code": "CMP-W-FOLD-MERGES-NETS",
+      "severity": "warning",
+      "side": "A",
+      "message": "parasitic resistor R9 joins nets in and out; kept as a device (a designed element classified as parasitic?)",
+      "loc": "0:13:1"
+    },
+    {
+      "code": "CMP-I-FOLD-NETWORK",
+      "severity": "info",
+      "side": "A",
+      "message": "subcircuit inv: network folding resolved 1 parasitic nodes (about 1 KB); set subnode_pattern if their names follow a scheme"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spice",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 211,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 9
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "rc": {
+      "name": "rc",
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "X0",
+          "nodes": [
+            "b",
+            "a",
+            "vss",
+            "vss"
+          ],
+          "master": "sky130_fd_pr__nfet_01v8",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1",
+                "num": 1
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.15",
+                "num": 0.15
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:3:1",
+          "written_nodes": [
+            "b",
+            "a.n2",
+            "vss",
+            "vss"
+          ]
+        }
+      ],
+      "parasitics": {
+        "resistors": 2,
+        "same_net": 2,
+        "capacitors": 3,
+        "aggregated": 3,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 5,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "a",
+              "b"
+            ],
+            "sum": {
+              "f": 4e-15,
+              "units_1e-24": "4000000000"
+            },
+            "count": 2,
+            "top": [
+              {
+                "name": "C2",
+                "value": 3e-15,
+                "loc": "0:8:1"
+              },
+              {
+                "name": "C1",
+                "value": 1e-15,
+                "loc": "0:7:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "a",
+              "vss"
+            ],
+            "sum": {
+              "f": 2e-15,
+              "units_1e-24": "2000000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C0",
+                "value": 2e-15,
+                "loc": "0:6:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "options": {
+    "scale": {
+      "raw": "1e-06",
+      "num": 0.000001
+    }
+  },
+  "stats": {
+    "statements": 8
+  },
+  "diagnostics": []
+}

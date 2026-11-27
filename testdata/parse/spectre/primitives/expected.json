@@ -1,0 +1,332 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 400,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 14
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:4:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "rpoly",
+        "value": {
+          "raw": "2k",
+          "num": 2000
+        },
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "10u",
+              "num": 0.00001
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "res",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "C1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "value": {
+          "raw": "10f",
+          "num": 1e-14
+        },
+        "kind": "cap",
+        "loc": "0:6:1"
+      },
+      {
+        "name": "L1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1n",
+          "num": 1e-9
+        },
+        "kind": "ind",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "K1",
+        "nodes": [],
+        "master": "mutual_inductor",
+        "params": [
+          {
+            "name": "coupling",
+            "value": {
+              "raw": "0.9",
+              "num": 0.9
+            },
+            "loc": "0:8:1"
+          },
+          {
+            "name": "ind1",
+            "value": {
+              "raw": "L1",
+              "expr": "L1",
+              "str": "L1"
+            },
+            "loc": "0:8:1"
+          },
+          {
+            "name": "ind2",
+            "value": {
+              "raw": "L2",
+              "expr": "L2",
+              "str": "L2"
+            },
+            "loc": "0:8:1"
+          }
+        ],
+        "kind": "mutual",
+        "loc": "0:8:1"
+      },
+      {
+        "name": "V1",
+        "nodes": [
+          "vdd",
+          "0"
+        ],
+        "master": "vsource",
+        "params": [
+          {
+            "name": "dc",
+            "value": {
+              "raw": "1.8",
+              "num": 1.8
+            },
+            "loc": "0:9:1"
+          },
+          {
+            "name": "type",
+            "value": {
+              "raw": "dc",
+              "expr": "dc",
+              "str": "dc"
+            },
+            "loc": "0:9:1"
+          }
+        ],
+        "kind": "vsrc",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "I1",
+        "nodes": [
+          "vdd",
+          "a"
+        ],
+        "master": "isource",
+        "params": [
+          {
+            "name": "dc",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "type",
+            "value": {
+              "raw": "pulse",
+              "expr": "pulse",
+              "str": "pulse"
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "val0",
+            "value": {
+              "raw": "0",
+              "num": 0
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "val1",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:10:1"
+          }
+        ],
+        "kind": "isrc",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "E1",
+        "nodes": [
+          "o",
+          "0",
+          "a",
+          "0"
+        ],
+        "master": "vcvs",
+        "params": [
+          {
+            "name": "gain",
+            "value": {
+              "raw": "10",
+              "num": 10
+            },
+            "loc": "0:11:1"
+          }
+        ],
+        "kind": "ctrl",
+        "loc": "0:11:1"
+      },
+      {
+        "name": "D1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "master": "dmod",
+        "params": [
+          {
+            "name": "area",
+            "value": {
+              "raw": "2",
+              "num": 2
+            },
+            "loc": "0:12:1"
+          }
+        ],
+        "kind": "diode",
+        "loc": "0:12:1"
+      },
+      {
+        "name": "P1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "master": "port",
+        "params": [
+          {
+            "name": "r",
+            "value": {
+              "raw": "50",
+              "num": 50
+            },
+            "loc": "0:13:1"
+          }
+        ],
+        "kind": "other",
+        "loc": "0:13:1"
+      },
+      {
+        "name": "U1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "mystery",
+        "params": [
+          {
+            "name": "x",
+            "value": {
+              "raw": "1",
+              "num": 1
+            },
+            "loc": "0:14:1"
+          }
+        ],
+        "kind": "blackbox",
+        "loc": "0:14:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "dmod": {
+      "name": "dmod",
+      "type": "diode",
+      "kind": "diode",
+      "params": [
+        {
+          "name": "is",
+          "value": {
+            "raw": "1e-14",
+            "num": 1e-14
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:2:1"
+    },
+    "rpoly": {
+      "name": "rpoly",
+      "type": "resistor",
+      "kind": "res",
+      "params": [
+        {
+          "name": "rsh",
+          "value": {
+            "raw": "100",
+            "num": 100
+          },
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "stats": {
+    "statements": 13
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNKNOWN-MASTER",
+      "severity": "warning",
+      "side": "A",
+      "message": "U1: mystery is not a subcircuit, a model or a Spectre primitive; treated as a black box",
+      "loc": "0:14:1"
+    }
+  ]
+}

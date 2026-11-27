@@ -59,8 +59,42 @@ subckt sram_ctrl BL BLB WL VDD VSS
 ends sram_ctrl
 ```
 
+## Implementation notes (M3)
+
+- A `+` at the start of a line also continues the previous statement, as in
+  PDK model files of the test corpus; `*` lines are comments.
+- Analyses and control statements written `name keyword …` (`tran`, `ac`,
+  `dc`, `noise`, `xf`, `sp`, `pss`, `sweep`, `montecarlo`, `info`, `set`,
+  `alter`, …) and the statements `save`, `ic`, `nodeset`, `statistics`,
+  `if`, `else` are counted, not parsed. A statement whose master is an
+  analysis keyword is an analysis.
+- `{ … }` blocks are skipped as a whole: what precedes the first `{` of a
+  statement is read (`statistics`, `sweep1 sweep …`), the block is not. A
+  `}` without a `{` is `PAR-E-SYNTAX`.
+- Function definitions (`real f(real x) { … }`) raise `PAR-W-UNSUPPORTED`;
+  expressions that use them are kept as written.
+- Masters: in addition to the primitives of
+  [device classification](../device-classification.md#spectre-masters),
+  `pvcvs`, `pvccs`, `pccvs`, `pcccs`, `transformer`, `dcfeed`, `dcblock`,
+  `nport`, `tline`, `delay`, `relay`, `winding`, `core`, `zcvs`, `zccs` are
+  primitives of kind `other`. A master matching `device_type_rules` (a PDK
+  device without definition) takes that kind, as an `X` element does.
+- `resistor`, `capacitor`, `inductor` (and instances of a model of that
+  kind) take their value parameter (`r`, `c`, `l` or `value`) as the
+  element value; the plain primitives have no master, like a SPICE `R`
+  without model, so that both compare as the same IR. Parameters of
+  sources and of `mutual_inductor` are kept as written.
+- Names are case-sensitive: definitions written in Spectre are keyed by
+  their name as written. A SPICE reference finds a Spectre definition
+  through its lower-case key; a Spectre reference finds a SPICE definition
+  by its lower-case key, never a Spectre definition of another case.
+  Parameter names are still compared without case.
+- `simulator lang=…` statements split a chunk into parts parsed by the
+  parser of their language ([chunked parsing](../chunked-parsing.md#implementation-notes-m3)).
+
 ## Fixtures
 
 `testdata/parse/spectre/`: `lang-switch`, `include-section`, `inline-subckt`,
 `escaped-names`, `case-sensitive-nets`, `primitives`, `model-type-param`,
-`mega-vs-milli`, `continuation-backslash`.
+`mega-vs-milli`, `continuation-backslash`, `blocks`, `analyses-options`,
+`include-detection`, `parasitic-extracted`.
