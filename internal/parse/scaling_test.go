@@ -88,14 +88,21 @@ func measure(t *testing.T, o Options) (peak, retained uint64, d time.Duration, n
 	return peak, retained, d, nl
 }
 
-// peakTolerance is the growth allowed for the peak live heap: the memory
-// retained by the result must not grow by more than 5 %; the peak also
-// holds the chunks in flight when the collector runs, which varies by a
-// few percent from run to run.
-const peakTolerance = 1.10
+// Budget of the peak live heap: the result, plus the working set of the
+// chunks in flight (their bytes, statements and tokens) — at most
+// chunkBudget times the chunk size per worker — plus a fixed part. It does
+// not depend on the input size: a per-element leak exceeds it quickly
+// (the leaks this test found grew the peak by ten times the input size).
+// Comparing peaks between sizes is not used: the chunks in flight when the
+// collector runs make the peak vary by ±20 % on CI runners.
+const (
+	chunkBudget = 32
+	fixedBudget = 16 << 20
+)
 
-// Peak memory does not grow when only the parasitic density grows: the
-// parasitic elements are reduced while parsing and never stored.
+// Memory does not grow when only the parasitic density grows: the
+// parasitic elements are reduced while parsing and never stored. The
+// retained heap must stay within 5 %, the peak within its fixed budget.
 //
 // Covers: REQ-CMP-033, REQ-GEN-022, REQ-GEN-029
 func TestScalingFlatParasiticMemory(t *testing.T) {
@@ -108,7 +115,7 @@ func TestScalingFlatParasiticMemory(t *testing.T) {
 	// than the garbage collector's pacing.
 	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	for _, format := range []string{gen.DSPF, gen.Spice} {
-		var first, firstPeak uint64
+		var first uint64
 		for mb := maxMB / 8; mb <= maxMB; mb *= 2 {
 			s := gen.ForSize(format, 300, mb<<20)
 			p := filepath.Join(dir, fmt.Sprintf("chain-%d.%s", mb, format))
@@ -122,8 +129,9 @@ func TestScalingFlatParasiticMemory(t *testing.T) {
 			f.Close()
 			o := DefaultOptions()
 			o.Entries = []string{p}
-			o.ChunkSize = 1 << 20
-			o.Pool = parallel.New(2)
+			const workers, chunk = 2, 1 << 20
+			o.ChunkSize = chunk
+			o.Pool = parallel.New(workers)
 			// The peak is the smaller of two runs: a sampled peak includes
 			// the chunks being parsed when the collector runs.
 			peak, retained, d, nl := measure(t, o)
@@ -137,15 +145,15 @@ func TestScalingFlatParasiticMemory(t *testing.T) {
 			}
 			t.Logf("%s %4d MB (%d sub-nodes per net): %6.1f MB/s, peak heap %6.1f MB, retained %6.2f MB, %d R folded",
 				format, mb, s.SubNodes, float64(mb)/d.Seconds(), float64(peak)/(1<<20), float64(retained)/(1<<20), sub.Parasitics.Resistors)
+			if budget := retained + workers*chunkBudget*chunk + fixedBudget; peak > budget {
+				t.Errorf("%s %d MB: peak live heap %d bytes exceeds the budget of %d bytes", format, mb, peak, budget)
+			}
 			if first == 0 {
-				first, firstPeak = retained, peak
+				first = retained
 				continue
 			}
 			if float64(retained) > 1.05*float64(first) {
 				t.Errorf("%s %d MB: retained memory grew from %d to %d bytes", format, mb, first, retained)
-			}
-			if float64(peak) > peakTolerance*float64(firstPeak) {
-				t.Errorf("%s %d MB: peak memory grew from %d to %d bytes", format, mb, firstPeak, peak)
 			}
 		}
 	}

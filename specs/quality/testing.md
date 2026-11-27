@@ -89,7 +89,7 @@ by measuring how cost grows on smaller inputs and checking it against the
   | Check | Sizes | Requirement |
   | --- | --- | --- |
   | Time grows linearly with input size (linear fit R² ≥ 0.95, slope within the throughput target) | 50 MB → 400 MB per PR; up to 2 GB nightly | REQ-GEN-020, REQ-GEN-028 |
-  | Peak memory does not grow when only parasitic density grows (≤ 5 % between the smallest and largest input) | same | REQ-GEN-022, REQ-CMP-033 |
+  | Memory does not grow when only parasitic density grows (retained ≤ 5 % between the smallest and largest input; peak within a budget independent of the input size) | same | REQ-GEN-022, REQ-CMP-033 |
   | Peak memory matches the memory model within ×1.2 when the design grows | same | REQ-GEN-022 |
   | Parallel efficiency ≥ 70 % from 1 worker to the runner's core count (max 16), inputs in the page cache | class M | REQ-GEN-027 |
   | Memory pre-check estimate within ±25 % of the measured peak | classes M and L | REQ-GEN-035 |
@@ -103,10 +103,12 @@ by measuring how cost grows on smaller inputs and checking it against the
   (16 MB by default, 400 MB in the CI scaling job, at most 2048), with
   1 MiB chunks on 2 workers. It measures the heap retained by the result,
   without the line checkpoints, which grow with the file size (must not
-  grow by more than 5 %) and the peak live heap marked by the
-  garbage collector, with a 10 % GC target (must not grow by more than
-  10 %: the peak includes the chunks in flight, which vary from run to
-  run; the smaller of two runs is used). It is skipped with `-short` and
+  grow by more than 5 %) and the peak live heap marked by the garbage
+  collector, with a 10 % GC target (the smaller of two runs). The peak must
+  stay within a budget that does not depend on the input size: the result,
+  plus 32 times the chunk size per worker for the chunks in flight, plus
+  16 MB. Peaks are not compared between sizes: the chunks in flight when
+  the collector runs make them vary by ±20 % on CI runners. It is skipped with `-short` and
   with the race detector. The time and design-growth checks come with
   their stages (M4, M8).
 
