@@ -33,7 +33,9 @@ Options:
 	b.WriteString(`
 Netlist options for --set (netlist.KEY or netlist.a.KEY): title_line,
 include_once, max_include_depth, model_libraries, model_library_globs,
-duplicate_subckt, blackbox_cells, cdl_bang_is_global, scale.
+duplicate_subckt, blackbox_cells, cdl_bang_is_global, scale,
+parasitic_resistors, min_cap, top_contributors, subnode_pattern,
+parasitic_name_patterns.
 
 Exit codes: 0 success, 2 usage error, 3 input error (entry file not
 readable, or any warning or error with --strict), 4 internal error.
@@ -80,6 +82,10 @@ func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
 		po.ChunkSize = o.chunkSize
 	}
 	po.Pool = parallel.New(workers)
+	po.Recursive = o.recursive
+	if err := po.Validate(); err != nil {
+		return po, usageError{err.Error()}
+	}
 	return po, nil
 }
 
@@ -153,6 +159,30 @@ func applySet(po *parse.Options, s string) error {
 			return fmt.Errorf("--set %s: expected a positive number", k)
 		}
 		po.Scale = n
+	case "parasitic_resistors":
+		if v != "fold" && v != "keep" {
+			return fmt.Errorf("--set %s: expected fold or keep", k)
+		}
+		po.ParasiticResistors = v
+	case "min_cap":
+		n, ok := units.Parse(v, units.SPICE)
+		if !ok || n < 0 {
+			return fmt.Errorf("--set %s: expected a capacitance", k)
+		}
+		po.MinCap = n
+	case "top_contributors":
+		n, e := strconv.Atoi(v)
+		if e != nil || n < 1 {
+			return fmt.Errorf("--set %s: expected a positive integer", k)
+		}
+		po.TopContributors = n
+	case "subnode_pattern":
+		po.SubnodePattern = v
+	case "parasitic_name_patterns":
+		po.ParasiticNamePatterns = list()
+		if po.ParasiticNamePatterns == nil {
+			po.ParasiticNamePatterns = []string{}
+		}
 	default:
 		return fmt.Errorf("--set %s: unknown netlist option", k)
 	}
@@ -178,13 +208,8 @@ func runParse(env Env, o options) int {
 		return usageFail(env, err)
 	}
 	for _, p := range po.Entries {
-		st, err := os.Stat(p)
-		if err != nil {
+		if _, err := os.Stat(p); err != nil {
 			fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: %v [IN-E-NOT-FOUND]\n", p, unwrapPathError(err))
-			return ExitInput
-		}
-		if st.IsDir() {
-			fmt.Fprintf(env.Stderr, "nvn: %s: folder inputs are read from milestone M3; give the entry files [IN-E-NOT-FOUND]\n", p)
 			return ExitInput
 		}
 	}
@@ -226,6 +251,9 @@ func runParse(env Env, o options) int {
 		if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
 			return ExitInput
 		}
+	}
+	if len(nl.Files) == 0 {
+		return ExitInput // no entry file (an empty folder)
 	}
 	if o.strict && counts[ir.SevError]+counts[ir.SevWarning] > 0 {
 		return ExitInput
@@ -359,6 +387,21 @@ func byteSize(n int64) string {
 
 // printTree prints the include tree (specs/input/includes-and-libraries.md#the-include-tree).
 func printTree(t term, nl *ir.Netlist) {
+	for _, fo := range nl.Folders {
+		t.line(t.style("1", "Folder "+fo.Path))
+		for _, f := range fo.Files {
+			role := f.Role
+			if f.Reason != "" {
+				role += " (" + f.Reason + ")"
+			}
+			name := f.Path
+			if r, err := filepath.Rel(fo.Path, f.Path); err == nil {
+				name = r
+			}
+			t.line(fmt.Sprintf("  %-44s %s", name, role))
+		}
+		t.line("")
+	}
 	t.line(t.style("1", "Include tree"))
 	children := map[ir.FileID][]ir.Include{}
 	for _, inc := range nl.Includes {

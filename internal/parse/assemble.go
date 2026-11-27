@@ -3,12 +3,14 @@ package parse
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 
 	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/discover"
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -170,15 +172,30 @@ func Load(o Options) *ir.Netlist {
 	if o.Scale > 0 {
 		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
 	}
-	for i, e := range o.Entries {
+	first := true
+	for _, e := range o.Entries {
 		abs, err := filepath.Abs(e)
 		if err != nil {
 			abs = e
 		}
-		if i == 0 {
+		paths := []string{abs}
+		if st, err := os.Stat(abs); err == nil && st.IsDir() {
+			// A folder: its entry files (REQ-IN-004).
+			res := discover.Folder(abs, discover.Options{Recursive: o.Recursive, Expander: o.Expander,
+				IncludePaths: o.IncludePaths, Cwd: o.Cwd})
+			a.nl.Folders = append(a.nl.Folders, res.Folder)
+			a.diags.Append(&res.Diags)
+			paths = res.Entries
+			if first {
+				a.entryDir = abs
+			}
+		} else if first {
 			a.entryDir = filepath.Dir(abs)
 		}
-		a.entry(abs)
+		first = false
+		for _, p := range paths {
+			a.entry(p)
+		}
 	}
 	a.materialize(top)
 	a.resolve()
