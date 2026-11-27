@@ -1,0 +1,417 @@
+// Package diff compares the parameters and terminals of matched devices
+// and assigns statuses (specs/comparison/parameter-diff.md). It works on
+// a stored matching, so that tolerance and parameter choices can change
+// without re-matching (REQ-CMP-002).
+package diff
+
+import (
+	"fmt"
+	"math"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/compare/match"
+	"github.com/florian-devin/nvn/internal/compare/normalize"
+	"github.com/florian-devin/nvn/internal/compare/reduce"
+	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// Statuses.
+const (
+	Identical = "identical"
+	Mismatch  = "mismatch"
+	Conn      = "conn"
+	AOnly     = "a-only"
+	BOnly     = "b-only"
+)
+
+// ModelIgnore ignores parameters for models matching a glob
+// (ignore_params_for).
+type ModelIgnore struct {
+	Model  string   `json:"model"`
+	Params []string `json:"params"`
+}
+
+// Options are the classification options.
+type Options struct {
+	Tolerance         float64
+	TolerancePerParam map[string]float64
+	AbsPerParam       map[string]float64
+	IgnoreParams      []string
+	CompareParams     []string
+	IgnoreFor         []ModelIgnore
+	// Defaults are the default values per kind group ("any", "mos", …)
+	// of parameters absent on one side (param_defaults).
+	Defaults map[string]map[string]float64
+}
+
+// Param is the comparison of one parameter.
+type Param struct {
+	Name    string   `json:"name"`
+	A       *string  `json:"a"` // display value; nil when absent
+	B       *string  `json:"b"`
+	ANum    *float64 `json:"a_num,omitempty"`
+	BNum    *float64 `json:"b_num,omitempty"`
+	Equal   bool     `json:"equal"`
+	Ignored bool     `json:"ignored,omitempty"`
+	Default bool     `json:"default,omitempty"` // a missing value compared with its default
+	Delta   *float64 `json:"delta,omitempty"`   // (b − a) / |a|
+	New     bool     `json:"new,omitempty"`     // a = 0: Delta is absolute
+}
+
+// Terminal is one pin of a device pair.
+type Terminal struct {
+	Role   string       `json:"role"`
+	A      string       `json:"a,omitempty"`
+	B      string       `json:"b,omitempty"`
+	Paired bool         `json:"paired"`
+	Method match.Method `json:"method,omitempty"`
+}
+
+// Row is the comparison of a device pair or of a one-sided device.
+type Row struct {
+	Status      string     `json:"status"`
+	Changed     []string   `json:"changed,omitempty"`
+	DeltaMax    float64    `json:"delta_max"`
+	Summary     string     `json:"summary"`
+	Explanation string     `json:"explanation"`
+	Params      []Param    `json:"params"`
+	Terminals   []Terminal `json:"terminals"`
+}
+
+// Context gives access to the matching for one comparison.
+type Context struct {
+	A, B *elab.Design
+	M    *match.Result
+	O    *Options
+}
+
+func (c *Context) partnerA(n elab.NetID) elab.NetID {
+	if n < 0 || int(n) >= len(c.M.NetA) {
+		return -1
+	}
+	return c.M.NetA[n]
+}
+
+func display(v ir.Value) string {
+	if v.IsNum {
+		return units.Format(v.Num)
+	}
+	return v.Raw
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func (o *Options) ignored(name, modelA, modelB string) bool {
+	if len(o.CompareParams) > 0 {
+		in := false
+		for _, p := range o.CompareParams {
+			in = in || strings.EqualFold(p, name)
+		}
+		if !in {
+			return true
+		}
+	}
+	for _, p := range o.IgnoreParams {
+		if strings.EqualFold(p, name) {
+			return true
+		}
+	}
+	for _, r := range o.IgnoreFor {
+		for _, m := range []string{modelA, modelB} {
+			if ok, _ := path.Match(strings.ToLower(r.Model), strings.ToLower(m)); ok && m != "" {
+				for _, p := range r.Params {
+					if strings.EqualFold(p, name) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (o *Options) def(k ir.DeviceKind, name string) (float64, bool) {
+	if v, ok := o.Defaults[normalize.KindGroup(k)][name]; ok {
+		return v, true
+	}
+	v, ok := o.Defaults["any"][name]
+	return v, ok
+}
+
+// Equal implements REQ-CMP-050.
+func Equal(a, b, rel, abs float64) bool {
+	return math.Abs(b-a) <= math.Max(rel*math.Max(math.Abs(a), math.Abs(b)), abs)
+}
+
+func (o *Options) tol(name string) (float64, float64) {
+	rel := o.Tolerance
+	if v, ok := o.TolerancePerParam[name]; ok {
+		rel = v
+	}
+	return rel, o.AbsPerParam[name]
+}
+
+// Params compares the parameters of a pair (one of a, b may be nil).
+func (o *Options) Params(a, b *elab.Device) []Param {
+	names := map[string]bool{}
+	for _, d := range []*elab.Device{a, b} {
+		if d != nil {
+			for _, p := range d.Params {
+				names[p.Name] = true
+			}
+		}
+	}
+	list := make([]string, 0, len(names))
+	for n := range names {
+		list = append(list, n)
+	}
+	sort.Strings(list)
+	var out []Param
+	modelA, modelB := "", ""
+	if a != nil {
+		modelA = a.Model
+	}
+	if b != nil {
+		modelB = b.Model
+	}
+	if a != nil && b != nil && a.ModelKey != b.ModelKey {
+		out = append(out, Param{Name: "model", A: ptr(a.Model), B: ptr(b.Model), Ignored: o.ignored("model", modelA, modelB)})
+	}
+	for _, n := range list {
+		p := Param{Name: n, Ignored: o.ignored(n, modelA, modelB)}
+		var va, vb ir.Value
+		var oka, okb bool
+		if a != nil {
+			va, oka = normalize.Get(a, n)
+		}
+		if b != nil {
+			vb, okb = normalize.Get(b, n)
+		}
+		if oka {
+			p.A = ptr(display(va))
+			if va.IsNum {
+				p.ANum = ptr(va.Num)
+			}
+		}
+		if okb {
+			p.B = ptr(display(vb))
+			if vb.IsNum {
+				p.BNum = ptr(vb.Num)
+			}
+		}
+		if a == nil || b == nil {
+			out = append(out, p)
+			continue
+		}
+		kind := a.Kind
+		if !oka || !okb {
+			if d, ok := o.def(kind, n); ok {
+				p.Default = true
+				if !oka {
+					va, oka = ir.Value{Num: d, IsNum: true}, true
+				} else {
+					vb, okb = ir.Value{Num: d, IsNum: true}, true
+				}
+			}
+		}
+		switch {
+		case !oka || !okb:
+			p.Equal = false
+		case va.IsNum && vb.IsNum:
+			rel, abs := o.tol(n)
+			p.Equal = Equal(va.Num, vb.Num, rel, abs)
+			if va.Num != 0 {
+				p.Delta = ptr((vb.Num - va.Num) / math.Abs(va.Num))
+			} else if vb.Num != 0 {
+				p.Delta, p.New = ptr(vb.Num), true
+			} else {
+				p.Delta = ptr(0.0)
+			}
+		case va.IsNum != vb.IsNum:
+			p.Equal = false
+		default:
+			p.Equal = reduce.Text(va) == reduce.Text(vb)
+		}
+		out = append(out, p)
+	}
+	if a != nil && b != nil {
+		for i := range out {
+			if out[i].Name == "model" && out[i].A != nil && out[i].B != nil {
+				out[i].Equal = false
+			}
+		}
+	}
+	return out
+}
+
+// Device compares one device pair, or a one-sided device when ia or ib
+// is -1.
+func (c *Context) Device(ia, ib int32) Row {
+	var a, b *elab.Device
+	if ia >= 0 {
+		a = &c.A.Devices[ia]
+	}
+	if ib >= 0 {
+		b = &c.B.Devices[ib]
+	}
+	r := Row{Params: c.O.Params(a, b)}
+	switch {
+	case a == nil:
+		r.Status, r.Summary = BOnly, "Not found in A"
+		for _, p := range b.Pins {
+			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, B: netName(c.B, p.Net)})
+		}
+		r.Explanation = "Only in B"
+		return r
+	case b == nil:
+		r.Status, r.Summary = AOnly, "Not found in B"
+		for _, p := range a.Pins {
+			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, A: netName(c.A, p.Net)})
+		}
+		r.Explanation = "Only in A"
+		return r
+	}
+	corr := match.Correspondence(a, b, c.partnerA)
+	okPins := 0
+	var badRoles []string
+	for i, p := range a.Pins {
+		t := Terminal{Role: p.Role, A: netName(c.A, p.Net)}
+		if j := corr[i]; j >= 0 {
+			q := b.Pins[j]
+			t.B = netName(c.B, q.Net)
+			t.Paired = p.Net >= 0 && c.partnerA(p.Net) == q.Net && q.Net >= 0
+		}
+		if p.Net >= 0 && int(p.Net) < len(c.M.NetMethod) {
+			t.Method = c.M.NetMethod[p.Net]
+		}
+		if t.Paired {
+			okPins++
+		} else {
+			badRoles = append(badRoles, p.Role)
+		}
+		r.Terminals = append(r.Terminals, t)
+	}
+	if len(b.Pins) != len(a.Pins) {
+		for j := len(a.Pins); j < len(b.Pins); j++ {
+			badRoles = append(badRoles, b.Pins[j].Role)
+		}
+	}
+	type ch struct {
+		name string
+		d    float64
+	}
+	var chs []ch
+	for _, p := range r.Params {
+		if p.Delta != nil && !p.New && !p.Ignored {
+			r.DeltaMax = math.Max(r.DeltaMax, math.Abs(*p.Delta))
+		}
+		if !p.Equal && !p.Ignored {
+			r.Changed = append(r.Changed, p.Name)
+			d := math.Inf(1)
+			if p.Delta != nil && !p.New {
+				d = math.Abs(*p.Delta)
+			}
+			chs = append(chs, ch{p.Name, d})
+		}
+	}
+	switch {
+	case len(badRoles) > 0:
+		r.Status = Conn
+	case len(r.Changed) > 0:
+		r.Status = Mismatch
+	default:
+		r.Status = Identical
+	}
+	sort.SliceStable(chs, func(i, j int) bool { return chs[i].d > chs[j].d })
+	merged := max(len(a.Origin), len(b.Origin))
+	var parts []string
+	sigma := false
+	if len(badRoles) > 0 {
+		parts = append(parts, "nets differ on "+strings.Join(badRoles, ", "))
+	}
+	for i, x := range chs {
+		if i == 2 {
+			parts = append(parts, fmt.Sprintf("+%d more", len(chs)-2))
+			break
+		}
+		part := c.summaryOf(r.Params, x.name, a.Kind, merged)
+		sigma = sigma || strings.HasPrefix(part, "Σ")
+		parts = append(parts, part)
+	}
+	r.Summary = strings.Join(parts, ", ")
+	if sigma {
+		r.Summary += fmt.Sprintf(" (%d merged)", merged)
+	}
+	r.Explanation = explain(c, ia, a, b, okPins)
+	return r
+}
+
+func netName(d *elab.Design, n elab.NetID) string {
+	if n < 0 || int(n) >= len(d.Nets) {
+		return ""
+	}
+	return d.Nets[n].Name
+}
+
+var unit = map[string]string{"r": " Ω", "c": "F"}
+
+func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int) string {
+	for _, p := range ps {
+		if p.Name != name {
+			continue
+		}
+		a, b := "—", "—"
+		if p.A != nil {
+			a = *p.A
+		}
+		if p.B != nil {
+			b = *p.B
+		}
+		u := unit[name]
+		if name == "l" && k == ir.KindInd {
+			u = "H"
+		}
+		prefix := ""
+		if merged > 1 && (name == "w" || name == "nf" || name == "c" || name == "r") {
+			prefix = "Σ"
+		}
+		return fmt.Sprintf("%s%s %s → %s%s", prefix, name, a, b, u)
+	}
+	return name
+}
+
+var methodText = map[match.Method]string{
+	match.AnchorName: "Matched by name",
+	match.AnchorPort: "Matched as port",
+	match.AnchorUser: "Matched by net_map",
+	match.Topology:   "Matched by connectivity",
+	match.TieBreak:   "Chosen among symmetric candidates",
+	match.Partial:    "Partially matched by connectivity",
+}
+
+func explain(c *Context, ia int32, a, b *elab.Device, okPins int) string {
+	meth := c.M.DevMethod[ia]
+	s := methodText[meth]
+	if s == "" {
+		s = "Matched"
+	}
+	if meth == match.TieBreak {
+		s = fmt.Sprintf("Chosen among %d symmetric candidates", c.M.DevClass[ia])
+	}
+	s += fmt.Sprintf(" — %d/%d terminals", okPins, max(len(a.Pins), len(b.Pins)))
+	if a.ModelKey == b.ModelKey {
+		s += ", same model."
+	} else {
+		s += ", model differs."
+	}
+	if a.NormPath == b.NormPath {
+		s += " Same name."
+	} else {
+		s += " Names differ."
+	}
+	return s
+}

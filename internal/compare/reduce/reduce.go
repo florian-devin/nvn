@@ -1,0 +1,473 @@
+// Package reduce removes electrically irrelevant differences before
+// matching: shorted devices, and merges of capacitors, series and
+// parallel resistors and parallel MOS devices
+// (specs/comparison/reduction.md). Parasitic folding is done while
+// parsing (internal/parse/para).
+package reduce
+
+import (
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/compare/normalize"
+	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+)
+
+// Options select the reductions.
+type Options struct {
+	DropShorted      bool
+	MergeCaps        bool
+	MergeSeriesR     bool
+	MergeParallelR   bool
+	MergeParallelMOS bool
+	// Tolerance is the relative tolerance used to decide that parameters
+	// of parallel MOS devices are equal.
+	Tolerance float64
+	Pool      *parallel.Pool
+}
+
+// Stats counts the reductions of one side.
+type Stats struct {
+	Shorted        int `json:"shorted_devices"`
+	MergedCaps     int `json:"merged_caps"`
+	MergedSeriesR  int `json:"merged_series_r"`
+	MergedParallel int `json:"merged_parallel_r"`
+	MergedMOS      int `json:"merged_mos"`
+}
+
+// Run applies the reductions to d in the order of the spec.
+func Run(d *elab.Design, o Options) Stats {
+	if o.Pool == nil {
+		o.Pool = parallel.New(1)
+	}
+	var st Stats
+	if o.DropShorted {
+		st.Shorted = dropShorted(d)
+	}
+	if o.MergeCaps {
+		st.MergedCaps = mergeParallel(d, o, func(dev *elab.Device) bool { return dev.Kind == ir.KindCap && !dev.Parasitic }, mergeCaps)
+	}
+	if o.MergeSeriesR {
+		st.MergedSeriesR = mergeSeries(d)
+	}
+	if o.MergeParallelR {
+		st.MergedParallel = mergeParallel(d, o, func(dev *elab.Device) bool { return dev.Kind == ir.KindRes && !dev.Parasitic }, mergeRes)
+	}
+	if o.MergeParallelMOS {
+		st.MergedMOS = mergeMOS(d, o)
+	}
+	return st
+}
+
+func dropShorted(d *elab.Design) int {
+	kept := d.Devices[:0]
+	n := 0
+	for _, dev := range d.Devices {
+		if len(dev.Pins) >= 2 && allSame(dev.Pins) {
+			n++
+			continue
+		}
+		kept = append(kept, dev)
+	}
+	d.Devices = kept
+	return n
+}
+
+func allSame(ps []elab.Pin) bool {
+	for _, p := range ps[1:] {
+		if p.Net != ps[0].Net || p.Net < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func netPair(dev *elab.Device) [2]elab.NetID {
+	a, b := dev.Pins[0].Net, dev.Pins[1].Net
+	if b < a {
+		a, b = b, a
+	}
+	return [2]elab.NetID{a, b}
+}
+
+func pairKey(dev *elab.Device) string {
+	p := netPair(dev)
+	return dev.ModelKey + "\x00" + strconv.Itoa(int(p[0])) + "," + strconv.Itoa(int(p[1]))
+}
+
+func value(dev *elab.Device, name string) (float64, bool) {
+	v, ok := normalize.Get(dev, name)
+	return v.Num, ok && v.IsNum
+}
+
+func mult(dev *elab.Device) (float64, bool) {
+	v, ok := normalize.Get(dev, "m")
+	if !ok {
+		return 1, true
+	}
+	return v.Num, v.IsNum
+}
+
+// mergeParallel merges two-terminal devices selected by sel that share
+// their model and unordered net pair, with merge computing the result.
+func mergeParallel(d *elab.Design, o Options, sel func(*elab.Device) bool, merge func([]*elab.Device) bool) int {
+	groups := map[string][]int{}
+	var order []string
+	for i := range d.Devices {
+		dev := &d.Devices[i]
+		if !sel(dev) || len(dev.Pins) != 2 {
+			continue
+		}
+		k := pairKey(dev)
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], i)
+	}
+	drop := make([]bool, len(d.Devices))
+	n := 0
+	for _, k := range order {
+		g := groups[k]
+		if len(g) < 2 {
+			continue
+		}
+		devs := make([]*elab.Device, len(g))
+		for i, j := range g {
+			devs[i] = &d.Devices[j]
+		}
+		if !merge(devs) {
+			continue
+		}
+		for _, j := range g[1:] {
+			devs[0].Origin = append(devs[0].Origin, d.Devices[j].Origin...)
+			drop[j] = true
+			n++
+		}
+	}
+	compact(d, drop)
+	return n
+}
+
+func compact(d *elab.Design, drop []bool) {
+	kept := d.Devices[:0]
+	for i := range d.Devices {
+		if !drop[i] {
+			kept = append(kept, d.Devices[i])
+		}
+	}
+	d.Devices = kept
+}
+
+// mergeCaps: c = Σ c × m, m = 1.
+func mergeCaps(devs []*elab.Device) bool {
+	sum := 0.0
+	for _, dev := range devs {
+		c, ok := value(dev, "c")
+		m, okm := mult(dev)
+		if !ok || !okm {
+			return false
+		}
+		sum += c * m
+	}
+	normalize.Set(devs[0], "c", sum)
+	normalize.Set(devs[0], "m", 1)
+	return true
+}
+
+// mergeRes: r = 1 / Σ(m / rᵢ), m = 1.
+func mergeRes(devs []*elab.Device) bool {
+	g := 0.0
+	for _, dev := range devs {
+		r, ok := value(dev, "r")
+		m, okm := mult(dev)
+		if !ok || !okm || r == 0 {
+			return false
+		}
+		g += m / r
+	}
+	normalize.Set(devs[0], "r", 1/g)
+	normalize.Set(devs[0], "m", 1)
+	return true
+}
+
+// mergeSeries merges chains of designed resistors with the same model
+// joined by internal nets touching exactly two resistor pins and nothing
+// else.
+func mergeSeries(d *elab.Design) int {
+	uses := make([][]int, len(d.Nets))
+	for i := range d.Devices {
+		for _, p := range d.Devices[i].Pins {
+			if p.Net >= 0 {
+				uses[p.Net] = append(uses[p.Net], i)
+			}
+		}
+	}
+	parent := make([]int, len(d.Devices))
+	for i := range parent {
+		parent[i] = i
+	}
+	var find func(int) int
+	find = func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	isR := func(i int) bool {
+		dev := &d.Devices[i]
+		return dev.Kind == ir.KindRes && !dev.Parasitic && len(dev.Pins) == 2
+	}
+	for id, u := range uses {
+		nt := &d.Nets[id]
+		if len(u) != 2 || nt.Port || nt.Global || nt.Ground || u[0] == u[1] {
+			continue
+		}
+		a, b := u[0], u[1]
+		if !isR(a) || !isR(b) || d.Devices[a].ModelKey != d.Devices[b].ModelKey {
+			continue
+		}
+		ra, rb := find(a), find(b)
+		if ra != rb {
+			if rb < ra {
+				ra, rb = rb, ra
+			}
+			parent[rb] = ra
+		}
+	}
+	members := map[int][]int{}
+	for i := range d.Devices {
+		if isR(i) && find(i) != i {
+			members[find(i)] = append(members[find(i)], i)
+		}
+	}
+	var roots []int
+	for r := range members {
+		roots = append(roots, r)
+	}
+	sort.Ints(roots)
+	drop := make([]bool, len(d.Devices))
+	n := 0
+	for _, r := range roots {
+		all := append([]int{r}, members[r]...)
+		sort.Ints(all)
+		count := map[elab.NetID]int{}
+		var seen []elab.NetID
+		sum := 0.0
+		ok := true
+		for _, i := range all {
+			rv, okr := value(&d.Devices[i], "r")
+			m, okm := mult(&d.Devices[i])
+			if !okr || !okm || m == 0 {
+				ok = false
+				break
+			}
+			sum += rv / m
+			for _, p := range d.Devices[i].Pins {
+				if count[p.Net] == 0 {
+					seen = append(seen, p.Net)
+				}
+				count[p.Net]++
+			}
+		}
+		var ends []elab.NetID
+		for _, id := range seen {
+			if count[id] == 1 {
+				ends = append(ends, id)
+			}
+		}
+		if !ok || len(ends) != 2 {
+			continue
+		}
+		head := &d.Devices[r]
+		head.Pins[0].Net, head.Pins[1].Net = ends[0], ends[1]
+		normalize.Set(head, "r", sum)
+		normalize.Set(head, "m", 1)
+		for _, i := range all[1:] {
+			head.Origin = append(head.Origin, d.Devices[i].Origin...)
+			drop[i] = true
+			n++
+		}
+	}
+	compact(d, drop)
+	return n
+}
+
+// mosFixed are the parameters a parallel MOS merge sums or checks
+// specially; every other parameter must be equal (REQ-CMP-032).
+var mosFixed = map[string]bool{"w": true, "m": true, "nf": true, "ad": true, "as": true, "pd": true, "ps": true}
+
+func mosKey(dev *elab.Device) (string, bool) {
+	var g, b, e string
+	var sd []int
+	for _, p := range dev.Pins {
+		switch p.Role {
+		case "g":
+			g = strconv.Itoa(int(p.Net))
+		case "b":
+			b = strconv.Itoa(int(p.Net))
+		case "d", "s":
+			sd = append(sd, int(p.Net))
+		default:
+			e += p.Role + "=" + strconv.Itoa(int(p.Net)) + ";"
+		}
+	}
+	if len(sd) != 2 {
+		return "", false
+	}
+	sort.Ints(sd)
+	return string(dev.Kind) + "\x00" + dev.ModelKey + "\x00" + g + "\x00" + b + "\x00" +
+		strconv.Itoa(sd[0]) + "," + strconv.Itoa(sd[1]) + "\x00" + e, true
+}
+
+// Equal reports whether two values are equal within a relative
+// tolerance; non-numeric values compare by normalised text.
+func Equal(a, b ir.Value, rel float64) bool {
+	if a.IsNum && b.IsNum {
+		return math.Abs(b.Num-a.Num) <= rel*math.Max(math.Abs(a.Num), math.Abs(b.Num))
+	}
+	if a.IsNum != b.IsNum {
+		return false
+	}
+	return Text(a) == Text(b)
+}
+
+// Text is the normalised text of a non-numeric value: the normalised
+// expression, case-folded, without white space.
+func Text(v ir.Value) string {
+	s := v.Raw
+	if v.Expr != nil {
+		s = v.Expr.String()
+	} else if v.Str != "" {
+		s = v.Str
+	}
+	return strings.ToLower(strings.Join(strings.Fields(s), ""))
+}
+
+func compatible(a, b *elab.Device, rel float64) bool {
+	i, j := 0, 0
+	pa, pb := a.Params, b.Params
+	for i < len(pa) || j < len(pb) {
+		switch {
+		case i < len(pa) && mosFixed[pa[i].Name]:
+			i++
+		case j < len(pb) && mosFixed[pb[j].Name]:
+			j++
+		case i < len(pa) && j < len(pb) && pa[i].Name == pb[j].Name:
+			if !Equal(pa[i].Value, pb[j].Value, rel) {
+				return false
+			}
+			i++
+			j++
+		default:
+			return false // present on one device only
+		}
+	}
+	return true
+}
+
+func mergeMOS(d *elab.Design, o Options) int {
+	keys := make([]string, len(d.Devices))
+	okk := make([]bool, len(d.Devices))
+	shards := parallel.Shards(len(d.Devices), 4096)
+	o.Pool.For(len(shards), func(si int) {
+		for i := shards[si][0]; i < shards[si][1]; i++ {
+			dev := &d.Devices[i]
+			if classify.IsMOS(dev.Kind) && !dev.Parasitic {
+				keys[i], okk[i] = mosKey(dev)
+			}
+		}
+	})
+	groups := map[string][]int{}
+	var order []string
+	for i := range d.Devices {
+		if !okk[i] {
+			continue
+		}
+		if _, ok := groups[keys[i]]; !ok {
+			order = append(order, keys[i])
+		}
+		groups[keys[i]] = append(groups[keys[i]], i)
+	}
+	drop := make([]bool, len(d.Devices))
+	n := 0
+	for _, k := range order {
+		g := groups[k]
+		if len(g) < 2 {
+			continue
+		}
+		var clusters [][]int
+	next:
+		for _, i := range g {
+			for c := range clusters {
+				if compatible(&d.Devices[clusters[c][0]], &d.Devices[i], o.Tolerance) {
+					clusters[c] = append(clusters[c], i)
+					continue next
+				}
+			}
+			clusters = append(clusters, []int{i})
+		}
+		for _, c := range clusters {
+			if len(c) < 2 || !sumMOS(d, c) {
+				continue
+			}
+			for _, i := range c[1:] {
+				d.Devices[c[0]].Origin = append(d.Devices[c[0]].Origin, d.Devices[i].Origin...)
+				drop[i] = true
+				n++
+			}
+		}
+	}
+	compact(d, drop)
+	return n
+}
+
+// sumMOS writes the merged totals into the first device of c.
+func sumMOS(d *elab.Design, c []int) bool {
+	sums := map[string]float64{}
+	present := map[string]int{}
+	for _, i := range c {
+		dev := &d.Devices[i]
+		m, ok := mult(dev)
+		if !ok {
+			return false
+		}
+		w, okw := value(dev, "w")
+		if !okw {
+			return false
+		}
+		nf := 1.0
+		if v, ok := normalize.Get(dev, "nf"); ok {
+			if !v.IsNum {
+				return false
+			}
+			nf = v.Num
+		}
+		sums["w"] += w * m
+		sums["nf"] += nf * m
+		for _, p := range []string{"ad", "as", "pd", "ps"} {
+			if v, ok := normalize.Get(dev, p); ok {
+				if !v.IsNum {
+					return false
+				}
+				sums[p] += v.Num * m
+				present[p]++
+			}
+		}
+	}
+	head := &d.Devices[c[0]]
+	normalize.Set(head, "w", sums["w"])
+	normalize.Set(head, "nf", sums["nf"])
+	normalize.Set(head, "m", 1)
+	for _, p := range []string{"ad", "as", "pd", "ps"} {
+		if present[p] == len(c) {
+			normalize.Set(head, p, sums[p])
+		}
+	}
+	return true
+}
