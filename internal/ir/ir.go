@@ -224,6 +224,12 @@ type Element struct {
 	Parasitic bool       `json:"parasitic,omitempty"`
 	Kind      DeviceKind `json:"kind"`
 	Loc       Loc        `json:"loc"`
+	// Written holds the nodes as written when parasitic folding replaced
+	// them by their nets (a DSPF instance pin "XI0/MN12:D", a sub-node).
+	Written []string `json:"written_nodes,omitempty"`
+	// Spectre is set for an element written in Spectre syntax: its master
+	// is resolved as a subcircuit, a model or a primitive.
+	Spectre bool `json:"-"`
 
 	// Pending holds the R/C/L tokens after the two nodes until the parse
 	// is merged and models are known (REQ-PAR-031).
@@ -251,7 +257,12 @@ type Subckt struct {
 	Elements []Element          `json:"elements"`
 	Models   map[string]*Model  `json:"models,omitempty"`
 	Subckts  map[string]*Subckt `json:"subckts,omitempty"`
-	Loc      Loc                `json:"loc"`
+	// Inline is set for a Spectre inline subckt.
+	Inline bool `json:"inline,omitempty"`
+	// Parasitics are the aggregates of the parasitic elements of the body
+	// (REQ-CMP-033); nil when there are none.
+	Parasitics *Parasitics `json:"parasitics,omitempty"`
+	Loc        Loc         `json:"loc"`
 	// Parent is the enclosing subcircuit for a nested definition.
 	Parent *Subckt `json:"-"`
 }
@@ -335,8 +346,13 @@ type Netlist struct {
 	Shorts   [][2]string        `json:"shorts,omitempty"`
 	Options  map[string]Value   `json:"options,omitempty"`
 	Params   []ParamDef         `json:"params,omitempty"`
-	Stats    Stats              `json:"stats"`
-	Diags    []Diagnostic       `json:"diagnostics"`
+	// DSPF holds the DSPF header and net sections; nil unless a DSPF file
+	// was read.
+	DSPF *DSPFInfo `json:"dspf,omitempty"`
+	// Folders is the discovery result of folder entry paths (REQ-IN-004).
+	Folders []Folder     `json:"folders,omitempty"`
+	Stats   Stats        `json:"stats"`
+	Diags   []Diagnostic `json:"diagnostics"`
 	// DiagOverflow counts diagnostics not stored because their code
 	// reached the limit (REQ-PAR-040).
 	DiagOverflow map[string]int `json:"diagnostics_not_stored,omitempty"`
@@ -344,6 +360,15 @@ type Netlist struct {
 
 // Key returns the identity key of a SPICE family name: lower case.
 func Key(name string) string { return strings.ToLower(name) }
+
+// KeyIn returns the identity key of a name: the name as written in
+// Spectre (case-sensitive), lower case otherwise.
+func KeyIn(name string, spectre bool) string {
+	if spectre {
+		return name
+	}
+	return strings.ToLower(name)
+}
 
 // FilePath returns the path of a file ID, or "" when out of range.
 func (n *Netlist) FilePath(id FileID) string {
