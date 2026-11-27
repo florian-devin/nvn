@@ -1,0 +1,77 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 48,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    },
+    {
+      "id": 1,
+      "path": "./models.lib",
+      "dialect": "eldo",
+      "confidence": "assumed",
+      "size": 16,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    },
+    {
+      "id": 2,
+      "path": "./more.lib",
+      "dialect": "eldo",
+      "confidence": "assumed",
+      "size": 16,
+      "included_at": "0:3:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 1
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "models.lib",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "more.lib",
+      "file": 2,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "nch": {
+      "name": "nch",
+      "type": "nmos",
+      "kind": "nmos",
+      "loc": "1:1:1"
+    },
+    "pch": {
+      "name": "pch",
+      "type": "pmos",
+      "kind": "pmos",
+      "loc": "2:1:1"
+    }
+  },
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,139 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 134,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "value": {
+          "raw": "{c*1e9}",
+          "num": 5000,
+          "expr": "(c*1e+09)"
+        },
+        "kind": "res",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "C1",
+        "nodes": [
+          "x",
+          "0"
+        ],
+        "value": {
+          "raw": "agauss(10f, 1f, 3)",
+          "num": 1e-14,
+          "expr": "agauss(1e-14,1e-15,3)"
+        },
+        "kind": "cap",
+        "loc": "0:6:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "options": {
+    "define.a": {
+      "raw": "2u",
+      "num": 0.000002
+    }
+  },
+  "params": [
+    {
+      "name": "a",
+      "default": {
+        "raw": "1u",
+        "num": 0.000001
+      },
+      "loc": "0:2:1"
+    },
+    {
+      "name": "b",
+      "default": {
+        "raw": "{a*2}",
+        "num": 0.000004,
+        "expr": "(a*2)"
+      },
+      "loc": "0:2:1"
+    },
+    {
+      "name": "c",
+      "default": {
+        "raw": "'b + 1u'",
+        "num": 0.0000049999999999999996,
+        "expr": "(b+1e-06)"
+      },
+      "loc": "0:2:1"
+    },
+    {
+      "name": "d",
+      "default": {
+        "raw": "{undefined_name * 2}",
+        "expr": "(undefined_name*2)"
+      },
+      "loc": "0:3:1"
+    },
+    {
+      "name": "e",
+      "default": {
+        "raw": "{f}",
+        "expr": "f",
+        "str": "f"
+      },
+      "loc": "0:4:1"
+    },
+    {
+      "name": "f",
+      "default": {
+        "raw": "{e}",
+        "expr": "e",
+        "str": "e"
+      },
+      "loc": "0:4:1"
+    }
+  ],
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": [
+    {
+      "code": "EXPR-E-UNDEFINED",
+      "severity": "error",
+      "side": "A",
+      "message": "parameter d: undefined parameter undefined_name; the expression is kept as written",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-E-CYCLE",
+      "severity": "error",
+      "side": "A",
+      "message": "parameter e: parameter e references itself through a cycle",
+      "loc": "0:4:1"
+    },
+    {
+      "code": "EXPR-E-CYCLE",
+      "severity": "error",
+      "side": "A",
+      "message": "parameter f: parameter f references itself through a cycle",
+      "loc": "0:4:1"
+    }
+  ]
+}

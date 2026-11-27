@@ -1,0 +1,4 @@
+* strings
+.param corner=tt vdd=1.8
+.param half={vdd/2}
+R1 a b {half*1k}

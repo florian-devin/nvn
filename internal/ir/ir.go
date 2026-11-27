@@ -1,0 +1,371 @@
+// Package ir defines the parsed netlist, the intermediate representation
+// every dialect parser produces (specs/parsing/intermediate-representation.md).
+package ir
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/florian-devin/nvn/internal/expr"
+)
+
+// Side is the side of the comparison a netlist belongs to.
+type Side uint8
+
+// Sides.
+const (
+	SideNone Side = iota
+	SideA
+	SideB
+)
+
+func (s Side) String() string {
+	switch s {
+	case SideA:
+		return "A"
+	case SideB:
+		return "B"
+	}
+	return ""
+}
+
+// MarshalJSON writes "A", "B" or "".
+func (s Side) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
+
+// Dialect is a netlist dialect (specs/input/format-detection.md).
+type Dialect string
+
+// Dialects.
+const (
+	Spice   Dialect = "spice"
+	HSpice  Dialect = "hspice"
+	Eldo    Dialect = "eldo"
+	CDL     Dialect = "cdl"
+	Spectre Dialect = "spectre"
+	DSPF    Dialect = "dspf"
+)
+
+// Dialects lists every dialect in display order.
+var Dialects = []Dialect{Spice, HSpice, Eldo, CDL, Spectre, DSPF}
+
+// ParseDialect returns the dialect named s (case-insensitive).
+func ParseDialect(s string) (Dialect, bool) {
+	for _, d := range Dialects {
+		if strings.EqualFold(s, string(d)) {
+			return d, true
+		}
+	}
+	return "", false
+}
+
+// SpiceFamily reports whether d uses the SPICE family lexical rules.
+func (d Dialect) SpiceFamily() bool { return d != Spectre && d != "" }
+
+// Confidence says how a file's dialect was chosen (REQ-IN-012).
+type Confidence string
+
+// Confidences.
+const (
+	Forced   Confidence = "forced"
+	Detected Confidence = "detected"
+	Assumed  Confidence = "assumed"
+)
+
+// ReadMode says how much of a file was read (REQ-INC-007).
+type ReadMode string
+
+// Read modes.
+const (
+	ReadFull         ReadMode = "full"
+	ReadDeclarations ReadMode = "declarations"
+	ReadSkipped      ReadMode = "skipped"
+)
+
+// FileID indexes Netlist.Files.
+type FileID int32
+
+// NoFile is the FileID of a location that is not in a file.
+const NoFile FileID = -1
+
+// Loc is a source location. Lines and columns start at 1; EndLine is the
+// last physical line of a statement spread over continuation lines.
+type Loc struct {
+	File    FileID
+	Line    int32
+	Col     int32
+	EndLine int32
+}
+
+// String writes "file:line:col", with "-endline" when the statement spans
+// several lines. The file is its ID.
+func (l Loc) String() string {
+	if !l.Valid() {
+		return "-"
+	}
+	s := strconv.Itoa(int(l.File)) + ":" + strconv.Itoa(int(l.Line)) + ":" + strconv.Itoa(int(l.Col))
+	if l.EndLine > l.Line {
+		s += "-" + strconv.Itoa(int(l.EndLine))
+	}
+	return s
+}
+
+// MarshalJSON writes the compact form of String.
+func (l Loc) MarshalJSON() ([]byte, error) { return json.Marshal(l.String()) }
+
+// Valid reports whether the location points into a file.
+func (l Loc) Valid() bool { return l.File >= 0 && l.Line > 0 }
+
+// NoLoc is the location of objects that do not come from a file.
+var NoLoc = Loc{File: NoFile}
+
+// Value is a parameter or element value
+// (specs/parsing/values-units-expressions.md#value).
+type Value struct {
+	Raw   string     // text as written
+	Num   float64    // SI value when numeric
+	IsNum bool       // Num is known
+	Expr  *expr.Node // parsed expression when not a literal
+	Str   string     // non-numeric value (a name or a string)
+}
+
+type valueJSON struct {
+	Raw  string   `json:"raw"`
+	Num  *float64 `json:"num,omitempty"`
+	Expr string   `json:"expr,omitempty"`
+	Str  string   `json:"str,omitempty"`
+}
+
+// MarshalJSON writes raw text, number, normalised expression and string.
+func (v Value) MarshalJSON() ([]byte, error) {
+	j := valueJSON{Raw: v.Raw, Str: v.Str}
+	if v.IsNum {
+		n := v.Num
+		j.Num = &n
+	}
+	if v.Expr != nil {
+		j.Expr = v.Expr.Text()
+	}
+	return json.Marshal(j)
+}
+
+// Param is a name=value pair on an element or a model.
+type Param struct {
+	Name  string `json:"name"`
+	Value Value  `json:"value"`
+	Loc   Loc    `json:"loc"`
+}
+
+// ParamDef is a parameter definition with its default value.
+type ParamDef struct {
+	Name    string `json:"name"`
+	Default Value  `json:"default"`
+	Loc     Loc    `json:"loc"`
+}
+
+// FuncDef is a user function (.func).
+type FuncDef struct {
+	Name string     `json:"name"`
+	Args []string   `json:"args"`
+	Body string     `json:"body"`
+	Loc  Loc        `json:"loc"`
+	Func *expr.Func `json:"-"`
+}
+
+// PinDir is a port direction from *.PININFO.
+type PinDir string
+
+// BodyState says whether a subcircuit body was read.
+type BodyState string
+
+// Body states.
+const (
+	BodyFull         BodyState = "full"
+	BodyDeclarations BodyState = "declarations"
+	BodyUndefined    BodyState = "undefined"
+)
+
+// DeviceKind is the kind of a device (specs/parsing/device-classification.md).
+type DeviceKind string
+
+// Device kinds. Instance is an X element of a subcircuit that is expanded.
+const (
+	KindNone     DeviceKind = ""
+	KindNMOS     DeviceKind = "nmos"
+	KindPMOS     DeviceKind = "pmos"
+	KindMOS      DeviceKind = "mos"
+	KindRes      DeviceKind = "res"
+	KindCap      DeviceKind = "cap"
+	KindInd      DeviceKind = "ind"
+	KindMutual   DeviceKind = "mutual"
+	KindDiode    DeviceKind = "diode"
+	KindBJT      DeviceKind = "bjt"
+	KindJFET     DeviceKind = "jfet"
+	KindVSrc     DeviceKind = "vsrc"
+	KindISrc     DeviceKind = "isrc"
+	KindCtrl     DeviceKind = "ctrl"
+	KindBlackBox DeviceKind = "blackbox"
+	KindInstance DeviceKind = "instance"
+	KindOther    DeviceKind = "other"
+)
+
+// Element is one element statement.
+type Element struct {
+	Name      string     `json:"name"`
+	Prefix    string     `json:"-"`
+	Nodes     []string   `json:"nodes"`
+	Master    string     `json:"master,omitempty"`
+	Value     *Value     `json:"value,omitempty"`
+	Params    []Param    `json:"params,omitempty"`
+	Sub       string     `json:"sub,omitempty"` // CDL $SUB= substrate pin
+	Parasitic bool       `json:"parasitic,omitempty"`
+	Kind      DeviceKind `json:"kind"`
+	Loc       Loc        `json:"loc"`
+
+	// Pending holds the R/C/L tokens after the two nodes until the parse
+	// is merged and models are known (REQ-PAR-031).
+	Pending []string `json:"-"`
+}
+
+// Model is a .model statement.
+type Model struct {
+	Name   string     `json:"name"`
+	Type   string     `json:"type"`
+	Kind   DeviceKind `json:"kind"`
+	Params []Param    `json:"params,omitempty"`
+	BinOf  string     `json:"bin_of,omitempty"`
+	Loc    Loc        `json:"loc"`
+}
+
+// Subckt is a subcircuit definition. The implicit top level is a Subckt
+// with an empty name.
+type Subckt struct {
+	Name     string             `json:"name"`
+	Ports    []string           `json:"ports"`
+	PortDirs []PinDir           `json:"port_dirs,omitempty"`
+	Params   []ParamDef         `json:"params,omitempty"`
+	Body     BodyState          `json:"body"`
+	Elements []Element          `json:"elements"`
+	Models   map[string]*Model  `json:"models,omitempty"`
+	Subckts  map[string]*Subckt `json:"subckts,omitempty"`
+	Loc      Loc                `json:"loc"`
+	// Parent is the enclosing subcircuit for a nested definition.
+	Parent *Subckt `json:"-"`
+}
+
+// Checkpoint maps a byte offset to its line number (REQ-PAR-053).
+type Checkpoint struct {
+	Offset int64
+	Line   int64
+}
+
+// File is one file read (or not found) for a side.
+type File struct {
+	ID         FileID     `json:"id"`
+	Path       string     `json:"path"`
+	Dialect    Dialect    `json:"dialect"`
+	Confidence Confidence `json:"confidence"`
+	Size       int64      `json:"size"`
+	ModTime    time.Time  `json:"-"`
+	IncludedAt *Loc       `json:"included_at,omitempty"`
+	Resolution string     `json:"resolution,omitempty"`
+	Mode       ReadMode   `json:"mode"`
+	Sections   []string   `json:"sections,omitempty"`
+	Lines      int64      `json:"lines"`
+	Gzip       bool       `json:"gzip,omitempty"`
+	// Scores are the dialect detection scores, best first (not in JSON:
+	// they help debugging detection, `nvn parse` prints the top three).
+	Scores []DialectScore `json:"-"`
+	// Checkpoints is the sparse line index, one entry per 64 KiB.
+	Checkpoints []Checkpoint `json:"-"`
+}
+
+// DialectScore is the detection score of one dialect.
+type DialectScore struct {
+	Dialect Dialect
+	Score   int
+}
+
+// IncludeStatus is the outcome of an include statement.
+type IncludeStatus string
+
+// Include statuses.
+const (
+	IncOK        IncludeStatus = "ok"
+	IncNotFound  IncludeStatus = "not-found"
+	IncNoSection IncludeStatus = "no-section"
+	IncCycle     IncludeStatus = "cycle"
+	IncDepth     IncludeStatus = "depth"
+	IncDuplicate IncludeStatus = "duplicate"
+	IncNotAFile  IncludeStatus = "not-a-file"
+	IncSkipped   IncludeStatus = "skipped"
+	IncEnv       IncludeStatus = "undefined-env"
+	IncAHDL      IncludeStatus = "ahdl"
+)
+
+// Include is one include statement and what it resolved to: the edges of
+// the include tree.
+type Include struct {
+	At      Loc           `json:"at"`
+	Path    string        `json:"path"` // as written
+	Section string        `json:"section,omitempty"`
+	File    FileID        `json:"file"` // NoFile when unresolved
+	Status  IncludeStatus `json:"status"`
+}
+
+// Stats counts statements that do not end up in the netlist.
+type Stats struct {
+	Statements int            `json:"statements"`
+	Ignored    map[string]int `json:"ignored,omitempty"` // analysis and output statements by keyword
+}
+
+// Netlist is the parsed netlist of one side.
+type Netlist struct {
+	Side     Side               `json:"side"`
+	Files    []*File            `json:"files"`
+	Includes []Include          `json:"includes,omitempty"`
+	Top      *Subckt            `json:"top"`
+	Subckts  map[string]*Subckt `json:"subckts"`
+	Models   map[string]*Model  `json:"models"`
+	Funcs    []FuncDef          `json:"funcs,omitempty"`
+	Globals  []string           `json:"globals,omitempty"`
+	Shorts   [][2]string        `json:"shorts,omitempty"`
+	Options  map[string]Value   `json:"options,omitempty"`
+	Params   []ParamDef         `json:"params,omitempty"`
+	Stats    Stats              `json:"stats"`
+	Diags    []Diagnostic       `json:"diagnostics"`
+	// DiagOverflow counts diagnostics not stored because their code
+	// reached the limit (REQ-PAR-040).
+	DiagOverflow map[string]int `json:"diagnostics_not_stored,omitempty"`
+}
+
+// Key returns the identity key of a SPICE family name: lower case.
+func Key(name string) string { return strings.ToLower(name) }
+
+// FilePath returns the path of a file ID, or "" when out of range.
+func (n *Netlist) FilePath(id FileID) string {
+	if id < 0 || int(id) >= len(n.Files) {
+		return ""
+	}
+	return n.Files[id].Path
+}
+
+// FormatLoc writes path:line:col for a location.
+func (n *Netlist) FormatLoc(l Loc) string {
+	if p := n.FilePath(l.File); p != "" {
+		return fmt.Sprintf("%s:%d:%d", p, l.Line, l.Col)
+	}
+	return "-"
+}
+
+// WriteJSON writes a netlist as indented JSON in a stable order: struct
+// fields in declaration order, map keys sorted (REQ-PAR-002).
+func WriteJSON(w io.Writer, nl *Netlist) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(nl)
+}

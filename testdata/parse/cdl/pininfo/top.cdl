@@ -1,0 +1,10 @@
+.SUBCKT inv a y vdd! vss!
+*.PININFO a:I y:O vdd!:B vss!:B
+MM0 y a vss! vss! nch W=0.42u L=0.04u M=1
+MM1 y a vdd! vdd! pch W=0.84u L=0.04u M=1
+.ENDS
+.SUBCKT buf a y vdd! vss!
+XI0 a n1 vdd! vss! / inv
+XI1 n1 y vdd! vss! / inv
+R0 n1 n1x 120 $[rppoly] $W=0.4u $L=1u
+.ENDS

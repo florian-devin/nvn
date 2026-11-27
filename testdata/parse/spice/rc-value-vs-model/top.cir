@@ -1,0 +1,13 @@
+* rc
+.model rpoly r rsh=100
+.param rval=2k
+R1 a b 1k
+R2 a b rpoly l=10u w=1u
+R3 a b rval
+R4 a b rhigh w=1u l=2u
+R5 a b mystery
+R6 a b 1k r=2k
+C1 a 0 cmim 1p
+C2 a 0 'rval*1f'
+L1 a b l=1n
+R7 a b r=5

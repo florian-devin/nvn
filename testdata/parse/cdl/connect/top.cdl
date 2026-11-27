@@ -1,0 +1,2 @@
+*.CONNECT vss gnd
+R0 vss gnd 1

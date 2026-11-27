@@ -1,0 +1,15 @@
+* black boxes
+.subckt sg13_lv_nmos s g d b params: l=0.13e-6 w=0.15e-6
+Mtrans s g d b sg13_lv_nmos l=l w=w
+.ends sg13_lv_nmos
+.subckt abstract a b
+.ends
+.subckt nand2_x0 a b z vdd vss
+.ends
+X0 y a 0 0 sky130_fd_pr__nfet_01v8 w=0.65 l=0.15
+X1 y a 0 0 sg13_lv_nmos l=1.3e-07 w=7.8e-07
+X2 a b abstract
+X3 a b missing_cell
+X4 a b c nand2_x0
+M5 d g s b sg13_lv_nmos
+M6 d g s b weird_model

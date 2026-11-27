@@ -1,0 +1,7 @@
+* includes
+.include "cells/cells.inc"
+.subckt wrap a b
+.inc 'body.inc'
+.ends
+.include cells/cells.inc
+X1 a b inv

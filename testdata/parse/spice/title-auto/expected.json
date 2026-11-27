@@ -1,0 +1,156 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 183,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 8
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "in",
+          "out",
+          "vdd",
+          "0"
+        ],
+        "master": "inv",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "{wn}",
+              "num": 4.2e-7,
+              "expr": "wn",
+              "str": "wn"
+            },
+            "loc": "0:7:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:7:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y",
+        "vdd",
+        "vss"
+      ],
+      "params": [
+        {
+          "name": "w",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:3:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MN1",
+          "nodes": [
+            "y",
+            "a",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "{w}",
+                "expr": "w",
+                "str": "w"
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:1"
+        },
+        {
+          "name": "MP1",
+          "nodes": [
+            "y",
+            "a",
+            "vdd",
+            "vdd"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "{2*w}",
+                "expr": "(2*w)"
+              },
+              "loc": "0:5:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:5:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:5:1"
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "wn",
+      "default": {
+        "raw": "0.42u",
+        "num": 4.2e-7
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 8
+  },
+  "diagnostics": [
+    {
+      "code": "LEX-I-TITLE",
+      "severity": "info",
+      "side": "A",
+      "message": "first line treated as title: \"Inverter test\"",
+      "loc": "0:1:1"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+* missing
+.include "nowhere/cells.inc"
+X1 a b inv
+R1 a b 1k

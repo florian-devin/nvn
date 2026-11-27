@@ -1,0 +1,114 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "eldo",
+      "confidence": "forced",
+      "size": 193,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "prech": {
+      "name": "prech",
+      "ports": [
+        "bl",
+        "blb",
+        "pre",
+        "vdd!"
+      ],
+      "params": [
+        {
+          "name": "wp",
+          "default": {
+            "raw": "0.5u",
+            "num": 5e-7
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MP1",
+          "nodes": [
+            "bl",
+            "pre",
+            "vdd!",
+            "vdd!"
+          ],
+          "master": "pch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "wp",
+                "expr": "wp",
+                "str": "wp"
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:3:1"
+        },
+        {
+          "name": "MP2",
+          "nodes": [
+            "blb",
+            "pre",
+            "vdd!",
+            "vdd!"
+          ],
+          "master": "pch_svt",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "wp",
+                "expr": "wp",
+                "str": "wp"
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "40n",
+                "num": 4e-8
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:4:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,236 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 197,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 13
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:4:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "rpoly",
+        "params": [
+          {
+            "name": "l",
+            "value": {
+              "raw": "10u",
+              "num": 0.00001
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "res",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "R3",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "rval",
+          "num": 2000,
+          "expr": "rval",
+          "str": "rval"
+        },
+        "kind": "res",
+        "loc": "0:6:1"
+      },
+      {
+        "name": "R4",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "rhigh",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:7:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "2u",
+              "num": 0.000002
+            },
+            "loc": "0:7:1"
+          }
+        ],
+        "kind": "res",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "R5",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "mystery",
+          "expr": "mystery",
+          "str": "mystery"
+        },
+        "kind": "res",
+        "loc": "0:8:1"
+      },
+      {
+        "name": "R6",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2k",
+          "num": 2000
+        },
+        "kind": "res",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "C1",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "master": "cmim",
+        "value": {
+          "raw": "1p",
+          "num": 1e-12
+        },
+        "kind": "cap",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "C2",
+        "nodes": [
+          "a",
+          "0"
+        ],
+        "value": {
+          "raw": "'rval*1f'",
+          "num": 2e-12,
+          "expr": "(rval*1e-15)"
+        },
+        "kind": "cap",
+        "loc": "0:11:1"
+      },
+      {
+        "name": "L1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1n",
+          "num": 1e-9
+        },
+        "kind": "ind",
+        "loc": "0:12:1"
+      },
+      {
+        "name": "R7",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "5",
+          "num": 5
+        },
+        "kind": "res",
+        "loc": "0:13:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "rpoly": {
+      "name": "rpoly",
+      "type": "r",
+      "kind": "res",
+      "params": [
+        {
+          "name": "rsh",
+          "value": {
+            "raw": "100",
+            "num": 100
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "params": [
+    {
+      "name": "rval",
+      "default": {
+        "raw": "2k",
+        "num": 2000
+      },
+      "loc": "0:3:1"
+    }
+  ],
+  "stats": {
+    "statements": 12
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-AMBIGUOUS-VALUE",
+      "severity": "warning",
+      "side": "A",
+      "message": "R5: \"mystery\" could be a model or a value; read as a value",
+      "loc": "0:8:1"
+    },
+    {
+      "code": "PAR-W-DUPLICATE-VALUE",
+      "severity": "warning",
+      "side": "A",
+      "message": "R6 has a positional value and r=; r= is used",
+      "loc": "0:9:1"
+    }
+  ]
+}

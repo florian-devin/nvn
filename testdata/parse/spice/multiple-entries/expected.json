@@ -1,0 +1,73 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./a.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 72,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    },
+    {
+      "id": 1,
+      "path": "./b.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 29,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 2
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "in",
+          "out"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "1:2:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "y",
+            "a",
+            "0",
+            "0"
+          ],
+          "master": "nch",
+          "kind": "nmos",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": []
+}

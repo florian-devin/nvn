@@ -1,0 +1,2 @@
+--entry a.cir
+--entry b.cir

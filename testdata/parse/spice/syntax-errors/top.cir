@@ -1,0 +1,8 @@
+* errors
+M1 d g nch
+R1 a b 'unclosed
++ orphan continuation
+.frobnicate x
+% garbage
+R2 a b {2*}
+R3 a b 1k

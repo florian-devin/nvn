@@ -1,0 +1,5 @@
+* bitline precharge
+.subckt prech bl blb pre vdd! PARAM: wp=0.5u
+MP1 bl  pre vdd! vdd! pch_svt w=wp l=40n   ! precharge BL
+MP2 blb pre vdd! vdd! pch_svt w=wp l=40n   !precharge BLB
+.ends prech

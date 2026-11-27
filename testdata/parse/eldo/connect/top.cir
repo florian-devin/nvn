@@ -1,0 +1,4 @@
+* connect
+.connect vss 0
+.global vdd
+R1 vdd vss 1k

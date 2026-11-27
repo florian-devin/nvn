@@ -1,0 +1,91 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 105,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 8
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "{2*}",
+          "str": "{2*}"
+        },
+        "kind": "res",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "R3",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:8:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "too few nodes: \"M1 d g nch\"",
+      "loc": "0:2:1"
+    },
+    {
+      "code": "LEX-E-UNBALANCED",
+      "severity": "error",
+      "side": "A",
+      "message": "unbalanced quote or brace; statement skipped",
+      "loc": "0:3:1-4"
+    },
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "statement .frobnicate is not supported; ignored",
+      "loc": "0:5:1"
+    },
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "statement could not be parsed: \"% garbage\"",
+      "loc": "0:6:1"
+    },
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "invalid value \"{2*}\" for R2",
+      "loc": "0:7:1"
+    }
+  ]
+}

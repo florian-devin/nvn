@@ -49,7 +49,8 @@ The exact commits and checksums are in `testdata/external/manifest.toml`.
 
 | Test | Inputs | Expected |
 | --- | --- | --- |
-| Parse smoke test | Every corpus file | Loads with only the diagnostics listed for it in `testdata/external/expectations.toml`, written with the parser in M2 (for example `INC-E-NOT-FOUND` for `cornerMOSlv.lib`). |
+| Parse smoke test | Every corpus file | Loads with exactly the diagnostic codes and counts listed for it in `testdata/external/expectations.toml` (for example one `INC-E-NOT-FOUND` for section `mos_tt` of `cornerMOSlv.lib`), and gives the same IR with 64-byte chunks on 4 workers. An entry may read the file through `.lib path section` (`section`) and set `scale`. |
+| Checksums | Every committed file | SHA-256 and size equal the manifest; a `LICENSE` is next to it (REQ-GEN-040). |
 | Dialect detection | Every corpus file | Detected dialect equals the manifest's `dialect`. |
 | Cross-dialect identity | IHP `sg13g2_stdcell.cdl` vs `sg13g2_stdcell.spice`, per cell | Identical (per-subcircuit mode). |
 | Schematic vs extraction | sky130 `inv_1` schematic vs KLayout-PEX `inv_1.pex.spice`, `scale = 1e-6` on both sides | Same topology; 2 MOS matched; capacitance pairs reported; parasitic R folded (sub-nodes `A.n*`). |

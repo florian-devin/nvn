@@ -1,0 +1,279 @@
+package spice
+
+import (
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/expr"
+	"github.com/florian-devin/nvn/internal/include"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/lex"
+	"github.com/florian-devin/nvn/internal/parse/item"
+)
+
+// ignoredKeywords are analysis, output and tool-specific statements that do
+// not describe the circuit; they are counted, not reported.
+var ignoredKeywords = map[string]bool{
+	"tran": true, "ac": true, "dc": true, "op": true, "print": true, "plot": true,
+	"probe": true, "meas": true, "measure": true, "ic": true, "nodeset": true,
+	"temp": true, "save": true, "noise": true, "four": true, "sens": true, "tf": true,
+	"pz": true, "disto": true, "width": true, "step": true, "title": true, "lprint": true,
+	"extract": true, "defmac": true, "setbus": true, "sigbus": true, "chrent": true,
+	"plotbus": true, "chrsim": true, "graph": true, "net": true, "stim": true,
+	"csparam": true, "save_state": true, "load": true, "optfour": true, "mc": true,
+	"ends_tb": true, "backanno": true,
+}
+
+// skipRegions maps the keywords of skipped regions to their region name.
+var skipRegions = map[string]struct {
+	region string
+	start  bool
+}{
+	"control": {"control", true}, "endc": {"control", false},
+	"prot": {"protect", true}, "protect": {"protect", true},
+	"unprot": {"protect", false}, "unprotect": {"protect", false},
+	"data": {"data", true}, "enddata": {"data", false},
+}
+
+// words returns the text of Word, Quoted and DQuoted tokens.
+func words(toks []lex.Token) []string {
+	var out []string
+	for _, t := range toks {
+		switch t.Kind {
+		case lex.Word, lex.Quoted, lex.DQuoted:
+			out = append(out, t.Text)
+		}
+	}
+	return out
+}
+
+func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
+	toks, ok := lex.Tokenize(st.Text)
+	if !ok {
+		p.diag("LEX-E-UNBALANCED", loc, "unbalanced quote or brace; statement skipped")
+		return
+	}
+	kw := strings.ToLower(toks[0].Text[1:])
+	rest := toks[1:]
+	restText := strings.TrimSpace(st.Text[toks[0].End:])
+	syntax := func(msg string) {
+		p.diag("PAR-E-SYNTAX", loc, "%s: %q", msg, clip(st.Text))
+	}
+	paramDefs := func(ps []ir.Param) []ir.ParamDef {
+		out := make([]ir.ParamDef, len(ps))
+		for i, pr := range ps {
+			out[i] = ir.ParamDef{Name: pr.Name, Default: pr.Value, Loc: pr.Loc}
+		}
+		return out
+	}
+
+	if r, ok := skipRegions[kw]; ok {
+		k := item.SkipEnd
+		if r.start {
+			k = item.SkipStart
+		}
+		p.add(item.Item{Kind: k, Loc: loc, Name: r.region})
+		return
+	}
+	switch kw {
+	case "subckt", "macro":
+		it := item.Item{Kind: item.Subckt, Loc: loc}
+		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
+		ws := words(pos)
+		var ports []string
+		for _, w := range ws {
+			lw := strings.ToLower(w)
+			if lw == "params:" || lw == "param:" {
+				continue
+			}
+			ports = append(ports, w)
+		}
+		if len(ports) == 0 {
+			syntax("missing subcircuit name")
+			return
+		}
+		it.Name, it.Names, it.Params = ports[0], ports[1:], paramDefs(ps)
+		p.add(it)
+	case "ends", "eom":
+		it := item.Item{Kind: item.Ends, Loc: loc}
+		if ws := words(rest); len(ws) > 0 {
+			it.Name = ws[0]
+		}
+		p.add(it)
+	case "model":
+		it := item.Item{Kind: item.Model, Loc: loc}
+		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
+		ws := words(pos)
+		if len(ws) < 2 {
+			syntax("a model needs a name and a type")
+			return
+		}
+		m := &ir.Model{Name: ws[0], Type: ws[1], Params: ps, Loc: loc}
+		if i := strings.LastIndexByte(m.Name, '.'); i > 0 && i < len(m.Name)-1 && allDigits(m.Name[i+1:]) {
+			m.BinOf = m.Name[:i]
+		}
+		it.Model = m
+		p.add(it)
+	case "param", "params", "parameter", "parameters":
+		it := item.Item{Kind: item.Param, Loc: loc}
+		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
+		if len(words(pos)) > 0 {
+			it.Diags.Addf("PAR-E-SYNTAX", &loc, "expected name=value in %q", clip(st.Text))
+		}
+		it.Params = paramDefs(ps)
+		p.add(it)
+	case "func":
+		f, ok := parseFunc(restText, p)
+		if !ok {
+			syntax("invalid function definition")
+			return
+		}
+		f.Loc = loc
+		p.add(item.Item{Kind: item.Func, Loc: loc, Func: f})
+	case "global":
+		p.add(item.Item{Kind: item.Global, Loc: loc, Names: words(rest)})
+	case "connect":
+		ws := words(rest)
+		if len(ws) != 2 {
+			syntax(".connect needs two nets")
+			return
+		}
+		p.add(item.Item{Kind: item.Connect, Loc: loc, Names: ws})
+	case "include", "inc", "hdl":
+		ws := words(rest)
+		if len(ws) == 0 {
+			syntax("missing file name")
+			return
+		}
+		p.add(item.Item{Kind: item.Include, Loc: loc, Path: include.Unquote(ws[0]), AHDL: kw == "hdl"})
+	case "lib":
+		// .lib path section | .lib "path" (Eldo, or any quoted path) |
+		// .lib section (definition). Eldo KEY= parameters are ignored.
+		var pos []lex.Token
+		for i := 0; i < len(rest); i++ {
+			if i+1 < len(rest) && rest[i+1].Kind == lex.Equals {
+				i += 2 // KEY=value
+				continue
+			}
+			pos = append(pos, rest[i])
+		}
+		ws := words(pos)
+		quoted := len(pos) > 0 && (pos[0].Kind == lex.Quoted || pos[0].Kind == lex.DQuoted)
+		switch {
+		case len(ws) >= 2:
+			p.add(item.Item{Kind: item.Include, Loc: loc, Path: ws[0], Section: ws[1]})
+		case len(ws) == 1 && (quoted || p.o.Dialect == ir.Eldo):
+			p.add(item.Item{Kind: item.Include, Loc: loc, Path: ws[0]})
+		case len(ws) == 1:
+			p.add(item.Item{Kind: item.LibDef, Loc: loc, Name: ws[0]})
+		default:
+			syntax("missing library name")
+		}
+	case "endl":
+		it := item.Item{Kind: item.Endl, Loc: loc}
+		if ws := words(rest); len(ws) > 0 {
+			it.Name = ws[0]
+		}
+		p.add(it)
+	case "option", "options", "opt", "opts":
+		// Options are flags or name=value pairs with one-token values.
+		it := item.Item{Kind: item.Option, Loc: loc}
+		for i := 0; i < len(rest); i++ {
+			if i+2 < len(rest) && rest[i].Kind == lex.Word && rest[i+1].Kind == lex.Equals {
+				raw := st.Text[rest[i+2].Off:rest[i+2].End]
+				v, _ := MakeValue(raw, p.fam)
+				it.Params = append(it.Params, ir.ParamDef{Name: rest[i].Text, Default: v, Loc: loc})
+				i += 2
+			}
+		}
+		p.add(it)
+	case "if", "elseif":
+		k := item.If
+		if kw == "elseif" {
+			k = item.ElseIf
+		}
+		p.add(item.Item{Kind: k, Loc: loc, Text: restText})
+	case "else":
+		p.add(item.Item{Kind: item.Else, Loc: loc})
+	case "endif":
+		p.add(item.Item{Kind: item.EndIf, Loc: loc})
+	case "end":
+		p.add(item.Item{Kind: item.End, Loc: loc})
+	case "alter":
+		p.add(item.Item{Kind: item.Alter, Loc: loc})
+	case "addlib":
+		it := p.add(item.Item{Kind: item.Unsupported, Loc: loc, Name: kw})
+		it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, ".addlib (automatic subcircuit lookup by directory) is not supported; add the files or a search path instead")
+	default:
+		if ignoredKeywords[kw] {
+			p.add(item.Item{Kind: item.Ignored, Loc: loc, Name: kw})
+			return
+		}
+		it := p.add(item.Item{Kind: item.Unsupported, Loc: loc, Name: kw})
+		it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, "statement .%s is not supported; ignored", kw)
+	}
+}
+
+func allDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// parseFunc parses "name(args) = body" or "name(args) {body}".
+func parseFunc(s string, p *chunkParser) (*ir.FuncDef, bool) {
+	open := strings.IndexByte(s, '(')
+	closeIdx := strings.IndexByte(s, ')')
+	if open <= 0 || closeIdx < open {
+		return nil, false
+	}
+	name := strings.TrimSpace(s[:open])
+	var args []string
+	for _, a := range strings.Split(s[open+1:closeIdx], ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			args = append(args, a)
+		}
+	}
+	body := strings.TrimSpace(s[closeIdx+1:])
+	body = strings.TrimSpace(strings.TrimPrefix(body, "="))
+	if len(body) >= 2 && (body[0] == '{' && body[len(body)-1] == '}' || body[0] == '\'' && body[len(body)-1] == '\'') {
+		body = body[1 : len(body)-1]
+	}
+	n, err := expr.Parse(body, p.fam)
+	if err != nil || name == "" {
+		return nil, false
+	}
+	return &ir.FuncDef{Name: name, Args: args, Body: n.Text(), Func: &expr.Func{Name: name, Args: args, Body: n}}, true
+}
+
+// cdlDirective handles a CDL "*." record (specs/parsing/dialects/cdl.md).
+func (p *chunkParser) cdlDirective(st lex.Statement, loc ir.Loc) {
+	toks, ok := lex.Tokenize(st.Text)
+	if !ok || len(toks) == 0 {
+		return
+	}
+	kw := strings.ToLower(strings.TrimPrefix(toks[0].Text, "."))
+	ws := words(toks[1:])
+	switch kw {
+	case "pininfo":
+		p.add(item.Item{Kind: item.PinInfo, Loc: loc, Names: ws})
+	case "global":
+		p.add(item.Item{Kind: item.Global, Loc: loc, Names: ws})
+	case "connect":
+		if len(ws) != 2 {
+			p.diag("PAR-E-SYNTAX", loc, "*.CONNECT needs two nets: %q", clip(st.Text))
+			return
+		}
+		p.add(item.Item{Kind: item.Connect, Loc: loc, Names: ws})
+	case "scale":
+		p.add(item.Item{Kind: item.Record, Loc: loc, Name: "scale", Text: strings.ToLower(strings.Join(ws, " "))})
+	case "equation", "bipolar", "resi", "capa", "dioarea", "dioperi", "caparea", "ldd":
+		it := p.add(item.Item{Kind: item.Record, Loc: loc, Name: kw, Text: strings.Join(ws, " ")})
+		if kw == "equation" {
+			it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, "*.EQUATION is recorded but not applied; values that depend on it are compared as written")
+		}
+	}
+	// Other "*." lines are comments.
+}

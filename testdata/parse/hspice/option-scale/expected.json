@@ -1,0 +1,73 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 72,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "0.65",
+              "num": 0.65
+            },
+            "loc": "0:3:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.15",
+              "num": 0.15
+            },
+            "loc": "0:3:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:3:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "options": {
+    "scale": {
+      "raw": "1e-6",
+      "num": 0.000001
+    }
+  },
+  "stats": {
+    "statements": 2
+  },
+  "diagnostics": [
+    {
+      "code": "VAL-I-SCALM",
+      "severity": "info",
+      "side": "A",
+      "message": "option scalm (model scaling) is ignored",
+      "loc": "0:2:1"
+    }
+  ]
+}

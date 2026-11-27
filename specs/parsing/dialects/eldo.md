@@ -8,7 +8,8 @@ Differences from [generic SPICE](spice-generic.md).
 ## Lexical
 
 - Inline comment: `!` when at the start of a line or preceded by white space.
-  Names ending in `!` (`vdd!`) are therefore not affected.
+  Names ending in `!` (`vdd!`) are therefore not affected, and `!=` is the
+  not-equal operator, never a comment (`.if (mode != 1)`).
 - Expressions in `'…'` (braces tolerated).
 
 ## Statements

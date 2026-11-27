@@ -1,0 +1,7 @@
+* dup
+.subckt b x y
+R1 x y 1k
+.ends
+.subckt b x y
+R1 x y 2k
+.ends

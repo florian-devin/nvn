@@ -1,0 +1,798 @@
+package parse
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/expr"
+	"github.com/florian-devin/nvn/internal/include"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/parse/spice"
+	"github.com/florian-devin/nvn/internal/source"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// assembler applies the context to file results in file and chunk order
+// (REQ-PAR-051). Its cost is proportional to the number of structural
+// statements; element runs are appended as a whole.
+type assembler struct {
+	o        *Options
+	files    *files
+	nl       *ir.Netlist
+	diags    ir.Diags
+	ids      map[string]ir.FileID
+	stack    []string        // paths being read, for cycle detection
+	seen     map[string]bool // path + section already included
+	scopes   []*ir.Subckt    // scope stack; scopes[0] is the top level
+	global   *expr.Scope
+	defined  map[string]bool // -D names
+	search   []string        // .option search directories
+	entryDir string
+	// used counts how many times each file result was assembled.
+	used map[*fileResult]int
+	// runs collects the element runs of each scope; they are copied once
+	// into Subckt.Elements when the scope is complete.
+	runs map[*ir.Subckt][][]ir.Element
+}
+
+// copyElements deep-copies what the resolution pass changes in place:
+// parameters, the value and the pending R/C/L tokens.
+func copyElements(in []ir.Element) []ir.Element {
+	out := make([]ir.Element, len(in))
+	for i, e := range in {
+		e.Params = append([]ir.Param(nil), e.Params...)
+		e.Pending = append([]string(nil), e.Pending...)
+		if e.Value != nil {
+			v := *e.Value
+			e.Value = &v
+		}
+		out[i] = e
+	}
+	return out
+}
+
+// materialize moves the collected runs of a scope into its elements.
+func (a *assembler) materialize(s *ir.Subckt) {
+	rs := a.runs[s]
+	delete(a.runs, s)
+	switch len(rs) {
+	case 0:
+		return
+	case 1:
+		if len(s.Elements) == 0 {
+			s.Elements = rs[0]
+			return
+		}
+	}
+	n := len(s.Elements)
+	for _, r := range rs {
+		n += len(r)
+	}
+	els := make([]ir.Element, 0, n)
+	els = append(els, s.Elements...)
+	for _, r := range rs {
+		els = append(els, r...)
+	}
+	s.Elements = els
+}
+
+type ifState struct {
+	parent bool // enclosing branches active
+	active bool // this branch active
+	taken  bool // a branch of this .if was taken
+}
+
+// frame is the state of one file being assembled.
+type frame struct {
+	id      ir.FileID
+	path    string
+	dialect ir.Dialect
+	mode    ir.ReadMode
+	section string // selected library section; "" = whole file
+	found   bool   // the selected section was seen
+	inDef   bool   // inside a .lib definition
+	inSel   bool   // inside the selected section
+	region  string // skipped region (control, protect, data)
+	ifs     []ifState
+	ended   bool
+	// copyRuns is set when the file result was already assembled
+	// (include_once = false): its elements are copied, because the
+	// resolution pass updates elements in place.
+	copyRuns bool
+	depth    int
+	baseDeep int // scope depth when the file started
+}
+
+// Load parses the netlist of one side.
+func Load(o Options) *ir.Netlist {
+	o.fill()
+	top := &ir.Subckt{Loc: ir.NoLoc, Body: ir.BodyFull, Elements: []ir.Element{}, Ports: []string{}}
+	a := &assembler{
+		o:       &o,
+		files:   &files{o: &o, cache: map[fileKey]*future{}},
+		nl:      &ir.Netlist{Side: o.Side, Top: top, Subckts: map[string]*ir.Subckt{}, Models: map[string]*ir.Model{}, Files: []*ir.File{}},
+		ids:     map[string]ir.FileID{},
+		seen:    map[string]bool{},
+		scopes:  []*ir.Subckt{top},
+		global:  expr.NewScope(nil, true),
+		defined: map[string]bool{},
+		runs:    map[*ir.Subckt][][]ir.Element{},
+		used:    map[*fileResult]int{},
+	}
+	for _, d := range o.Defines {
+		v, ok := spice.MakeValue(d.Value, units.SPICE)
+		if a.nl.Options == nil {
+			a.nl.Options = map[string]ir.Value{}
+		}
+		a.nl.Options["define."+strings.ToLower(d.Name)] = v
+		switch {
+		case ok && v.IsNum:
+			a.global.DefineValue(d.Name, v.Num)
+		case ok && v.Expr != nil:
+			a.global.Define(d.Name, v.Expr)
+		default:
+			a.diags.Addf("EXPR-E-UNDEFINED", nil, "-D %s=%s is not a valid value", d.Name, d.Value)
+		}
+		a.defined[ir.Key(d.Name)] = true
+	}
+	if o.Scale > 0 {
+		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
+	}
+	for i, e := range o.Entries {
+		abs, err := filepath.Abs(e)
+		if err != nil {
+			abs = e
+		}
+		if i == 0 {
+			a.entryDir = filepath.Dir(abs)
+		}
+		a.entry(abs)
+	}
+	a.materialize(top)
+	a.resolve()
+	a.nl.Diags = a.diags.List
+	for i := range a.nl.Diags {
+		a.nl.Diags[i].Side = o.Side
+	}
+	if a.nl.Diags == nil {
+		a.nl.Diags = []ir.Diagnostic{}
+	}
+	a.nl.DiagOverflow = a.diags.Overflow
+	return a.nl
+}
+
+func (a *assembler) setOption(name string, v ir.Value) {
+	if a.nl.Options == nil {
+		a.nl.Options = map[string]ir.Value{}
+	}
+	a.nl.Options[name] = v
+}
+
+// entry reads one entry file.
+func (a *assembler) entry(path string) {
+	r := a.files.get(fileKey{path: path, dialect: a.o.Dialect, forced: a.o.Dialect != "", entry: true})
+	if r.err != nil {
+		code := "IN-E-NOT-FOUND"
+		if errors.Is(r.err, source.ErrBinary) {
+			code = "IN-E-BINARY"
+		}
+		a.diags.Addf(code, nil, "%s: cannot read: %v", path, unwrap(r.err))
+		return
+	}
+	mode := ir.ReadFull
+	if matchGlobs(a.o.ModelLibraryGlobs, path) {
+		mode = a.o.ModelLibraries
+	}
+	id := a.register(r, nil, "entry", mode, "")
+	if mode == ir.ReadSkipped {
+		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
+		return
+	}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode}
+	a.assemble(r, f)
+	// Each entry file closes its own subcircuits.
+	for len(a.scopes) > 1 {
+		s := a.scopes[len(a.scopes)-1]
+		l := s.Loc
+		a.diags.Addf("PAR-E-SYNTAX", &l, "subcircuit %s has no .ends", s.Name)
+		a.endSubckt(f)
+	}
+}
+
+func unwrap(err error) error {
+	var pe interface{ Unwrap() error }
+	if errors.As(err, &pe) {
+		if u := pe.Unwrap(); u != nil {
+			return u
+		}
+	}
+	return err
+}
+
+// register returns the file ID of a path, adding it to the netlist.
+func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.ReadMode, section string) ir.FileID {
+	id, ok := a.ids[r.path]
+	if !ok {
+		id = ir.FileID(len(a.nl.Files))
+		a.ids[r.path] = id
+		f := &ir.File{ID: id, Path: r.path, Dialect: r.dialect, Confidence: r.confidence, Size: r.size,
+			ModTime: r.modTime, Resolution: rule, Mode: mode, Gzip: r.gzip}
+		if at != nil {
+			l := *at
+			f.IncludedAt = &l
+		}
+		for _, sc := range r.scores {
+			f.Scores = append(f.Scores, ir.DialectScore{Dialect: sc.Dialect, Score: sc.Score})
+		}
+		a.nl.Files = append(a.nl.Files, f)
+	}
+	f := a.nl.Files[id]
+	if r.err == nil {
+		// Every parse of the path is fixed up, also a second parse under
+		// another key (an included file that is also an entry file).
+		r.fixup(a.o.Pool, id)
+		if !ok {
+			f.Lines, f.Checkpoints = r.lines, r.checkpoints
+		}
+	}
+	if section != "" {
+		found := false
+		for _, s := range f.Sections {
+			found = found || strings.EqualFold(s, section)
+		}
+		if !found {
+			f.Sections = append(f.Sections, section)
+		}
+	}
+	return id
+}
+
+func (a *assembler) scope() *ir.Subckt { return a.scopes[len(a.scopes)-1] }
+
+func (f *frame) ifActive() bool {
+	return len(f.ifs) == 0 || f.ifs[len(f.ifs)-1].active
+}
+
+func (a *assembler) assemble(r *fileResult, f *frame) {
+	if !r.dialect.SpiceFamily() || r.dialect == ir.DSPF {
+		a.diags.Addf("IN-W-UNSUPPORTED-DIALECT", nil, "%s: %s files are read from milestone M3; file skipped", r.path, r.dialect)
+		return
+	}
+	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
+	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
+	f.baseDeep = len(a.scopes)
+	f.copyRuns = a.used[r] > 0
+	a.used[r]++
+	a.prefetch(r, f)
+	for ci := range r.chunks {
+		for ii := range r.chunks[ci].items {
+			a.item(r.chunks[ci].items[ii], f)
+			if f.ended {
+				break
+			}
+		}
+		if f.ended {
+			break
+		}
+	}
+	if len(f.ifs) > 0 {
+		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: .if without .endif", r.path)
+	}
+	if f.section != "" && !f.found {
+		// Reported by the include statement.
+		return
+	}
+}
+
+// readable reports whether items are read under the section rules.
+func (f *frame) readable() bool {
+	if f.section == "" {
+		return !f.inDef
+	}
+	return f.inSel
+}
+
+func (a *assembler) item(it *item.Item, f *frame) {
+	// Skipped regions end only with their own end statement.
+	if f.region != "" {
+		if it.Kind == item.SkipEnd && it.Name == f.region {
+			f.region = ""
+		}
+		return
+	}
+	switch it.Kind {
+	case item.LibDef:
+		if f.inDef {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, "nested .lib %s inside a library section", it.Name)
+		}
+		f.inDef = true
+		if f.section != "" && strings.EqualFold(it.Name, f.section) && f.ifActive() {
+			f.inSel, f.found = true, true
+		}
+		return
+	case item.Endl:
+		f.inDef, f.inSel = false, false
+		return
+	}
+	if !f.readable() {
+		return
+	}
+	// Conditionals.
+	switch it.Kind {
+	case item.If:
+		parent := f.ifActive()
+		st := ifState{parent: parent}
+		if parent {
+			st.active = a.condition(it)
+			st.taken = st.active
+		}
+		f.ifs = append(f.ifs, st)
+		return
+	case item.ElseIf, item.Else, item.EndIf:
+		if len(f.ifs) == 0 {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, "conditional statement without .if")
+			return
+		}
+		st := &f.ifs[len(f.ifs)-1]
+		switch it.Kind {
+		case item.ElseIf:
+			st.active = st.parent && !st.taken && a.condition(it)
+			st.taken = st.taken || st.active
+		case item.Else:
+			st.active = st.parent && !st.taken
+			st.taken = true
+		case item.EndIf:
+			f.ifs = f.ifs[:len(f.ifs)-1]
+		}
+		return
+	}
+	if !f.ifActive() {
+		return
+	}
+	if it.Kind == item.SkipStart {
+		f.region = it.Name
+		if it.Name == "protect" {
+			l := it.Loc
+			a.diags.Addf("INC-W-ENCRYPTED", &l, "encrypted block skipped")
+		}
+		return
+	}
+	if it.Kind == item.SkipEnd {
+		return
+	}
+
+	decl := f.mode == ir.ReadDeclarations
+	inBody := len(a.scopes) > 1
+	a.nl.Stats.Statements += it.Statements()
+	switch it.Kind {
+	case item.Run:
+		if decl {
+			return // bodies and top-level elements of model libraries
+		}
+		a.diags.Append(&it.Diags)
+		if len(it.Elements) > 0 {
+			els := it.Elements
+			if f.copyRuns {
+				els = copyElements(els)
+			}
+			s := a.scope()
+			a.runs[s] = append(a.runs[s], els)
+		}
+		return
+	case item.Subckt, item.Ends:
+	default:
+		if decl && inBody {
+			return
+		}
+	}
+	a.diags.Append(&it.Diags)
+	switch it.Kind {
+	case item.Title:
+	case item.End:
+		f.ended = true
+	case item.Alter:
+		l := it.Loc
+		a.diags.Addf("LEX-I-ALTER", &l, "reading stopped at .alter; later variants are ignored")
+		f.ended = true
+	case item.Subckt:
+		body := ir.BodyFull
+		if decl {
+			body = ir.BodyDeclarations
+		}
+		s := &ir.Subckt{Name: it.Name, Ports: it.Names, Params: it.Params, Body: body, Loc: it.Loc,
+			Elements: []ir.Element{}, Parent: a.scope()}
+		if s.Ports == nil {
+			s.Ports = []string{}
+		}
+		if len(a.scopes) == 1 {
+			s.Parent = nil
+		}
+		a.scopes = append(a.scopes, s)
+	case item.Ends:
+		if len(a.scopes) == 1 {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, ".ends without .subckt")
+			return
+		}
+		a.endSubckt(f)
+	case item.Model:
+		m := *it.Model
+		m.Kind = modelKind(&m)
+		s := a.scope()
+		if len(a.scopes) == 1 {
+			a.nl.Models[ir.Key(m.Name)] = &m
+		} else {
+			if s.Models == nil {
+				s.Models = map[string]*ir.Model{}
+			}
+			s.Models[ir.Key(m.Name)] = &m
+		}
+	case item.Param:
+		if len(a.scopes) == 1 {
+			for _, p := range it.Params {
+				a.nl.Params = append(a.nl.Params, p)
+				if a.defined[ir.Key(p.Name)] {
+					continue // -D replaces the value
+				}
+				switch {
+				case p.Default.IsNum:
+					a.global.DefineValue(p.Name, p.Default.Num)
+				case p.Default.Expr != nil:
+					a.global.Define(p.Name, p.Default.Expr)
+				}
+			}
+		} else {
+			s := a.scope()
+			s.Params = append(s.Params, it.Params...)
+		}
+	case item.Func:
+		a.nl.Funcs = append(a.nl.Funcs, *it.Func)
+		a.global.DefineFunc(it.Func.Func)
+	case item.Global:
+		for _, n := range it.Names {
+			a.addGlobal(n)
+		}
+	case item.Connect:
+		a.nl.Shorts = append(a.nl.Shorts, [2]string{it.Names[0], it.Names[1]})
+	case item.Include:
+		a.include(it, f)
+	case item.Option:
+		for _, p := range it.Params {
+			switch strings.ToLower(p.Name) {
+			case "scale":
+				a.setOption("scale", p.Default)
+			case "scalm":
+				l := p.Loc
+				a.diags.Addf("VAL-I-SCALM", &l, "option scalm (model scaling) is ignored")
+			case "search":
+				d := include.Unquote(p.Default.Raw)
+				if d, err := a.o.Expander.Expand(d); err == nil {
+					if !filepath.IsAbs(d) {
+						d = filepath.Join(filepath.Dir(f.path), d)
+					}
+					a.search = append(a.search, d)
+				}
+			}
+		}
+	case item.PinInfo:
+		s := a.scope()
+		if len(a.scopes) == 1 {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, "*.PININFO outside a subcircuit")
+			return
+		}
+		dirs := map[string]ir.PinDir{}
+		for _, n := range it.Names {
+			if i := strings.LastIndexByte(n, ':'); i > 0 {
+				dirs[ir.Key(n[:i])] = ir.PinDir(strings.ToUpper(n[i+1:]))
+			}
+		}
+		s.PortDirs = make([]ir.PinDir, len(s.Ports))
+		for i, p := range s.Ports {
+			s.PortDirs[i] = dirs[ir.Key(p)]
+		}
+	case item.Record:
+		a.setOption("cdl."+it.Name, ir.Value{Raw: it.Text, Str: it.Text})
+	case item.Ignored:
+		if a.nl.Stats.Ignored == nil {
+			a.nl.Stats.Ignored = map[string]int{}
+		}
+		a.nl.Stats.Ignored["."+it.Name]++
+	case item.Unsupported:
+	}
+}
+
+func (a *assembler) addGlobal(n string) {
+	for _, g := range a.nl.Globals {
+		if ir.Key(g) == ir.Key(n) {
+			return
+		}
+	}
+	a.nl.Globals = append(a.nl.Globals, n)
+}
+
+// condition evaluates a .if/.elseif condition with the parameters known so
+// far. When it cannot be evaluated the branch is taken (LEX-W-CONDITION).
+func (a *assembler) condition(it *item.Item) bool {
+	n, err := expr.Parse(it.Text, units.SPICE)
+	var v float64
+	if err == nil {
+		v, err = expr.Eval(n, a.global)
+	}
+	if err != nil {
+		l := it.Loc
+		a.diags.Addf("LEX-W-CONDITION", &l, "condition %q could not be evaluated (%v); branch used", it.Text, err)
+		return true
+	}
+	return v != 0
+}
+
+func modelKind(m *ir.Model) ir.DeviceKind {
+	tp := ""
+	for _, p := range m.Params {
+		if strings.EqualFold(p.Name, "type") {
+			tp = p.Value.Raw
+		}
+	}
+	return classify.ModelKind(m.Type, tp)
+}
+
+// endSubckt closes the innermost subcircuit and registers it.
+func (a *assembler) endSubckt(f *frame) {
+	s := a.scope()
+	a.scopes = a.scopes[:len(a.scopes)-1]
+	a.materialize(s)
+	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 {
+		l := s.Loc
+		a.diags.Addf("PAR-I-EMPTY-SUBCKT", &l, "empty subcircuit %s treated as a black box", s.Name)
+	}
+	reg := a.nl.Subckts
+	if len(a.scopes) > 1 {
+		p := a.scope()
+		if p.Subckts == nil {
+			p.Subckts = map[string]*ir.Subckt{}
+		}
+		reg = p.Subckts
+	}
+	key := ir.Key(s.Name)
+	old, dup := reg[key]
+	if !dup {
+		reg[key] = s
+		return
+	}
+	switch {
+	case old.Body == ir.BodyDeclarations && s.Body == ir.BodyFull:
+		reg[key] = s // a definition replaces a declaration
+		return
+	case s.Body == ir.BodyDeclarations:
+		return // a declaration never replaces a definition
+	case sameContent(old, s):
+		return // identical: kept once silently
+	}
+	l := s.Loc
+	d := a.diags.Addf("PAR-W-DUP-SUBCKT", &l, "subcircuit %s is defined several times with different content; %s definition used", s.Name, map[string]string{"last": "last", "first": "first", "error": "first"}[a.o.DuplicateSubckt])
+	if d != nil {
+		d.Related = []ir.Loc{old.Loc}
+	}
+	switch a.o.DuplicateSubckt {
+	case "first":
+	case "error":
+		a.diags.Addf("PAR-E-SYNTAX", &l, "duplicate subcircuit %s (duplicate_subckt = error)", s.Name)
+	default:
+		reg[key] = s
+	}
+}
+
+// sameContent compares two definitions, ignoring source locations.
+func sameContent(a, b *ir.Subckt) bool {
+	return reflect.DeepEqual(stripLocs(a), stripLocs(b))
+}
+
+func stripLocs(s *ir.Subckt) any {
+	type elem struct {
+		Name, Master string
+		Nodes        []string
+		Value        string
+		Params       []string
+	}
+	var es []elem
+	for _, e := range s.Elements {
+		x := elem{Name: ir.Key(e.Name), Master: ir.Key(e.Master), Nodes: e.Nodes}
+		if e.Value != nil {
+			x.Value = e.Value.Raw
+		}
+		x.Params = append(x.Params, e.Pending...)
+		for _, p := range e.Params {
+			x.Params = append(x.Params, ir.Key(p.Name)+"="+p.Value.Raw)
+		}
+		es = append(es, x)
+	}
+	var ps []string
+	for _, p := range s.Params {
+		ps = append(ps, ir.Key(p.Name)+"="+p.Default.Raw)
+	}
+	var ports []string
+	for _, p := range s.Ports {
+		ports = append(ports, ir.Key(p))
+	}
+	return []any{ports, ps, es, len(s.Subckts), len(s.Models)}
+}
+
+// include handles an include statement (specs/input/includes-and-libraries.md).
+func (a *assembler) include(it *item.Item, f *frame) {
+	// The record is added now so that the list is in statement order; it
+	// is completed when the include is done.
+	slot := len(a.nl.Includes)
+	a.nl.Includes = append(a.nl.Includes, ir.Include{At: it.Loc, Path: it.Path, Section: it.Section, File: ir.NoFile})
+	l := it.Loc
+	rec := ir.Include{File: ir.NoFile}
+	done := func(st ir.IncludeStatus) {
+		a.nl.Includes[slot].Status = st
+		a.nl.Includes[slot].File = rec.File
+	}
+	if it.AHDL {
+		a.diags.Addf("INC-I-AHDL", &l, "Verilog-A file %s recorded, not parsed", it.Path)
+		done(ir.IncAHDL)
+		return
+	}
+	res, err := a.resolvePath(it.Path, f)
+	if err != nil {
+		var ue *include.UndefinedEnvError
+		var nr *include.NotRegularError
+		switch {
+		case errors.As(err, &ue):
+			a.diags.Addf("INC-E-UNDEFINED-ENV", &l, "include %s: %v", it.Path, err)
+			done(ir.IncEnv)
+		case errors.Is(err, include.ErrURL):
+			a.diags.Addf("INC-E-NOT-A-FILE", &l, "include %s: URLs are never fetched", it.Path)
+			done(ir.IncNotAFile)
+		case errors.As(err, &nr):
+			a.diags.Addf("INC-E-NOT-A-FILE", &l, "include %s: %s is not a regular file", it.Path, nr.Path)
+			done(ir.IncNotAFile)
+		default:
+			a.diags.Addf("INC-E-NOT-FOUND", &l, "include file %s not found", it.Path)
+			done(ir.IncNotFound)
+		}
+		return
+	}
+	if len(res.Others) > 0 {
+		var others []string
+		for _, o := range res.Others {
+			others = append(others, fmt.Sprintf("%s (%s)", o.Path, o.Rule))
+		}
+		a.diags.Addf("INC-W-AMBIGUOUS", &l, "include %s resolves to different files; using %s (%s), also found %s",
+			it.Path, res.Path, res.Rule, strings.Join(others, ", "))
+	}
+	key := res.Path + "\x00" + strings.ToLower(it.Section)
+	for _, p := range a.stack {
+		if p == key {
+			a.diags.Addf("INC-E-CYCLE", &l, "include cycle: %s is already being read; skipped", res.Path)
+			done(ir.IncCycle)
+			return
+		}
+	}
+	if f.depth+1 > a.o.MaxIncludeDepth {
+		a.diags.Addf("INC-E-DEPTH", &l, "include depth limit (%d) reached at %s; skipped", a.o.MaxIncludeDepth, res.Path)
+		done(ir.IncDepth)
+		return
+	}
+	if a.o.IncludeOnce && a.seen[key] {
+		a.diags.Addf("INC-I-DUPLICATE", &l, "%s already included; not read again", describe(res.Path, it.Section))
+		if id, ok := a.ids[res.Path]; ok {
+			rec.File = id
+		}
+		done(ir.IncDuplicate)
+		return
+	}
+	a.seen[key] = true
+	mode := f.mode
+	if it.Section != "" || matchGlobs(a.o.ModelLibraryGlobs, res.Path) {
+		if mode == ir.ReadFull {
+			mode = a.o.ModelLibraries
+		}
+	}
+	r := a.files.get(fileKey{path: res.Path, dialect: f.dialect})
+	if r.err != nil {
+		code := "INC-E-NOT-FOUND"
+		if errors.Is(r.err, source.ErrBinary) {
+			code = "IN-E-BINARY"
+		}
+		a.diags.Addf(code, &l, "include %s: cannot read %s: %v", it.Path, res.Path, unwrap(r.err))
+		done(ir.IncNotFound)
+		return
+	}
+	id := a.register(r, &it.Loc, res.Rule, mode, "")
+	rec.File = id
+	if mode == ir.ReadSkipped {
+		a.diags.Addf("INC-I-SKIPPED", &l, "model library %s skipped by configuration", res.Path)
+		done(ir.IncSkipped)
+		return
+	}
+	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1}
+	a.assemble(r, sub)
+	if it.Section != "" && sub.found {
+		a.register(r, &it.Loc, res.Rule, mode, it.Section)
+	}
+	if it.Section != "" && !sub.found {
+		a.diags.Addf("INC-E-NO-SECTION", &l, "library section %s not found in %s", it.Section, res.Path)
+		done(ir.IncNoSection)
+		return
+	}
+	done(ir.IncOK)
+}
+
+func describe(path, section string) string {
+	if section == "" {
+		return path
+	}
+	return fmt.Sprintf("section %s of %s", section, path)
+}
+
+func (a *assembler) context(f *frame) include.Context {
+	return include.Context{
+		IncludingDir: filepath.Dir(f.path),
+		EntryDir:     a.entryDir,
+		Cwd:          a.o.Cwd,
+		NetlistPaths: a.search,
+		UserPaths:    a.o.IncludePaths,
+	}
+}
+
+func (a *assembler) resolvePath(p string, f *frame) (include.Result, error) {
+	x, err := a.o.Expander.Expand(p)
+	if err != nil {
+		return include.Result{}, err
+	}
+	return a.context(f).Resolve(x)
+}
+
+// prefetch starts parsing the files a file includes, outside sections it
+// does not read and skipped regions, so that they are parsed in parallel
+// with their parent. Results are only cached: the assembly resolves every
+// include again, so prefetching never changes the result.
+func (a *assembler) prefetch(r *fileResult, f *frame) {
+	if a.o.Pool.Sequential() {
+		return
+	}
+	inDef, inSel, region, ifDepth := false, false, "", 0
+	for ci := range r.chunks {
+		for ii := range r.chunks[ci].items {
+			it := r.chunks[ci].items[ii]
+			switch it.Kind {
+			case item.SkipStart:
+				region = it.Name
+			case item.SkipEnd:
+				if region == it.Name {
+					region = ""
+				}
+			case item.LibDef:
+				inDef = true
+				inSel = f.section != "" && strings.EqualFold(it.Name, f.section)
+			case item.Endl:
+				inDef, inSel = false, false
+			case item.If:
+				ifDepth++
+			case item.EndIf:
+				ifDepth = max(0, ifDepth-1)
+			case item.Include:
+				// Includes in conditional blocks are parsed when reached:
+				// the branch taken is only known during the merge.
+				readable := (f.section == "" && !inDef) || (f.section != "" && inSel)
+				if region != "" || !readable || it.AHDL || ifDepth > 0 {
+					continue
+				}
+				if res, err := a.resolvePath(it.Path, f); err == nil {
+					a.files.prefetch(fileKey{path: res.Path, dialect: f.dialect})
+				}
+			}
+		}
+	}
+}

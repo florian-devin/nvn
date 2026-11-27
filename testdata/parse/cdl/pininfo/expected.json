@@ -1,0 +1,197 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 268,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 10
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "buf": {
+      "name": "buf",
+      "ports": [
+        "a",
+        "y",
+        "vdd!",
+        "vss!"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "XI0",
+          "nodes": [
+            "a",
+            "n1",
+            "vdd!",
+            "vss!"
+          ],
+          "master": "inv",
+          "kind": "instance",
+          "loc": "0:7:1"
+        },
+        {
+          "name": "XI1",
+          "nodes": [
+            "n1",
+            "y",
+            "vdd!",
+            "vss!"
+          ],
+          "master": "inv",
+          "kind": "instance",
+          "loc": "0:8:1"
+        },
+        {
+          "name": "R0",
+          "nodes": [
+            "n1",
+            "n1x"
+          ],
+          "master": "rppoly",
+          "value": {
+            "raw": "120",
+            "num": 120
+          },
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "0.4u",
+                "num": 4e-7
+              },
+              "loc": "0:9:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "0:9:1"
+            }
+          ],
+          "kind": "res",
+          "loc": "0:9:1"
+        }
+      ],
+      "loc": "0:6:1"
+    },
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y",
+        "vdd!",
+        "vss!"
+      ],
+      "port_dirs": [
+        "I",
+        "O",
+        "B",
+        "B"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MM0",
+          "nodes": [
+            "y",
+            "a",
+            "vss!",
+            "vss!"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "W",
+              "value": {
+                "raw": "0.42u",
+                "num": 4.2e-7
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "L",
+              "value": {
+                "raw": "0.04u",
+                "num": 4e-8
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "M",
+              "value": {
+                "raw": "1",
+                "num": 1
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:3:1"
+        },
+        {
+          "name": "MM1",
+          "nodes": [
+            "y",
+            "a",
+            "vdd!",
+            "vdd!"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "W",
+              "value": {
+                "raw": "0.84u",
+                "num": 8.4e-7
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "L",
+              "value": {
+                "raw": "0.04u",
+                "num": 4e-8
+              },
+              "loc": "0:4:1"
+            },
+            {
+              "name": "M",
+              "value": {
+                "raw": "1",
+                "num": 1
+              },
+              "loc": "0:4:1"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:4:1"
+        }
+      ],
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "globals": [
+    "vss!",
+    "vdd!"
+  ],
+  "stats": {
+    "statements": 10
+  },
+  "diagnostics": []
+}

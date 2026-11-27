@@ -1,0 +1,8 @@
+* nested
+.subckt outer a b
+.subckt inner x y
+R1 x y 1k
+.ends inner
+X1 a b inner
+.ends outer
+X0 n1 n2 outer

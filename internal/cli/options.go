@@ -15,7 +15,8 @@ type option struct {
 	arg     string // metavariable; "" for a flag without value
 	help    string
 	set     func(o *options, v string) error
-	command string // "" = all modes; "interactive" = interactive only
+	command string // "" = all modes; "interactive" or "parse": that mode only
+	hidden  bool   // not listed in the help (test-only options)
 }
 
 // options are the parsed command line.
@@ -37,6 +38,16 @@ type options struct {
 	idleTimeout time.Duration
 	help        bool
 	version     bool
+
+	// nvn parse (and, from later milestones, every mode)
+	jsonOut      string
+	tree         bool
+	dialect      string
+	includePaths []string
+	defines      []string
+	sets         []string
+	strict       bool
+	chunkSize    int64
 }
 
 func defaultOptions() options {
@@ -106,6 +117,48 @@ var optionTable = []option{
 		}},
 }
 
+// parseOptions are the options of nvn parse
+// (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
+var parseOptions = []option{
+	{long: "json", arg: "FILE", command: "parse", help: "Write the parsed netlist as JSON to FILE (- for standard output).",
+		set: func(o *options, v string) error { o.jsonOut = v; return nil }},
+	{long: "tree", command: "parse", help: "Print only the include tree.",
+		set: func(o *options, _ string) error { o.tree = true; return nil }},
+	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf.",
+		set: func(o *options, v string) error { o.dialect = v; return nil }},
+	{long: "dialect-a", arg: "D", command: "parse", help: "Same as --dialect.",
+		set: func(o *options, v string) error { o.dialect = v; return nil }},
+	{long: "include-path", short: 'I', arg: "DIR", command: "parse", help: "Extra include search directory (repeatable).",
+		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
+	{long: "include-path-a", arg: "DIR", command: "parse", help: "Same as --include-path.",
+		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
+	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse", help: "Override a top-level parameter (repeatable).",
+		set: func(o *options, v string) error {
+			if n, _, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(n) == "" {
+				return fmt.Errorf("invalid define %q (expected NAME=VALUE)", v)
+			}
+			o.defines = append(o.defines, v)
+			return nil
+		}},
+	{long: "define-a", arg: "NAME=VALUE", command: "parse", help: "Same as --define.",
+		set: func(o *options, v string) error { o.defines = append(o.defines, v); return nil }},
+	{long: "set", arg: "KEY=VALUE", command: "parse", help: "Override a netlist option, e.g. --set netlist.scale=1e-6 (repeatable).",
+		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
+	{long: "strict", command: "parse", help: "Treat warnings as input errors (exit code 3).",
+		set: func(o *options, _ string) error { o.strict = true; return nil }},
+	{long: "chunk-size", arg: "BYTES", command: "parse", hidden: true, help: "Nominal chunk size (tests only).",
+		set: func(o *options, v string) error {
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil || n < 1 {
+				return fmt.Errorf("invalid chunk size %q", v)
+			}
+			o.chunkSize = n
+			return nil
+		}},
+}
+
+func init() { optionTable = append(optionTable, parseOptions...) }
+
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
@@ -125,6 +178,7 @@ func parseArgs(args []string) (options, error) {
 	o := defaultOptions()
 	var operands []string
 	interactiveOnly := []string{}
+	parseOnly := []string{}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -163,8 +217,11 @@ func parseArgs(args []string) (options, error) {
 			if err := opt.set(&o, v); err != nil {
 				return o, usageError{err.Error()}
 			}
-			if opt.command == "interactive" {
+			switch opt.command {
+			case "interactive":
 				interactiveOnly = append(interactiveOnly, "--"+name)
+			case "parse":
+				parseOnly = append(parseOnly, "--"+name)
 			}
 			continue
 		}
@@ -186,6 +243,9 @@ func parseArgs(args []string) (options, error) {
 			if err := opt.set(&o, v); err != nil {
 				return o, usageError{err.Error()}
 			}
+			if opt.command == "parse" {
+				parseOnly = append(parseOnly, "-"+string(opt.short))
+			}
 		}
 	}
 	if len(operands) > 0 && commands[operands[0]] {
@@ -195,6 +255,9 @@ func parseArgs(args []string) (options, error) {
 	}
 	if o.command != "" && len(interactiveOnly) > 0 {
 		return o, usagef("option %s is only valid in interactive mode", interactiveOnly[0])
+	}
+	if o.command != "parse" && len(parseOnly) > 0 && !o.help {
+		return o, usagef("option %s is only valid with nvn parse in this version", parseOnly[0])
 	}
 	return o, nil
 }

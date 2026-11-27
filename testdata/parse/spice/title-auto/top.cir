@@ -1,0 +1,8 @@
+Inverter test
+.param wn=0.42u
+.subckt inv a y vdd vss PARAMS: w=1u
+MN1 y a vss vss nch w={w} l=40n
+MP1 y a vdd vdd pch w={2*w} l=40n
+.ends inv
+X1 in out vdd 0 inv PARAMS: w={wn}
+.end

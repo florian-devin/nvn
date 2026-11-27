@@ -1,0 +1,81 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cdl",
+      "dialect": "cdl",
+      "confidence": "forced",
+      "size": 74,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "XI0",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "0:4:1"
+      },
+      {
+        "name": "XI1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MM0",
+          "nodes": [
+            "y",
+            "a",
+            "0",
+            "0"
+          ],
+          "master": "nch",
+          "kind": "nmos",
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "missing cell name after '/': \"XI2 a b /\"",
+      "loc": "0:6:1"
+    }
+  ]
+}

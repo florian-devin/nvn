@@ -1,0 +1,477 @@
+package parse
+
+import (
+	"errors"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/expr"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse/spice"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+// shardSize is the number of elements per resolution task; fixed so that
+// results do not depend on the number of workers (REQ-GEN-038).
+const shardSize = 4096
+
+// errDeferred marks a name that is a subcircuit parameter: its value is
+// only known per instance, at elaboration.
+var errDeferred = errors.New("deferred")
+
+type elemRef struct {
+	s *ir.Subckt
+	i int
+}
+
+// resolve runs once every file is merged: global parameters, then, in
+// parallel over fixed shards of elements, R/C/L value-or-model decisions
+// (REQ-PAR-031), expression evaluation (REQ-PAR-023), device kinds
+// (REQ-PAR-032, -033, -036) and instance checks.
+func (a *assembler) resolve() {
+	for _, d := range a.o.Defines {
+		_, _ = a.global.Param(d.Name) // evaluate now: the scope is then read-only
+	}
+	// Global parameters, sequentially: evaluation memoises, after which the
+	// global scope is only read.
+	for i := range a.nl.Params {
+		p := &a.nl.Params[i]
+		v, err := a.global.Param(p.Name)
+		if a.defined[ir.Key(p.Name)] {
+			continue
+		}
+		if err == nil {
+			if p.Default.Expr != nil {
+				p.Default.Num, p.Default.IsNum = v, true
+			}
+			continue
+		}
+		if p.Default.Expr != nil && p.Default.Expr.Op == expr.OpIdent && expr.IsUndefined(err) {
+			continue // a bare name is a string value (.param corner=tt)
+		}
+		a.exprDiag(err, p.Loc, "parameter "+p.Name)
+	}
+
+	var scopes []*ir.Subckt
+	var walk func(m map[string]*ir.Subckt)
+	walk = func(m map[string]*ir.Subckt) {
+		for _, k := range sortedKeys(m) {
+			scopes = append(scopes, m[k])
+			walk(m[k].Subckts)
+		}
+	}
+	walk(a.nl.Subckts)
+	// Source order, so that diagnostics read like the files.
+	sort.SliceStable(scopes, func(i, j int) bool {
+		li, lj := scopes[i].Loc, scopes[j].Loc
+		if li.File != lj.File {
+			return li.File < lj.File
+		}
+		return li.Line < lj.Line
+	})
+	scopes = append([]*ir.Subckt{a.nl.Top}, scopes...)
+
+	var refs []elemRef
+	for _, s := range scopes {
+		for i := range s.Elements {
+			refs = append(refs, elemRef{s, i})
+		}
+	}
+	families := map[string]ir.DeviceKind{}
+	for _, k := range sortedKeys(a.nl.Models) {
+		if m := a.nl.Models[k]; m.BinOf != "" {
+			if _, ok := families[ir.Key(m.BinOf)]; !ok {
+				families[ir.Key(m.BinOf)] = m.Kind
+			}
+		}
+	}
+	shards := parallel.Shards(len(refs), shardSize)
+	out := make([]ir.Diags, len(shards))
+	bangs := make([][]string, len(shards))
+	a.o.Pool.For(len(shards), func(si int) {
+		r := resolver{a: a, diags: &out[si], families: families}
+		for _, ref := range refs[shards[si][0]:shards[si][1]] {
+			r.element(ref.s, &ref.s.Elements[ref.i])
+			if a.o.CDLBangIsGlobal {
+				e := &ref.s.Elements[ref.i]
+				if a.dialectOf(e.Loc.File) == ir.CDL {
+					for _, n := range e.Nodes {
+						if strings.HasSuffix(n, "!") && len(n) > 1 {
+							bangs[si] = append(bangs[si], n)
+						}
+					}
+				}
+			}
+		}
+	})
+	for i := range out {
+		a.diags.Append(&out[i])
+	}
+	for _, b := range bangs {
+		for _, n := range b {
+			a.addGlobal(n)
+		}
+	}
+}
+
+func (a *assembler) dialectOf(id ir.FileID) ir.Dialect {
+	if id < 0 || int(id) >= len(a.nl.Files) {
+		return ""
+	}
+	return a.nl.Files[id].Dialect
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
+}
+
+func (a *assembler) exprDiag(err error, l ir.Loc, what string) {
+	addExprDiag(&a.diags, err, l, what)
+}
+
+func addExprDiag(ds *ir.Diags, err error, l ir.Loc, what string) {
+	var cyc *expr.CycleError
+	switch {
+	case errors.Is(err, errDeferred):
+	case errors.As(err, &cyc):
+		ds.Addf("EXPR-E-CYCLE", &l, "%s: %v", what, err)
+	case errors.Is(err, expr.ErrLimit):
+		ds.Addf("EXPR-E-LIMIT", &l, "%s: %v", what, err)
+	default:
+		ds.Addf("EXPR-E-UNDEFINED", &l, "%s: %v; the expression is kept as written", what, err)
+	}
+}
+
+type resolver struct {
+	a        *assembler
+	diags    *ir.Diags
+	families map[string]ir.DeviceKind
+	byName   map[string]ruleResult // device_type_rules results per master
+}
+
+type ruleResult struct {
+	kind ir.DeviceKind
+	ok   bool
+}
+
+// ruleKind applies device_type_rules with a per-shard cache.
+func (r *resolver) ruleKind(name string) (ir.DeviceKind, bool) {
+	if v, ok := r.byName[name]; ok {
+		return v.kind, v.ok
+	}
+	k, ok := classify.KindFromName(r.a.o.DeviceTypeRules, name)
+	if r.byName == nil {
+		r.byName = map[string]ruleResult{}
+	}
+	r.byName[name] = ruleResult{k, ok}
+	return k, ok
+}
+
+// localDefines reports whether a subcircuit scope (or an enclosing one)
+// defines a parameter.
+func localDefines(s *ir.Subckt, name string) bool {
+	for ; s != nil && s.Name != ""; s = s.Parent {
+		for _, p := range s.Params {
+			if strings.EqualFold(p.Name, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// elemEnv evaluates an element's expressions: other parameters of the same
+// instance, then subcircuit parameters (deferred), then globals.
+type elemEnv struct {
+	scope    *ir.Subckt
+	params   []ir.Param
+	global   *expr.Scope
+	visiting map[string]bool
+}
+
+func (e *elemEnv) Param(name string) (float64, error) {
+	for _, p := range e.params {
+		if !strings.EqualFold(p.Name, name) {
+			continue
+		}
+		if p.Value.IsNum {
+			return p.Value.Num, nil
+		}
+		if p.Value.Expr == nil || e.visiting[ir.Key(name)] {
+			break
+		}
+		if e.visiting == nil {
+			e.visiting = map[string]bool{}
+		}
+		e.visiting[ir.Key(name)] = true
+		v, err := expr.Eval(p.Value.Expr, e)
+		delete(e.visiting, ir.Key(name))
+		return v, err
+	}
+	if localDefines(e.scope, name) {
+		return 0, errDeferred
+	}
+	return e.global.Param(name)
+}
+
+func (e *elemEnv) Func(name string) (*expr.Func, bool) { return e.global.Func(name) }
+
+func (r *resolver) model(s *ir.Subckt, name string) *ir.Model {
+	k := ir.Key(name)
+	for c := s; c != nil; c = c.Parent {
+		if m, ok := c.Models[k]; ok {
+			return m
+		}
+	}
+	return r.a.nl.Models[k]
+}
+
+func (r *resolver) subckt(s *ir.Subckt, name string) *ir.Subckt {
+	k := ir.Key(name)
+	for c := s; c != nil; c = c.Parent {
+		if d, ok := c.Subckts[k]; ok {
+			return d
+		}
+	}
+	return r.a.nl.Subckts[k]
+}
+
+func (r *resolver) known(s *ir.Subckt, name string) bool {
+	return localDefines(s, name) || r.a.global.Defines(name)
+}
+
+func (r *resolver) eval(env *elemEnv, v *ir.Value, l ir.Loc, elem, param string, bare bool) {
+	if v == nil || v.IsNum || v.Expr == nil {
+		return
+	}
+	n, err := expr.Eval(v.Expr, env)
+	if err == nil {
+		v.Num, v.IsNum = n, true
+		return
+	}
+	if v.Expr.Op == expr.OpIdent && !bare && expr.IsUndefined(err) {
+		return // a bare name may be a string value
+	}
+	what := "element " + elem
+	if param != "" {
+		what += " parameter " + param
+	}
+	addExprDiag(r.diags, err, l, what)
+}
+
+var valueParams = map[byte][]string{
+	'r': {"r", "value", "resistance"},
+	'c': {"c", "value", "capacitance"},
+	'l': {"l", "value", "inductance"},
+}
+
+func (r *resolver) element(s *ir.Subckt, e *ir.Element) {
+	env := &elemEnv{scope: s, params: e.Params, global: r.a.global}
+	fam := spice.Family(r.a.dialectOf(e.Loc.File))
+	prefix := e.Prefix[0]
+	l := e.Loc
+	if prefix == 'r' || prefix == 'c' || prefix == 'l' {
+		r.rcl(s, e, fam)
+	}
+	switch prefix {
+	case 'b', 'e', 'f', 'g', 'h', 'v', 'i':
+		// Behavioural expressions and source specifications use node
+		// voltages and currents: they are compared as written.
+		e.Kind = r.kind(s, e)
+		return
+	}
+	r.eval(env, e.Value, l, e.Name, "", false)
+	for i := range e.Params {
+		r.eval(env, &e.Params[i].Value, e.Params[i].Loc, e.Name, e.Params[i].Name, true)
+	}
+	e.Kind = r.kind(s, e)
+	if classify.IsMOS(e.Kind) {
+		r.geometry(e)
+	}
+}
+
+// rcl decides whether the tokens after the two nodes of R, C and L are a
+// value or a model (REQ-PAR-031).
+func (r *resolver) rcl(s *ir.Subckt, e *ir.Element, fam units.Family) {
+	l := e.Loc
+	toks := e.Pending
+	e.Pending = nil
+	setValue := func(raw string) {
+		v, ok := spice.MakeValue(raw, fam)
+		if !ok {
+			r.diags.Addf("PAR-E-SYNTAX", &l, "invalid value %q for %s", raw, e.Name)
+		}
+		e.Value = &v
+	}
+	isValue := func(t string) bool {
+		if _, ok := units.Parse(t, fam); ok {
+			return true
+		}
+		return strings.HasPrefix(t, "'") || strings.HasPrefix(t, "{")
+	}
+	hasGeometry := false
+	for _, p := range e.Params {
+		switch strings.ToLower(p.Name) {
+		case "w", "l":
+			hasGeometry = hasGeometry || e.Prefix != "l" || !strings.EqualFold(p.Name, "l")
+		}
+	}
+	i := 0
+	if len(toks) > 0 {
+		t := toks[0]
+		switch {
+		case isValue(t):
+			setValue(t)
+			i = 1
+			if len(toks) > 1 && e.Master == "" {
+				e.Master = toks[1]
+				i = 2
+			}
+		case r.model(s, t) != nil || r.families[ir.Key(t)] != "":
+			if e.Master == "" {
+				e.Master = t
+			}
+			i = 1
+			if len(toks) > 1 {
+				setValue(toks[1])
+				i = 2
+			}
+		case r.known(s, t):
+			setValue(t)
+			i = 1
+		case len(toks) > 1 || hasGeometry:
+			if e.Master == "" {
+				e.Master = t
+			}
+			i = 1
+			if len(toks) > 1 {
+				setValue(toks[1])
+				i = 2
+			}
+		default:
+			setValue(t)
+			r.diags.Addf("PAR-W-AMBIGUOUS-VALUE", &l, "%s: %q could be a model or a value; read as a value", e.Name, t)
+			i = 1
+		}
+	}
+	if i < len(toks) {
+		r.diags.Addf("PAR-E-SYNTAX", &l, "%s: unexpected %q", e.Name, strings.Join(toks[i:], " "))
+	}
+	// A named value parameter overrides the positional value.
+	names := valueParams[e.Prefix[0]]
+	kept := e.Params[:0]
+	for _, p := range e.Params {
+		named := false
+		for _, n := range names {
+			named = named || strings.EqualFold(p.Name, n)
+		}
+		if !named {
+			kept = append(kept, p)
+			continue
+		}
+		if e.Value != nil {
+			pl := p.Loc
+			r.diags.Addf("PAR-W-DUPLICATE-VALUE", &pl, "%s has a positional value and %s=; %s= is used", e.Name, p.Name, p.Name)
+		}
+		v := p.Value
+		e.Value = &v
+	}
+	e.Params = kept
+}
+
+// kind classifies an element (specs/parsing/device-classification.md).
+func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
+	prefix := e.Prefix[0]
+	l := e.Loc
+	switch prefix {
+	case 'm':
+		if m := r.model(s, e.Master); m != nil {
+			return m.Kind
+		}
+		if k, ok := r.families[ir.Key(e.Master)]; ok {
+			return k
+		}
+		d := r.subckt(s, e.Master)
+		if k, ok := r.ruleKind(e.Master); ok {
+			if d != nil {
+				r.portCount(e, d)
+			}
+			return k
+		}
+		if d != nil {
+			r.portCount(e, d) // macro-model of unknown polarity
+		}
+		r.diags.Addf("PAR-W-UNKNOWN-POLARITY", &l, "%s: MOS model %s has no definition and no naming rule gives its polarity; kind mos", e.Name, e.Master)
+		return ir.KindMOS
+	case 'x':
+		d := r.subckt(s, e.Master)
+		if d != nil {
+			r.portCount(e, d)
+		}
+		if k, ok := r.ruleKind(e.Master); ok {
+			return k // PDK device wrapper (REQ-PAR-036)
+		}
+		switch {
+		case d == nil:
+			r.diags.Addf("PAR-W-UNDEFINED-SUBCKT", &l, "%s: subcircuit %s is not defined; treated as a black box", e.Name, e.Master)
+			return ir.KindBlackBox
+		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0,
+			matchCells(r.a.o.BlackboxCells, d.Name):
+			return ir.KindBlackBox
+		}
+		return ir.KindInstance
+	}
+	return classify.PrefixKind(prefix)
+}
+
+func matchCells(globs []string, name string) bool {
+	for _, g := range globs {
+		if ok, _ := path.Match(strings.ToLower(g), strings.ToLower(name)); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *resolver) portCount(e *ir.Element, d *ir.Subckt) {
+	if len(e.Nodes) != len(d.Ports) {
+		l := e.Loc
+		dg := r.diags.Addf("PAR-W-PORT-COUNT", &l, "%s has %d nodes but subcircuit %s has %d ports", e.Name, len(e.Nodes), d.Name, len(d.Ports))
+		if dg != nil {
+			dg.Related = []ir.Loc{d.Loc}
+		}
+	}
+}
+
+// geometry warns about MOS widths and lengths that are implausible after
+// scaling, which usually means a scale option is missing (REQ-PAR-024).
+// The values themselves are scaled at elaboration (REQ-PAR-021).
+func (r *resolver) geometry(e *ir.Element) {
+	scale := 1.0
+	if v, ok := r.a.nl.Options["scale"]; ok && v.IsNum && v.Num > 0 {
+		scale = v.Num
+	}
+	if v, ok := r.a.nl.Options["cdl.scale"]; ok && strings.Contains(v.Str, "micron") {
+		scale = 1e-6
+	}
+	for _, p := range e.Params {
+		n := strings.ToLower(p.Name)
+		if (n != "w" && n != "l") || !p.Value.IsNum {
+			continue
+		}
+		g := p.Value.Num * scale
+		if g < 1e-9 || g > 1e-3 {
+			l := p.Loc
+			r.diags.Addf("VAL-W-SUSPICIOUS-GEOMETRY", &l, "%s: %s=%s is %g m after scaling; a scale option is probably missing (set netlist.scale)", e.Name, p.Name, p.Value.Raw, g)
+			return
+		}
+	}
+}

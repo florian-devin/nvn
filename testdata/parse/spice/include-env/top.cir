@@ -1,0 +1,6 @@
+* env
+.include "$PDK/models.lib"
+.include "${PDK}/models2.lib"
+.include "~/home.inc"
+.include "$NOPE/x.inc"
+.include "http://example.com/models.lib"

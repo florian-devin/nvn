@@ -1,0 +1,104 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 73,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "cell",
+        "params": [
+          {
+            "name": "m",
+            "value": {
+              "raw": "3",
+              "num": 3
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "X2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "cell",
+        "params": [
+          {
+            "name": "M",
+            "value": {
+              "raw": "4",
+              "num": 4
+            },
+            "loc": "0:6:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:6:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "cell": {
+      "name": "cell",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "1k",
+            "num": 1000
+          },
+          "params": [
+            {
+              "name": "m",
+              "value": {
+                "raw": "2",
+                "num": 2
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "res",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 5
+  },
+  "diagnostics": []
+}

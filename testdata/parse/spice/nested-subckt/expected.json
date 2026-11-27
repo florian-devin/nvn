@@ -1,0 +1,87 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 107,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 8
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X0",
+        "nodes": [
+          "n1",
+          "n2"
+        ],
+        "master": "outer",
+        "kind": "instance",
+        "loc": "0:8:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "outer": {
+      "name": "outer",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "X1",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "master": "inner",
+          "kind": "instance",
+          "loc": "0:6:1"
+        }
+      ],
+      "subckts": {
+        "inner": {
+          "name": "inner",
+          "ports": [
+            "x",
+            "y"
+          ],
+          "body": "full",
+          "elements": [
+            {
+              "name": "R1",
+              "nodes": [
+                "x",
+                "y"
+              ],
+              "value": {
+                "raw": "1k",
+                "num": 1000
+              },
+              "kind": "res",
+              "loc": "0:4:1"
+            }
+          ],
+          "loc": "0:3:1"
+        }
+      },
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 7
+  },
+  "diagnostics": []
+}

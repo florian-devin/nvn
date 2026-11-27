@@ -46,6 +46,8 @@ New codes are added here in the pull request that introduces them.
 | `LEX-W-CONDITION` | warning | `.if` condition could not be evaluated; first branch used. |
 | `LEX-E-LINE-TOO-LONG` | error | Statement longer than the limit; skipped. |
 | `LEX-E-UNBALANCED` | error | Unbalanced quote, brace or parenthesis; statement skipped. |
+| `LEX-W-CONTINUATION` | warning | Continuation line (`+`) with no statement before it; ignored. |
+| `IN-W-UNSUPPORTED-DIALECT` | warning | File of a dialect not read by this version (Spectre and DSPF until M3); skipped. |
 | `INC-E-NOT-FOUND` | error | Include file not found. |
 | `INC-E-NO-SECTION` | error | Library section not found. |
 | `INC-E-CYCLE` | error | Include cycle; cyclic include skipped. |

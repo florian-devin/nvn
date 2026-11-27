@@ -1,0 +1,75 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 60,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "nowhere/cells.inc",
+      "file": -1,
+      "status": "not-found"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "inv",
+        "kind": "blackbox",
+        "loc": "0:3:1"
+      },
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:4:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 3
+  },
+  "diagnostics": [
+    {
+      "code": "INC-E-NOT-FOUND",
+      "severity": "error",
+      "side": "A",
+      "message": "include file nowhere/cells.inc not found",
+      "loc": "0:2:1"
+    },
+    {
+      "code": "PAR-W-UNDEFINED-SUBCKT",
+      "severity": "warning",
+      "side": "A",
+      "message": "X1: subcircuit inv is not defined; treated as a black box",
+      "loc": "0:3:1"
+    }
+  ]
+}

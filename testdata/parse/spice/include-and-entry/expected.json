@@ -1,0 +1,108 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 38,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 3
+    },
+    {
+      "id": 1,
+      "path": "./cells.inc",
+      "dialect": "spice",
+      "confidence": "assumed",
+      "size": 46,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "full",
+      "lines": 4
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "cells.inc",
+      "file": 1,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R9",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "1:4:1"
+      },
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "0:3:1"
+      },
+      {
+        "name": "R9",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "1:4:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "a",
+        "y"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "y",
+            "a",
+            "0",
+            "0"
+          ],
+          "master": "nch",
+          "kind": "nmos",
+          "loc": "1:2:1"
+        }
+      ],
+      "loc": "1:1:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 10
+  },
+  "diagnostics": []
+}

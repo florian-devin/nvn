@@ -1,0 +1,166 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 110,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    },
+    {
+      "id": 1,
+      "path": "./models/top.lib",
+      "dialect": "hspice",
+      "confidence": "assumed",
+      "size": 236,
+      "included_at": "0:2:1",
+      "resolution": "including file directory",
+      "mode": "declarations",
+      "sections": [
+        "common",
+        "tt"
+      ],
+      "lines": 16
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:2:1",
+      "path": "models/top.lib",
+      "section": "tt",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "1:4:1",
+      "path": "top.lib",
+      "section": "common",
+      "file": 1,
+      "status": "ok"
+    },
+    {
+      "at": "0:3:1",
+      "path": "models/top.lib",
+      "section": "TT",
+      "file": 1,
+      "status": "duplicate"
+    },
+    {
+      "at": "0:4:1",
+      "path": "models/top.lib",
+      "section": "nosuch",
+      "file": 1,
+      "status": "no-section"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "nch_mac": {
+      "name": "nch_mac",
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "body": "declarations",
+      "elements": [],
+      "loc": "1:13:1"
+    }
+  },
+  "models": {
+    "nch": {
+      "name": "nch",
+      "type": "nmos",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "vth0",
+          "value": {
+            "raw": "vth",
+            "expr": "vth",
+            "str": "vth"
+          },
+          "loc": "1:5:1"
+        }
+      ],
+      "loc": "1:5:1"
+    },
+    "pch": {
+      "name": "pch",
+      "type": "pmos",
+      "kind": "pmos",
+      "loc": "1:12:1"
+    }
+  },
+  "params": [
+    {
+      "name": "vth",
+      "default": {
+        "raw": "0.3",
+        "num": 0.3
+      },
+      "loc": "1:3:1"
+    }
+  ],
+  "stats": {
+    "statements": 11
+  },
+  "diagnostics": [
+    {
+      "code": "INC-I-DUPLICATE",
+      "severity": "info",
+      "side": "A",
+      "message": "section TT of ./models/top.lib already included; not read again",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "INC-E-NO-SECTION",
+      "severity": "error",
+      "side": "A",
+      "message": "library section nosuch not found in ./models/top.lib",
+      "loc": "0:4:1"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 105,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 5
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch_mac",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "2u",
+              "num": 0.000002
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "nch_mac": {
+      "name": "nch_mac",
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "params": [
+        {
+          "name": "w",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:2:1"
+        },
+        {
+          "name": "l",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M0",
+          "nodes": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "master": "nch_core",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "w",
+                "expr": "w",
+                "str": "w"
+              },
+              "loc": "0:3:1"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "l",
+                "expr": "l",
+                "str": "l"
+              },
+              "loc": "0:3:1"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,6 @@
+* params
+.param a=1u b={a*2} c='b + 1u'
+.param d = {undefined_name * 2}
+.param e={f} f={e}
+R1 x y {c*1e9}
+C1 x 0 c=agauss(10f, 1f, 3)

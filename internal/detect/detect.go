@@ -1,0 +1,184 @@
+// Package detect chooses the dialect of a file from its first 64 KiB
+// (specs/input/format-detection.md).
+package detect
+
+import (
+	"bytes"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/ir"
+)
+
+// HeadSize is the number of leading (decompressed) bytes examined.
+const HeadSize = 64 << 10
+
+// Threshold is the score a dialect needs, with a margin over the second
+// best, to be "detected" rather than "assumed".
+const Threshold = 3
+
+// Score is the score of one dialect.
+type Score struct {
+	Dialect ir.Dialect
+	Score   int
+}
+
+// Result of a detection.
+type Result struct {
+	Dialect    ir.Dialect
+	Confidence ir.Confidence
+	Scores     []Score // best first
+}
+
+var (
+	reSpectreSubckt   = regexp.MustCompile(`(?m)^[ \t]*(inline[ \t]+)?subckt[ \t]+\S+`)
+	reSpectreEnds     = regexp.MustCompile(`(?m)^\s*ends\b`)
+	reSpectreInstance = regexp.MustCompile(`(?m)^\s*[A-Za-z_]\w*\s+\([^)]*\)\s+\w+`)
+	reSpectreParams   = regexp.MustCompile(`(?m)^\s*parameters\s+\w+\s*=`)
+	reSpectreInclude  = regexp.MustCompile(`(?m)^\s*(ahdl_)?include\s+"`)
+	reSpectreComment  = regexp.MustCompile(`(?m)^\s*//`)
+	reSpectreMisc     = regexp.MustCompile(`(?m)^\s*(global\s+0|simulatorOptions|library\s+\w+|section\s+\w+)`)
+	reCDLDirective    = regexp.MustCompile(`(?mi)^\*\.(pininfo|connect|global|scale|equation)\b`)
+	reCDLDollar       = regexp.MustCompile(`(?m)\$\[\w+\]|\$SUB=`)
+	reCDLSlash        = regexp.MustCompile(`(?mi)^x\S*(\s+\S+)+\s+/\s+\S+`)
+	reEldoBang        = regexp.MustCompile(`(?m)\s!\s*\w`)
+	reEldoCmd         = regexp.MustCompile(`(?mi)^\s*\.(connect|addlib|extract|defmac|setbus|sigbus|chrent)\b`)
+	reEldoParam       = regexp.MustCompile(`(?mi)^\s*\.subckt\b.*\bparam:`)
+	reHspiceDollar    = regexp.MustCompile(`(?m)\s\$\s`)
+	reHspiceOption    = regexp.MustCompile(`(?mi)^\s*\.options?\b.*\b(post|probe|ingold|search)\b`)
+	reHspiceCmd       = regexp.MustCompile(`(?mi)^\s*\.(alter|prot|protect|unprot|unprotect|hdl)\b`)
+	reHspiceLib       = regexp.MustCompile(`(?mi)^\s*\.lib\s+'[^']+'\s+\w+`)
+	reHspiceQuoted    = regexp.MustCompile(`=\s*'[^']*'`)
+	reSpiceBraces     = regexp.MustCompile(`=\s*\{[^}]*\}`)
+	reSpiceCmd        = regexp.MustCompile(`(?mi)^\s*\.(control|endc|func)\b`)
+	reSpiceParams     = regexp.MustCompile(`(?i)\bparams:`)
+	reSpiceDot        = regexp.MustCompile(`(?mi)^[ \t]*\.(subckt|ends|model|param|include|inc|lib|global|end)\b`)
+	reBanner          = regexp.MustCompile(`(?mi)^\*.*\b(hspice|eldo|spectre|cdl|calibre|star-rc|starrc|quantus|ngspice|format:)`)
+)
+
+// Detect scores the dialects of a file from its first bytes and its path.
+func Detect(head []byte, path string) Result {
+	if len(head) > HeadSize {
+		head = head[:HeadSize]
+	}
+	if d, ok := decisive(head); ok {
+		return Result{Dialect: d, Confidence: ir.Detected, Scores: []Score{{d, 100}}}
+	}
+	s := map[ir.Dialect]int{}
+	count := func(re *regexp.Regexp, d ir.Dialect, w, maxHits int) {
+		n := len(re.FindAllIndex(head, maxHits))
+		s[d] += n * w
+	}
+	count(reSpectreSubckt, ir.Spectre, 3, 3)
+	count(reSpectreEnds, ir.Spectre, 2, 3)
+	count(reSpectreInstance, ir.Spectre, 1, 5)
+	count(reSpectreParams, ir.Spectre, 3, 2)
+	count(reSpectreInclude, ir.Spectre, 3, 2)
+	count(reSpectreComment, ir.Spectre, 1, 3)
+	count(reSpectreMisc, ir.Spectre, 3, 2)
+	count(reCDLDirective, ir.CDL, 4, 3)
+	count(reCDLDollar, ir.CDL, 3, 3)
+	count(reCDLSlash, ir.CDL, 3, 3)
+	count(reEldoBang, ir.Eldo, 1, 5)
+	count(reEldoCmd, ir.Eldo, 3, 3)
+	count(reEldoParam, ir.Eldo, 4, 2)
+	count(reHspiceDollar, ir.HSpice, 1, 5)
+	count(reHspiceOption, ir.HSpice, 3, 2)
+	count(reHspiceCmd, ir.HSpice, 3, 2)
+	count(reHspiceLib, ir.HSpice, 3, 2)
+	count(reHspiceQuoted, ir.HSpice, 1, 3)
+	count(reSpiceBraces, ir.Spice, 1, 3)
+	count(reSpiceCmd, ir.Spice, 3, 2)
+	count(reSpiceParams, ir.Spice, 3, 1)
+	// Dot statements: SPICE family. They weigh little; they keep a plain
+	// SPICE file from being taken for Spectre.
+	count(reSpiceDot, ir.Spice, 1, 3)
+	for _, m := range reBanner.FindAllSubmatch(leadingComments(head), 5) {
+		switch strings.ToLower(string(m[1])) {
+		case "hspice", "calibre", "star-rc", "starrc":
+			s[ir.HSpice] += 3
+		case "eldo":
+			s[ir.Eldo] += 3
+		case "spectre", "quantus":
+			s[ir.Spectre] += 3
+		case "cdl":
+			s[ir.CDL] += 3
+		case "ngspice":
+			s[ir.Spice] += 3
+		}
+	}
+	extensionHint(path, s)
+
+	var scores []Score
+	for _, d := range ir.Dialects {
+		scores = append(scores, Score{d, s[d]})
+	}
+	sort.SliceStable(scores, func(i, j int) bool { return scores[i].Score > scores[j].Score })
+	best := scores[0]
+	if best.Score >= Threshold && best.Score-scores[1].Score >= 2 {
+		return Result{Dialect: best.Dialect, Confidence: ir.Detected, Scores: scores}
+	}
+	return Result{Dialect: ir.Spice, Confidence: ir.Assumed, Scores: scores}
+}
+
+// decisive looks for markers that settle the dialect.
+func decisive(head []byte) (ir.Dialect, bool) {
+	for _, line := range bytes.Split(head, []byte("\n")) {
+		t := bytes.TrimSpace(line)
+		if bytes.HasPrefix(t, []byte("*|DSPF")) {
+			return ir.DSPF, true
+		}
+		if len(t) == 0 || t[0] == '*' || bytes.HasPrefix(t, []byte("//")) {
+			continue
+		}
+		if bytes.HasPrefix(t, []byte("simulator")) && bytes.Contains(t, []byte("lang")) {
+			if bytes.Contains(t, []byte("spectre")) {
+				return ir.Spectre, true
+			}
+			return "", false
+		}
+		// The first statement decides only for simulator lang=.
+		return "", false
+	}
+	return "", false
+}
+
+// extensionHint adds the small weight of the file extension.
+func extensionHint(path string, s map[ir.Dialect]int) {
+	name := strings.ToLower(filepath.Base(path))
+	name = strings.TrimSuffix(name, ".gz")
+	switch filepath.Ext(name) {
+	case ".scs", ".spectre":
+		s[ir.Spectre] += 2
+	case ".dspf", ".spf":
+		s[ir.DSPF] += 2
+	case ".cdl":
+		s[ir.CDL] += 2
+	case ".spi":
+		s[ir.CDL]++
+	case ".sp", ".hsp":
+		s[ir.HSpice]++
+	case ".spice", ".cir", ".ckt":
+		s[ir.Spice]++
+	}
+}
+
+// leadingComments returns the comment lines before the first statement,
+// at most the first 12 lines, where tool banners are written.
+func leadingComments(head []byte) []byte {
+	off := 0
+	for n := 0; off < len(head) && n < 12; n++ {
+		end := bytes.IndexByte(head[off:], '\n')
+		if end < 0 {
+			end = len(head) - off
+		}
+		t := bytes.TrimSpace(head[off : off+end])
+		if len(t) > 0 && t[0] != '*' && !bytes.HasPrefix(t, []byte("//")) {
+			break
+		}
+		off += end + 1
+	}
+	return head[:min(off, len(head))]
+}

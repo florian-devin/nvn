@@ -1,0 +1,6 @@
+.SUBCKT inv a y
+MM0 y a 0 0 nch
+.ENDS
+XI0 a b / inv
+XI1 a b inv
+XI2 a b /

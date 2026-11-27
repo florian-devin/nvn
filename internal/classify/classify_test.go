@@ -1,0 +1,58 @@
+package classify
+
+import (
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/ir"
+)
+
+// Covers: REQ-PAR-032
+func TestDefaultRules(t *testing.T) {
+	cases := map[string]ir.DeviceKind{
+		"sky130_fd_pr__nfet_01v8":         ir.KindNMOS,
+		"sky130_fd_pr__pfet_g5v0d10v5":    ir.KindPMOS,
+		"sky130_fd_pr__pfet_01v8_hvt":     ir.KindPMOS,
+		"sky130_fd_pr__nfet_g5v0d10v5":    ir.KindNMOS,
+		"sg13_lv_nmos":                    ir.KindNMOS,
+		"sg13_hv_pmos":                    ir.KindPMOS,
+		"nch":                             ir.KindNMOS,
+		"nch_svt":                         ir.KindNMOS,
+		"nch.3":                           ir.KindNMOS,
+		"n":                               ir.KindNMOS,
+		"NMOS":                            ir.KindNMOS,
+		"nlvt":                            ir.KindNMOS,
+		"pch_mac":                         ir.KindPMOS,
+		"p18":                             ir.KindPMOS,
+		"nand2_x0":                        ir.KindNone,
+		"nor2":                            ir.KindNone,
+		"ndio":                            ir.KindNone,
+		"pwell_tap":                       ir.KindNone,
+		"inv_x1":                          ir.KindNone,
+		"sky130_fd_pr__res_xhigh_po_0p69": ir.KindNone,
+		"sky130_fd_sc_hd__nand2_1":        ir.KindNone,
+	}
+	for name, want := range cases {
+		got, _ := KindFromName(DefaultRules, name)
+		if got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestModelKind(t *testing.T) {
+	cases := []struct {
+		typ, tp string
+		want    ir.DeviceKind
+	}{
+		{"NMOS", "", ir.KindNMOS}, {"pmos", "", ir.KindPMOS}, {"r", "", ir.KindRes},
+		{"res", "", ir.KindRes}, {"C", "", ir.KindCap}, {"d", "", ir.KindDiode},
+		{"npn", "", ir.KindBJT}, {"pnp", "", ir.KindBJT}, {"njf", "", ir.KindJFET},
+		{"bsim4", "n", ir.KindNMOS}, {"psp103", "p", ir.KindPMOS}, {"bsim4", "", ir.KindMOS},
+		{"sw", "", ir.KindOther},
+	}
+	for _, c := range cases {
+		if got := ModelKind(c.typ, c.tp); got != c.want {
+			t.Errorf("ModelKind(%s, %s) = %s, want %s", c.typ, c.tp, got, c.want)
+		}
+	}
+}

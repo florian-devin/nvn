@@ -1,0 +1,59 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 119,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 12
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1k",
+          "num": 1000
+        },
+        "kind": "res",
+        "loc": "0:2:1"
+      },
+      {
+        "name": "C1",
+        "nodes": [
+          "b",
+          "0"
+        ],
+        "value": {
+          "raw": "1p",
+          "num": 1e-12
+        },
+        "kind": "cap",
+        "loc": "0:10:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 5,
+    "ignored": {
+      ".op": 1,
+      ".tran": 1
+    }
+  },
+  "diagnostics": []
+}
