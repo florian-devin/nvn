@@ -268,3 +268,52 @@ func BenchmarkParse(b *testing.B) {
 		Load(o)
 	}
 }
+
+// dspfNetlist builds a DSPF file whose net sections hold elements that are
+// parasitic only because they are in a section (no sub-node, no
+// parasitic name), so chunks inside a section depend on the section
+// state at their start.
+func dspfNetlist(nets, per int) string {
+	var b strings.Builder
+	b.WriteString("*|DSPF 1.3\n*|DIVIDER /\n*|DELIMITER :\n.SUBCKT top VSS")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, " n%d", i)
+	}
+	b.WriteString("\n*|GROUND_NET VSS\n")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, "*|NET n%d 1PF\n*|I (M%d:G M%d G I 0 0 0)\n", i, i, i)
+		for j := 0; j < per; j++ {
+			fmt.Fprintf(&b, "Cx%d_%d n%d VSS %df\n", i, j, i, j+1)
+			if j%4 == 0 {
+				fmt.Fprintf(&b, "Rx%d_%d n%d M%d:G %d\n", i, j, i, i, j+1)
+			}
+		}
+	}
+	b.WriteString("* Instance Section\n")
+	for i := 0; i < nets; i++ {
+		fmt.Fprintf(&b, "M%d d%d M%d:G VSS VSS nch w=1u l=0.1u\nCd%d d%d VSS 1p\n", i, i, i, i, i)
+	}
+	b.WriteString(".ENDS\n")
+	return b.String()
+}
+
+// Covers: REQ-PAR-052, REQ-CMP-033, REQ-DIA-001
+func TestDSPFSectionStateAcrossChunks(t *testing.T) {
+	gzipSameIR(t, "a.dspf", dspfNetlist(30, 20))
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.dspf"), []byte(dspfNetlist(30, 20)))
+	o := DefaultOptions()
+	o.Entries = []string{filepath.Join(dir, "a.dspf")}
+	nl := Load(o)
+	top := nl.Subckts["top"]
+	if top == nil || top.Parasitics == nil {
+		t.Fatal("no parasitics")
+	}
+	if p := top.Parasitics; p.Capacitors != 600 || p.Resistors != 150 || len(p.CapPairs) != 30 {
+		t.Errorf("parasitics: %d C, %d R, %d pairs", p.Capacitors, p.Resistors, len(p.CapPairs))
+	}
+	// Designed: 30 MOS and 30 capacitors of the instance section.
+	if len(top.Elements) != 60 || top.Elements[0].Nodes[1] != "n0" {
+		t.Errorf("elements: %d, %v", len(top.Elements), top.Elements[0].Nodes)
+	}
+}
