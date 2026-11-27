@@ -1,5 +1,7 @@
 # Build output
 /bin/
+/gennetlist
+/nvn
 /dist/
 /web/dist/*
 !/web/dist/.gitkeep
