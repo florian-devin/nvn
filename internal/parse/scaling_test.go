@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/florian-devin/nvn/internal/gen"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -72,6 +73,11 @@ func measure(t *testing.T, o Options) (peak, retained uint64, d time.Duration, n
 	wg.Wait()
 	runtime.GC()
 	retained = read() - base
+	// The sparse line index grows with the file size, not with the
+	// parasitic elements: 16 bytes per 64 KiB (REQ-PAR-053).
+	for _, f := range nl.Files {
+		retained -= uint64(cap(f.Checkpoints)) * uint64(unsafe.Sizeof(ir.Checkpoint{}))
+	}
 	if v := read(); v > max.Load() {
 		max.Store(v)
 	}

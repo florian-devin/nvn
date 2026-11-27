@@ -101,8 +101,9 @@ by measuring how cost grows on smaller inputs and checking it against the
   `tools/gennetlist` family (DSPF and HSPICE-style extraction, 300
   inverters) at four parasitic densities up to `NVN_SCALING_MAX_MB`
   (16 MB by default, 400 MB in the CI scaling job, at most 2048), with
-  1 MiB chunks on 2 workers. It measures the heap retained by the result
-  (must not grow by more than 5 %) and the peak live heap marked by the
+  1 MiB chunks on 2 workers. It measures the heap retained by the result,
+  without the line checkpoints, which grow with the file size (must not
+  grow by more than 5 %) and the peak live heap marked by the
   garbage collector, with a 10 % GC target (must not grow by more than
   10 %: the peak includes the chunks in flight, which vary from run to
   run; the smaller of two runs is used). It is skipped with `-short` and
