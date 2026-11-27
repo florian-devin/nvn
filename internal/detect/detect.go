@@ -132,14 +132,16 @@ func Detect(head []byte, path string) Result {
 	return Result{Dialect: ir.Spice, Confidence: ir.Assumed, Scores: scores}
 }
 
-// decisive looks for markers that settle the dialect: a "*|DSPF" line
-// anywhere in the head, or "simulator lang=spectre" as the first
+// decisive looks for markers that settle the dialect: a "*|DSPF" (or
+// "*|RSPF") line anywhere in the head, or "simulator lang=spectre" as the first
 // statement. spiceFirst is set when the first statement is "simulator
 // lang=spice".
 func decisive(head []byte) (d ir.Dialect, ok, spiceFirst bool) {
-	if bytes.Contains(head, []byte("*|DSPF")) {
+	if bytes.Contains(head, []byte("*|DSPF")) || bytes.Contains(head, []byte("*|RSPF")) {
 		for _, line := range bytes.Split(head, []byte("\n")) {
-			if bytes.HasPrefix(bytes.TrimSpace(line), []byte("*|DSPF")) {
+			t := bytes.TrimSpace(line)
+			// Reduced SPF is read as DSPF, which reports it unsupported.
+			if bytes.HasPrefix(t, []byte("*|DSPF")) || bytes.HasPrefix(t, []byte("*|RSPF")) {
 				return ir.DSPF, true, false
 			}
 		}

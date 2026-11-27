@@ -42,10 +42,12 @@ For each file, detection reads the first 64 KiB (decompressed) and computes a
 score per dialect:
 
 1. **Decisive markers** (stop immediately):
-   - a line starting with `*|DSPF` → `dspf`;
+   - a line starting with `*|DSPF` anywhere in the first 64 KiB → `dspf`
+     (`*|RSPF` too: reduced SPF is then reported as unsupported);
    - a statement `simulator lang=spectre` before any SPICE statement →
      `spectre`; `simulator lang=spice` as the first statement → SPICE family
-     (continue to choose which).
+     (continue to choose which; Spectre markers later in the file do not
+     count, and the result is *detected* even without other markers).
 2. **Content markers** (each adds weight; see the table below).
 3. **Extension hint** (small weight).
 4. **Inheritance**: if the best score is below the confidence threshold, an
@@ -78,6 +80,10 @@ is tested with fixtures):
 All hints apply to the name with a trailing `.gz` removed. Calibre PEX
 outputs such as `cell.pex.netlist`, `cell.pex.netlist.pex` and
 `cell.pex.netlist.CELL.pxi` are recognised as SPICE family files.
+
+- A file of a folder entry path without a known extension is a candidate
+  when its head is *detected* as a netlist with a score of at least the
+  confidence threshold ([sources](sources.md#folders)).
 
 ## Reporting
 

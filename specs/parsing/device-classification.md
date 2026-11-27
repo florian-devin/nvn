@@ -59,8 +59,10 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 2. a model → device of the model's kind;
 3. a built-in primitive: `resistor`, `capacitor`, `inductor`,
    `mutual_inductor`, `vsource`, `isource`, `vcvs`, `vccs`, `ccvs`, `cccs`,
-   `diode`, `bsource`, `switch`, `port`, `iprobe`;
-4. otherwise a black box with `PAR-W-UNKNOWN-MASTER`.
+   `diode`, `bsource`, `switch`, `port`, `iprobe` (and the others listed in
+   the [Spectre dialect](dialects/spectre.md#implementation-notes-m3));
+4. a name matching `device_type_rules` (a PDK device without definition);
+5. otherwise a black box with `PAR-W-UNKNOWN-MASTER`.
 
 ## Model kinds
 
@@ -157,7 +159,19 @@ device subcircuit, and IHP SG13G2 test netlists define
   - one of its nodes is a sub-node (contains the DSPF delimiter, or matches
     `subnode_pattern`, default `^(.+?)(?:[:#]|\.n)(\d+)$`, which covers DSPF-style
     `BL:3`, `BL#3` and Magic's `A.n2`);
-  - its name matches `parasitic_name_patterns` (defaults: `^[rc]_?\d+$`,
-    `^[rc]_par`, `^rr\d+$`, `^cc\d+$`, case-insensitive).
-- All rules are configurable; the side summary reports how many elements were
-  classified as parasitic and by which rule.
+  - its name matches `parasitic_name_patterns` (defaults: `^[rc]_par`,
+    `^[rc]_\d+$`, case-insensitive) and it has no model.
+- An element **has no model** when, after its nodes, it has at most one
+  positional token and that token is a number or a quoted or braced
+  expression (a named value parameter `r=`, `c=`, `l=`, `value=` also
+  counts as a value), and no CDL `$[model]`; a Spectre element has no model
+  when its master is the `resistor`, `capacitor` or `inductor` primitive.
+  This is decided in the chunk, before models are known: an element whose
+  token may be a model is never parasitic by the banner or name rules.
+- The default name patterns do not include `^[rc]_?\d+$`, `^rr\d+$` or
+  `^cc\d+$`: they match designed elements of schematics (`R1`, and `RR0`,
+  `CC0` written by CDL netlisters). Extraction outputs are recognised by
+  their banner, their sub-nodes or their DSPF sections.
+- All rules are configurable (`--set netlist.subnode_pattern=…`,
+  `netlist.parasitic_name_patterns=…`); the side summary reports how many
+  elements were classified as parasitic and by which rule (M5).

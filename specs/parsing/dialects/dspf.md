@@ -44,20 +44,31 @@ C2 BL:2 BLB:3 0.11f
 | `*\|S (node [x y])` | sub-node | An internal node of this net. |
 
 - Elements after a `*|NET` header, up to the next header or the instance
-  section, are **parasitic** and belong to that net's section.
+  section, are **parasitic** and belong to that net's section. A section
+  also ends at `.subckt` and `.ends`.
 - **REQ-DIA-001** Every node named in `*|P`, `*|I` and `*|S` records MUST be
   recorded as belonging to the section's net. Folding uses this membership
   directly, so DSPF sub-nodes never depend on name patterns.
 - A capacitor whose nodes belong to two different nets is a **coupling**
   capacitor between those nets; one whose other node is the ground net (or
   `0`) is a ground capacitor.
-- Element nodes not declared in the section raise `DSPF-W-UNKNOWN-NODE` and
-  fall back to the sub-node name pattern.
+- A node named `net<delimiter>index` belongs to that net, with or without
+  an `*|S` record: folding does not need the record, and remembering every
+  sub-node name would make memory grow with the parasitic density. Only
+  sub-nodes whose name does not have this form (`*|S (n77)`) are
+  remembered. A sub-node named after another net than its section's is
+  resolved by its name.
+- Element nodes not declared in a section raise `DSPF-W-UNKNOWN-NODE` once
+  per node (at its first use) and are folded by name or through the
+  resistor network.
 
 ## Instance section
 
-After the net sections (often introduced by a comment such as
-`* Instance Section`), element lines describe devices and instances. Their
+After the net sections, element lines describe devices and instances. The
+instance section starts at a comment line `* Instance Section` (any case)
+or at the first `M`, `X`, `D`, `Q` or `J` element after a net section;
+R, C and L elements after that are designed unless another parasitic rule
+applies. Their
 nodes are the instance-pin nodes declared in `*|I` records
 (`XI0/MN12:D`), so after folding each device pin lands on its net.
 
@@ -71,9 +82,10 @@ nodes are the instance-pin nodes declared in `*|I` records
 
 ```go
 type DSPFInfo struct {
-    Header    map[string]string        // DESIGN, VENDOR, DIVIDER, …
-    Divider   byte
-    Delimiter byte
+    Header    map[string]string        // DESIGN, VENDOR, DIVIDER, … (first DSPF file)
+    Divider   string
+    Delimiter string
+    BusBit    string
     GroundNet string
     Nets      []DSPFNet
 }
@@ -81,11 +93,19 @@ type DSPFInfo struct {
 type DSPFNet struct {
     Name      string
     TotalCap  Value
-    Nodes     []string                 // ports, instance pins, sub-nodes
-    Elements  []ElementRef             // parasitic elements of the section
+    Nodes     []DSPFNode               // ports (*|P) and instance pins (*|I)
+    SubNodes  int                      // number of *|S records
     Loc       Loc
 }
+
+type DSPFNode struct { Node, Kind, Inst, Pin string; Loc Loc }   // Kind "P" or "I"
 ```
+
+The parasitic elements of a section are reduced while parsing
+([streaming reduction](../../comparison/reduction.md#streaming-reduction)):
+their aggregates are in the `Parasitics` of the subcircuit they are in.
+Sub-node names and section byte ranges are not kept; *show all* (M6)
+re-reads a section from its line through the line checkpoints.
 
 ## Not supported in v1
 
@@ -97,4 +117,4 @@ type DSPFNet struct {
 
 `testdata/parse/dspf/`: `header`, `net-sections`, `coupling-caps`,
 `instance-section`, `custom-divider-delimiter`, `unknown-node`,
-`ground-net-alias`.
+`ground-net-alias`; `testdata/rosetta/inv-chain/extracted.dspf`.

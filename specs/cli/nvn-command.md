@@ -169,10 +169,10 @@ unknown options. M1 implements the interactive mode with `-a`, `-b`, `-j`,
 interactive-only options except `--run`; input paths are checked and listed
 but not loaded yet.
 
-M2 implements `nvn parse` for files of the SPICE family dialects (`spice`,
-`hspice`, `eldo`, `cdl`). Spectre and DSPF files are reported with
-`IN-W-UNSUPPORTED-DIALECT` and folders are refused until M3. Its options,
-valid only with `parse` until the other modes read netlists:
+`nvn parse` reads files of the six dialects (M2: the SPICE family; M3:
+Spectre, DSPF, folders and parasitic reduction). A PATH may be a folder
+([folder discovery](../input/sources.md#folders)). Its options, valid only
+with `parse` until the other modes read netlists:
 
 | Option | Meaning |
 | --- | --- |
@@ -181,7 +181,8 @@ valid only with `parse` until the other modes read netlists:
 | `--dialect D`, `--dialect-a D` | Force the dialect of the entry files. |
 | `-I DIR`, `--include-path DIR`, `--include-path-a DIR` | User search directories, before `NVN_INCLUDE_PATH`. |
 | `-D NAME=VALUE`, `--define-a NAME=VALUE` | Override a top-level parameter. |
-| `--set netlist.KEY=VALUE` | Netlist reading option ([config](../config/presets-and-config.md#netlist-reading-options)): `title_line`, `include_once`, `max_include_depth`, `model_libraries`, `model_library_globs`, `duplicate_subckt`, `blackbox_cells`, `cdl_bang_is_global`, `scale` (also as `netlist.a.KEY`). |
+| `--set netlist.KEY=VALUE` | Netlist reading option ([config](../config/presets-and-config.md#netlist-reading-options)): `title_line`, `include_once`, `max_include_depth`, `model_libraries`, `model_library_globs`, `duplicate_subckt`, `blackbox_cells`, `cdl_bang_is_global`, `scale`, `parasitic_resistors`, `min_cap`, `top_contributors`, `subnode_pattern`, `parasitic_name_patterns` (comma-separated) (also as `netlist.a.KEY`). |
+| `-r`, `--recursive` | Scan folder paths recursively. |
 | `--strict` | Exit code 3 when any warning or error is reported. |
 
 The report lists every file with its dialect, confidence, top three
@@ -190,8 +191,10 @@ subcircuits with port and element counts; element counts per kind (as
 written, before flattening); and the diagnostics as
 `file:line:col: severity: message [CODE]`. A hidden `--chunk-size BYTES`
 option lowers the chunk size for tests ([chunked parsing](../parsing/chunked-parsing.md#reading)).
-The exit code is 3 when an entry file cannot be read; a missing include is
-not fatal without `--strict`.
+The exit code is 3 when an entry file cannot be read or a folder holds no
+netlist; a missing include is not fatal without `--strict`. Before parsing,
+the memory pre-check may raise `RES-W-MEMORY`
+([REQ-GEN-035](../architecture/parallelism-and-resources.md#memory-limit)).
 
 ## Environment variables
 

@@ -15,6 +15,7 @@ func TestDetect(t *testing.T) {
 	}{
 		{"dspf marker", "x.sp", "* header\n*|DSPF 1.3\n*|DESIGN \"a\"\n.SUBCKT a b\n", ir.DSPF, ir.Detected},
 		{"dspf after comments", "x", "* a\n* b\n\n*|DSPF 1.5\n", ir.DSPF, ir.Detected},
+		{"rspf", "x.spf", "*|RSPF 1.0\n", ir.DSPF, ir.Detected},
 		{"spectre lang first", "x.sp", "// c\nsimulator lang=spectre\nM1 (d g s b) nch\n", ir.Spectre, ir.Detected},
 		{"spice lang first", "x.scs", "simulator lang=spice\n.subckt a b\nM1 d g s b nch\n.ends\nsimulator lang=spectre\nsubckt c (d)\nends c\nparameters a=1\n", ir.Spice, ir.Detected},
 		{"spectre markers", "x", "subckt inv (a y vdd vss)\n  MP (y a vdd vdd) pch\nends inv\n", ir.Spectre, ir.Detected},

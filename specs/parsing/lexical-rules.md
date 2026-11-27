@@ -40,7 +40,7 @@ meant to be included usually have none.
 
 | Kind | Rule |
 | --- | --- |
-| Full-line | First non-blank character `*`. Exceptions: `*\|` in DSPF and `*.` directives in CDL are structured records handed to the dialect. |
+| Full-line | First non-blank character `*`. Exceptions: `*\|` in DSPF and `*.` directives in CDL are structured records handed to the dialect; in DSPF, the comment `* Instance Section` (any case) marks the instance section. |
 | Inline | Per dialect: `$` (hspice, cdl, spice), `!` (eldo), `;` (spice). The character starts a comment only at the start of a line or when preceded by white space, and never inside quotes or braces. |
 
 The rule "preceded by white space" keeps net names such as `vdd!` and
@@ -73,7 +73,9 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 - **Comments**: `//` to end of line (outside quotes); a line whose first
   non-blank character is `*` is a comment.
 - **Continuation**: a backslash `\` as the last non-blank character joins the
-  next line.
+  next line (even a blank one, which then ends the statement). A line whose
+  first non-blank character is `+` also continues the previous statement,
+  as in PDK model files.
 - **Case-sensitive** names and keywords.
 - **Tokens**: white space separated; `(` `)` delimit node lists; `=` binds a
   parameter; a value extends with balanced `( ) [ ] { }` and quotes until the
@@ -84,9 +86,11 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
   rules (dialect `spice` unless the file was detected as another SPICE
   dialect) until `simulator lang=spectre`.
 - **REQ-PAR-011** The language in effect at an `include` is the starting
-  language of the included file, unless the included file starts with its own
-  `simulator lang=` statement or is detected as DSPF. At the end of the
-  included file the including file's language is restored.
+  language of the included file, unless the included file's content decides:
+  its own `simulator lang=` statement at the start, a DSPF marker, or a
+  confident detection ([format detection](../input/format-detection.md),
+  REQ-IN-011). At the end of the included file the including file's
+  language is restored.
 
 ## Encoding and errors
 

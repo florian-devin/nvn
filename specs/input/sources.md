@@ -59,6 +59,15 @@ is a file or a folder. Included files are found from there
      list with checkboxes so the user can deselect files.
 - Candidates that are reached through includes are loaded as included files,
   not as entry files.
+- Implementation notes (M3): the pre-scan reads at most the first 64 MiB of
+  each candidate and recognises `.include`, `.inc`, `.lib` with a section
+  or a quoted path, and Spectre `include`; paths are expanded and resolved
+  like includes ([includes](includes-and-libraries.md)). Files reached only
+  through an include cycle get the first of them (natural order) as a root.
+  Ignored files are listed with their reason (not a netlist, binary file,
+  folder without `--recursive`, not readable) and `IN-I-IGNORED`; a folder
+  without any netlist is `IN-E-NOT-FOUND`. The result is `folders` in
+  `nvn parse --json` and printed before the include tree.
 - The folder discovery result (entry, included, ignored — with reason) is
   shown in the include tree of the side.
 

@@ -181,3 +181,19 @@ additions:
   normalised expression text. Modification times, detection scores and
   line checkpoints are not written, so that the output depends only on the
   files' content.
+
+## Implementation notes (M3)
+
+- `Subckt.Parasitics` holds the aggregates of the body's parasitic elements
+  (counts, ends resolved per folding strategy, network nodes, and
+  `cap_pairs`: nets, exact sum as `{"f", "units_1e-24"}`, count and top
+  contributors), `Subckt.Inline` marks a Spectre `inline subckt`.
+- `Element.Written` (`written_nodes`) holds the nodes as written when
+  folding replaced them by their nets; resistors kept by REQ-CMP-031 are
+  elements with `parasitic` set.
+- `Netlist.DSPF` is the [DSPF IR extension](dialects/dspf.md#ir-extension);
+  `Netlist.Folders` the [folder discovery](../input/sources.md#folders)
+  result (each file with its role: `entry`, `included`, `ignored` and a
+  reason).
+- Definitions and models written in Spectre are keyed by their name as
+  written; SPICE family ones by their lower-case name.

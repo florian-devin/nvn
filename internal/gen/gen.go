@@ -140,6 +140,10 @@ func ForSize(format string, cells int, target int64) Spec {
 	if per > 0 && target > base {
 		s.SubNodes = int((target - base) / per)
 	}
+	// Names get longer with the density: correct once by the real size.
+	if n := Size(s); n > 0 && s.SubNodes > 1 {
+		s.SubNodes = int(float64(s.SubNodes) * float64(target-base) / float64(n-base))
+	}
 	if s.SubNodes < 1 {
 		s.SubNodes = 1
 	}
