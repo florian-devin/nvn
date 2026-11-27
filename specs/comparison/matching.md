@@ -142,8 +142,12 @@ both sides (A and B vertices together), so that a colour is a class and
   that share one of the two least connected paired nets of the device.
   A local assignment with score 1 is recorded as `topology` (every pin is
   on the counterpart net); only scores below 1 are `partial`.
-- Votes run up to four passes, since a net paired by vote can change the
-  pin correspondence of its devices. The pin correspondence of a device
+- When neither tie-breaking nor partial pairing makes a pair, nets are
+  paired by vote (step 8) and frozen into the partition, and the loop
+  resumes: a difference can leave nets with no paired neighbour, whose
+  devices then score 0, and voting lets partial pairing recover them
+  step by step. The final votes run up to four passes, since a net paired
+  by vote can change the pin correspondence of its devices. The pin correspondence of a device
   pair maps each A pin to a B pin of the same class, preferring pins
   whose nets are already paired with each other, then the same role.
 - Matching runs on one worker; building the graph and labels is linear.

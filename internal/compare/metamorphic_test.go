@@ -270,3 +270,32 @@ func TestCapShuffleExactSums(t *testing.T) {
 		}
 	}
 }
+
+// A rewired resistor in a large network of identical resistors without
+// any anchor: the devices disturbed by the change are re-paired by the
+// greedy partial assignment (groups above 64 × 64) and by net votes, and
+// only the rewired one differs.
+func TestPartialGreedyLargeGroup(t *testing.T) {
+	for seed := int64(1); seed <= 8; seed++ {
+		r := rand.New(rand.NewSource(seed))
+		var lines []string
+		for i := 0; i < 900; i++ {
+			lines = append(lines, fmt.Sprintf("R%d n%d n%d 1k", i, r.Intn(300), r.Intn(300)))
+		}
+		body := func(ls []string) string {
+			return "* r\n.subckt top n0 n1 n2\n" + strings.Join(ls, "\n") + "\n.ends\n"
+		}
+		b := append([]string{}, lines...)
+		k := r.Intn(900)
+		b[k] = fmt.Sprintf("R%d n7 n299 1k", k)
+		res := run(t, body(lines), body(b), 2, "net_names=auto")
+		for _, d := range differences(res) {
+			if !strings.Contains(d, fmt.Sprintf("R%d ", k)) && !strings.HasSuffix(strings.Fields(d)[2], fmt.Sprintf("R%d", k)) {
+				t.Errorf("seed %d, R%d rewired: unexpected difference %s", seed, k, d)
+			}
+		}
+		if dc := res.Summary.Devices; dc.Matched < dc.DevicesA-1 {
+			t.Errorf("seed %d: matched %d of %d", seed, dc.Matched, dc.DevicesA)
+		}
+	}
+}

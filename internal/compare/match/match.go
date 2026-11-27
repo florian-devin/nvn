@@ -178,6 +178,14 @@ func Match(a, b *elab.Design, o Options) *Result {
 			m.refine()
 			continue
 		}
+		// Nets around a difference may have lost every paired neighbour
+		// to the disturbance: pairing them by vote lets partial pairing
+		// resume from them.
+		if k := m.vote(true); k > 0 {
+			m.st.Votes += k
+			m.refine()
+			continue
+		}
 		break
 	}
 	return m.result()
@@ -1101,8 +1109,10 @@ func hungarian(a [][]float64) []int {
 }
 
 // vote pairs unpaired nets when the pins of paired devices touching an A
-// net land on a single unpaired B net for at least half of them.
-func (m *matcher) vote() int {
+// net land on a single unpaired B net for at least half of them. With
+// commit, the pairs are frozen into the partition so that refinement can
+// use them.
+func (m *matcher) vote(commit bool) int {
 	n := 0
 	pf := m.partnerFn(true)
 	for i := int32(0); i < m.nna; i++ {
@@ -1143,7 +1153,11 @@ func (m *matcher) vote() int {
 		if m.partner[vb] >= 0 || !m.active[vb] {
 			continue
 		}
-		m.pair(va, vb, Vote, 0, float64(bestN)/float64(total))
+		if commit {
+			m.commitPair(va, vb, Vote, 0, float64(bestN)/float64(total))
+		} else {
+			m.pair(va, vb, Vote, 0, float64(bestN)/float64(total))
+		}
 		n++
 	}
 	return n
@@ -1151,7 +1165,7 @@ func (m *matcher) vote() int {
 
 func (m *matcher) result() *Result {
 	for pass := 0; pass < 4; pass++ {
-		k := m.vote()
+		k := m.vote(false)
 		m.st.Votes += k
 		if k == 0 {
 			break
