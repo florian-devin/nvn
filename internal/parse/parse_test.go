@@ -344,6 +344,12 @@ func TestMemoryPrecheck(t *testing.T) {
 	if e := EstimateMemory([]string{q}, 1, 16<<20); e.Devices > 100 {
 		t.Errorf("DSPF estimate: %+v", e)
 	}
+	// Spectre instances are counted whatever their first letter.
+	sp := filepath.Join(dir, "c.scs")
+	writeFile(t, sp, []byte(mixedNetlist(300)))
+	if e := EstimateMemory([]string{sp}, 1, 16<<20); e.Devices < 500 {
+		t.Errorf("Spectre estimate: %+v", e)
+	}
 }
 
 // FuzzLoad parses arbitrary input in every dialect: it must never panic,

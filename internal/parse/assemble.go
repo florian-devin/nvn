@@ -181,7 +181,7 @@ func Load(o Options) *ir.Netlist {
 		}
 		if st, err := os.Stat(abs); err == nil && st.IsDir() {
 			res := discover.Folder(abs, discover.Options{Recursive: o.Recursive, Expander: o.Expander,
-				IncludePaths: o.IncludePaths, Cwd: o.Cwd})
+				IncludePaths: o.IncludePaths, Cwd: o.Cwd, Pool: o.Pool})
 			a.nl.Folders = append(a.nl.Folders, res.Folder)
 			a.diags.Append(&res.Diags)
 			entries = append(entries, res.Entries...)

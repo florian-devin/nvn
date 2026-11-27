@@ -104,6 +104,7 @@
       ],
       "parasitics": {
         "resistors": 5,
+        "same_net": 3,
         "capacitors": 4,
         "aggregated": 4,
         "intra_net": 0,

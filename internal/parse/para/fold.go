@@ -108,6 +108,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	for _, r := range sc.Runs {
 		f.P.Resistors += r.Resistors
 		f.P.Inductors += r.Inductors
+		f.P.SameNet += r.SameNet
 		f.P.Capacitors += r.Capacitors
 		f.P.IntraNet += r.IntraNet
 		f.P.BelowMinCap += r.BelowMin

@@ -86,6 +86,12 @@ exceeds its memory limit. nvn adapts to the limit instead of being killed.
   of the limit, it raises `RES-W-MEMORY` with the estimate, the limit and its
   source — in the terminal, in the UI (side card banner) and in batch output.
   With `--strict` this is an input error.
+- Implementation note (M3): the samples are the first 64 KiB of every entry
+  file and folder file (included files are not known yet). Devices are
+  SPICE device lines, and Spectre `name (nodes) master` lines; R, C and L
+  count as devices except in extraction outputs; nets are taken as 1.5 per
+  device and capacitance pairs as one per eight parasitic capacitors. It is
+  a rough estimate for a warning; its accuracy is checked in M8.
 
 ## Reporting
 

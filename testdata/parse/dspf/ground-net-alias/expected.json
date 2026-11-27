@@ -30,6 +30,7 @@
       "elements": [],
       "parasitics": {
         "resistors": 1,
+        "same_net": 1,
         "capacitors": 3,
         "aggregated": 3,
         "intra_net": 0,

@@ -121,6 +121,10 @@ type Parasitics struct {
 	// parasitic_resistors = fold they are removed, except Unfolded.
 	Resistors int64 `json:"resistors"`
 	Inductors int64 `json:"inductors,omitempty"`
+	// SameNet counts the resistors and inductors whose two ends had the
+	// same candidate name in their chunk (BL:1–BL:2): folded there,
+	// without being recorded.
+	SameNet int64 `json:"same_net"`
 	// Capacitors counts the parasitic C read; Aggregated of them are in
 	// CapPairs, IntraNet joined a net to itself, BelowMinCap were dropped by
 	// min_cap.

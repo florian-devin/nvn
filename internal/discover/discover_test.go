@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/include"
+	"github.com/florian-devin/nvn/internal/parallel"
 )
 
 func write(t *testing.T, dir string, files map[string]string) {
@@ -132,5 +133,35 @@ func TestNaturalLess(t *testing.T) {
 	sort.Slice(in, func(i, j int) bool { return NaturalLess(in[i], in[j]) })
 	if got := strings.Join(in, " "); got != "a b2 b02 cell1 cell9 cell9a cell09b cell10" {
 		t.Errorf("order: %s", got)
+	}
+}
+
+// A line longer than any buffer does not stop the pre-scan; two links to
+// one file give one candidate; the result does not depend on the workers.
+func TestFolderLongLinesLinksAndWorkers(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"top.sp":   "* " + strings.Repeat("x", 3<<20) + "\n.include 'cell.inc'\nX1 a b cell\n",
+		"cell.inc": ".subckt cell a b\n.ends\n",
+	})
+	for i := 0; i < 20; i++ {
+		write(t, dir, map[string]string{filepath.Join("many", "f"+strings.Repeat("0", i%3)+string(rune('a'+i))+".sp"): ".subckt c a\n.ends\n"})
+	}
+	if err := os.Symlink(filepath.Join(dir, "cell.inc"), filepath.Join(dir, "link.inc")); err != nil {
+		t.Fatal(err)
+	}
+	r := Folder(dir, opts())
+	if len(r.Entries) != 1 || filepath.Base(r.Entries[0]) != "top.sp" {
+		t.Errorf("entries: %v (%s)", r.Entries, codes(r))
+	}
+	if got := roles(r, dir); !strings.Contains(got, "link.inc=ignored(same file as cell.inc)") {
+		t.Errorf("roles: %s", got)
+	}
+	o := opts()
+	o.Recursive = true
+	want := roles(Folder(dir, o), dir)
+	o.Pool = parallel.New(4)
+	if got := roles(Folder(dir, o), dir); got != want {
+		t.Errorf("4 workers:\n%s\nwant\n%s", got, want)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/florian-devin/nvn/internal/detect"
 	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/source"
 )
 
@@ -28,6 +29,8 @@ type Options struct {
 	Expander     include.Expander
 	IncludePaths []string
 	Cwd          string
+	// Pool runs the per-file checks and pre-scans; nil means one worker.
+	Pool *parallel.Pool
 }
 
 // Result of a discovery.
@@ -48,7 +51,7 @@ type candidate struct {
 // candidate includes.
 func Folder(dir string, o Options) Result {
 	res := Result{Folder: ir.Folder{Path: dir, Files: []ir.FolderFile{}}}
-	var cands []*candidate
+	var files []string
 	ignored := map[string]string{}
 	seenDirs := map[string]bool{}
 	var walk func(d string)
@@ -86,24 +89,54 @@ func Folder(dir string, o Options) Result {
 			case !st.Mode().IsRegular():
 				ignored[p] = "not a regular file"
 			default:
-				if reason := check(p); reason != "" {
-					ignored[p] = reason
-				} else {
-					cands = append(cands, &candidate{path: p})
-				}
+				files = append(files, p)
 			}
 		}
 	}
 	walk(dir)
+	pool := o.Pool
+	if pool == nil {
+		pool = parallel.New(1)
+	}
+
+	// Candidates: the checks read every file's head, in parallel; results
+	// are taken in listing order. Two paths to the same file (symbolic
+	// links) give one candidate, the first in natural order.
+	reasons := make([]string, len(files))
+	reals := make([]string, len(files))
+	pool.For(len(files), func(i int) {
+		reasons[i] = check(files[i])
+		if r, err := filepath.EvalSymlinks(files[i]); err == nil {
+			reals[i] = r
+		} else {
+			reals[i] = files[i]
+		}
+	})
+	var cands []*candidate
+	firstOf := map[string]string{}
+	for i, p := range files {
+		switch {
+		case reasons[i] != "":
+			ignored[p] = reasons[i]
+		case firstOf[reals[i]] != "":
+			ignored[p] = "same file as " + rel(dir, firstOf[reals[i]])
+		default:
+			firstOf[reals[i]] = p
+			cands = append(cands, &candidate{path: p})
+		}
+	}
 
 	// Include graph between candidates.
 	byPath := map[string]*candidate{}
 	for _, c := range cands {
 		byPath[c.path] = c
 	}
+	// Pre-scan in parallel; the graph is built in candidate order.
+	incs := make([][]string, len(cands))
+	pool.For(len(cands), func(i int) { incs[i] = includes(cands[i].path) })
 	edges := map[*candidate][]*candidate{}
-	for _, c := range cands {
-		for _, inc := range includes(c.path) {
+	for ci, c := range cands {
+		for _, inc := range incs[ci] {
 			x, err := o.Expander.Expand(inc)
 			if err != nil {
 				continue
@@ -225,30 +258,46 @@ func includes(p string) []string {
 	if err != nil {
 		return nil
 	}
-	defer r.Close()
-	sc := bufio.NewScanner(io.LimitReader(r, ScanLimit))
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	defer func() { _ = r.Close() }()
+	// Lines are read through a fixed buffer: only the start of a long line
+	// is looked at (include statements are short), so a long line never
+	// stops the scan.
+	br := bufio.NewReaderSize(io.LimitReader(r, ScanLimit), 64<<10)
 	var out []string
-	for sc.Scan() {
-		t := strings.TrimSpace(sc.Text())
-		if t == "" || t[0] == '*' || t[0] == '+' {
-			continue
+	for {
+		line, err := br.ReadSlice('\n')
+		for errors.Is(err, bufio.ErrBufferFull) {
+			_, err = br.ReadSlice('\n') // the rest of a long line
 		}
-		fs := strings.Fields(t)
-		kw := strings.ToLower(fs[0])
-		switch {
-		case (kw == ".include" || kw == ".inc") && len(fs) > 1:
-			out = append(out, include.Unquote(fs[1]))
-		case kw == ".lib" && len(fs) > 1:
-			q := fs[1][0] == '\'' || fs[1][0] == '"'
-			if len(fs) > 2 || q {
-				out = append(out, include.Unquote(fs[1]))
-			}
-		case fs[0] == "include" && len(fs) > 1:
-			out = append(out, include.Unquote(fs[1]))
+		if inc, ok := includeOf(line); ok {
+			out = append(out, inc)
+		}
+		if err != nil {
+			return out
 		}
 	}
-	return out
+}
+
+// includeOf returns the path an include statement line names.
+func includeOf(line []byte) (string, bool) {
+	t := strings.TrimSpace(string(line))
+	if t == "" || t[0] == '*' || t[0] == '+' {
+		return "", false
+	}
+	fs := strings.Fields(t)
+	kw := strings.ToLower(fs[0])
+	switch {
+	case (kw == ".include" || kw == ".inc") && len(fs) > 1:
+		return include.Unquote(fs[1]), true
+	case kw == ".lib" && len(fs) > 1:
+		q := fs[1][0] == '\'' || fs[1][0] == '"'
+		if len(fs) > 2 || q {
+			return include.Unquote(fs[1]), true
+		}
+	case fs[0] == "include" && len(fs) > 1:
+		return include.Unquote(fs[1]), true
+	}
+	return "", false
 }
 
 // NaturalLess orders names with their digit runs compared as numbers

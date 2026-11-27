@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/florian-devin/nvn/internal/detect"
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/source"
 )
 
@@ -31,6 +32,11 @@ type Estimate struct {
 // from their sizes and the statements sampled from their first 64 KiB:
 // designed devices, nets and capacitance pairs cost what the memory model
 // says; parasitic elements cost nothing, since they are not stored.
+//
+// It is a rough estimate for a warning: the head of a file may not be
+// typical of the rest, included files are not known yet, the number of
+// nets is taken as 1.5 per device, and the number of capacitance pairs as
+// one per eight parasitic capacitors.
 func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 	var e Estimate
 	for _, p := range paths {
@@ -52,6 +58,7 @@ func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 			size *= gzipFactor
 		}
 		extracted := detect.ExtractionBanner(head) || bytes.Contains(head, []byte("*|DSPF"))
+		spectre := detect.Detect(head, p).Dialect == ir.Spectre
 		var dev, rc, caps int64
 		for i, line := range bytes.SplitN(head, []byte("\n"), sampleLines) {
 			if i == sampleLines-1 {
@@ -59,6 +66,21 @@ func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 			}
 			t := bytes.TrimLeft(line, " \t")
 			if len(t) == 0 {
+				continue
+			}
+			if spectre {
+				// Spectre: an instance is "name (nodes) master …", whatever
+				// its first letter.
+				switch {
+				case t[0] == '*' || t[0] == '/' || bytes.IndexByte(t, '(') < 0:
+				case bytes.Contains(t, []byte(" capacitor")):
+					rc++
+					caps++
+				case bytes.Contains(t, []byte(" resistor")), bytes.Contains(t, []byte(" inductor")):
+					rc++
+				default:
+					dev++
+				}
 				continue
 			}
 			switch t[0] | 0x20 {

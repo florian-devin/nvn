@@ -80,7 +80,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   first location and how they appeared, the resistors and inductors whose
   two candidates differ (name, written nodes, value, location), and per
   candidate pair the exact capacitance sum, count and largest contributors.
-  Resistors whose ends share a candidate are only counted. A capacitor
+  Resistors whose ends share a candidate are only counted (`same_net` in
+  the aggregates). A capacitor
   whose value is an expression is kept as a deferred record and evaluated
   with the side's parameters.
 - Folding runs once the side is read, per subcircuit body and in parallel
