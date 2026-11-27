@@ -5,7 +5,6 @@
 package compare
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
@@ -270,12 +269,9 @@ func sideInfo(d *elab.Design) SideInfo {
 	return s
 }
 
-func locString(nl *ir.Netlist, l ir.Loc) string {
-	if p := nl.FilePath(l.File); p != "" && l.Valid() {
-		return fmt.Sprintf("%s:%d:%d", p, l.Line, l.Col)
-	}
-	return "-"
-}
+// locString writes a location as "file:line:col" where file is the index
+// of the file in the side's inputs, as in nvn parse --json.
+func locString(_ *ir.Netlist, l ir.Loc) string { return l.String() }
 
 func deviceSide(d *elab.Design, i int32) *DeviceSide {
 	dev := &d.Devices[i]

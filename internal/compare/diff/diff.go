@@ -50,11 +50,11 @@ type Options struct {
 
 // Param is the comparison of one parameter.
 type Param struct {
-	Name    string   `json:"name"`
-	A       *string  `json:"a"` // display value; nil when absent
-	B       *string  `json:"b"`
-	ANum    *float64 `json:"a_num,omitempty"`
-	BNum    *float64 `json:"b_num,omitempty"`
+	Name string `json:"name"`
+	// A and B are the values: a number (SI units) when numeric, else the
+	// text as written; nil when absent.
+	A       any      `json:"a"`
+	B       any      `json:"b"`
 	Equal   bool     `json:"equal"`
 	Ignored bool     `json:"ignored,omitempty"`
 	Default bool     `json:"default,omitempty"` // a missing value compared with its default
@@ -73,13 +73,15 @@ type Terminal struct {
 
 // Row is the comparison of a device pair or of a one-sided device.
 type Row struct {
-	Status      string     `json:"status"`
-	Changed     []string   `json:"changed,omitempty"`
-	DeltaMax    float64    `json:"delta_max"`
-	Summary     string     `json:"summary"`
-	Explanation string     `json:"explanation"`
-	Params      []Param    `json:"params"`
-	Terminals   []Terminal `json:"terminals"`
+	Status      string   `json:"status"`
+	Changed     []string `json:"changed,omitempty"`
+	DeltaMax    float64  `json:"delta_max"`
+	Summary     string   `json:"summary"`
+	Explanation string   `json:"explanation"`
+	Params      []Param  `json:"params"`
+	// Terminals are listed for rows that are not identical (an identical
+	// pair has every pin on paired nets).
+	Terminals []Terminal `json:"terminals,omitempty"`
 }
 
 // Context gives access to the matching for one comparison.
@@ -96,11 +98,21 @@ func (c *Context) partnerA(n elab.NetID) elab.NetID {
 	return c.M.NetA[n]
 }
 
-func display(v ir.Value) string {
+func value(v ir.Value) any {
 	if v.IsNum {
-		return units.Format(v.Num)
+		return v.Num
 	}
 	return v.Raw
+}
+
+func display(v any) string {
+	switch x := v.(type) {
+	case float64:
+		return units.Format(x)
+	case string:
+		return x
+	}
+	return "—"
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -179,7 +191,7 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 		modelB = b.Model
 	}
 	if a != nil && b != nil && a.ModelKey != b.ModelKey {
-		out = append(out, Param{Name: "model", A: ptr(a.Model), B: ptr(b.Model), Ignored: o.ignored("model", modelA, modelB)})
+		out = append(out, Param{Name: "model", A: a.Model, B: b.Model, Ignored: o.ignored("model", modelA, modelB)})
 	}
 	for _, n := range list {
 		p := Param{Name: n, Ignored: o.ignored(n, modelA, modelB)}
@@ -192,16 +204,10 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 			vb, okb = normalize.Get(b, n)
 		}
 		if oka {
-			p.A = ptr(display(va))
-			if va.IsNum {
-				p.ANum = ptr(va.Num)
-			}
+			p.A = value(va)
 		}
 		if okb {
-			p.B = ptr(display(vb))
-			if vb.IsNum {
-				p.BNum = ptr(vb.Num)
-			}
+			p.B = value(vb)
 		}
 		if a == nil || b == nil {
 			out = append(out, p)
@@ -347,6 +353,9 @@ func (c *Context) Device(ia, ib int32) Row {
 		r.Summary += fmt.Sprintf(" (%d merged)", merged)
 	}
 	r.Explanation = explain(c, ia, a, b, okPins)
+	if r.Status == Identical {
+		r.Terminals = nil
+	}
 	return r
 }
 
@@ -364,13 +373,7 @@ func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int
 		if p.Name != name {
 			continue
 		}
-		a, b := "—", "—"
-		if p.A != nil {
-			a = *p.A
-		}
-		if p.B != nil {
-			b = *p.B
-		}
+		a, b := display(p.A), display(p.B)
 		u := unit[name]
 		if name == "l" && k == ir.KindInd {
 			u = "H"

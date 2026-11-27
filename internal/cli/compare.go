@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -228,13 +229,16 @@ func exitFor(failOn string, r *compare.Result) int {
 	return ExitOK
 }
 
-// WriteResult writes the result document as indented JSON in a stable
+// WriteResult writes the result document as compact JSON in a stable
 // order (REQ-CLI-006).
 func WriteResult(w io.Writer, r *compare.Result) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
+	bw := bufio.NewWriterSize(w, 1<<20)
+	enc := json.NewEncoder(bw)
 	enc.SetEscapeHTML(false)
-	return enc.Encode(r)
+	if err := enc.Encode(r); err != nil {
+		return err
+	}
+	return bw.Flush()
 }
 
 func writeResult(env Env, path string, r *compare.Result) int {
