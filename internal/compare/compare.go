@@ -377,8 +377,7 @@ func (c *Compare) Classify(version string) *Result {
 
 func sideSummary(s *Side) SideSummary {
 	ss := SideSummary{Elaboration: s.Design.Stats, Nets: s.NetStats, Reduction: s.Reduction}
-	var walk func(p *ir.Parasitics)
-	walk = func(p *ir.Parasitics) {
+	walk := func(p *ir.Parasitics) {
 		if p == nil {
 			return
 		}

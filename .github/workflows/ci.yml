@@ -40,7 +40,7 @@ jobs:
         run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /dev/null ./cmd/nvn
 
   scaling:
-    name: Scaling tests (up to 400 MB)
+    name: Scaling tests (up to 400 MB) and class M benchmark
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +49,8 @@ jobs:
           go-version-file: go.mod
       - name: Flat parasitic memory (REQ-CMP-033, REQ-GEN-022)
         run: NVN_SCALING_MAX_MB=400 go test ./internal/parse -run TestScaling -count=1 -v
+      - name: Class M comparison benchmark (REQ-GEN-021)
+        run: NVN_BENCH_CELLS=250000 go test ./internal/compare -run '^$' -bench Compare -benchtime 1x -count=1
 
   web:
     name: Front end lint, tests and build

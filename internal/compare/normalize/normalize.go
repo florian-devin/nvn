@@ -114,8 +114,7 @@ func Nets(d *elab.Design, o *Options) NetStats {
 	for i := range parent {
 		parent[i] = elab.NetID(i)
 	}
-	var find func(x elab.NetID) elab.NetID
-	find = func(x elab.NetID) elab.NetID {
+	find := func(x elab.NetID) elab.NetID {
 		for parent[x] != x {
 			parent[x] = parent[parent[x]]
 			x = parent[x]
