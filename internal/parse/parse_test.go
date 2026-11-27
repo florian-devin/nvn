@@ -37,16 +37,37 @@ func netlist(n int) string {
 	return b.String()
 }
 
-// Covers: REQ-IN-003
+// mixedNetlist builds a Spectre netlist that switches to SPICE and back
+// every few subcircuits.
+func mixedNetlist(n int) string {
+	var b strings.Builder
+	b.WriteString("// generated\nsimulator lang=spectre\nparameters w0=1u\n")
+	for i := 0; i < n; i++ {
+		if i%3 == 1 {
+			fmt.Fprintf(&b, "simulator lang=spice\n.subckt cell%d a b vdd vss\nM1 a b vss vss nch w=1u l=40n\nR1 a b 1M\n.ends\nsimulator lang=spectre\n", i)
+		} else {
+			fmt.Fprintf(&b, "subckt cell%d (a b vdd vss)\n  M1 (a b vss vss) nch w=w0 \\\n    l=40n\n  R1 (a b) resistor r=1M\nends cell%d\n", i, i)
+		}
+		fmt.Fprintf(&b, "X%d (n%d n%d vdd 0) cell%d\n", i, i, i+1, i)
+	}
+	return b.String()
+}
+
+// Covers: REQ-IN-003, REQ-PAR-052
 func TestGzipGivesTheSameIR(t *testing.T) {
+	gzipSameIR(t, "a.sp", netlist(300))
+	gzipSameIR(t, "m.scs", mixedNetlist(100))
+}
+
+func gzipSameIR(t *testing.T, base, netlist string) {
 	dir := t.TempDir()
-	text := []byte(netlist(300))
-	writeFile(t, filepath.Join(dir, "a.sp"), text)
+	text := []byte(netlist)
+	writeFile(t, filepath.Join(dir, base), text)
 	var gz bytes.Buffer
 	zw := gzip.NewWriter(&gz)
 	zw.Write(text)
 	zw.Close()
-	writeFile(t, filepath.Join(dir, "a.sp.gz"), gz.Bytes())
+	writeFile(t, filepath.Join(dir, base+".gz"), gz.Bytes())
 
 	load := func(name string, cs int64, workers int) string {
 		o := DefaultOptions()
@@ -61,10 +82,13 @@ func TestGzipGivesTheSameIR(t *testing.T) {
 		ir.WriteJSON(&b, nl)
 		return b.String()
 	}
-	want := load("a.sp", 1<<20, 1)
+	want := load(base, 1<<20, 1)
 	for _, cs := range []int64{64, 4096} {
-		if got := load("a.sp.gz", cs, 4); got != want {
-			t.Errorf("gzip, chunk size %d: IR differs:\n%s", cs, firstDiff([]byte(want), []byte(got)))
+		if got := load(base, cs, 4); got != want {
+			t.Errorf("%s, chunk size %d: IR differs:\n%s", base, cs, firstDiff([]byte(want), []byte(got)))
+		}
+		if got := load(base+".gz", cs, 4); got != want {
+			t.Errorf("%s.gz, chunk size %d: IR differs:\n%s", base, cs, firstDiff([]byte(want), []byte(got)))
 		}
 	}
 }

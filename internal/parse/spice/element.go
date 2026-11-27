@@ -18,7 +18,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		return ir.Element{}, false
 	}
 	if toks[0].Kind != lex.Word {
-		diags.Addf("PAR-E-SYNTAX", &loc, "statement could not be parsed: %q", clip(st.Text))
+		diags.Addf("PAR-E-SYNTAX", &loc, "statement could not be parsed: %q", Clip(st.Text))
 		return ir.Element{}, false
 	}
 	e := ir.Element{Name: toks[0].Text, Prefix: prefixString(toks[0].Text[0]), Loc: loc}
@@ -29,7 +29,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		// Eldo special models: "Yname type [GENERIC: params] PIN: nodes…".
 		for i, t := range body {
 			if t.Kind == lex.Word && strings.EqualFold(t.Text, "pin:") {
-				pinNodes = words(body[i+1:])
+				pinNodes = Words(body[i+1:])
 				if pinNodes == nil {
 					pinNodes = []string{}
 				}
@@ -38,7 +38,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			}
 		}
 	}
-	pos, ps := params(st.Text, body, p.fam, loc, diags)
+	pos, ps := Params(st.Text, body, p.fam, loc, diags)
 
 	// CDL '$' extension parameters.
 	kept := ps[:0]
@@ -95,7 +95,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 	}
 
 	fail := func(msg string) (ir.Element, bool) {
-		diags.Addf("PAR-E-SYNTAX", &loc, "%s: %q", msg, clip(st.Text))
+		diags.Addf("PAR-E-SYNTAX", &loc, "%s: %q", msg, Clip(st.Text))
 		return ir.Element{}, false
 	}
 	nodes := func(ts []lex.Token) []string {

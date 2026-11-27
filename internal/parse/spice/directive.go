@@ -34,8 +34,8 @@ var skipRegions = map[string]struct {
 	"data": {"data", true}, "enddata": {"data", false},
 }
 
-// words returns the text of Word, Quoted and DQuoted tokens.
-func words(toks []lex.Token) []string {
+// Words returns the text of Word, Quoted and DQuoted tokens.
+func Words(toks []lex.Token) []string {
 	var out []string
 	for _, t := range toks {
 		switch t.Kind {
@@ -56,7 +56,7 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 	rest := toks[1:]
 	restText := strings.TrimSpace(st.Text[toks[0].End:])
 	syntax := func(msg string) {
-		p.diag("PAR-E-SYNTAX", loc, "%s: %q", msg, clip(st.Text))
+		p.diag("PAR-E-SYNTAX", loc, "%s: %q", msg, Clip(st.Text))
 	}
 	paramDefs := func(ps []ir.Param) []ir.ParamDef {
 		out := make([]ir.ParamDef, len(ps))
@@ -77,8 +77,8 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 	switch kw {
 	case "subckt", "macro":
 		it := item.Item{Kind: item.Subckt, Loc: loc}
-		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
-		ws := words(pos)
+		pos, ps := Params(st.Text, rest, p.fam, loc, &it.Diags)
+		ws := Words(pos)
 		var ports []string
 		for _, w := range ws {
 			lw := strings.ToLower(w)
@@ -95,14 +95,14 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		p.add(it)
 	case "ends", "eom":
 		it := item.Item{Kind: item.Ends, Loc: loc}
-		if ws := words(rest); len(ws) > 0 {
+		if ws := Words(rest); len(ws) > 0 {
 			it.Name = ws[0]
 		}
 		p.add(it)
 	case "model":
 		it := item.Item{Kind: item.Model, Loc: loc}
-		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
-		ws := words(pos)
+		pos, ps := Params(st.Text, rest, p.fam, loc, &it.Diags)
+		ws := Words(pos)
 		if len(ws) < 2 {
 			syntax("a model needs a name and a type")
 			return
@@ -115,9 +115,9 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		p.add(it)
 	case "param", "params", "parameter", "parameters":
 		it := item.Item{Kind: item.Param, Loc: loc}
-		pos, ps := params(st.Text, rest, p.fam, loc, &it.Diags)
-		if len(words(pos)) > 0 {
-			it.Diags.Addf("PAR-E-SYNTAX", &loc, "expected name=value in %q", clip(st.Text))
+		pos, ps := Params(st.Text, rest, p.fam, loc, &it.Diags)
+		if len(Words(pos)) > 0 {
+			it.Diags.Addf("PAR-E-SYNTAX", &loc, "expected name=value in %q", Clip(st.Text))
 		}
 		it.Params = paramDefs(ps)
 		p.add(it)
@@ -130,16 +130,16 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		f.Loc = loc
 		p.add(item.Item{Kind: item.Func, Loc: loc, Func: f})
 	case "global":
-		p.add(item.Item{Kind: item.Global, Loc: loc, Names: words(rest)})
+		p.add(item.Item{Kind: item.Global, Loc: loc, Names: Words(rest)})
 	case "connect":
-		ws := words(rest)
+		ws := Words(rest)
 		if len(ws) != 2 {
 			syntax(".connect needs two nets")
 			return
 		}
 		p.add(item.Item{Kind: item.Connect, Loc: loc, Names: ws})
 	case "include", "inc", "hdl":
-		ws := words(rest)
+		ws := Words(rest)
 		if len(ws) == 0 {
 			syntax("missing file name")
 			return
@@ -156,7 +156,7 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 			}
 			pos = append(pos, rest[i])
 		}
-		ws := words(pos)
+		ws := Words(pos)
 		quoted := len(pos) > 0 && (pos[0].Kind == lex.Quoted || pos[0].Kind == lex.DQuoted)
 		switch {
 		case len(ws) >= 2:
@@ -170,7 +170,7 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		}
 	case "endl":
 		it := item.Item{Kind: item.Endl, Loc: loc}
-		if ws := words(rest); len(ws) > 0 {
+		if ws := Words(rest); len(ws) > 0 {
 			it.Name = ws[0]
 		}
 		p.add(it)
@@ -255,7 +255,7 @@ func (p *chunkParser) cdlDirective(st lex.Statement, loc ir.Loc) {
 		return
 	}
 	kw := strings.ToLower(strings.TrimPrefix(toks[0].Text, "."))
-	ws := words(toks[1:])
+	ws := Words(toks[1:])
 	switch kw {
 	case "pininfo":
 		p.add(item.Item{Kind: item.PinInfo, Loc: loc, Names: ws})
@@ -263,7 +263,7 @@ func (p *chunkParser) cdlDirective(st lex.Statement, loc ir.Loc) {
 		p.add(item.Item{Kind: item.Global, Loc: loc, Names: ws})
 	case "connect":
 		if len(ws) != 2 {
-			p.diag("PAR-E-SYNTAX", loc, "*.CONNECT needs two nets: %q", clip(st.Text))
+			p.diag("PAR-E-SYNTAX", loc, "*.CONNECT needs two nets: %q", Clip(st.Text))
 			return
 		}
 		p.add(item.Item{Kind: item.Connect, Loc: loc, Names: ws})

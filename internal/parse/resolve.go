@@ -10,6 +10,7 @@ import (
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse/spectre"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/units"
 )
@@ -224,24 +225,61 @@ func (e *elemEnv) Param(name string) (float64, error) {
 
 func (e *elemEnv) Func(name string) (*expr.Func, bool) { return e.global.Func(name) }
 
+// lookup finds a definition by name: Spectre names are case-sensitive
+// and SPICE family names are not. A SPICE reference finds a Spectre
+// definition written in any case only through its lower-case key; a
+// Spectre reference finds a SPICE definition by its lower-case key.
+// isSpectre tells which language a definition was written in.
+func lookup[V any](m map[string]V, name string, spectre bool, isSpectre func(V) bool) (V, bool) {
+	lower := ir.Key(name)
+	if spectre {
+		if v, ok := m[name]; ok && isSpectre(v) {
+			return v, true
+		}
+		if v, ok := m[lower]; ok && !isSpectre(v) {
+			return v, true
+		}
+	} else {
+		if v, ok := m[lower]; ok {
+			return v, true
+		}
+		if v, ok := m[name]; ok && isSpectre(v) {
+			return v, true
+		}
+	}
+	var zero V
+	return zero, false
+}
+
+func modelSpectre(m *ir.Model) bool   { return m.Spectre }
+func subcktSpectre(s *ir.Subckt) bool { return s.Spectre }
+
 func (r *resolver) model(s *ir.Subckt, name string) *ir.Model {
-	k := ir.Key(name)
+	return r.modelIn(s, name, false)
+}
+
+func (r *resolver) modelIn(s *ir.Subckt, name string, spectre bool) *ir.Model {
 	for c := s; c != nil; c = c.Parent {
-		if m, ok := c.Models[k]; ok {
+		if m, ok := lookup(c.Models, name, spectre, modelSpectre); ok {
 			return m
 		}
 	}
-	return r.a.nl.Models[k]
+	m, _ := lookup(r.a.nl.Models, name, spectre, modelSpectre)
+	return m
 }
 
 func (r *resolver) subckt(s *ir.Subckt, name string) *ir.Subckt {
-	k := ir.Key(name)
+	return r.subcktIn(s, name, false)
+}
+
+func (r *resolver) subcktIn(s *ir.Subckt, name string, spectre bool) *ir.Subckt {
 	for c := s; c != nil; c = c.Parent {
-		if d, ok := c.Subckts[k]; ok {
+		if d, ok := lookup(c.Subckts, name, spectre, subcktSpectre); ok {
 			return d
 		}
 	}
-	return r.a.nl.Subckts[k]
+	d, _ := lookup(r.a.nl.Subckts, name, spectre, subcktSpectre)
+	return d
 }
 
 func (r *resolver) known(s *ir.Subckt, name string) bool {
@@ -274,6 +312,10 @@ var valueParams = map[byte][]string{
 }
 
 func (r *resolver) element(s *ir.Subckt, e *ir.Element) {
+	if e.Spectre {
+		r.spectreElement(s, e)
+		return
+	}
 	env := &elemEnv{scope: s, params: e.Params, global: r.a.global}
 	fam := spice.Family(r.a.dialectOf(e.Loc.File))
 	prefix := e.Prefix[0]
@@ -296,6 +338,90 @@ func (r *resolver) element(s *ir.Subckt, e *ir.Element) {
 	if classify.IsMOS(e.Kind) {
 		r.geometry(e)
 	}
+}
+
+// spectreElement resolves the master of a Spectre instance: a subcircuit,
+// a model, a primitive, or else a black box (specs/parsing/device-classification.md#spectre-masters).
+func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
+	l := e.Loc
+	source := false
+	switch d := r.subcktIn(s, e.Master, true); {
+	case d != nil:
+		r.portCount(e, d)
+		if k, ok := r.ruleKind(e.Master); ok {
+			e.Kind = k // PDK device wrapper (REQ-PAR-036)
+			break
+		}
+		e.Kind = ir.KindInstance
+		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 || matchCells(r.a.o.BlackboxCells, d.Name) {
+			e.Kind = ir.KindBlackBox
+		}
+	default:
+		if m := r.modelIn(s, e.Master, true); m != nil {
+			e.Kind = m.Kind
+			break
+		}
+		if k, ok := r.families[ir.Key(e.Master)]; ok {
+			e.Kind = k
+			break
+		}
+		if k, ok := spectre.Primitives[e.Master]; ok {
+			e.Kind = k
+			source = spectre.Sources[e.Master]
+			if k == ir.KindRes || k == ir.KindCap || k == ir.KindInd {
+				e.Master = "" // the plain primitive, like a SPICE R without model
+			}
+			break
+		}
+		if k, ok := r.ruleKind(e.Master); ok {
+			e.Kind = k
+			break
+		}
+		r.diags.Addf("PAR-W-UNKNOWN-MASTER", &l, "%s: %s is not a subcircuit, a model or a Spectre primitive; treated as a black box", e.Name, e.Master)
+		e.Kind = ir.KindBlackBox
+	}
+	switch e.Kind {
+	case ir.KindRes, ir.KindCap, ir.KindInd:
+		r.namedValue(e, e.Kind)
+	}
+	if source || e.Kind == ir.KindMutual {
+		// Stimulus parameters are compared as written; a mutual inductor
+		// names its inductors.
+		return
+	}
+	env := &elemEnv{scope: s, params: e.Params, global: r.a.global}
+	r.eval(env, e.Value, l, e.Name, "", false)
+	for i := range e.Params {
+		r.eval(env, &e.Params[i].Value, e.Params[i].Loc, e.Name, e.Params[i].Name, true)
+	}
+	if classify.IsMOS(e.Kind) {
+		r.geometry(e)
+	}
+}
+
+// namedValue moves the value parameter (r=, c=, l=, value=, …) of a
+// resistor, capacitor or inductor into the element value.
+func (r *resolver) namedValue(e *ir.Element, k ir.DeviceKind) {
+	letter := map[ir.DeviceKind]byte{ir.KindRes: 'r', ir.KindCap: 'c', ir.KindInd: 'l'}[k]
+	names := valueParams[letter]
+	kept := e.Params[:0]
+	for _, p := range e.Params {
+		named := false
+		for _, n := range names {
+			named = named || p.Name == n
+		}
+		if !named {
+			kept = append(kept, p)
+			continue
+		}
+		if e.Value != nil {
+			pl := p.Loc
+			r.diags.Addf("PAR-W-DUPLICATE-VALUE", &pl, "%s has two value parameters; %s= is used", e.Name, p.Name)
+		}
+		v := p.Value
+		e.Value = &v
+	}
+	e.Params = kept
 }
 
 // rcl decides whether the tokens after the two nodes of R, C and L are a

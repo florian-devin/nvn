@@ -1,0 +1,12 @@
+// corner library
+library cornerlib
+section tt
+    parameters vth0=0.4
+    model nch bsim4 type=n vth0=vth0
+endsection tt
+section ff
+    parameters vth0=0.3
+    model nch bsim4 type=n vth0=vth0
+    model extra bsim4 type=p
+endsection ff
+endlibrary cornerlib

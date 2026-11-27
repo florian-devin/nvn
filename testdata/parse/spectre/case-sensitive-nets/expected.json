@@ -1,0 +1,190 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 265,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 11
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "a",
+          "b",
+          "VDD",
+          "VSS"
+        ],
+        "master": "inv",
+        "kind": "instance",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "X2",
+        "nodes": [
+          "a",
+          "b",
+          "VDD",
+          "vss"
+        ],
+        "master": "INV",
+        "kind": "instance",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "X3",
+        "nodes": [
+          "a",
+          "b",
+          "VDD",
+          "vss"
+        ],
+        "master": "Inv",
+        "kind": "blackbox",
+        "loc": "0:11:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "INV": {
+      "name": "INV",
+      "ports": [
+        "A",
+        "Y",
+        "VDD",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MN",
+          "nodes": [
+            "Y",
+            "A",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "0:7:5"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:7:5"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:7:5"
+        }
+      ],
+      "loc": "0:6:1"
+    },
+    "inv": {
+      "name": "inv",
+      "ports": [
+        "A",
+        "Y",
+        "VDD",
+        "VSS"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "MP",
+          "nodes": [
+            "Y",
+            "A",
+            "VDD",
+            "VDD"
+          ],
+          "master": "pch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "2u",
+                "num": 0.000002
+              },
+              "loc": "0:3:5"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:3:5"
+            }
+          ],
+          "kind": "pmos",
+          "loc": "0:3:5"
+        },
+        {
+          "name": "MN",
+          "nodes": [
+            "Y",
+            "A",
+            "VSS",
+            "VSS"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "1u",
+                "num": 0.000001
+              },
+              "loc": "0:4:5"
+            },
+            {
+              "name": "l",
+              "value": {
+                "raw": "0.1u",
+                "num": 1e-7
+              },
+              "loc": "0:4:5"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:4:5"
+        }
+      ],
+      "loc": "0:2:1"
+    }
+  },
+  "models": {},
+  "stats": {
+    "statements": 10
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNKNOWN-MASTER",
+      "severity": "warning",
+      "side": "A",
+      "message": "X3: Inv is not a subcircuit, a model or a Spectre primitive; treated as a black box",
+      "loc": "0:11:1"
+    }
+  ]
+}

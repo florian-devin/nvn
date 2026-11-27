@@ -1,0 +1,252 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 279,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 11
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:7:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:7:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "M2",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "pch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:8:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:8:1"
+          }
+        ],
+        "kind": "pmos",
+        "loc": "0:8:1"
+      },
+      {
+        "name": "M3",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nn",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:9:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:9:1"
+          }
+        ],
+        "kind": "mos",
+        "loc": "0:9:1"
+      },
+      {
+        "name": "M4",
+        "nodes": [
+          "d",
+          "g",
+          "s",
+          "b"
+        ],
+        "master": "nbin",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "1u",
+              "num": 0.000001
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:10:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:10:1"
+      },
+      {
+        "name": "Q1",
+        "nodes": [
+          "c",
+          "b",
+          "e"
+        ],
+        "master": "qn",
+        "kind": "bjt",
+        "loc": "0:11:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {
+    "nbin.1": {
+      "name": "nbin.1",
+      "type": "bsim4",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "type",
+          "value": {
+            "raw": "n",
+            "expr": "n",
+            "str": "n"
+          },
+          "loc": "0:5:1"
+        },
+        {
+          "name": "lmin",
+          "value": {
+            "raw": "0",
+            "num": 0
+          },
+          "loc": "0:5:1"
+        },
+        {
+          "name": "lmax",
+          "value": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:5:1"
+        }
+      ],
+      "bin_of": "nbin",
+      "loc": "0:5:1"
+    },
+    "nch": {
+      "name": "nch",
+      "type": "bsim4",
+      "kind": "nmos",
+      "params": [
+        {
+          "name": "type",
+          "value": {
+            "raw": "n",
+            "expr": "n",
+            "str": "n"
+          },
+          "loc": "0:2:1"
+        }
+      ],
+      "loc": "0:2:1"
+    },
+    "nn": {
+      "name": "nn",
+      "type": "bsim3v3",
+      "kind": "mos",
+      "loc": "0:4:1"
+    },
+    "pch": {
+      "name": "pch",
+      "type": "bsim4",
+      "kind": "pmos",
+      "params": [
+        {
+          "name": "type",
+          "value": {
+            "raw": "p",
+            "expr": "p",
+            "str": "p"
+          },
+          "loc": "0:3:1"
+        }
+      ],
+      "loc": "0:3:1"
+    },
+    "qn": {
+      "name": "qn",
+      "type": "bjt",
+      "kind": "bjt",
+      "params": [
+        {
+          "name": "type",
+          "value": {
+            "raw": "npn",
+            "expr": "npn",
+            "str": "npn"
+          },
+          "loc": "0:6:1"
+        }
+      ],
+      "loc": "0:6:1"
+    }
+  },
+  "stats": {
+    "statements": 10
+  },
+  "diagnostics": []
+}

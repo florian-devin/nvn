@@ -11,31 +11,38 @@ type Kind uint8
 
 // Item kinds.
 const (
-	Run         Kind = iota // consecutive elements (and their diagnostics)
-	Subckt                  // .subckt header: Name, Names (ports), Params
-	Ends                    // .ends [Name]
-	Model                   // .model: Model
-	Param                   // .param: Params
-	Func                    // .func: Func
-	Global                  // .global, *.GLOBAL: Names
-	Connect                 // .connect, *.CONNECT: Names (two)
-	Include                 // .include, .inc, .lib path [section], .hdl: Path, Section
-	LibDef                  // .lib name (section definition): Name
-	Endl                    // .endl [Name]
-	Option                  // .option: Params
-	If                      // .if: Text (condition)
-	ElseIf                  // .elseif: Text
-	Else                    // .else
-	EndIf                   // .endif
-	End                     // .end
-	Alter                   // .alter
-	SkipStart               // .control, .prot/.protect, .data: Name = region
-	SkipEnd                 // .endc, .unprot/.unprotect, .enddata: Name = region
-	PinInfo                 // *.PININFO: Names "pin:dir"
-	Record                  // CDL directive recorded in the options: Name, Text
-	Ignored                 // analysis or output statement: Name = keyword
-	Unsupported             // recognised but not supported: Name = keyword
-	Title                   // title line: Text
+	Run             Kind = iota // consecutive elements (and their diagnostics)
+	Subckt                      // .subckt header: Name, Names (ports), Params
+	Ends                        // .ends [Name]
+	Model                       // .model: Model
+	Param                       // .param: Params
+	Func                        // .func: Func
+	Global                      // .global, *.GLOBAL: Names
+	Connect                     // .connect, *.CONNECT: Names (two)
+	Include                     // .include, .inc, .lib path [section], .hdl: Path, Section
+	LibDef                      // .lib name (section definition): Name
+	Endl                        // .endl [Name]
+	Option                      // .option: Params
+	If                          // .if: Text (condition)
+	ElseIf                      // .elseif: Text
+	Else                        // .else
+	EndIf                       // .endif
+	End                         // .end
+	Alter                       // .alter
+	SkipStart                   // .control, .prot/.protect, .data: Name = region
+	SkipEnd                     // .endc, .unprot/.unprotect, .enddata: Name = region
+	PinInfo                     // *.PININFO: Names "pin:dir"
+	Record                      // CDL directive recorded in the options: Name, Text
+	Ignored                     // analysis or output statement: Name = keyword
+	Unsupported                 // recognised but not supported: Name = keyword
+	Title                       // title line: Text
+	BlockOpen                   // Spectre '{': blocks are skipped as a whole
+	BlockClose                  // Spectre '}'
+	DSPFHeader                  // DSPF header record: Name (keyword), Text (value)
+	DSPFNet                     // *|NET: Name, Text (total capacitance)
+	DSPFNode                    // *|P, *|I: Name (node), Names [kind, inst, pin]
+	DSPFSubNode                 // *|S: Name (node)
+	InstanceSection             // DSPF instance section starts
 )
 
 // Item is one entry of a chunk result.
@@ -54,6 +61,14 @@ type Item struct {
 	Section string
 	Text    string
 	AHDL    bool // .hdl: recorded, not parsed
+	// Dialect is the language in effect at an include statement; it is
+	// the starting dialect of the included file unless the file decides
+	// otherwise (REQ-PAR-011).
+	Dialect ir.Dialect
+	// Spectre marks definitions written in Spectre syntax (case-sensitive
+	// names); Inline marks a Spectre inline subckt.
+	Spectre bool
+	Inline  bool
 	// Diags are the diagnostics of the item; they are dropped with it when
 	// it falls in a skipped region.
 	Diags ir.Diags

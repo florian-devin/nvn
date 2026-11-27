@@ -101,6 +101,7 @@ type frame struct {
 	region  string // skipped region (control, protect, data)
 	ifs     []ifState
 	ended   bool
+	block   int // depth of skipped Spectre { … } blocks
 	// copyRuns is set when the file result was already assembled
 	// (include_once = false): its elements are copied, because the
 	// resolution pass updates elements in place.
@@ -260,10 +261,6 @@ func (f *frame) ifActive() bool {
 }
 
 func (a *assembler) assemble(r *fileResult, f *frame) {
-	if !r.dialect.SpiceFamily() || r.dialect == ir.DSPF {
-		a.diags.Addf("IN-W-UNSUPPORTED-DIALECT", nil, "%s: %s files are read from milestone M3; file skipped", r.path, r.dialect)
-		return
-	}
 	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
 	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
 	f.baseDeep = len(a.scopes)
@@ -283,6 +280,9 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	}
 	if len(f.ifs) > 0 {
 		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: .if without .endif", r.path)
+	}
+	if f.block > 0 {
+		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: block '{' without '}'", r.path)
 	}
 	if f.section != "" && !f.found {
 		// Reported by the include statement.
@@ -357,6 +357,23 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	if !f.ifActive() {
 		return
 	}
+	// Spectre blocks (statistics, if/else, sweeps) are skipped as a whole.
+	switch it.Kind {
+	case item.BlockOpen:
+		f.block++
+		return
+	case item.BlockClose:
+		if f.block == 0 {
+			l := it.Loc
+			a.diags.Addf("PAR-E-SYNTAX", &l, "'}' without '{'")
+			return
+		}
+		f.block--
+		return
+	}
+	if f.block > 0 {
+		return
+	}
 	if it.Kind == item.SkipStart {
 		f.region = it.Name
 		if it.Name == "protect" {
@@ -408,7 +425,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			body = ir.BodyDeclarations
 		}
 		s := &ir.Subckt{Name: it.Name, Ports: it.Names, Params: it.Params, Body: body, Loc: it.Loc,
-			Elements: []ir.Element{}, Parent: a.scope()}
+			Elements: []ir.Element{}, Parent: a.scope(), Spectre: it.Spectre, Inline: it.Inline}
 		if s.Ports == nil {
 			s.Ports = []string{}
 		}
@@ -428,12 +445,12 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		m.Kind = modelKind(&m)
 		s := a.scope()
 		if len(a.scopes) == 1 {
-			a.nl.Models[ir.Key(m.Name)] = &m
+			a.nl.Models[ir.KeyIn(m.Name, m.Spectre)] = &m
 		} else {
 			if s.Models == nil {
 				s.Models = map[string]*ir.Model{}
 			}
-			s.Models[ir.Key(m.Name)] = &m
+			s.Models[ir.KeyIn(m.Name, m.Spectre)] = &m
 		}
 	case item.Param:
 		if len(a.scopes) == 1 {
@@ -505,7 +522,11 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		if a.nl.Stats.Ignored == nil {
 			a.nl.Stats.Ignored = map[string]int{}
 		}
-		a.nl.Stats.Ignored["."+it.Name]++
+		if it.Spectre {
+			a.nl.Stats.Ignored[it.Name]++
+		} else {
+			a.nl.Stats.Ignored["."+it.Name]++
+		}
 	case item.Unsupported:
 	}
 }
@@ -562,7 +583,7 @@ func (a *assembler) endSubckt(f *frame) {
 		}
 		reg = p.Subckts
 	}
-	key := ir.Key(s.Name)
+	key := ir.KeyIn(s.Name, s.Spectre)
 	old, dup := reg[key]
 	if !dup {
 		reg[key] = s
@@ -699,7 +720,7 @@ func (a *assembler) include(it *item.Item, f *frame) {
 			mode = a.o.ModelLibraries
 		}
 	}
-	r := a.files.get(fileKey{path: res.Path, dialect: f.dialect})
+	r := a.files.get(fileKey{path: res.Path, dialect: includeDialect(it, f)})
 	if r.err != nil {
 		code := "INC-E-NOT-FOUND"
 		if errors.Is(r.err, source.ErrBinary) {
@@ -727,6 +748,16 @@ func (a *assembler) include(it *item.Item, f *frame) {
 		return
 	}
 	done(ir.IncOK)
+}
+
+// includeDialect is the language in effect at an include statement: the
+// starting dialect of the included file unless its content decides
+// (REQ-PAR-011, REQ-IN-011).
+func includeDialect(it *item.Item, f *frame) ir.Dialect {
+	if it.Dialect != "" {
+		return it.Dialect
+	}
+	return f.dialect
 }
 
 func describe(path, section string) string {
@@ -790,7 +821,7 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 					continue
 				}
 				if res, err := a.resolvePath(it.Path, f); err == nil {
-					a.files.prefetch(fileKey{path: res.Path, dialect: f.dialect})
+					a.files.prefetch(fileKey{path: res.Path, dialect: includeDialect(it, f)})
 				}
 			}
 		}

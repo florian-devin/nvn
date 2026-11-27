@@ -1,0 +1,8 @@
+simulator lang=spectre
+R1 (a b) resistor r=1M
+R2 (a b) resistor r=1m
+R3 (a b) resistor r=2.2K
+C1 (a b) capacitor c=1.5fF
+simulator lang=spice
+R4 a b 1M
+R5 a b 1Meg

@@ -1,0 +1,107 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 164,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 8
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1M",
+          "num": 1000000
+        },
+        "kind": "res",
+        "loc": "0:2:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1m",
+          "num": 0.001
+        },
+        "kind": "res",
+        "loc": "0:3:1"
+      },
+      {
+        "name": "R3",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "2.2K",
+          "num": 2200
+        },
+        "kind": "res",
+        "loc": "0:4:1"
+      },
+      {
+        "name": "C1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1.5fF",
+          "num": 1.5e-15
+        },
+        "kind": "cap",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "R4",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1M",
+          "num": 1000000
+        },
+        "kind": "res",
+        "loc": "0:7:1"
+      },
+      {
+        "name": "R5",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1Meg",
+          "num": 1000000
+        },
+        "kind": "res",
+        "loc": "0:8:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": []
+}

@@ -170,11 +170,12 @@ func (p *chunkParser) statement(st lex.Statement) {
 			p.elems = append(p.elems, e)
 		}
 	default:
-		p.diag("PAR-E-SYNTAX", loc, "statement could not be parsed: %q", clip(st.Text))
+		p.diag("PAR-E-SYNTAX", loc, "statement could not be parsed: %q", Clip(st.Text))
 	}
 }
 
-func clip(s string) string {
+// Clip shortens a statement for a diagnostic message.
+func Clip(s string) string {
 	if len(s) > 60 {
 		return s[:57] + "..."
 	}

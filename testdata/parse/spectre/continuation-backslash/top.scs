@@ -1,0 +1,14 @@
+simulator lang=spectre
+// comment line
+* star comment line
+parameters a=1 \
+    b=2 // trailing comment
++ c=3
+subckt amp (in \
+    out vdd \
+    vss)
+    M1 (out in vss vss) nch \
+        w=a*1u \
+
+        l=b*0.1u
+ends amp

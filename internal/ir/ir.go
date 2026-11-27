@@ -244,6 +244,9 @@ type Model struct {
 	Params []Param    `json:"params,omitempty"`
 	BinOf  string     `json:"bin_of,omitempty"`
 	Loc    Loc        `json:"loc"`
+	// Spectre is set for a model written in Spectre syntax: its name is
+	// case-sensitive.
+	Spectre bool `json:"-"`
 }
 
 // Subckt is a subcircuit definition. The implicit top level is a Subckt
@@ -259,6 +262,9 @@ type Subckt struct {
 	Subckts  map[string]*Subckt `json:"subckts,omitempty"`
 	// Inline is set for a Spectre inline subckt.
 	Inline bool `json:"inline,omitempty"`
+	// Spectre is set for a definition written in Spectre syntax: its name
+	// is case-sensitive.
+	Spectre bool `json:"-"`
 	// Parasitics are the aggregates of the parasitic elements of the body
 	// (REQ-CMP-033); nil when there are none.
 	Parasitics *Parasitics `json:"parasitics,omitempty"`

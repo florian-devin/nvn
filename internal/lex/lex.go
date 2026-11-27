@@ -26,7 +26,6 @@ type Flags struct {
 // introduces the instance section ("* Instance Section").
 const InstanceSection = "|INSTANCE SECTION"
 
-
 // Error kinds of a statement.
 type Error uint8
 

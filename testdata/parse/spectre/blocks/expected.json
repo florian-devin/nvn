@@ -1,0 +1,62 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 356,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 22
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "1",
+          "num": 1
+        },
+        "kind": "res",
+        "loc": "0:21:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "stats": {
+    "statements": 5,
+    "ignored": {
+      "if": 1,
+      "statistics": 1,
+      "sweep": 1
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "Spectre function definitions are not supported; expressions that use them are kept as written",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "'}' without '{'",
+      "loc": "0:22:1"
+    }
+  ]
+}

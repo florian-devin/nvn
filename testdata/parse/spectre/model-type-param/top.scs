@@ -1,0 +1,11 @@
+simulator lang=spectre
+model nch bsim4 type=n
+model pch bsim4 type=p
+model nn bsim3v3
+model nbin.1 bsim4 type=n lmin=0 lmax=1u
+model qn bjt type=npn
+M1 (d g s b) nch w=1u l=0.1u
+M2 (d g s b) pch w=1u l=0.1u
+M3 (d g s b) nn w=1u l=0.1u
+M4 (d g s b) nbin w=1u l=0.1u
+Q1 (c b e) qn

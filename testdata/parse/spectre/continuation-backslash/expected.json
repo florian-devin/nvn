@@ -1,0 +1,99 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 224,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 14
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "amp": {
+      "name": "amp",
+      "ports": [
+        "in",
+        "out",
+        "vdd",
+        "vss"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "M1",
+          "nodes": [
+            "out",
+            "in",
+            "vss",
+            "vss"
+          ],
+          "master": "nch",
+          "params": [
+            {
+              "name": "w",
+              "value": {
+                "raw": "a*1u",
+                "num": 0.000001,
+                "expr": "(a*1e-06)"
+              },
+              "loc": "0:10:5-12"
+            }
+          ],
+          "kind": "nmos",
+          "loc": "0:10:5-12"
+        }
+      ],
+      "loc": "0:7:1-9"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "a",
+      "default": {
+        "raw": "1",
+        "num": 1
+      },
+      "loc": "0:4:1-6"
+    },
+    {
+      "name": "b",
+      "default": {
+        "raw": "2",
+        "num": 2
+      },
+      "loc": "0:4:1-6"
+    },
+    {
+      "name": "c",
+      "default": {
+        "raw": "3",
+        "num": 3
+      },
+      "loc": "0:4:1-6"
+    }
+  ],
+  "stats": {
+    "statements": 4
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "parameter without a statement (a continuation is missing?): \"l=b*0.1u\"",
+      "loc": "0:13:9"
+    }
+  ]
+}
