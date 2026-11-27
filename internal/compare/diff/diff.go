@@ -366,7 +366,7 @@ func netName(d *elab.Design, n elab.NetID) string {
 	return d.Nets[n].Name
 }
 
-var unit = map[string]string{"r": " Ω", "c": "F"}
+var unit = map[string]string{"r": " Ω", "c": " F"}
 
 func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int) string {
 	for _, p := range ps {
@@ -376,7 +376,7 @@ func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int
 		a, b := display(p.A), display(p.B)
 		u := unit[name]
 		if name == "l" && k == ir.KindInd {
-			u = "H"
+			u = " H"
 		}
 		prefix := ""
 		if merged > 1 && (name == "w" || name == "nf" || name == "c" || name == "r") {

@@ -1,0 +1,12 @@
+* schematic
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt inv a y vdd vss
+MP y a vdd vdd pch w=1u l=0.1u
+MN y a vss vss nch w=0.5u l=0.1u
+.ends
+.subckt buf in out vdd vss
+XI1 in mid vdd vss inv
+XI2 mid out vdd vss inv
+Cload out vss 2f
+.ends

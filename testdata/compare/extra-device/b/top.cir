@@ -1,0 +1,14 @@
+* b: flat, renamed, shuffled, one extra keeper
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt top a b c y vdd vss
+MN_7 int_3 c vss vss nch w=2u l=0.1u
+MP_1 nx a vdd vdd pch w=1u l=0.1u
+MN_5 y nx int_3 vss nch w=2u l=0.1u
+MP_2 nx b vdd vdd pch w=1u l=0.1u
+MN_1 nx a int_9 vss nch w=2u l=0.1u
+MP_4 y c vdd vdd pch w=1u l=0.1u
+MN_2 int_9 b vss vss nch w=2u l=0.1u
+MP_3 y nx vdd vdd pch w=1u l=0.1u
+MKEEP nx y vdd vdd pch w=0.2u l=0.5u
+.ends

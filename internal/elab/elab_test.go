@@ -1,0 +1,211 @@
+package elab_test
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
+)
+
+func design(t *testing.T, name, text string, o elab.Options) *elab.Design {
+	t.Helper()
+	dir := t.TempDir()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	po := parse.DefaultOptions()
+	po.Side = ir.SideA
+	po.Entries = []string{p}
+	nl := parse.Load(po)
+	if o.Pool == nil {
+		o.Pool = parallel.New(2)
+	}
+	return elab.Elaborate(nl, o)
+}
+
+func param(d *elab.Device, name string) (ir.Value, bool) {
+	for _, p := range d.Params {
+		if strings.EqualFold(p.Name, name) {
+			return p.Value, true
+		}
+	}
+	return ir.Value{}, false
+}
+
+func codes(d *elab.Design) string {
+	var c []string
+	for _, x := range d.Diags.List {
+		c = append(c, x.Code)
+	}
+	return strings.Join(c, " ")
+}
+
+// Covers: REQ-CMP-020
+func TestTopSelection(t *testing.T) {
+	cells := ".subckt inv a y\nM1 y a 0 0 nch\n.ends\n.subckt buf a y\nX1 a m inv\nX2 m y inv\n.ends\n"
+	cases := []struct {
+		name, text, top, want, reason string
+	}{
+		{"implicit.cir", cells + "X0 i o buf\n", "", "", "implicit"},
+		{"only.cir", cells, "", "buf", "only-root"},
+		{"user.cir", cells + "X0 i o buf\n", "inv", "inv", "user"},
+		{"chain.cir", cells + ".subckt chain a y\nX1 a y buf\n.ends\n.subckt other a y\nM1 a y 0 0 nch\n.ends\n", "", "chain", "file-stem"},
+		{"top.cir", cells + ".subckt big a y\nX1 a m buf\nX2 m y buf\n.ends\n.subckt small a y\nM1 a y 0 0 nch\n.ends\n", "", "big", "most-devices"},
+		{"src.cir", cells + "V1 a 0 1\n", "", "buf", "only-root"},
+	}
+	for _, c := range cases {
+		o := elab.DefaultOptions()
+		o.Top = c.top
+		d := design(t, c.name, "* t\n.model nch nmos level=1\n"+c.text, o)
+		if d.Fatal || d.Top != c.want || d.TopReason != c.reason {
+			t.Errorf("%s: top %q (%s), want %q (%s); %s", c.name, d.Top, d.TopReason, c.want, c.reason, codes(d))
+		}
+	}
+	d := design(t, "none.cir", "* t\n.model nch nmos level=1\n.subckt a x\nX1 x b\n.ends\n.subckt b x\nX1 x a\n.ends\n", elab.DefaultOptions())
+	if !d.Fatal || !strings.Contains(codes(d), "ELAB-E-NO-TOP") {
+		t.Errorf("cyclic cells: want ELAB-E-NO-TOP, got %s", codes(d))
+	}
+	o := elab.DefaultOptions()
+	o.Top = "missing"
+	if d := design(t, "m.cir", "* t\n"+cells, o); !d.Fatal {
+		t.Error("missing user top: want fatal")
+	}
+}
+
+func TestDSPFDesignTop(t *testing.T) {
+	text := "*|DSPF 1.3\n*|DESIGN \"core\"\n*|DIVIDER /\n*|DELIMITER :\n.SUBCKT other a\nM1 a a 0 0 nch\n.ENDS\n.SUBCKT core a b\nM1 a b 0 0 nch\n.ENDS\n"
+	d := design(t, "x.dspf", text, elab.DefaultOptions())
+	if d.Top != "core" || d.TopReason != "dspf-design" {
+		t.Errorf("top %q (%s)", d.Top, d.TopReason)
+	}
+}
+
+// Covers: REQ-PAR-022, REQ-PAR-021, REQ-PAR-034
+func TestFlattenParamsAndMultipliers(t *testing.T) {
+	text := `* t
+.model nch nmos level=1
+.param wn=1u
+.option scale=0.5
+.subckt leaf a y w=1u
+M1 y a 0 0 nch w={2*w} l=0.2u m=3
+M2 y a 0 nch w=w l=0.2u
+.ends
+.subckt mid a y
+X1 a y leaf w={wn*3} m=2
+.ends
+X0 in out mid
+`
+	d := design(t, "f.cir", text, elab.DefaultOptions())
+	if len(d.Devices) != 2 {
+		t.Fatalf("%d devices", len(d.Devices))
+	}
+	m1, m2 := &d.Devices[0], &d.Devices[1]
+	if m1.Path != "X0.X1.M1" {
+		t.Errorf("path %s", m1.Path)
+	}
+	if w, _ := param(m1, "w"); !w.IsNum || abs(w.Num-3e-6) > 1e-18 {
+		t.Errorf("w = %+v, want 2*3u*0.5 = 3u", w)
+	}
+	if l, _ := param(m1, "l"); abs(l.Num-0.1e-6) > 1e-18 {
+		t.Errorf("l = %g, want 0.1u after scale", l.Num)
+	}
+	if m, _ := param(m1, "m"); m.Num != 6 {
+		t.Errorf("m = %g, want 6", m.Num)
+	}
+	if m, _ := param(m2, "m"); m.Num != 2 {
+		t.Errorf("m on M2 = %g, want 2 (instance multiplier)", m.Num)
+	}
+	if len(m2.Pins) != 4 || !d.Nets[m2.Pins[3].Net].Placeholder || m2.Pins[3].Role != "b" {
+		t.Errorf("3-terminal MOS: %+v", m2.Pins)
+	}
+	if got := d.Nets[m1.Pins[1].Net].Name; got != "in" {
+		t.Errorf("gate net %s, want in", got)
+	}
+	if len(d.Instances) != 2 || d.Instances[1].Path != "X0.X1" || d.Instances[1].Cell != "leaf" {
+		t.Errorf("instances %+v", d.Instances)
+	}
+}
+
+func TestGlobalsAndInternalNets(t *testing.T) {
+	text := "* t\n.model nch nmos level=1\n.global vdd\n.subckt c a\nM1 a n vdd 0 nch\nM2 n a vdd 0 nch\n.ends\nX1 p c\nX2 p c\n"
+	d := design(t, "g.cir", text, elab.DefaultOptions())
+	names := map[string]bool{}
+	for _, n := range d.Nets {
+		names[n.Name] = true
+	}
+	for _, want := range []string{"p", "vdd", "0", "X1.n", "X2.n"} {
+		if !names[want] {
+			t.Errorf("missing net %s in %v", want, names)
+		}
+	}
+	if len(d.Nets) != 5 {
+		t.Errorf("%d nets", len(d.Nets))
+	}
+}
+
+func TestExcludeSourcesAndBlackBoxes(t *testing.T) {
+	text := "* t\n.subckt top a b\nV1 a 0 1\nX1 a b nand2\nXP a b 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15\n.ends\n"
+	d := design(t, "s.cir", text, elab.DefaultOptions())
+	if d.Stats.ExcludedSources != 1 || len(d.Devices) != 2 {
+		t.Fatalf("stats %+v, %d devices", d.Stats, len(d.Devices))
+	}
+	if d.Devices[0].Kind != ir.KindBlackBox || d.Devices[0].Model != "nand2" {
+		t.Errorf("black box %+v", d.Devices[0])
+	}
+	if d.Devices[1].Kind != ir.KindNMOS || d.Devices[1].Pins[0].Role != "d" {
+		t.Errorf("PDK device %+v", d.Devices[1])
+	}
+}
+
+func TestRecursion(t *testing.T) {
+	text := "* t\n.model nch nmos level=1\n.subckt a x\nM1 x x 0 0 nch\nX1 x a\n.ends\nX0 p a\n"
+	d := design(t, "r.cir", text, elab.DefaultOptions())
+	if !strings.Contains(codes(d), "ELAB-E-RECURSION") {
+		t.Errorf("want ELAB-E-RECURSION, got %s", codes(d))
+	}
+}
+
+// Covers: REQ-GEN-038
+func TestFlattenShardsDeterministic(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("* t\n.model nch nmos level=1\n.subckt inv a y\nM1 y a 0 0 nch\n.ends\n")
+	for i := 0; i < 5000; i++ {
+		b.WriteString("X")
+		b.WriteString(itoa(i))
+		b.WriteString(" n" + itoa(i) + " n" + itoa(i+1) + " inv\n")
+	}
+	var first *elab.Design
+	for _, w := range []int{1, 3, 8} {
+		o := elab.DefaultOptions()
+		o.Pool = parallel.New(w)
+		d := design(t, "x.cir", b.String(), o)
+		if first == nil {
+			first = d
+			continue
+		}
+		if len(d.Nets) != len(first.Nets) || len(d.Devices) != len(first.Devices) {
+			t.Fatalf("workers %d: sizes differ", w)
+		}
+		for i := range d.Nets {
+			if d.Nets[i].Name != first.Nets[i].Name {
+				t.Fatalf("workers %d: net %d is %s, want %s", w, i, d.Nets[i].Name, first.Nets[i].Name)
+			}
+		}
+	}
+}
+
+func itoa(i int) string { return strconv.Itoa(i) }
+
+func abs(x float64) float64 {
+	if x < 0 {
+		return -x
+	}
+	return x
+}

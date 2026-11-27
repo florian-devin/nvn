@@ -1,0 +1,8 @@
+* b
+.model nch nmos level=1
+.subckt top a b c
+M1 a b c 0 nch W=0.45U L=0.1U AD=2P
+M2 b a c 0 nch w=1.005u l=100n
+R1 a c 130
+C1 b c 12f
+.ends

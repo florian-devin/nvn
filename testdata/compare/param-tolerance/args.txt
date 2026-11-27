@@ -1,0 +1,3 @@
+--set tolerance=1%
+--set tolerance_per_param=r=10%
+--set ignore_params=ad,as
