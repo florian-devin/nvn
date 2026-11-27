@@ -1,0 +1,21 @@
+// latch sense amplifier, extracted (Spectre)
+simulator lang=spectre
+model nch bsim4 type=n
+model pch bsim4 type=p
+subckt sa (bl blb se pre vdd vss)
+    M1 (bl:1 blb:1 s vss) nch w=1u l=0.1u
+    M2 (blb:1 bl:1 s vss) nch w=1u l=0.1u
+    M3 (bl:2 blb:2 vdd vdd) pch w=0.5u l=0.1u
+    M4 (blb:2 bl:2 vdd vdd) pch w=0.5u l=0.1u
+    M5 (s se vss vss) nch w=2u l=0.1u
+    M6 (bl pre vdd vdd) pch w=0.5u l=0.1u
+    M7 (bl pre blb vdd) pch w=0.5u l=0.1u
+    R_par_1 (bl bl:1) resistor r=0.5
+    R_par_2 (bl:1 bl:2) resistor r=0.5
+    R_par_3 (blb blb:1) resistor r=0.5
+    R_par_4 (blb:1 blb:2) resistor r=0.5
+    c_1184 (blb:2 bl:2) capacitor c=0.913f
+    c_1 (bl:1 vss) capacitor c=0.4f
+    c_2 (blb:1 vss) capacitor c=0.4f
+ends sa
+X0 (bl blb se pre vdd 0) sa

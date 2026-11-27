@@ -1,0 +1,14 @@
+* latch sense amplifier (CDL)
+.model nch nmos
+.model pch pmos
+.SUBCKT sa BL BLB SE PRE VDD VSS
+*.PININFO BL:B BLB:B SE:I PRE:I VDD:B VSS:B
+M1 BL BLB S VSS nch W=1u L=0.1u
+M2 BLB BL S VSS nch W=1u L=0.1u
+M3 BL BLB VDD VDD pch W=0.5u L=0.1u
+M4 BLB BL VDD VDD pch W=0.5u L=0.1u
+M5 S SE VSS VSS nch W=2u L=0.1u
+M6 BL PRE VDD VDD pch W=0.5u L=0.1u
+M7 BL PRE BLB VDD pch W=0.5u L=0.1u
+.ENDS
+X0 bl blb se pre vdd 0 / sa

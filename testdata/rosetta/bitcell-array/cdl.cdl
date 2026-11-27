@@ -1,0 +1,16 @@
+* 6T bit cell, 2 x 2 array (CDL)
+.model nch nmos
+.model pch pmos
+.SUBCKT bitcell BL BLB WL VDD VSS
+*.PININFO BL:B BLB:B WL:I VDD:B VSS:B
+M1 Q QB VSS VSS nch W=0.2u L=0.05u
+M2 QB Q VSS VSS nch W=0.2u L=0.05u
+M3 Q QB VDD VDD pch W=0.1u L=0.05u
+M4 QB Q VDD VDD pch W=0.1u L=0.05u
+M5 BL WL Q VSS nch W=0.15u L=0.05u
+M6 BLB WL QB VSS nch W=0.15u L=0.05u
+.ENDS
+X00 bl0 blb0 wl0 vdd 0 / bitcell
+X01 bl1 blb1 wl0 vdd 0 / bitcell
+X10 bl0 blb0 wl1 vdd 0 / bitcell
+X11 bl1 blb1 wl1 vdd 0 / bitcell
