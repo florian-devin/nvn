@@ -307,13 +307,13 @@ func (r *Run) Shift(fix func(*ir.Loc)) {
 
 // Element is a parasitic element handed to a Reducer.
 type Element struct {
-	Name    string
-	Kind    byte // 'r', 'c', 'l'
-	Nodes   [2]string
-	Value   ir.Value // c, r or l
-	M       ir.Value // multiplier, when HasM
-	HasM    bool
-	Loc     ir.Loc
+	Name  string
+	Kind  byte // 'r', 'c', 'l'
+	Nodes [2]string
+	Value ir.Value // c, r or l
+	M     ir.Value // multiplier, when HasM
+	HasM  bool
+	Loc   ir.Loc
 }
 
 // Reducer reduces the parasitic elements of a chunk into runs.
