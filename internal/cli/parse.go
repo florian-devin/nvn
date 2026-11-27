@@ -207,6 +207,9 @@ func runParse(env Env, o options) int {
 	if err != nil {
 		return usageFail(env, err)
 	}
+	if alloc.Memory.Limit > 0 && alloc.Memory.Limit < 1<<62 {
+		po.MemoryLimit, po.MemoryLimitSource = int64(alloc.Memory.Limit), alloc.Memory.Source
+	}
 	for _, p := range po.Entries {
 		if _, err := os.Stat(p); err != nil {
 			fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: %v [IN-E-NOT-FOUND]\n", p, unwrapPathError(err))

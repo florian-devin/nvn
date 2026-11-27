@@ -172,30 +172,38 @@ func Load(o Options) *ir.Netlist {
 	if o.Scale > 0 {
 		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
 	}
-	first := true
-	for _, e := range o.Entries {
+	// Entry paths: files, and the entry files of folders (REQ-IN-004).
+	var entries, all []string
+	for i, e := range o.Entries {
 		abs, err := filepath.Abs(e)
 		if err != nil {
 			abs = e
 		}
-		paths := []string{abs}
 		if st, err := os.Stat(abs); err == nil && st.IsDir() {
-			// A folder: its entry files (REQ-IN-004).
 			res := discover.Folder(abs, discover.Options{Recursive: o.Recursive, Expander: o.Expander,
 				IncludePaths: o.IncludePaths, Cwd: o.Cwd})
 			a.nl.Folders = append(a.nl.Folders, res.Folder)
 			a.diags.Append(&res.Diags)
-			paths = res.Entries
-			if first {
+			entries = append(entries, res.Entries...)
+			for _, f := range res.Folder.Files {
+				if f.Role != "ignored" {
+					all = append(all, f.Path)
+				}
+			}
+			if i == 0 {
 				a.entryDir = abs
 			}
-		} else if first {
+			continue
+		}
+		if i == 0 {
 			a.entryDir = filepath.Dir(abs)
 		}
-		first = false
-		for _, p := range paths {
-			a.entry(p)
-		}
+		entries = append(entries, abs)
+		all = append(all, abs)
+	}
+	a.precheck(all)
+	for _, p := range entries {
+		a.entry(p)
 	}
 	a.materialize(top)
 	a.resolve()

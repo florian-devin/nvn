@@ -317,3 +317,31 @@ func TestDSPFSectionStateAcrossChunks(t *testing.T) {
 		t.Errorf("elements: %d, %v", len(top.Elements), top.Elements[0].Nodes)
 	}
 }
+
+// Covers: REQ-GEN-035
+func TestMemoryPrecheck(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.sp")
+	writeFile(t, p, []byte(netlist(500)))
+	e := EstimateMemory([]string{p}, 2, 16<<20)
+	if e.Devices < 1000 || e.Devices > 3000 || e.Bytes < 256<<20 {
+		t.Errorf("estimate: %+v", e)
+	}
+	o := DefaultOptions()
+	o.Entries = []string{p}
+	o.MemoryLimit, o.MemoryLimitSource = 200<<20, "test"
+	nl := Load(o)
+	if len(nl.Diags) == 0 || nl.Diags[0].Code != "RES-W-MEMORY" {
+		t.Errorf("diagnostics: %+v", nl.Diags)
+	}
+	o.MemoryLimit = 64 << 30
+	if nl := Load(o); len(nl.Diags) != 0 {
+		t.Errorf("diagnostics with a large limit: %+v", nl.Diags)
+	}
+	// An extraction output: parasitic elements cost nothing.
+	q := filepath.Join(dir, "b.dspf")
+	writeFile(t, q, []byte(dspfNetlist(30, 50)))
+	if e := EstimateMemory([]string{q}, 1, 16<<20); e.Devices > 100 {
+		t.Errorf("DSPF estimate: %+v", e)
+	}
+}

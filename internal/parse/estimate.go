@@ -1,0 +1,101 @@
+package parse
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+
+	"github.com/florian-devin/nvn/internal/detect"
+	"github.com/florian-devin/nvn/internal/source"
+)
+
+// Costs of the memory model (specs/architecture/performance.md#memory-model).
+const (
+	costDevice  = 300
+	costNet     = 200
+	costPair    = 64 + 4*32 // a capacitance pair with four kept contributors
+	costFixed   = 256 << 20
+	gzipFactor  = 5 // assumed compression ratio of gzip netlists
+	sampleLines = 1 << 14
+)
+
+// Estimate is the memory pre-check estimate of a side (REQ-GEN-035).
+type Estimate struct {
+	Bytes   int64
+	Devices int64
+	Nets    int64
+	Pairs   int64
+}
+
+// EstimateMemory estimates the peak memory of loading the given files
+// from their sizes and the statements sampled from their first 64 KiB:
+// designed devices, nets and capacitance pairs cost what the memory model
+// says; parasitic elements cost nothing, since they are not stored.
+func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
+	var e Estimate
+	for _, p := range paths {
+		st, err := os.Stat(p)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		f, err := source.Open(p)
+		if err != nil {
+			continue
+		}
+		head, err := f.Head(detect.HeadSize)
+		f.Close()
+		if err != nil || len(head) == 0 {
+			continue
+		}
+		size := st.Size()
+		if source.IsGzip(p) {
+			size *= gzipFactor
+		}
+		extracted := detect.ExtractionBanner(head) || bytes.Contains(head, []byte("*|DSPF"))
+		var dev, rc, caps int64
+		for i, line := range bytes.SplitN(head, []byte("\n"), sampleLines) {
+			if i == sampleLines-1 {
+				break // the rest of the head
+			}
+			t := bytes.TrimLeft(line, " \t")
+			if len(t) == 0 {
+				continue
+			}
+			switch t[0] | 0x20 {
+			case 'm', 'x', 'd', 'q', 'j':
+				dev++
+			case 'r', 'l':
+				rc++
+			case 'c':
+				rc++
+				caps++
+			}
+		}
+		scale := float64(size) / float64(len(head))
+		d := int64(float64(dev) * scale)
+		if !extracted {
+			d += int64(float64(rc) * scale) // designed R, C and L
+		} else {
+			e.Pairs += int64(float64(caps)*scale) / 8 // capacitors per pair, a guess
+		}
+		e.Devices += d
+		e.Nets += d * 3 / 2
+	}
+	e.Bytes = costFixed + 2*int64(workers)*chunkSize + e.Devices*costDevice + e.Nets*costNet + e.Pairs*costPair
+	return e
+}
+
+// precheck raises RES-W-MEMORY when the estimate exceeds 90 % of the
+// memory limit.
+func (a *assembler) precheck(paths []string) {
+	if a.o.MemoryLimit <= 0 {
+		return
+	}
+	e := EstimateMemory(paths, a.o.Pool.Workers(), source.DefaultChunkSize)
+	if float64(e.Bytes) > 0.9*float64(a.o.MemoryLimit) {
+		a.diags.Addf("RES-W-MEMORY", nil, "estimated peak memory %s exceeds 90 %% of the memory limit %s (%s): about %d devices, %d nets, %d capacitance pairs",
+			gib(e.Bytes), gib(a.o.MemoryLimit), a.o.MemoryLimitSource, e.Devices, e.Nets, e.Pairs)
+	}
+}
+
+func gib(n int64) string { return fmt.Sprintf("%.1f GiB", float64(n)/(1<<30)) }

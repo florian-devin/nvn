@@ -82,6 +82,8 @@ type Options struct {
 	// MemoryLimit is the memory limit of the job in bytes (0 = unknown),
 	// for the memory pre-check (REQ-GEN-035).
 	MemoryLimit int64
+	// MemoryLimitSource says where the limit comes from.
+	MemoryLimitSource string
 
 	rules para.Rules
 }
