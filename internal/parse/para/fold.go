@@ -26,19 +26,18 @@ type Scope struct {
 
 // Folding is the result of Fold: the nets of the scope's names.
 type Folding struct {
-	sc      *Scope
-	rules   *Rules
-	ids     map[string]int32
-	keys    []string // by id
-	names   []string // spelling, by id
-	parent  []int32
-	named   []bool  // the key is a named net
-	pinned  []int32 // id of the net a pin maps to, or -1
-	rep     []int32 // representative of each root (named net or best member)
-	P       *ir.Parasitics
-	Kept    []ir.Element // resistors and inductors not folded (REQ-CMP-031)
-	Diags   ir.Diags
-	network map[int32]bool
+	sc     *Scope
+	rules  *Rules
+	ids    map[string]int32
+	keys   []string // by id
+	names  []string // spelling, by id
+	parent []int32
+	named  []bool  // the key is a named net
+	pinned []int32 // id of the net a pin maps to, or -1
+	rep    []int32 // representative of each root (named net or best member)
+	P      *ir.Parasitics
+	Kept   []ir.Element // resistors and inductors not folded (REQ-CMP-031)
+	Diags  ir.Diags
 }
 
 func (f *Folding) key(name string) string {
@@ -127,7 +126,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 				continue
 			}
 			m.Raw, m.Base, m.DSPF = m.Raw || info.Raw, m.Base || info.Base, m.DSPF || info.DSPF
-			m.InSection = m.InSection || info.InSection
+			m.InDSPF = m.InDSPF || info.InDSPF
 			m.RawEnds += info.RawEnds
 			m.BaseEnds += info.BaseEnds
 			m.DSPFEnds += info.DSPFEnds
@@ -205,7 +204,10 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			f.P.Endpoints.Network += info.RawEnds + info.BaseEnds + info.DSPFEnds
 			f.P.NetworkNodes++
 		}
-		if info.InSection && rules.Fold && !declared[k] && f.pinned[i] < 0 {
+		// A node of a DSPF file that no section declares and that is not
+		// a net of a designed element. (Whether the element was in a
+		// section is not used: a chunk does not always know it.)
+		if info.InDSPF && rules.Fold && !declared[k] && f.pinned[i] < 0 && !f.named[i] {
 			l := info.First
 			f.Diags.Addf("DSPF-W-UNKNOWN-NODE", &l, "node %s is not declared in a DSPF net section; folded by its name or through the resistor network", info.Name)
 		}

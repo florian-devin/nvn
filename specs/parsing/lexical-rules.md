@@ -73,7 +73,9 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 - **Comments**: `//` to end of line (outside quotes); a line whose first
   non-blank character is `*` is a comment.
 - **Continuation**: a backslash `\` as the last non-blank character joins the
-  next line (even a blank one, which then ends the statement). A line whose
+  next line (even a blank one, which then ends the statement). A line
+  holding only `\` starts a statement continued on the next line, as the
+  chunk alignment rule sees it. A line whose
   first non-blank character is `+` also continues the previous statement,
   as in PDK model files.
 - **Case-sensitive** names and keywords.

@@ -62,8 +62,11 @@ func (s *spectreLexer) physical(line []byte) {
 		i++
 	}
 	if i == len(raw) {
-		if backslash && s.cur != nil {
-			// A lone '\' continues the current statement.
+		if backslash {
+			// A lone '\' is a statement start for the chunk alignment
+			// rule: it starts a statement continued on the next line.
+			s.flush()
+			s.start(int32(len(line)))
 			s.cont = true
 		}
 		return

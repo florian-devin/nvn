@@ -345,3 +345,31 @@ func TestMemoryPrecheck(t *testing.T) {
 		t.Errorf("DSPF estimate: %+v", e)
 	}
 }
+
+// FuzzLoad parses arbitrary input in every dialect: it must never panic,
+// and 64-byte chunks on 4 workers must give the IR of one chunk
+// (REQ-PAR-052).
+func FuzzLoad(f *testing.F) {
+	f.Add([]byte(mixedNetlist(3)), uint8(4))
+	f.Add([]byte(dspfNetlist(2, 3)), uint8(5))
+	f.Add([]byte("simulator lang=spectre\nstatistics {\n} }\nR1 (a b:1) resistor r=1\nsubckt x (a)\nends\n"), uint8(4))
+	f.Add([]byte("*|DSPF\n*|NET a 1\n*|S (q)\nR1 a q 1\nC1 q 0 'x'\n* instance section\nM1 a q 0 0 n\n"), uint8(5))
+	f.Fuzz(func(t *testing.T, data []byte, d uint8) {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "in")
+		writeFile(t, p, data)
+		load := func(cs int64, w int) string {
+			o := DefaultOptions()
+			o.Entries = []string{p}
+			o.Dialect = ir.Dialects[int(d)%len(ir.Dialects)]
+			o.Cwd = dir
+			o.ChunkSize, o.Pool = cs, parallel.New(w)
+			var b bytes.Buffer
+			ir.WriteJSON(&b, Load(o))
+			return b.String()
+		}
+		if a, b := load(1<<20, 1), load(64, 4); a != b {
+			t.Fatalf("64-byte chunks give another IR:\n%s", firstDiff([]byte(a), []byte(b)))
+		}
+	})
+}

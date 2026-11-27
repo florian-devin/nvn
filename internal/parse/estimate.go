@@ -43,7 +43,7 @@ func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 			continue
 		}
 		head, err := f.Head(detect.HeadSize)
-		f.Close()
+		_ = f.Close()
 		if err != nil || len(head) == 0 {
 			continue
 		}

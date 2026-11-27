@@ -198,7 +198,7 @@ func check(p string) string {
 		}
 		return "not readable"
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if detect.Extension(p) {
 		return ""
 	}
@@ -220,7 +220,7 @@ func includes(p string) []string {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	r, err := f.Reader()
 	if err != nil {
 		return nil

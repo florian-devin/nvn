@@ -53,11 +53,10 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 	hasM := false
 	names := map[byte][3]string{'r': {"r", "value", "resistance"}, 'c': {"c", "value", "capacitance"}, 'l': {"l", "value", "inductance"}}[prefix]
 	for _, pr := range e.Params {
-		n := strings.ToLower(pr.Name)
-		switch {
-		case n == names[0] || n == names[1] || n == names[2]:
+		switch strings.ToLower(pr.Name) {
+		case names[0], names[1], names[2]:
 			val, have = pr.Value, true
-		case n == "m":
+		case "m":
 			m, hasM = pr.Value, true
 		}
 	}
@@ -80,7 +79,7 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 		run.Para = &para.Run{}
 	}
 	rd.Add(run.Para, &para.Element{Name: e.Name, Kind: prefix, Nodes: [2]string{e.Nodes[0], e.Nodes[1]},
-		Value: val, M: m, HasM: hasM, Loc: e.Loc, Section: section})
+		Value: val, M: m, HasM: hasM, Loc: e.Loc})
 	return true
 }
 

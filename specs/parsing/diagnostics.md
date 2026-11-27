@@ -78,7 +78,7 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
 | `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen. |
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
-| `DSPF-W-UNKNOWN-NODE` | warning | Element node not declared in a `*\|NET` section (raised once per node, at its first use). |
+| `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
 | `CMP-W-FOLD-MERGES-NETS` | warning | A parasitic resistor joins two distinct named nets; it is kept as a device. |
 | `CMP-I-FOLD-NETWORK` | info | Parasitic nodes resolved by network folding (count and memory used). |

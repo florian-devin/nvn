@@ -131,7 +131,7 @@ func (pc *chunkParser) spectreParasitic(e *ir.Element, run *item.Item) bool {
 		e.Parasitic = true
 		return true
 	}
-	pe := &para.Element{Name: e.Name, Kind: kind, Nodes: [2]string{e.Nodes[0], e.Nodes[1]}, Loc: e.Loc, Spectre: true}
+	pe := &para.Element{Name: e.Name, Kind: kind, Nodes: [2]string{e.Nodes[0], e.Nodes[1]}, Loc: e.Loc}
 	for _, p := range e.Params {
 		switch {
 		case p.Name == string(kind) || p.Name == "value":

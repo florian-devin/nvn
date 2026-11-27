@@ -58,9 +58,11 @@ C2 BL:2 BLB:3 0.11f
   sub-nodes whose name does not have this form (`*|S (n77)`) are
   remembered. A sub-node named after another net than its section's is
   resolved by its name.
-- Element nodes not declared in a section raise `DSPF-W-UNKNOWN-NODE` once
-  per node (at its first use) and are folded by name or through the
-  resistor network.
+- Parasitic element nodes that no section declares and that are not a net
+  of a designed element raise `DSPF-W-UNKNOWN-NODE` once per node (at its
+  first use) and are folded by name or through the resistor network. The
+  rule does not depend on which section the element is in, which a chunk
+  does not always know.
 
 ## Instance section
 

@@ -17,7 +17,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		diags.Addf("LEX-E-UNBALANCED", &loc, "unbalanced quote or brace; statement skipped")
 		return ir.Element{}, false
 	}
-	if toks[0].Kind != lex.Word {
+	if len(toks) == 0 || toks[0].Kind != lex.Word {
 		diags.Addf("PAR-E-SYNTAX", &loc, "statement could not be parsed: %q", Clip(st.Text))
 		return ir.Element{}, false
 	}

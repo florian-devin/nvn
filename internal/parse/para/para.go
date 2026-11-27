@@ -234,8 +234,8 @@ type Key struct {
 	// when it was the base name of a sub-node by subnode_pattern (by the
 	// DSPF delimiter).
 	Raw, Base, DSPF bool
-	// InSection is set when an endpoint was in a DSPF net section.
-	InSection bool
+	// InDSPF is set when the name appeared in a DSPF file.
+	InDSPF bool
 	// Endpoints counts element ends by candidate kind.
 	RawEnds, BaseEnds, DSPFEnds int64
 	First                       ir.Loc
@@ -307,16 +307,13 @@ func (r *Run) Shift(fix func(*ir.Loc)) {
 
 // Element is a parasitic element handed to a Reducer.
 type Element struct {
-	Name     string
-	Kind     byte // 'r', 'c', 'l'
-	Nodes    [2]string
-	Value    ir.Value // c, r or l
-	M        ir.Value // multiplier, when HasM
-	HasM     bool
-	Loc      ir.Loc
-	Section  bool // in a DSPF net section
-	Spectre  bool
-	Original *ir.Element
+	Name    string
+	Kind    byte // 'r', 'c', 'l'
+	Nodes   [2]string
+	Value   ir.Value // c, r or l
+	M       ir.Value // multiplier, when HasM
+	HasM    bool
+	Loc     ir.Loc
 }
 
 // Reducer reduces the parasitic elements of a chunk into runs.
@@ -366,7 +363,7 @@ func (rd *Reducer) cand(r *Run, node string, e *Element) string {
 		info.DSPF = true
 		info.DSPFEnds++
 	}
-	info.InSection = info.InSection || e.Section
+	info.InDSPF = info.InDSPF || rd.File.DSPF
 	return k
 }
 

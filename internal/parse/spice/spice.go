@@ -141,7 +141,7 @@ func (p *chunkParser) add(it item.Item) *item.Item {
 
 // title decides whether the first statement is a title line.
 func (p *chunkParser) title(st lex.Statement) bool {
-	if st.Directive || st.Err != lex.NoError {
+	if st.Directive || st.Err != lex.NoError || st.Text == "" {
 		return false
 	}
 	if p.o.Title == TitleAuto {
