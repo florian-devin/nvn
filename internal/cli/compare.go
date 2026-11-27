@@ -33,13 +33,11 @@ Options:
 			b.WriteString(formatOption(opt))
 		}
 	}
-	b.WriteString(`
-Comparison options for --set KEY=VALUE: ` + strings.Join(compare.Keys(), ", ") + `.
-Netlist options: --set netlist.KEY=VALUE (both sides), netlist.a.KEY or
+	b.WriteString("\n" + wrap("Comparison options for --set KEY=VALUE: "+strings.Join(compare.Keys(), ", ")+".", 72))
+	b.WriteString(`Netlist options: --set netlist.KEY=VALUE (both sides), netlist.a.KEY or
 netlist.b.KEY (see 'nvn help parse').
 
-Presets: ` + strings.Join(compare.Presets, ", ") + `.
-
+` + wrap("Presets: "+strings.Join(compare.Presets, ", ")+".", 72) + `
 Exit codes: 0 no difference selected by --fail-on, 1 differences found,
 2 usage error, 3 input error, 4 internal error.
 `)
@@ -374,4 +372,23 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 
 func pct(f float64) string {
 	return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.4f", f*100), "0"), ".") + "%"
+}
+
+// wrap breaks text into lines of at most width columns.
+func wrap(s string, width int) string {
+	var b strings.Builder
+	n := 0
+	for _, w := range strings.Fields(s) {
+		if n > 0 && n+1+len(w) > width {
+			b.WriteByte('\n')
+			n = 0
+		} else if n > 0 {
+			b.WriteByte(' ')
+			n++
+		}
+		b.WriteString(w)
+		n += len(w)
+	}
+	b.WriteByte('\n')
+	return b.String()
 }
