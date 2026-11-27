@@ -17,7 +17,15 @@ type Flags struct {
 	Semicolon bool // ';' starts an inline comment (spice)
 	Bang      bool // '!' starts an inline comment (eldo)
 	CDL       bool // '*.' directives and '$' extensions
+	// DSPF hands '*|' records and the "* Instance Section" comment to the
+	// parser as directives (specs/parsing/dialects/dspf.md).
+	DSPF bool
 }
+
+// InstanceSection is the directive text of a DSPF comment line that
+// introduces the instance section ("* Instance Section").
+const InstanceSection = "|INSTANCE SECTION"
+
 
 // Error kinds of a statement.
 type Error uint8
@@ -37,7 +45,8 @@ type Statement struct {
 	Line    int32 // first physical line, 0-based within the chunk
 	EndLine int32 // last physical line, 0-based within the chunk
 	Col     int32 // 1-based column of the first character
-	// Directive is set for a CDL "*." record; Text starts after "*".
+	// Directive is set for a CDL "*." record or a DSPF "*|" record; Text
+	// starts after "*".
 	Directive bool
 	Err       Error
 }
@@ -104,6 +113,22 @@ func (l *Lexer) physical(line []byte) {
 			l.appendText(line[i+1:], false)
 			return
 		}
+		if l.flags.DSPF {
+			if i+1 < len(line) && line[i+1] == '|' {
+				// Records are one line; they never take '$' comments.
+				l.flush()
+				l.start(int32(i+1), true)
+				l.cur.Text = string(bytes.TrimRight(line[i+1:], " \t\r"))
+				l.out = append(l.out, *l.cur)
+				l.cur = nil
+				return
+			}
+			if IsInstanceSection(line[i+1:]) {
+				l.flush()
+				l.out = append(l.out, Statement{Text: InstanceSection, Line: l.line, EndLine: l.line, Col: int32(i + 1), Directive: true})
+				return
+			}
+		}
 		return // comment line
 	case '+':
 		if l.cur == nil {
@@ -122,6 +147,14 @@ func (l *Lexer) physical(line []byte) {
 	l.flush()
 	l.start(int32(i+1), false)
 	l.appendText(line[i:], false)
+}
+
+// IsInstanceSection reports whether the text of a comment line (after
+// '*') announces the DSPF instance section: "Instance Section" in any
+// case, alone on the line apart from blanks and '*'.
+func IsInstanceSection(text []byte) bool {
+	t := bytes.Trim(text, " \t\r*")
+	return len(t) == len("instance section") && bytes.EqualFold(t, []byte("instance section"))
 }
 
 func (l *Lexer) start(col int32, directive bool) {
