@@ -23,14 +23,15 @@ nvn/
 │   ├── ir/                  intermediate representation types
 │   ├── units/               number and suffix parsing
 │   ├── expr/                parameter expression parser and evaluator
-│   ├── elab/                elaboration: params, top cell, black boxes
+│   ├── elab/                elaboration: top cell, per-instance params, flattening, pin roles
 │   ├── classify/            device kinds, pin roles, model types
-│   ├── compare/
-│   │   ├── normalize/
-│   │   ├── hierarchy/
-│   │   ├── reduce/
-│   │   ├── match/
-│   │   └── diff/
+│   ├── compare/             pipeline, options and presets, capacitance, result document
+│   │   ├── normalize/       names, ground aliases, shorts, parameters, models
+│   │   ├── hierarchy/       per-subcircuit mode (M6)
+│   │   ├── reduce/          shorted devices, merges
+│   │   ├── match/           anchored partition refinement
+│   │   └── diff/            parameter comparison and statuses
+│   ├── gen/                 synthetic netlist family for benchmarks and scaling tests
 │   ├── query/               filter query language: lexer, parser, evaluator
 │   ├── result/              result store, indexes, paging, facets
 │   ├── config/              config files, presets, waivers
@@ -56,7 +57,7 @@ nvn/
 │   └── user-guide/          end-user documentation, embedded, served at /docs
 ├── testdata/
 │   ├── parse/<dialect>/<case>/      input files + expected IR (JSON)
-│   ├── compare/<case>/              a/, b/, options.toml, expected result
+│   ├── compare/<case>/              a/, b/, args.txt, exit.txt, expected.json
 │   └── query/                       query parsing and evaluation cases
 ├── tools/
 │   ├── gennetlist/          synthetic netlist generator for benchmarks

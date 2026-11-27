@@ -113,3 +113,37 @@ Every device pair and net pair records **how** it was made, shown in the UI
   and meet the [performance targets](../architecture/performance.md).
 - If heuristics (tie-breaking or partial pairing) were needed,
   `CMP-W-PARTIAL-MATCH` reports how many pairs depend on them.
+
+## Implementation notes (M4)
+
+`internal/compare/match` implements the procedure on one partition of
+both sides (A and B vertices together), so that a colour is a class and
+"equal colours" means "same class":
+
+- Refinement splits classes by the multiset of pin classes of their edges
+  to a splitter class (a 64-bit sum of per-pin-class hashes), and only
+  the smaller parts of a split become splitters (Hopcroft), so a pass is
+  O((V + E) log V) (REQ-CMP-043). Splitters are processed in rounds; after
+  each round, every class with one A and one B vertex is committed and
+  frozen: it is never split again.
+- Anchors start as frozen pairs; other devices start in one class per
+  label, nets that are connected (or anchored) in one free class. Nets
+  without pins take no part in matching and are not reported.
+- Heuristic pairs (tie-break, partial) give each vertex a frozen class of
+  its own; the two classes are linked and refine as one colour.
+- Tie-breaking takes the A vertex with the smallest index, then the B
+  vertex of the class with the same normalised name, else the smallest
+  parameter distance, else the smallest index. Criterion 1 (paired
+  neighbours in common) is not evaluated: in a stable partition every
+  member of a class has the same neighbour colours, so it always ties.
+- Partial pairing groups unpaired devices by label. Groups of up to
+  64 × 64 are solved with the Hungarian algorithm (score first, then
+  parameter distance); larger groups are paired greedily among candidates
+  that share one of the two least connected paired nets of the device.
+  A local assignment with score 1 is recorded as `topology` (every pin is
+  on the counterpart net); only scores below 1 are `partial`.
+- Votes run up to four passes, since a net paired by vote can change the
+  pin correspondence of its devices. The pin correspondence of a device
+  pair maps each A pin to a B pin of the same class, preferring pins
+  whose nets are already paired with each other, then the same role.
+- Matching runs on one worker; building the graph and labels is linear.

@@ -60,3 +60,25 @@ Compares cell **definitions** pairwise, like hierarchical LVS.
 In flatten mode, the same table is built from the (real or virtual) hierarchy
 of side A: each row is an instance path with the number of differences below
 it, so users can locate where differences concentrate.
+
+## Implementation notes (M4)
+
+- `internal/elab` chooses the top cell (`top_reason` in the result:
+  `user`, `dspf-design`, `implicit`, `only-root`, `file-stem`,
+  `file-stem-prefix`, `most-devices`) and flattens it. Top-level elements
+  are expanded in fixed shards of 1024 in parallel, each with its own
+  parameter scopes and net table; shards are merged in order, so net and
+  device order do not depend on the number of workers.
+- Subcircuit parameters are scopes chained to the global scope: instance
+  overrides are evaluated in the caller's scope, defaults in the cell's.
+  An instance without overrides reuses one scope per cell. `m` (also
+  `mult`, `multi`) on an instance is a multiplier unless the cell declares
+  it as a parameter.
+- Net names inside instances are the instance path and the local name
+  joined by `.`; globals and node `0` are the same net everywhere. An
+  instance with fewer nodes than ports gets internal nets for the missing
+  ports.
+- Only mode 1 is implemented; `hierarchy = per_subckt` is refused until
+  M6, as is the virtual hierarchy of flat sides. The `subcircuits` table
+  of the result lists every instance path of side A with its cell, its
+  devices on both sides and the differences below it.

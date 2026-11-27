@@ -162,9 +162,9 @@ default log level is `warn`; `-v` selects `info` and `-q` `error`.
 
 ### Implementation status
 
-Until a milestone delivers them, `compare` and `presets` answer that they
-are not available yet (exit code 2), and options of later milestones are
-unknown options. M1 implements the interactive mode with `-a`, `-b`, `-j`,
+Until a milestone delivers them, `presets` answers that it is not
+available yet (exit code 2), and options of later milestones are unknown
+options. M1 implements the interactive mode with `-a`, `-b`, `-j`,
 `--memory-limit`, `-v`, `-q`, `--log-level`, `--log-file` and the
 interactive-only options except `--run`; input paths are checked and listed
 but not loaded yet.
@@ -195,6 +195,25 @@ The exit code is 3 when an entry file cannot be read or a folder holds no
 netlist; a missing include is not fatal without `--strict`. Before parsing,
 the memory pre-check may raise `RES-W-MEMORY`
 ([REQ-GEN-035](../architecture/parallelism-and-resources.md#memory-limit)).
+
+`nvn compare` (M4) reads both sides with the options of `nvn parse`
+(per side: `--dialect-a/-b`, `--include-path-a/-b`, `--define-a/-b`,
+`--set netlist.a.KEY`/`netlist.b.KEY`; `-I`, `-D` and `--set
+netlist.KEY` apply to both), plus `--top-a`, `--top-b`, `--preset` (the
+four built-in presets; default *Schematic vs post-layout*), `--set
+KEY=VALUE` for every [comparison option](../config/presets-and-config.md#comparison-options)
+(lists as `a,b`; tables as `name=value` pairs separated by commas, with
+`kind.name` keys for `param_aliases` and `param_defaults`, and
+`model=param|param` for `ignore_params_for`), `--json FILE` (`-` for
+standard output, which suppresses the summary), `--summary` /
+`--no-summary`, `--fail-on` and `--strict`. With `--fail-on any`,
+capacitance pairs outside tolerance also count as differences.
+`hierarchy = per_subckt` is refused with a usage error until M6.
+`--report`, `--csv`, `--view`, `--options`, `--waivers`, `--scope`,
+`--config` and `--timestamps` come with M5 and M7. The summary lists the
+sides (entry file, dialects, top cell, device and net counts), the
+topology verdict, device, net and capacitance counts, the first 20
+differences and the first 20 warnings and errors.
 
 ## Environment variables
 

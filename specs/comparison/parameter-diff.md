@@ -64,3 +64,15 @@ differs.
 Tolerance, parameter ignores and waivers can change on the results screen; the
 statuses and counts are recomputed from stored values without re-matching
 ([pipeline](pipeline.md#re-evaluation-without-re-matching)).
+
+## Implementation notes (M4)
+
+- `internal/compare/diff` classifies device pairs from a stored matching;
+  `Compare.Classify` can run again after the options change (REQ-CMP-002).
+- A pair is `conn` when any pin is not on the counterpart net, whatever
+  the pairing method; otherwise `mismatch` or `identical`.
+- `model` is listed as a parameter only when the model keys differ (with
+  `match_model = false` or `model_map`).
+- Summaries format values with `units.Format` and add ` Ω` (`r`), ` F`
+  (`c`) and ` H` (`l` of an inductor); `Σ` and `(N merged)` are added when
+  either device is the result of a merge.

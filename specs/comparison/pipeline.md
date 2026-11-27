@@ -73,3 +73,11 @@ Cancelling leaves the previous result untouched.
 | `capacitance` | Net pairs compared, outside tolerance, capacitor counts per side, total C per side. |
 | `nets`, `subcircuits` | Counts per pairing method / status. |
 | `elapsed`, `options`, `inputs` | For the run header and exports. |
+
+## Implementation notes (M4)
+
+`internal/compare` runs stages 1–8 (`Run` for 1–6, `Classify` for 7–8
+and the result). Scope filters (stage 4) come with the query language in
+M5, waivers (stage 9) in M7; the result store (stage 10) is the result
+document until the results screen (M5). `Env.Progress` is called at the
+start of every stage.

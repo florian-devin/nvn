@@ -51,3 +51,20 @@ buttons) and from batch mode.
   pairs (with contributing element references), subcircuits, waivers.
 - A JSON Schema is shipped in `docs/schema/nvn.result-1.json`.
 - Ordering is deterministic ([REQ-CLI-006](../cli/nvn-command.md#batch-mode-nvn-compare)).
+
+## Implementation notes (M4)
+
+`nvn compare --json` writes the JSON document: compact (one line), with
+`schema`, `version`, `inputs` (per side: files with path, dialect, size,
+entry flag and read mode; top cell and the rule that chose it), the
+effective `options`, `summary` (topology, differences, device counts per
+status and method, net counts, capacitance cards, matching statistics,
+and per side the elaboration, normalisation, reduction and folding
+counts), `diagnostics`, `devices`, `nets`, `capacitance` and
+`subcircuits`. Parameter values are numbers in SI units when numeric,
+the text as written otherwise; locations are `file:line:col` where `file`
+indexes the side's `inputs` files, as in `nvn parse --json`; terminals are
+listed only for rows that are not identical. Device rows are ordered by
+side-A device, then side-B-only devices; `id` is the row index. SHA-256
+digests, modification times, the JSON Schema file and the HTML and CSV
+exports come with M7.

@@ -53,14 +53,14 @@ The initial request, and where each point is addressed:
 | REQ-GEN-014 | Writes only to config, private temp dir and chosen exports. | [security](../architecture/security.md) | M1 | Implemented |
 | REQ-GEN-015 | Limits produce diagnostics, never crashes or unbounded memory. | [security](../architecture/security.md) | M2 | Implemented (parsing limits) |
 | REQ-GEN-020 | Parsing ≥ 50 MB/s per worker, also within one large file. | [performance](../architecture/performance.md) | M2 | Draft (about 28 MB/s per worker measured in M2; to be met in M8) |
-| REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft |
-| REQ-GEN-022 | Memory model: parasitic elements not stored. | [performance](../architecture/performance.md) | M4 | Draft (flat parasitic memory tested since M3; design-growth check in M4) |
+| REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft (class M measured in M4: 500 k devices against a 200 MB DSPF in 27 s with 4 workers, 36 s with the JSON result; reference-host checks of classes L and XL in M8) |
+| REQ-GEN-022 | Memory model: parasitic elements not stored. | [performance](../architecture/performance.md) | M4 | Draft (flat parasitic memory tested since M3; the design-growth check moves to M8 with the scaling job) |
 | REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Draft |
 | REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Draft |
-| REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M5 | Draft (the pipeline reports its stages since M4; jobs with progress and cancellation come with the Load screen) |
 | REQ-GEN-026 | Class XL (100 GB) supported, never part of a test suite. | [performance](../architecture/performance.md) | M8 | Draft |
-| REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M4 | Draft |
-| REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M4 | Draft |
+| REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M8 | Draft (measured with the class L benchmark) |
+| REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M8 | Draft (no super-linear comparison stage since M4; scaling fit in M8) |
 | REQ-GEN-029 | No test input larger than 2 GB. | [testing](../quality/testing.md#scaling-tests) | M1 | Implemented (`tools/gennetlist` refuses larger outputs; scaling sizes capped at 2 GB) |
 | REQ-GEN-030 | Worker count = min(affinity, cgroup quota, scheduler slots) or override. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-031 | LSF slots on this host from `LSB_MCPU_HOSTS` and fallbacks. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
@@ -69,8 +69,8 @@ The initial request, and where each point is addressed:
 | REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Implemented (estimate from head samples, terminal and IR; UI banner in M5; ±25 % accuracy check in M8) |
 | REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented (terminal, UI, `nvn parse`; exports when they exist) |
-| REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft |
-| REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Implemented (parsing) |
+| REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft (parsing, elaboration, normalisation and the MOS merge run in parallel since M4; matching and classification run on one worker until M8) |
+| REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Implemented (parsing; comparison since M4) |
 | REQ-GEN-039 | No parallel overhead with 1 worker. | [performance](../architecture/performance.md) | M2 | Implemented |
 | REQ-GEN-040 | Every external test file has a manifest entry and its licence. | [test corpus](../quality/test-corpus.md) | M0 | Implemented |
 | REQ-GEN-041 | Only permissive files committed; copyleft files fetched on demand. | [test corpus](../quality/test-corpus.md) | M0 | Implemented |
@@ -84,7 +84,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-003 | Browser selection order (`--browser`, `NVN_BROWSER`, firefox, firefox-esr, xdg-open). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-004 | No display → print URL and SSH forwarding hint. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-005 | Server exit conditions (signals, Quit, idle timeout). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
-| REQ-CLI-006 | Byte-identical batch JSON for identical inputs. | [CLI](../cli/nvn-command.md) | M7 | Draft |
+| REQ-CLI-006 | Byte-identical batch JSON for identical inputs. | [CLI](../cli/nvn-command.md) | M4 | Implemented (`nvn compare --json`) |
 | REQ-CLI-007 | Exit codes. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 
 ### Inputs and includes
@@ -117,45 +117,45 @@ The initial request, and where each point is addressed:
 | REQ-PAR-010 | Title-line rule. | [lexical rules](../parsing/lexical-rules.md) | M2 | Implemented |
 | REQ-PAR-011 | Language of Spectre-included files. | [lexical rules](../parsing/lexical-rules.md) | M3 | Implemented |
 | REQ-PAR-020 | `M` = mega in Spectre, milli in SPICE. | [values](../parsing/values-units-expressions.md) | M3 | Implemented |
-| REQ-PAR-021 | Geometry `scale` option applied. | [values](../parsing/values-units-expressions.md) | M2 | Implemented (option read; applied at elaboration in M4) |
-| REQ-PAR-022 | Parameter resolution order. | [values](../parsing/values-units-expressions.md) | M2 | Implemented (scopes; per-instance evaluation in M4) |
+| REQ-PAR-021 | Geometry `scale` option applied. | [values](../parsing/values-units-expressions.md) | M2 | Implemented (option read in M2; applied at elaboration since M4) |
+| REQ-PAR-022 | Parameter resolution order. | [values](../parsing/values-units-expressions.md) | M2 | Implemented (scopes in M2; per-instance evaluation since M4) |
 | REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
-| REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Implemented (parse-level kinds; elaboration in M4) |
-| REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Implemented (3 to 6 nodes accepted; implicit bulk added at elaboration in M4) |
+| REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Implemented (parse-level kinds in M2; elaboration since M4) |
+| REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Implemented (3 to 6 nodes accepted; implicit bulk on a placeholder net at elaboration since M4) |
 | REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Implemented (counts per rule in the side summary in M5) |
-| REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented (classification; never flattened from M4) |
+| REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-053 | Sparse line checkpoints every 64 KiB. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented |
-| REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapping for anchoring in M4) |
+| REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapped to `.` by name normalisation since M4) |
 
 ### Comparison
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-CMP-001 | Deterministic results. | [pipeline](../comparison/pipeline.md) | M4 | Draft |
-| REQ-CMP-002 | Reclassification without re-matching. | [pipeline](../comparison/pipeline.md) | M5 | Draft |
-| REQ-CMP-010 | Symmetric, non-merging name normalisation. | [normalisation](../comparison/normalization.md) | M4 | Draft |
-| REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Draft |
-| REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
-| REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M4 | Draft |
+| REQ-CMP-001 | Deterministic results. | [pipeline](../comparison/pipeline.md) | M4 | Implemented |
+| REQ-CMP-002 | Reclassification without re-matching. | [pipeline](../comparison/pipeline.md) | M5 | Draft (the engine re-runs stages 7–10 on a stored matching since M4; the results screen comes in M5) |
+| REQ-CMP-010 | Symmetric, non-merging name normalisation. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
+| REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
+| REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Implemented |
+| REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M6 | Draft (per-subcircuit mode comes with the Subcircuits view; refused with a usage error until then) |
 | REQ-CMP-030 | Parasitic folding: section, naming, then network strategy. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-031 | Folding never merges two named nets. | [reduction](../comparison/reduction.md) | M3 | Implemented |
-| REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Draft |
+| REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Implemented |
 | REQ-CMP-033 | Parasitic elements reduced while parsing, never stored. | [reduction](../comparison/reduction.md) | M3 | Implemented |
-| REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Draft |
-| REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Draft |
-| REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Draft |
-| REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Draft |
-| REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Draft |
-| REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Draft (parasitic capacitors aggregated while parsing since M3; designed capacitors in M4) |
+| REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Implemented |
+| REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Implemented |
+| REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Implemented |
+| REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Implemented (partition refinement processing the smaller halves) |
+| REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Implemented |
+| REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Draft (top contributors kept since M3; re-scan in M6) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Draft |
@@ -165,7 +165,7 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M4 | Draft |
+| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Draft (scope filters need the query language) |
 | REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Draft |
 | REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Draft |
 | REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Draft |

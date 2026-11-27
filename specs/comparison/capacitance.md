@@ -76,3 +76,16 @@ These change the presentation only and never re-run the comparison:
 
 The total capacitance of each net (sum of all its pairs, including ground) is
 computed for both sides and shown in the *Net mapping* view.
+
+## Implementation notes (M4)
+
+- Each side's pairs are its parasitic aggregates (re-keyed to the flat
+  nets during elaboration and normalisation) plus its designed capacitors
+  after reduction (`c × m`, one contributor per device). Rows are listed
+  in the order of side A's net pairs, then the pairs found on side B only.
+- `new` marks a pair with `ΣA = 0`, `removed` a paired pair with `ΣB = 0`;
+  `ground` marks a pair with a ground net. With `--fail-on any`, pairs
+  outside tolerance make the exit code 1; a schematic compared with an
+  extraction therefore fails on capacitance unless `--fail-on topology`
+  is used. The view-level settings, `cap_ground_names` included, come with
+  the Capacitance view (M6).
