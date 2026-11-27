@@ -139,7 +139,8 @@
       "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
-      "heuristic_pairs": 0
+      "heuristic_pairs": 0,
+      "edge_visits": 100
     },
     "a": {
       "elaboration": {

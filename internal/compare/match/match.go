@@ -79,6 +79,8 @@ type Stats struct {
 	// Heuristic is the number of device pairs made by tie-breaking or
 	// partial pairing (CMP-W-PARTIAL-MATCH).
 	Heuristic int `json:"heuristic_pairs"`
+	// EdgeVisits counts the edges scanned by refinement (REQ-CMP-043).
+	EdgeVisits int64 `json:"edge_visits"`
 }
 
 type edge struct {
@@ -537,6 +539,7 @@ func (m *matcher) splitBy(s int32) {
 	visit := func(c int32) {
 		for i := m.start[c]; i < m.end[c]; i++ {
 			u := m.elems[i]
+			m.st.EdgeVisits += int64(m.adjStart[u+1] - m.adjStart[u])
 			for _, e := range m.adj[m.adjStart[u]:m.adjStart[u+1]] {
 				v := e.to
 				if !m.active[v] || m.frozen[m.cls[v]] {

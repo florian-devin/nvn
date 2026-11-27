@@ -1,6 +1,8 @@
 package compare_test
 
 import (
+	"github.com/florian-devin/nvn/internal/gen"
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -318,3 +320,30 @@ func TestReclassifyWithoutRematching(t *testing.T) {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// Covers: REQ-CMP-043
+//
+// A chain of inverters anchored at both ends is the worst case of colour
+// refinement (a long path peeled one stage per round): the edges scanned
+// must grow like (V + E) log V, not quadratically.
+func TestMatchingWorkBound(t *testing.T) {
+	work := func(cells int) (float64, float64) {
+		var b strings.Builder
+		if err := gen.Write(&b, gen.Spec{Format: gen.Schematic, Cells: cells}); err != nil {
+			t.Fatal(err)
+		}
+		r := run(t, b.String(), b.String(), 2)
+		if r.Summary.Differences != 0 {
+			t.Fatalf("%d differences", r.Summary.Differences)
+		}
+		v := float64(4 * cells) // devices and nets, both sides
+		e := float64(16 * cells)
+		return float64(r.Summary.Matching.EdgeVisits), (v + e) * math.Log2(v)
+	}
+	w1, b1 := work(500)
+	w2, b2 := work(8000)
+	t.Logf("500 cells: %g visits (%.2f of the bound); 8000 cells: %g (%.2f)", w1, w1/b1, w2, w2/b2)
+	if w2/b2 > 1.5*w1/b1 || w2 > 4*b2 {
+		t.Errorf("edge visits %g for 8000 cells (bound %g), %g for 500 (bound %g)", w2, b2, w1, b1)
+	}
+}
