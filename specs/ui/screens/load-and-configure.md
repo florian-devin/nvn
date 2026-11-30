@@ -90,7 +90,9 @@ type), per-side include search paths.
 ## Implementation notes (M5)
 
 - *Save as preset* and user presets come with M7; *Browse devices* with
-  M6; *Per subcircuit* is disabled with its reason until M6.
+  M7. *Per subcircuit* is enabled since M6 unless a side is flat (its top
+  cell instantiates no subcircuit); the reason names the flat side and is
+  also shown under the control when the option is set.
 - The *Advanced* section has *Exclude from comparison* (one query per
   line, validated as you type) and *Other options* (`KEY = VALUE` lines
   with the `--set` syntax); dedicated controls for the other advanced

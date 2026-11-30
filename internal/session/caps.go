@@ -23,6 +23,7 @@ type views struct {
 	caps   [2]*capView // [0] as computed, [1] with ground pairs merged
 	nets   *netView
 	subckt *subcktView
+	cells  *table
 }
 
 // GroundNet is the name of the merged ground net of the Capacitance view.
@@ -58,6 +59,13 @@ func groundSet(o compare.Options) func(string) bool {
 	set := map[string]bool{}
 	for _, n := range o.CapGroundNames {
 		set[strings.ToLower(n)] = true
+	}
+	if o.Hierarchy == "per_subckt" {
+		// Nets are prefixed with their cell: "inv.vss".
+		return func(n string) bool {
+			_, local, _ := strings.Cut(n, ".")
+			return set[strings.ToLower(n)] || set[strings.ToLower(local)]
+		}
 	}
 	return func(n string) bool { return set[strings.ToLower(n)] }
 }

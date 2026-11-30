@@ -74,7 +74,7 @@ func CompareOptions(a api.CompareOptions) (compare.Options, error) {
 	case "", "flatten":
 		o.Hierarchy = "flatten"
 	case "per_subckt":
-		return o, errorf(400, "CMP-E-UNSUPPORTED", "hierarchy = per_subckt is not available in this version; use flatten")
+		o.Hierarchy = "per_subckt"
 	default:
 		return o, errorf(400, "CFG-E-OPTION", "hierarchy: expected flatten or per_subckt")
 	}
@@ -171,6 +171,13 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 	for _, sd := range s.sides {
 		if sd.st.State != api.SideLoaded || sd.nl == nil {
 			return api.RunStarted{}, errorf(409, "API-E-CONFLICT", "load netlist %s before comparing", strings.ToUpper(sd.letter))
+		}
+	}
+	if co.Hierarchy == "per_subckt" {
+		for _, sd := range s.sides {
+			if sd.st.Summary != nil && sd.st.Summary.Flat {
+				return api.RunStarted{}, errorf(400, "CMP-E-FLAT", "%s is flat: only Flatten both is available", strings.ToUpper(sd.letter))
+			}
 		}
 	}
 	// Everything that can fail is done before the job exists, so that a

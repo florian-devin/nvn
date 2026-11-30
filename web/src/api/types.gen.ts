@@ -1104,4 +1104,9 @@ export interface SubcktRow {
    * Query is the Devices view query that selects the row's devices.
    */
   query: string;
+  /**
+   * Mapped marks a cell pair made by cell_map or by pairing the top
+   * cells under different names (per-subcircuit mode).
+   */
+  mapped: boolean;
 }

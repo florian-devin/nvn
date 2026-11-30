@@ -206,5 +206,8 @@ an instance, `Placeholder` for the implicit bulk of a 3-terminal MOS),
 `Devices` (path, kind, model, pins in canonical role order, evaluated
 parameters, origins, and after normalisation `NormPath` and `ModelKey`),
 `Caps` (capacitance per flat net pair, from the parasitic aggregates) and
-`Instances` (every expanded instance path with its cell). There is no
-`Cells` list or per-subcircuit form until per-subcircuit mode (M6).
+`Instances` (every expanded instance path with its cell). In per-subcircuit
+mode each cell is elaborated on its own (`elab.Options.Cell`, child
+instances kept as black boxes with `Leaves`), and `elab.Cells` lists the
+cells reachable from the top cell with their instance counts
+([hierarchy](../comparison/hierarchy.md#implementation-notes-m6)).

@@ -34,7 +34,11 @@ export function OptionsCard({
     onChange({ ...options, [k]: v });
   const preset = presets.find((p) => p.name === options.preset);
   const modified = preset ? optionsDiffer({ ...preset.options, preset: options.preset }, options) : false;
-  const anyFlat = [sides.a, sides.b].some((s) => s.summary?.flat);
+  // Per subcircuit needs subcircuits on both sides (REQ-CMP-021).
+  const flatSides = (["a", "b"] as const).filter((s) => sides[s].summary?.flat).map((s) => s.toUpperCase());
+  const flatReason = flatSides.length
+    ? t.perSubcktFlat(flatSides.length === 2 ? "A and B are" : `${flatSides[0]} is`)
+    : undefined;
   const paramSuggestions = [
     "w",
     "l",
@@ -109,12 +113,15 @@ export function OptionsCard({
                 {
                   value: "per_subckt",
                   label: t.hierarchyChoices.per_subckt,
-                  disabled: true,
-                  reason: anyFlat ? t.perSubcktLater : t.perSubcktLater,
+                  disabled: !!flatReason,
+                  reason: flatReason,
                 },
               ]}
               onChange={(v) => set("hierarchy", v)}
             />
+            {options.hierarchy === "per_subckt" && flatReason && (
+              <span className={styles.hint}>{flatReason}</span>
+            )}
           </div>
         </div>
         <div className={styles.column}>

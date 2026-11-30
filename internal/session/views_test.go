@@ -192,3 +192,51 @@ func TestSourceFind(t *testing.T) {
 		t.Errorf("missing = %+v", f)
 	}
 }
+
+// Covers: REQ-CMP-021
+func TestPerSubcktRun(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "per-subckt/a/top.cir"))
+	b := load(t, s, "b", filepath.Join(fixtures, "per-subckt/b/top.cir"))
+	if b.Summary.Flat {
+		t.Fatal("hierarchical side reported flat")
+	}
+	o := s.InitialOptions()
+	o.Hierarchy = "per_subckt"
+	o.Extra = []string{"cell_map = inv=inverter"}
+	id := runCompare(t, s, o)
+	page, err := s.Subckts(id, SubcktQuery{Facets: []string{"status"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Mode != "per_subckt" || page.Total != 5 || page.WithDiffs != 3 {
+		t.Fatalf("page = %+v", page)
+	}
+	byA := map[string]api.SubcktRow{}
+	for _, r := range page.Rows {
+		byA[r.CellA+"/"+r.CellB] = r
+	}
+	inv := byA["inv/inverter"]
+	if inv.Status != "identical" || !inv.Mapped || inv.InstancesA != 2 || inv.Query != "(a.cell=inv OR b.cell=inverter)" {
+		t.Errorf("inv = %+v", inv)
+	}
+	nand := byA["nand2/nand2"]
+	dev, err := s.Devices(id, DeviceQuery{Q: nand.Query})
+	if err != nil || dev.Total != 1 || dev.Rows[0].A.Path != "nand2.MN1" {
+		t.Errorf("devices of nand2 = %+v, %v", dev, err)
+	}
+	if byA["spare/"].Status != "unused" || byA["spare/"].Query != "" || byA["/tie"].Status != "b-only" {
+		t.Errorf("rows = %+v", page.Rows)
+	}
+
+	// A flat side refuses the mode before any job starts.
+	flat := newTestSession(t, 1)
+	load(t, flat, "a", filepath.Join(fixtures, "per-subckt/a/top.cir"))
+	fb := load(t, flat, "b", filepath.Join(fixtures, "schematic-vs-dspf/b/buf.dspf"))
+	if !fb.Summary.Flat {
+		t.Fatal("DSPF side not reported flat")
+	}
+	if _, err := flat.Run(api.RunRequest{Options: o}); err == nil || !strings.Contains(err.Error(), "B is flat") {
+		t.Errorf("run on a flat side: %v", err)
+	}
+}

@@ -104,6 +104,7 @@ describe("Subcircuits tab", () => {
           virtual: false,
           expanded: true,
           query: "",
+          mapped: false,
         },
         {
           id: 1,
@@ -122,6 +123,7 @@ describe("Subcircuits tab", () => {
           virtual: false,
           expanded: false,
           query: "path:X1",
+          mapped: false,
         },
       ],
     };
@@ -136,13 +138,62 @@ describe("Subcircuits tab", () => {
   });
 });
 
+describe("Subcircuits tab, per-subcircuit mode", () => {
+  it("lists cell pairs and opens their devices", async () => {
+    const row = (id: number, a: string, b: string, status: string, differences: number, query: string) => ({
+      id,
+      path: "",
+      depth: 0,
+      children: 0,
+      cell_a: a,
+      cell_b: b,
+      status,
+      worst: "",
+      differences,
+      devices_a: 2,
+      devices_b: 2,
+      instances_a: 1,
+      instances_b: 1,
+      virtual: false,
+      expanded: false,
+      query,
+      mapped: a !== "" && b !== "" && a !== b,
+    });
+    const page: SubcktPage = {
+      version: 0,
+      mode: "per_subckt",
+      total: 3,
+      offset: 0,
+      facets: {},
+      with_differences: 1,
+      error: null,
+      elapsed_us: 1,
+      rows: [
+        row(0, "nand2", "nand2", "differs", 1, "cell=nand2"),
+        row(1, "inv", "inverter", "identical", 0, "(a.cell=inv OR b.cell=inverter)"),
+        row(2, "spare", "", "unused", 0, ""),
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => respond(page));
+    const go = vi.fn();
+    render(<SubcktsView run={run} view={{}} onView={vi.fn()} go={go} onError={vi.fn()} />);
+    expect(await screen.findByText("1 difference")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Show all" })).toBeNull();
+    expect(screen.getByRole("img", { name: /cell_map/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("inverter"));
+    expect(go).toHaveBeenCalledWith("devices", { q: "(a.cell=inv OR b.cell=inverter) status:identical" });
+    fireEvent.click(screen.getByText("spare"));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+});
+
 // Covers: REQ-UI-010, REQ-GEN-024
 describe("Side-by-side source tab", () => {
   it("fetches line ranges only and renders a bounded number of lines", async () => {
     const big = { path: "/x/big.sp", name: "big.sp", dialect: "spice", lines: 1000000, entry: true };
     const r = { ...run, a: { files: [big] }, b: { files: [big] } } as unknown as RunSummary;
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-      const u = new URL(String(input), "http://localhost");
+      const u = { searchParams: new URLSearchParams(String(input).split("?")[1]) };
       const from = Number(u.searchParams.get("from"));
       const to = Number(u.searchParams.get("to"));
       const lines = Array.from({ length: to - from + 1 }, (_, i) => `R${from + i} a b 1`);
@@ -153,7 +204,7 @@ describe("Side-by-side source tab", () => {
     );
     expect(await screen.findAllByText("R1")).toHaveLength(2);
     for (const [input] of fetch.mock.calls) {
-      const u = new URL(String(input), "http://localhost");
+      const u = { searchParams: new URLSearchParams(String(input).split("?")[1]) };
       expect(Number(u.searchParams.get("to")) - Number(u.searchParams.get("from"))).toBeLessThan(2000);
     }
     expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);

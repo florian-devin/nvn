@@ -78,9 +78,41 @@ it, so users can locate where differences concentrate.
   joined by `.`; globals and node `0` are the same net everywhere. An
   instance with fewer nodes than ports gets internal nets for the missing
   ports.
-- Only mode 1 is implemented; `hierarchy = per_subckt` is still refused
-  (REQ-CMP-021 is open). The virtual hierarchy of a flat side A is built
-  for the Subcircuits view since M6 ([Subcircuits](../ui/screens/subcircuits.md#implementation-notes-m6));
-  the `path:` filter matches its prefixes with globs. The `subcircuits` table
+- The virtual hierarchy of a flat side A is built for the Subcircuits
+  view since M6 ([Subcircuits](../ui/screens/subcircuits.md#implementation-notes-m6));
+  the `path:` filter matches its prefixes with globs.
+
+## Implementation notes (M6)
+
+Mode 2 is implemented in `internal/compare/subckt.go`:
+
+- `elab.Cells` chooses the top cell as in mode 1 and lists the top-level
+  definitions reachable from it, depth first, with the number of times
+  each one is instantiated in the flattened hierarchy; the other
+  definitions that are not black boxes are *unused*. A side whose top
+  cell instantiates no subcircuit is flat: the mode is refused with
+  `CMP-E-FLAT` (REQ-CMP-021); the Load screen and `POST /runs` check it
+  from the side summary before a job starts.
+- The top cells are paired whatever their names; other cells by
+  normalised name (case folded like net names), `cell_map` first. A cell
+  used on one side whose counterpart is defined but unused on the other is
+  still compared. A used cell without counterpart is compared against an
+  empty design, so its devices are `a-only` / `b-only`.
+- Each pair is elaborated with the cell as top and its subcircuit
+  instances kept as black-box devices whose model is the child cell;
+  paired cells with other names are added to `model_map`. When the port
+  names differ but the counts are equal, the ports are anchored by
+  position through `net_map`, and the pins of the black boxes of that
+  cell on side B take the A port names. Black-box pin roles are compared
+  without case when names are case-insensitive.
+- Pairs are compared one after the other, each using every worker. The
+  comparisons are joined into one result: device paths, net names and
+  capacitor names are prefixed with the cell name (`inv.MN1`, `inv.a`),
+  so `path:inv` and `cell:inv` select a cell's devices, and the Devices,
+  Capacitance and Net mapping views work unchanged. Nested definitions
+  stay inside their parent and are not compared on their own.
+- The `cells` table of the result lists every pair with its status
+  (`identical`, `differs`, `a-only`, `b-only`, `unused`), devices,
+  instances and differences. The `subcircuits` table
   of the result lists every instance path of side A with its cell, its
   devices on both sides and the differences below it.

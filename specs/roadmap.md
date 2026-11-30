@@ -71,8 +71,8 @@ criteria pass in CI.
 - **M6** (in progress, one branch): the Capacitance, Net mapping,
   Subcircuits (flatten mode, virtual hierarchy of a flat side) and
   Side-by-side source tabs, their API, cross-links between tabs and the
-  URL state (REQ-FLT-004, REQ-UI-010). Open: per-subcircuit mode
-  (REQ-CMP-021) with the per-cell rows of the Subcircuits view, and the
+  URL state (REQ-FLT-004, REQ-UI-010), and the per-subcircuit mode
+  (REQ-CMP-021) with the per-cell rows of the Subcircuits view. Open: the
   capacitance re-scan job (REQ-CMP-061).
 
 ## After 1.0 (candidates)

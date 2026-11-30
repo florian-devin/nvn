@@ -60,8 +60,10 @@ entry flag and read mode; top cell and the rule that chose it), the
 effective `options`, `summary` (topology, differences, device counts per
 status and method, net counts, capacitance cards, matching statistics,
 and per side the elaboration, normalisation, reduction and folding
-counts), `diagnostics`, `devices`, `nets`, `capacitance` and
-`subcircuits`. Parameter values are numbers in SI units when numeric,
+counts), `diagnostics`, `devices`, `nets`, `capacitance`,
+`subcircuits` and, in per-subcircuit mode, `cells` (one row per cell pair:
+`cell_a`, `cell_b`, `status`, `differences`, `devices_a/b`,
+`instances_a/b`, `mapped`). Parameter values are numbers in SI units when numeric,
 the text as written otherwise; locations are `file:line:col` where `file`
 indexes the side's `inputs` files, as in `nvn parse --json`; terminals are
 listed only for rows that are not identical. Device rows are ordered by

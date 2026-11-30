@@ -143,6 +143,14 @@ func TestParseArgsForms(t *testing.T) {
 	if _, err := parseArgs([]string{"--no-browser=yes"}); err == nil {
 		t.Error("--no-browser=yes accepted")
 	}
+	// Comparison options are valid in interactive mode (nvn without a
+	// command), not with nvn parse.
+	if _, err := parseArgs([]string{"--set", "tolerance=1%", "--preset", "Exact", "a", "b"}); err != nil {
+		t.Errorf("interactive --set: %v", err)
+	}
+	if _, err := parseArgs([]string{"parse", "--preset", "Exact", "a"}); err == nil {
+		t.Error("nvn parse --preset accepted")
+	}
 }
 
 func TestSplitWords(t *testing.T) {

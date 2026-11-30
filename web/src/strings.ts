@@ -182,7 +182,7 @@ export const strings = {
       },
       hierarchy: "Hierarchy",
       hierarchyChoices: { flatten: "Flatten both", per_subckt: "Per subcircuit" },
-      perSubcktLater: "Per-subcircuit comparison comes with a later version",
+      perSubcktFlat: (sides: string) => `${sides} flat: only Flatten both is available`,
       fold: "Fold parasitic sub-nodes",
       foldHint: "Short parasitic R networks into their nets",
       mergeCaps: "Merge capacitors per net pair",
@@ -267,6 +267,7 @@ export const strings = {
     typeFacet: "Device type",
     modelFacet: "Model",
     hierarchyFacet: "Hierarchy",
+    cellFacet: "Cell",
     methodFacet: "Pairing method",
     parameters: "Parameters",
     parametersHint: "click to toggle",
@@ -408,6 +409,20 @@ export const strings = {
       unused: "Unused",
     } as Record<string, string>,
     cellB: (c: string) => `B: ${c}`,
+    leadCells:
+      "Per-subcircuit mode: each cell is compared with its counterpart, child instances as black boxes. " +
+      "Select a row to list its devices.",
+    cellCols: {
+      a: "Cell A",
+      b: "Cell B",
+      status: "Status",
+      devices: "Devices A / B",
+      instances: "Instances A / B",
+    },
+    cellStatus: (status: string, n: number) =>
+      status === "differs" ? `${n.toLocaleString("en-US")} difference${n === 1 ? "" : "s"}` : status,
+    mapped: "Paired through cell_map or as the top cells",
+    showingCells: (n: string, d: string) => `Showing ${n} cells · ${d} with differences`,
     showing: (n: string, d: string) => `Showing ${n} rows · ${d} with differences`,
     noMatch: "No subcircuit matches this filter.",
   },

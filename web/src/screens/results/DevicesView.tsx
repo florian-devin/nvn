@@ -254,7 +254,11 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
           <FacetGroup title={t.modelFacet} options={model.opts} onToggle={model.toggle} />
         )}
         {hier.opts.length > 0 && (
-          <FacetGroup title={t.hierarchyFacet} options={hier.opts} onToggle={hier.toggle} />
+          <FacetGroup
+            title={run.options.hierarchy === "per_subckt" ? t.cellFacet : t.hierarchyFacet}
+            options={hier.opts}
+            onToggle={hier.toggle}
+          />
         )}
         {method.opts.length > 0 && (
           <FacetGroup title={t.methodFacet} options={method.opts} onToggle={method.toggle} limit={4} />

@@ -290,8 +290,12 @@ func TestOptionsRoundTrip(t *testing.T) {
 		t.Error("bad scope query accepted")
 	}
 	o.Exclude, o.Hierarchy = nil, "per_subckt"
+	if co, err := CompareOptions(o); err != nil || co.Hierarchy != "per_subckt" {
+		t.Errorf("per_subckt: %v", err)
+	}
+	o.Hierarchy = "nested"
 	if _, err := CompareOptions(o); err == nil {
-		t.Error("per_subckt accepted")
+		t.Error("unknown hierarchy accepted")
 	}
 }
 

@@ -90,5 +90,6 @@ New codes are added here in the pull request that introduces them.
 | `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
 | `CMP-W-NAME-COLLISION` | warning | Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010). |
-| `CMP-E-UNSUPPORTED` | error | Comparison option value not available in this version (`hierarchy = per_subckt` until M6). |
+| `CMP-E-UNSUPPORTED` | error | Comparison option value not available in this version (none since M6). |
+| `CMP-E-FLAT` | error | `hierarchy = per_subckt` with a flat side (its top cell instantiates no subcircuit): only *Flatten both* is available (REQ-CMP-021). A usage error in batch mode. |
 | `FLT-E-QUERY` | error | A scope filter query (`exclude`, `--scope`) does not parse or check; the comparison does not run. |

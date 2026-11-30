@@ -255,6 +255,9 @@ func (s *Session) Subckts(id string, sq SubcktQuery) (api.SubcktPage, error) {
 		}
 	}
 	sq.Offset, sq.Limit = pageLimits(sq.Offset, sq.Limit)
+	if r.res.Cells != nil {
+		return s.cellRows(r, sq, start)
+	}
 	sv := s.subcktViewOf(r)
 	page := api.SubcktPage{Version: r.version, Mode: "flatten", Offset: sq.Offset, Rows: []api.SubcktRow{}}
 	for i := range sv.nodes {
@@ -314,4 +317,103 @@ func (sv *subcktView) hasSlash(i int32) bool {
 		return sv.nodes[c].sep == '/'
 	}
 	return false
+}
+
+// cellTable is the Subcircuits view in per-subcircuit mode: one row per
+// cell pair, in the order of the result.
+func (s *Session) cellTable(r *run) *table {
+	r.vw.mu.Lock()
+	defer r.vw.mu.Unlock()
+	if r.vw.cells != nil {
+		return r.vw.cells
+	}
+	rows := r.res.Cells
+	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.SubcktSchema(), fold: r.cmpOptions.NameCase != "sensitive"}
+	t.text = map[string]func(int, query.Side, func(string) bool) bool{
+		"cell": func(i int, sd query.Side, y func(string) bool) bool {
+			return eachSide(sd, func(k int) (string, bool) {
+				if k == 0 {
+					return rows[i].CellA, rows[i].CellA != ""
+				}
+				return rows[i].CellB, rows[i].CellB != ""
+			}, y)
+		},
+		"path":   func(int, query.Side, func(string) bool) bool { return false },
+		"status": func(i int, _ query.Side, y func(string) bool) bool { return y(rows[i].Status) },
+	}
+	t.num = map[string]func(int, query.Side, func(float64) bool) bool{
+		"differences": func(i int, _ query.Side, y func(float64) bool) bool { return y(float64(rows[i].Differences)) },
+		"devices": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				if k == 0 {
+					return float64(rows[i].DevicesA), true
+				}
+				return float64(rows[i].DevicesB), true
+			}, y)
+		},
+		"instances": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				if k == 0 {
+					return float64(rows[i].InstancesA), true
+				}
+				return float64(rows[i].InstancesB), true
+			}, y)
+		},
+	}
+	t.free = func(i int, y func(string) bool) bool { return y(rows[i].CellA) || y(rows[i].CellB) }
+	t.facets = map[string]tableFacet{
+		"status": {fields: fieldIs("status"), values: func(i int, add func(string)) { add(rows[i].Status) }},
+	}
+	r.vw.cells = t
+	return t
+}
+
+// cellQuery is the Devices view query that selects the devices of a
+// cell pair.
+func cellQuery(a, b string) string {
+	switch {
+	case a == "" && b == "":
+		return ""
+	case b == "" || strings.EqualFold(a, b):
+		if a == "" {
+			return "b.cell=" + quoteValue(b)
+		}
+		if b == "" {
+			return "a.cell=" + quoteValue(a)
+		}
+		return "cell=" + quoteValue(a)
+	case a == "":
+		return "b.cell=" + quoteValue(b)
+	}
+	return "(a.cell=" + quoteValue(a) + " OR b.cell=" + quoteValue(b) + ")"
+}
+
+func (s *Session) cellRows(r *run, sq SubcktQuery, start time.Time) (api.SubcktPage, error) {
+	t := s.cellTable(r)
+	rows := r.res.Cells
+	page := api.SubcktPage{Version: r.version, Mode: "per_subckt", Offset: sq.Offset, Rows: []api.SubcktRow{}}
+	for i := range rows {
+		if rows[i].Differences > 0 {
+			page.WithDiffs++
+		}
+	}
+	n, qerr := parseQuery(sq.Q, t.schema)
+	page.Error = qerr
+	l, err := t.list(n, nil, "", false, sq.Offset, sq.Limit, sq.Facets)
+	if err != nil {
+		return api.SubcktPage{}, errorf(400, "FLT-E-QUERY", "%v", err)
+	}
+	page.Total, page.Facets = l.total, l.facets
+	for _, i := range l.rows {
+		x := &rows[i]
+		row := api.SubcktRow{ID: i, CellA: x.CellA, CellB: x.CellB, Status: x.Status, Differences: x.Differences,
+			DevicesA: x.DevicesA, DevicesB: x.DevicesB, InstancesA: int(x.InstancesA), InstancesB: int(x.InstancesB),
+			Mapped: x.Mapped}
+		if x.Status != "unused" {
+			row.Query = cellQuery(x.CellA, x.CellB)
+		}
+		page.Rows = append(page.Rows, row)
+	}
+	page.ElapsedMicros = time.Since(start).Microseconds()
+	return page, nil
 }

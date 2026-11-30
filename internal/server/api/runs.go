@@ -465,6 +465,9 @@ type SubcktRow struct {
 	Expanded bool `json:"expanded"`
 	// Query is the Devices view query that selects the row's devices.
 	Query string `json:"query"`
+	// Mapped marks a cell pair made by cell_map or by pairing the top
+	// cells under different names (per-subcircuit mode).
+	Mapped bool `json:"mapped"`
 }
 
 // SubcktPage is the answer of GET /runs/{run}/subckts.

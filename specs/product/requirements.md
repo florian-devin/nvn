@@ -145,7 +145,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-010 | Symmetric, non-merging name normalisation. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
 | REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
 | REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Implemented |
-| REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M6 | Draft (per-subcircuit mode comes with the Subcircuits view; refused with a usage error until then) |
+| REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M6 | Implemented |
 | REQ-CMP-030 | Parasitic folding: section, naming, then network strategy. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-031 | Folding never merges two named nets. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Implemented |
@@ -165,7 +165,7 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Implemented (devices; scope rules on nets and cells as such come with the per-subcircuit mode in M6) |
+| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Implemented (devices; in per-subcircuit mode rules apply within each cell pair and their counts are summed) |
 | REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Implemented |
 | REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Implemented |
 | REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Implemented |

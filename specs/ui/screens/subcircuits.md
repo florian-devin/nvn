@@ -32,8 +32,13 @@ Shows where differences are located in the hierarchy.
 
 ## Implementation notes (M6)
 
-- Flatten mode only: per-subcircuit mode (REQ-CMP-021) is not implemented
-  yet. The tree is the instance hierarchy of side A; when side A is flat,
+- Per-subcircuit mode lists the `cells` of the result: Cell A, Cell B (a
+  swap icon marks pairs made by `cell_map` or the top cells under other
+  names), Status, Devices A / B and Instances A / B. A row opens Devices
+  with `cell=<name>` (`(a.cell=X OR b.cell=Y)` for a mapped pair), plus
+  `status:identical` for an identical cell; unused rows open nothing.
+  The Devices view names its Hierarchy facet *Cell* in this mode.
+- Flatten mode: the tree is the instance hierarchy of side A; when side A is flat,
   a virtual hierarchy is built from the prefixes of the device names
   (separators `.` and `/`). B-only devices are counted under the A node
   with the same path prefix.
