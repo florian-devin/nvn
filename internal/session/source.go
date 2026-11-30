@@ -37,7 +37,7 @@ func readLines(f *ir.File, from int64, n int) []string {
 		if err != nil {
 			return nil
 		}
-		defer gz.Close()
+		defer func() { _ = gz.Close() }()
 		r = gz
 	} else if cps := f.Checkpoints; len(cps) > 0 {
 		k := sort.Search(len(cps), func(i int) bool { return cps[i].Line > from }) - 1

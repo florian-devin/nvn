@@ -196,7 +196,7 @@ func (p *parser) unary() (Node, *Error) {
 	case p.keyword("NOT"):
 		p.pos += 3
 	case (p.s[p.pos] == '-' || p.s[p.pos] == '!') && p.pos+1 < len(p.s) && !isSpace(p.s[p.pos+1]) &&
-		!(p.s[p.pos] == '-' && isDigit(p.s[p.pos+1])):
+		(p.s[p.pos] != '-' || !isDigit(p.s[p.pos+1])):
 		p.pos++
 	default:
 		return p.primary()

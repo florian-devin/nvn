@@ -32,7 +32,7 @@ func syntheticRows(n int) []compare.DeviceRow {
 		w := 1e-6 + float64(i%13)*1e-7
 		side := func() *compare.DeviceSide {
 			return &compare.DeviceSide{Path: path, Model: "nch_" + strconv.Itoa(i%8), Kind: kind,
-				Nets: map[string]string{"d": "n" + strconv.Itoa(i), "g": "WL" + strconv.Itoa(i%512), "s": "VSS", "b": "VSS"},
+				Nets:   map[string]string{"d": "n" + strconv.Itoa(i), "g": "WL" + strconv.Itoa(i%512), "s": "VSS", "b": "VSS"},
 				Source: []string{"0:" + strconv.Itoa(i+1) + ":1"}}
 		}
 		r := compare.DeviceRow{ID: i, UnderlyingStatus: st, Kind: kind}

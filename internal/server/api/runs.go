@@ -151,9 +151,12 @@ type DeviceRow struct {
 	B        *DeviceEnd `json:"b"`
 	Summary  string     `json:"summary"`
 	DeltaMax float64    `json:"delta_max"`
-	Changed  []string   `json:"changed"`
-	Method   string     `json:"method"`
-	Waived   bool       `json:"waived"`
+	// Delta is the signed relative difference of the parameter with the
+	// largest difference (0 when none).
+	Delta   float64  `json:"delta"`
+	Changed []string `json:"changed"`
+	Method  string   `json:"method"`
+	Waived  bool     `json:"waived"`
 	// BadRoles are the pin roles whose nets do not correspond.
 	BadRoles []string `json:"bad_roles"`
 }

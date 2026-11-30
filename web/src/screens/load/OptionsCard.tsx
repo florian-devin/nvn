@@ -1,0 +1,264 @@
+import { useEffect, useState } from "react";
+import { api } from "../../api/client";
+import type { CompareOptions, Preset, Side } from "../../api/types.gen";
+import { optionsDiffer } from "../../app/App";
+import {
+  AddChip,
+  Overline,
+  RemovableChip,
+  SegmentedControl,
+  Switch,
+  UnitInput,
+} from "../../components/Controls";
+import { Icon } from "../../components/Icon";
+import { strings } from "../../strings";
+import styles from "./LoadScreen.module.css";
+
+type NetNames = "exact" | "ports" | "auto";
+type Hierarchy = "flatten" | "per_subckt";
+
+/** Comparison options card (specs/ui/screens/load-and-configure.md#comparison-options). */
+export function OptionsCard({
+  options,
+  presets,
+  sides,
+  onChange,
+}: {
+  options: CompareOptions;
+  presets: Preset[];
+  sides: { a: Side; b: Side };
+  onChange: (o: CompareOptions) => void;
+}) {
+  const t = strings.load.options;
+  const set = <K extends keyof CompareOptions>(k: K, v: CompareOptions[K]) =>
+    onChange({ ...options, [k]: v });
+  const preset = presets.find((p) => p.name === options.preset);
+  const modified = preset ? optionsDiffer({ ...preset.options, preset: options.preset }, options) : false;
+  const anyFlat = [sides.a, sides.b].some((s) => s.summary?.flat);
+  const paramSuggestions = [
+    "w",
+    "l",
+    "nf",
+    "m",
+    "ad",
+    "as",
+    "pd",
+    "ps",
+    "nrd",
+    "nrs",
+    "sa",
+    "sb",
+    "sd",
+    "r",
+    "c",
+  ];
+
+  return (
+    <section className={styles.options} aria-labelledby="options-title">
+      <header className={styles.optionsHead}>
+        <h2 id="options-title" className={styles.cardTitle}>
+          {t.title}
+        </h2>
+        <label className={styles.presetField}>
+          <span>{t.preset}</span>
+          <select
+            value={options.preset}
+            onChange={(e) => {
+              const p = presets.find((x) => x.name === e.target.value);
+              if (p) onChange({ ...p.options, exclude: options.exclude, extra: options.extra });
+            }}
+          >
+            {presets.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+                {p.name === options.preset && modified ? ` ${t.modified}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <Overline>{t.matching}</Overline>
+          <Switch
+            label={t.ignoreNames}
+            hint={t.ignoreNamesHint}
+            checked={options.ignore_instance_names}
+            onChange={(v) => set("ignore_instance_names", v)}
+          />
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t.netNames}</span>
+            <SegmentedControl<NetNames>
+              label={t.netNames}
+              value={options.net_names as NetNames}
+              segments={(["exact", "ports", "auto"] as const).map((v) => ({
+                value: v,
+                label: t.netNameChoices[v],
+              }))}
+              onChange={(v) => set("net_names", v)}
+            />
+            <span className={styles.hint}>{t.netNameHints[options.net_names as NetNames]}</span>
+          </div>
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t.hierarchy}</span>
+            <SegmentedControl<Hierarchy>
+              label={t.hierarchy}
+              value={options.hierarchy as Hierarchy}
+              segments={[
+                { value: "flatten", label: t.hierarchyChoices.flatten },
+                {
+                  value: "per_subckt",
+                  label: t.hierarchyChoices.per_subckt,
+                  disabled: true,
+                  reason: anyFlat ? t.perSubcktLater : t.perSubcktLater,
+                },
+              ]}
+              onChange={(v) => set("hierarchy", v)}
+            />
+          </div>
+        </div>
+        <div className={styles.column}>
+          <Overline>{t.reduction}</Overline>
+          <Switch
+            label={t.fold}
+            hint={t.foldHint}
+            checked={options.fold_parasitics}
+            onChange={(v) => set("fold_parasitics", v)}
+          />
+          <Switch
+            label={t.mergeCaps}
+            hint={t.mergeCapsHint}
+            checked={options.merge_caps}
+            onChange={(v) => set("merge_caps", v)}
+          />
+          <Switch
+            label={t.mergeMos}
+            hint={t.mergeMosHint}
+            checked={options.merge_parallel_mos}
+            onChange={(v) => set("merge_parallel_mos", v)}
+          />
+          <Switch
+            label={t.mergeR}
+            hint={t.mergeRHint}
+            checked={options.merge_series_r}
+            onChange={(v) => set("merge_series_r", v)}
+          />
+          <UnitInput
+            label={t.minCap}
+            value={options.min_cap}
+            scale={1e-15}
+            unit="fF"
+            onChange={(v) => set("min_cap", v)}
+          />
+        </div>
+        <div className={styles.column}>
+          <Overline>{t.parameters}</Overline>
+          <UnitInput
+            label={t.tolerance}
+            value={options.tolerance}
+            scale={0.01}
+            unit="%"
+            max={1}
+            onChange={(v) => set("tolerance", v)}
+          />
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t.ignored}</span>
+            <div className={styles.chipRow}>
+              {options.ignore_params.map((p) => (
+                <RemovableChip
+                  key={p}
+                  label={p}
+                  onRemove={() =>
+                    set(
+                      "ignore_params",
+                      options.ignore_params.filter((x) => x !== p),
+                    )
+                  }
+                />
+              ))}
+              <AddChip
+                label={t.addParam}
+                inputLabel={t.addParamLabel}
+                suggestions={paramSuggestions.filter((p) => !options.ignore_params.includes(p))}
+                onAdd={(v) => {
+                  const p = v.toLowerCase();
+                  if (!options.ignore_params.includes(p)) set("ignore_params", [...options.ignore_params, p]);
+                }}
+              />
+            </div>
+          </div>
+          <p className={styles.note}>{t.note}</p>
+        </div>
+      </div>
+      <Advanced options={options} onChange={onChange} />
+    </section>
+  );
+}
+
+/** Advanced options: scope filters (validated as you type) and KEY = VALUE lines. */
+function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o: CompareOptions) => void }) {
+  const t = strings.load.options;
+  const [open, setOpen] = useState(options.exclude.length > 0 || options.extra.length > 0);
+  const [exclude, setExclude] = useState(options.exclude.join("\n"));
+  const [extra, setExtra] = useState(options.extra.join("\n"));
+  const [errors, setErrors] = useState<string[]>([]);
+  const [prev, setPrev] = useState(options);
+  if (prev.exclude !== options.exclude || prev.extra !== options.extra) {
+    setPrev(options);
+    setExclude(options.exclude.join("\n"));
+    setExtra(options.extra.join("\n"));
+  }
+  useEffect(() => {
+    const lines = exclude.split("\n").filter((l) => l.trim());
+    const timer = setTimeout(() => {
+      Promise.all(lines.map((q) => api.validate("scope", q, ""))).then(
+        (rs) =>
+          setErrors(
+            rs.flatMap((r, i) => (r.ok ? [] : r.errors.map((e) => `${lines[i] ?? ""}: ${e.message}`))),
+          ),
+        () => setErrors([]),
+      );
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [exclude]);
+  return (
+    <details className={styles.advanced} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />
+        {t.advanced}
+      </summary>
+      <div className={styles.advancedBody}>
+        <label className={styles.selectField}>
+          <span>{t.exclude}</span>
+          <span className={styles.hint}>{t.excludeHint}</span>
+          <textarea
+            className={styles.textarea}
+            rows={3}
+            spellCheck={false}
+            value={exclude}
+            aria-invalid={errors.length > 0}
+            onChange={(e) => setExclude(e.target.value)}
+            onBlur={() => onChange({ ...options, exclude: exclude.split("\n").filter((l) => l.trim()) })}
+          />
+        </label>
+        {errors.map((e) => (
+          <p key={e} className={styles.fieldError} role="alert">
+            {e}
+          </p>
+        ))}
+        <label className={styles.selectField}>
+          <span>{t.extra}</span>
+          <span className={styles.hint}>{t.extraHint}</span>
+          <textarea
+            className={styles.textarea}
+            rows={3}
+            spellCheck={false}
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            onBlur={() => onChange({ ...options, extra: extra.split("\n").filter((l) => l.trim()) })}
+          />
+        </label>
+      </div>
+    </details>
+  );
+}

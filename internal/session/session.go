@@ -83,13 +83,12 @@ type side struct {
 	st     api.Side
 	nl     *ir.Netlist
 	// parseKey is the reading options key the netlist was read with.
-	parseKey  string
-	ignored   map[string]bool
-	entries   []string // selected entry files, nil = discovery
-	cancel    context.CancelFunc
-	loadedAt  time.Time
-	modTimes  map[string]time.Time
-	summaryMu sync.Mutex
+	parseKey string
+	ignored  map[string]bool
+	entries  []string // selected entry files, nil = discovery
+	cancel   context.CancelFunc
+	loadedAt time.Time
+	modTimes map[string]time.Time
 }
 
 // New creates a session.

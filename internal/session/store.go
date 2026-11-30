@@ -1,6 +1,7 @@
 package session
 
 import (
+	"math"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -629,6 +630,11 @@ func (st *store) apiRow(i int) api.DeviceRow {
 		Summary: r.Summary, DeltaMax: r.DeltaMax, Changed: r.Changed, Method: sr.method, Waived: sr.waived, BadRoles: []string{}}
 	if out.Changed == nil {
 		out.Changed = []string{}
+	}
+	for _, p := range r.Params {
+		if p.Delta != nil && !p.New && !p.Ignored && math.Abs(*p.Delta) > math.Abs(out.Delta) {
+			out.Delta = *p.Delta
+		}
 	}
 	for k, e := range sr.sides {
 		if e == nil {

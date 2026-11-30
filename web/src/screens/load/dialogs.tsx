@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, errorMessage, type SideLetter } from "../../api/client";
+import type { Diagnostic, FsList, IncludeNode, IncludeTree, Side } from "../../api/types.gen";
+import { Button } from "../../components/Button";
+import { Callout } from "../../components/Callout";
+import { Dialog } from "../../components/Dialog";
+import { Drawer, OutlineBadge } from "../../components/Display";
+import { Icon } from "../../components/Icon";
+import { bytes, cssKey } from "../../lib/format";
+import { strings } from "../../strings";
+import styles from "./LoadScreen.module.css";
+
+/** Server-side file browser (REQ-IN-002): folders and files, recent paths. */
+export function FileBrowserDialog({
+  letter,
+  start,
+  onClose,
+  onChoose,
+}: {
+  letter: SideLetter;
+  start: string;
+  onClose: () => void;
+  onChoose: (path: string) => void;
+}) {
+  const t = strings.load.browser;
+  const [list, setList] = useState<FsList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const open = useCallback((p: string) => {
+    api.fsList(p).then(
+      (l) => {
+        setList(l);
+        setTyped(l.path);
+        setError(null);
+      },
+      (e: unknown) => setError(errorMessage(e)),
+    );
+  }, []);
+  useEffect(() => {
+    const dir = start && !start.endsWith("/") ? start.replace(/\/[^/]*$/, "") : start;
+    open(dir);
+  }, [open, start]);
+  const join = (name: string) =>
+    list ? (list.path.endsWith("/") ? list.path + name : `${list.path}/${name}`) : name;
+  return (
+    <Dialog title={t.title(letter.toUpperCase())} closeLabel={strings.common.close} onClose={onClose} wide>
+      <div className={styles.browser}>
+        <div className={styles.pathRow}>
+          <Button
+            variant="icon"
+            size={32}
+            aria-label={t.up}
+            title={t.up}
+            disabled={!list?.parent}
+            onClick={() => list?.parent && open(list.parent)}
+          >
+            <Icon name="arrowLeft" size={16} />
+          </Button>
+          <input
+            className={styles.pathInput}
+            aria-label={t.pathLabel}
+            value={typed}
+            spellCheck={false}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && open(typed)}
+          />
+        </div>
+        {error && <Callout variant="danger">{error}</Callout>}
+        <ul className={styles.browserList} aria-label={list?.path}>
+          {list?.entries.map((e) => (
+            <li key={e.name}>
+              <button
+                type="button"
+                className={styles.browserItem}
+                onClick={() => (e.dir ? open(join(e.name)) : onChoose(join(e.name)))}
+              >
+                <Icon name={e.dir ? "folder" : "file"} size={16} />
+                <span className={styles.browserName}>{e.name}</span>
+                {e.hint && <OutlineBadge>{e.hint}</OutlineBadge>}
+                {!e.dir && <span className={styles.hint}>{bytes(e.size)}</span>}
+              </button>
+            </li>
+          ))}
+          {list && list.entries.length === 0 && <li className={styles.hint}>{t.empty}</li>}
+        </ul>
+        {list && list.recent.length > 0 && (
+          <div className={styles.recent}>
+            <h3 className={styles.overline}>{t.recent}</h3>
+            {list.recent.slice(0, 5).map((r) => (
+              <button key={r} type="button" className={styles.browserItem} onClick={() => onChoose(r)}>
+                <Icon name="file" size={14} />
+                <span className={styles.browserName}>{r}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className={styles.dialogActions}>
+          <Button onClick={onClose}>{strings.common.cancel}</Button>
+          <Button variant="primary" disabled={!list} onClick={() => list && onChoose(list.path)}>
+            {t.choose}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Paste netlist text for one side. */
+export function PasteDialog({
+  side,
+  onClose,
+  onError,
+}: {
+  side: SideLetter;
+  onClose: () => void;
+  onError: (m: string) => void;
+}) {
+  const t = strings.load.paste;
+  const [text, setText] = useState("");
+  const [dialect, setDialect] = useState("");
+  const submit = async () => {
+    try {
+      await api.paste(side, { text, dialect });
+      onClose();
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
+  return (
+    <Dialog title={t.title(side.toUpperCase())} closeLabel={strings.common.close} onClose={onClose} wide>
+      <div className={styles.browser}>
+        <label className={styles.selectField}>
+          <span>{t.label}</span>
+          <textarea
+            className={styles.textarea}
+            rows={14}
+            spellCheck={false}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <label className={styles.selectField}>
+          <span>{t.dialect}</span>
+          <select value={dialect} onChange={(e) => setDialect(e.target.value)}>
+            <option value="">{strings.load.dialectAuto}</option>
+            {Object.entries(strings.dialectNames).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={styles.dialogActions}>
+          <Button onClick={onClose}>{strings.common.cancel}</Button>
+          <Button variant="primary" disabled={!text.trim()} onClick={() => void submit()}>
+            {t.submit}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+const missingStatuses = new Set(["not-found", "no-section", "cycle", "depth", "not-a-file", "undefined-env"]);
+
+/** Include tree with fix actions for missing includes (REQ-INC-008). */
+export function IncludeDrawer({
+  letter,
+  side,
+  onClose,
+  onError,
+}: {
+  letter: SideLetter;
+  side: Side;
+  onClose: () => void;
+  onError: (m: string) => void;
+}) {
+  const t = strings.load.includeTree;
+  const [tree, setTree] = useState<IncludeTree | null>(null);
+  const [ask, setAsk] = useState<{ kind: "path" | "locate"; node: IncludeNode } | null>(null);
+  const [value, setValue] = useState("");
+  useEffect(() => {
+    api.includes(letter).then(setTree, (e: unknown) => onError(errorMessage(e)));
+  }, [letter, side.generation, side.summary, onError]);
+
+  const addPath = (dir: string) =>
+    api
+      .patchSide(letter, { include_paths: [...side.include_paths, dir] })
+      .catch((e: unknown) => onError(errorMessage(e)));
+
+  const act = () => {
+    if (!ask || !value.trim()) return;
+    const v = value.trim();
+    // Locating a file adds its folder, minus the path as written, as a search path.
+    let dir = v;
+    if (ask.kind === "locate") {
+      const written = ask.node.written.replace(/^\.?\//, "");
+      dir = v.endsWith(written)
+        ? v.slice(0, v.length - written.length).replace(/\/$/, "")
+        : v.replace(/\/[^/]*$/, "");
+    }
+    void addPath(dir || "/");
+    setAsk(null);
+    setValue("");
+  };
+
+  const render = (n: IncludeNode, depth: number, key: string) => {
+    const missing = missingStatuses.has(n.status);
+    return (
+      <li key={key}>
+        <div className={styles.treeRow} style={{ paddingLeft: depth * 16 }}>
+          <Icon name={missing ? "warning" : "file"} size={14} />
+          <span className={`${styles.mono} ${missing ? styles.warnText : ""}`} title={n.path}>
+            {depth === 0 ? n.path : n.written}
+          </span>
+          {n.section && <OutlineBadge>{n.section}</OutlineBadge>}
+          {n.dialect && <span className={styles.hint}>{n.dialect}</span>}
+          {n.size > 0 && <span className={styles.hint}>{bytes(n.size)}</span>}
+          <OutlineBadge>{n.status === "not-found" ? t.notFound : n.status}</OutlineBadge>
+          {n.at && <span className={styles.hint}>{n.at}</span>}
+        </div>
+        {missing && (
+          <div className={styles.treeActions} style={{ paddingLeft: depth * 16 + 22 }}>
+            <Button size={32} onClick={() => setAsk({ kind: "path", node: n })}>
+              {t.addPath}
+            </Button>
+            <Button size={32} onClick={() => setAsk({ kind: "locate", node: n })}>
+              {t.locate}
+            </Button>
+            <Button
+              size={32}
+              variant="ghost"
+              onClick={() =>
+                api
+                  .patchSide(letter, { ignore_includes: [n.written] })
+                  .catch((e: unknown) => onError(errorMessage(e)))
+              }
+            >
+              {t.ignore}
+            </Button>
+          </div>
+        )}
+        {n.children.length > 0 && (
+          <ul className={styles.tree}>{n.children.map((c, i) => render(c, depth + 1, `${key}.${i}`))}</ul>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <Drawer title={t.title(letter.toUpperCase())} onClose={onClose}>
+      {ask && (
+        <div className={styles.askRow}>
+          <label className={styles.selectField}>
+            <span>{ask.kind === "path" ? t.addPathLabel : t.locateLabel}</span>
+            <input
+              autoFocus
+              className={styles.pathInput}
+              value={value}
+              spellCheck={false}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && act()}
+            />
+          </label>
+          <Button variant="primary" size={40} onClick={act}>
+            {ask.kind === "path" ? t.addPath.replace("…", "") : t.locate.replace("…", "")}
+          </Button>
+        </div>
+      )}
+      {!tree && <p className={styles.hint}>{strings.common.loading}</p>}
+      {tree && <ul className={styles.tree}>{tree.roots.map((r, i) => render(r, 0, String(i)))}</ul>}
+      {side.include_paths.length > 0 && (
+        <div>
+          <h3 className={styles.overline}>{t.searchPaths}</h3>
+          <ul className={styles.plainList}>
+            {side.include_paths.map((p) => (
+              <li key={p} className={styles.mono}>
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {tree && tree.ignored.length > 0 && (
+        <div>
+          <h3 className={styles.overline}>{t.folderIgnored}</h3>
+          <ul className={styles.plainList}>
+            {tree.ignored.map((f) => (
+              <li key={f.path}>
+                <span className={styles.mono}>{f.path.split("/").pop()}</span>{" "}
+                <span className={styles.hint}>{f.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+/** Diagnostics of one side, with code and location. */
+export function DiagnosticsDrawer({ letter, onClose }: { letter: SideLetter; onClose: () => void }) {
+  const [rows, setRows] = useState<Diagnostic[] | null>(null);
+  useEffect(() => {
+    api.diagnostics(letter).then(
+      (p) => setRows(p.rows),
+      () => setRows([]),
+    );
+  }, [letter]);
+  return (
+    <Drawer title={strings.load.diagnosticsTitle(letter.toUpperCase())} onClose={onClose}>
+      {!rows && <p className={styles.hint}>{strings.common.loading}</p>}
+      {rows && rows.length === 0 && <p className={styles.hint}>{strings.load.noDiagnostics}</p>}
+      {rows && rows.length > 0 && (
+        <ul className={styles.diagList}>
+          {rows.map((d, i) => (
+            <li key={i} className={styles[cssKey(`sev-${d.severity}`)]}>
+              <span className={styles.diagHead}>
+                <OutlineBadge>{d.severity}</OutlineBadge>
+                <span className={styles.mono}>{d.location}</span>
+                <span className={styles.hint}>{d.code}</span>
+              </span>
+              <span>{d.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Drawer>
+  );
+}

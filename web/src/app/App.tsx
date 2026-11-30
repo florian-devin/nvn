@@ -1,35 +1,191 @@
-import { useCallback, useEffect, useState } from "react";
-import { api } from "../api/client";
-import type { Session } from "../api/types.gen";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, errorMessage, type SideLetter } from "../api/client";
+import type {
+  CompareOptions,
+  Job,
+  Preset,
+  RunEvent,
+  RunSummary,
+  Session,
+  Side,
+  SideEvent,
+} from "../api/types.gen";
 import { AppHeader } from "../components/AppHeader";
 import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
 import { Icon } from "../components/Icon";
 import { LoadScreen } from "../screens/load/LoadScreen";
+import { ResultsScreen } from "../screens/results/ResultsScreen";
 import { SettingsDialog } from "../screens/settings/SettingsDialog";
+import { ShortcutsDialog } from "../screens/settings/ShortcutsDialog";
 import { strings } from "../strings";
-import { useConnection } from "./useConnection";
+import { useConnection, type EventName } from "./useConnection";
 import styles from "./App.module.css";
 
 type Load = { state: "loading" } | { state: "ready"; session: Session } | { state: "error"; message: string };
 
+/** Shared state of the two screens. */
+export interface AppState {
+  sides: { a: Side; b: Side };
+  jobs: Record<string, Job>;
+  options: CompareOptions;
+  presets: Preset[];
+  run: RunSummary | null;
+  runJob: string | null;
+  workers: number;
+}
+
+/** Options differ from the run (classification fields compare too). */
+export function optionsDiffer(a: CompareOptions, b: CompareOptions): boolean {
+  return JSON.stringify(normalise(a)) !== JSON.stringify(normalise(b));
+}
+
+function normalise(o: CompareOptions) {
+  return {
+    ...o,
+    ignore_params: [...o.ignore_params].sort(),
+    exclude: o.exclude.filter((x) => x.trim() !== ""),
+    extra: o.extra.filter((x) => x.trim() !== "" && !x.trim().startsWith("#")),
+  };
+}
+
 export function App() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const connection = useConnection(!stopped);
-
+  const [screen, setScreen] = useState<"load" | "results">("load");
+  const [sides, setSides] = useState<{ a: Side; b: Side } | null>(null);
+  const [jobs, setJobs] = useState<Record<string, Job>>({});
+  const [options, setOptions] = useState<CompareOptions | null>(null);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [run, setRun] = useState<RunSummary | null>(null);
+  const [runJob, setRunJob] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const pendingRun = useRef<string | null>(null);
+  const runRef = useRef<RunSummary | null>(null);
   useEffect(() => {
-    api.session().then(
-      (session) => setLoad({ state: "ready", session }),
-      (e: unknown) => setLoad({ state: "error", message: e instanceof Error ? e.message : String(e) }),
+    runRef.current = run;
+  }, [run]);
+
+  const refreshSide = useCallback((s: SideLetter) => {
+    api.side(s).then(
+      (side) => setSides((cur) => (cur ? { ...cur, [s]: side } : cur)),
+      (e: unknown) => setBanner(errorMessage(e)),
     );
   }, []);
+
+  const loadRun = useCallback((id: string, open: boolean) => {
+    api.runSummary(id).then(
+      (r) => {
+        if (r.state === "running") return;
+        if (pendingRun.current === id) pendingRun.current = null;
+        setRunJob(null);
+        if (r.state === "cancelled") return;
+        setRun(r);
+        if (r.state === "done") setOptions((o) => (o ? { ...o, ...classification(r.options) } : o));
+        if (open) setScreen("results");
+      },
+      (e: unknown) => setBanner(errorMessage(e)),
+    );
+  }, []);
+
+  const onEvent = useCallback(
+    (name: EventName, data: unknown) => {
+      switch (name) {
+        case "job.progress":
+        case "job.done":
+        case "job.failed": {
+          const j = data as Job;
+          setJobs((cur) => ({ ...cur, [j.id]: j }));
+          if (j.kind === "compare" && name !== "job.progress")
+            setRunJob((cur) => (cur === j.id ? null : cur));
+          break;
+        }
+        case "side.changed":
+          refreshSide((data as SideEvent).side as SideLetter);
+          break;
+        case "run.updated": {
+          const ev = data as RunEvent;
+          const mine = pendingRun.current === ev.run;
+          const cur = runRef.current;
+          if (mine || cur?.id === ev.run || !cur) loadRun(ev.run, mine);
+          break;
+        }
+      }
+    },
+    [refreshSide, loadRun],
+  );
+
+  const connection = useConnection(!stopped, onEvent);
+
+  useEffect(() => {
+    Promise.all([api.session(), api.presets()]).then(
+      ([session, ps]) => {
+        setLoad({ state: "ready", session });
+        setSides({ a: session.sides.a, b: session.sides.b });
+        setOptions(session.options);
+        setPresets(ps);
+        for (const s of [session.sides.a, session.sides.b]) {
+          if (s.job)
+            api.job(s.job).then(
+              (j) => setJobs((cur) => ({ ...cur, [j.id]: j })),
+              () => {},
+            );
+        }
+        if (session.latest_run) {
+          pendingRun.current = session.auto_run ? session.latest_run : null;
+          loadRun(session.latest_run, session.auto_run);
+        } else if (session.auto_run) {
+          setScreen("results");
+        }
+      },
+      (e: unknown) => setLoad({ state: "error", message: e instanceof Error ? e.message : String(e) }),
+    );
+  }, [loadRun]);
 
   const quit = useCallback(async () => {
     await api.quit();
     setSettingsOpen(false);
     setStopped(true);
+  }, []);
+
+  const compare = useCallback(async () => {
+    if (!options) return;
+    try {
+      const started = await api.run(options);
+      pendingRun.current = started.run;
+      setRunJob(started.job);
+      setScreen("results");
+    } catch (e) {
+      setBanner(errorMessage(e));
+    }
+  }, [options]);
+
+  const cancelRun = useCallback(() => {
+    if (runJob) void api.cancel(runJob);
+  }, [runJob]);
+
+  const stale = useMemo(() => {
+    if (!run || run.state !== "done" || !sides || !options) return false;
+    return (
+      optionsDiffer(options, run.options) ||
+      sides.a.generation !== run.a.generation ||
+      sides.b.generation !== run.b.generation
+    );
+  }, [run, sides, options]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+      if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   if (stopped) {
@@ -41,31 +197,84 @@ export function App() {
     );
   }
 
+  const hasResult = !!run && run.state === "done";
   const steps = [
-    { label: strings.steps.load, state: "active" as const },
-    { label: strings.steps.results, state: "disabled" as const, reason: strings.steps.resultsDisabled },
+    {
+      label: strings.steps.load,
+      state: screen === "load" ? ("active" as const) : ("done" as const),
+      onSelect: () => setScreen("load"),
+    },
+    {
+      label: strings.steps.results,
+      state:
+        screen === "results"
+          ? ("active" as const)
+          : hasResult || runJob
+            ? ("done" as const)
+            : ("disabled" as const),
+      reason: strings.steps.resultsDisabled,
+      onSelect: () => setScreen("results"),
+    },
   ];
+
+  const ready = load.state === "ready" && sides && options;
+  const state: AppState | null = ready
+    ? { sides, jobs, options, presets, run, runJob, workers: load.session.resources.workers }
+    : null;
 
   return (
     <div className={styles.app}>
       <AppHeader
         steps={steps}
         actions={
-          <Button
-            variant="icon"
-            aria-label={strings.header.settings}
-            title={strings.header.settings}
-            disabled={load.state !== "ready"}
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Icon name="gear" size={18} />
-          </Button>
+          <>
+            {screen === "results" && hasResult && (
+              <>
+                <Button
+                  variant={stale ? "primary" : "secondary"}
+                  className={stale ? styles.pulse : undefined}
+                  disabled={!!runJob}
+                  onClick={() => void compare()}
+                >
+                  {strings.header.rerun}
+                </Button>
+                <a
+                  className={styles.export}
+                  href={api.exportUrl(run.id)}
+                  download
+                  title={strings.header.exportJson}
+                >
+                  <Icon name="download" size={16} />
+                  {strings.header.export}
+                </a>
+              </>
+            )}
+            <Button
+              variant="icon"
+              aria-label={strings.header.settings}
+              title={strings.header.settings}
+              disabled={load.state !== "ready"}
+              onClick={() => setSettingsOpen(true)}
+            >
+              <Icon name="gear" size={18} />
+            </Button>
+          </>
         }
       />
       {connection === "lost" && (
         <div className={styles.banner}>
           <Callout variant="danger" role="alert">
             <strong>{strings.connection.lost}</strong> {strings.connection.lostHint}
+          </Callout>
+        </div>
+      )}
+      {banner && (
+        <div className={styles.banner}>
+          <Callout variant="danger" role="alert">
+            <span className={styles.bannerText}>{banner}</span>
+            <Button variant="ghost" size={32} onClick={() => setBanner(null)}>
+              {strings.common.close}
+            </Button>
           </Callout>
         </div>
       )}
@@ -77,10 +286,40 @@ export function App() {
           </Callout>
         </div>
       )}
-      {load.state === "ready" && <LoadScreen a={load.session.sides.a} b={load.session.sides.b} />}
+      {state && screen === "load" && (
+        <LoadScreen
+          state={state}
+          disabled={connection === "lost"}
+          onOptions={setOptions}
+          onCompare={() => void compare()}
+          onViewResults={() => setScreen("results")}
+          upToDate={hasResult && !stale}
+          onError={setBanner}
+        />
+      )}
+      {state && screen === "results" && (
+        <ResultsScreen
+          state={state}
+          stale={stale}
+          onRerun={() => void compare()}
+          onCancel={cancelRun}
+          onBack={() => setScreen("load")}
+          onRun={(r) => {
+            setRun(r);
+            setOptions((o) => (o ? { ...o, ...classification(r.options) } : o));
+          }}
+          onError={setBanner}
+        />
+      )}
       {settingsOpen && load.state === "ready" && (
         <SettingsDialog session={load.session} onClose={() => setSettingsOpen(false)} onQuit={quit} />
       )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
     </div>
   );
+}
+
+/** The classification options of a run (changed on the results screen). */
+function classification(o: CompareOptions): Partial<CompareOptions> {
+  return { tolerance: o.tolerance, ignore_params: o.ignore_params, ignore_params_for: o.ignore_params_for };
 }

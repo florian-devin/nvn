@@ -672,6 +672,11 @@ export interface DeviceRow {
   b: DeviceEnd | null;
   summary: string;
   delta_max: number;
+  /**
+   * Delta is the signed relative difference of the parameter with the
+   * largest difference (0 when none).
+   */
+  delta: number;
   changed: string[];
   method: string;
   waived: boolean;
