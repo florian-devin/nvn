@@ -132,7 +132,7 @@ var All = []any{
 	Error{}, ErrorDetail{}, QuitResponse{},
 	LoadRequest{}, PasteRequest{}, SidePatch{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
-	Preset{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
+	Preset{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 }

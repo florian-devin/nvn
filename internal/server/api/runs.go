@@ -40,6 +40,23 @@ type Preset struct {
 	Options     CompareOptions `json:"options"`
 }
 
+// SavePresetRequest is the body of PUT /presets/{name}: the options of
+// the Load screen, saved as a user preset.
+type SavePresetRequest struct {
+	Description string         `json:"description"`
+	Options     CompareOptions `json:"options"`
+	// Overwrite replaces an existing user preset of that name; without
+	// it the request answers 409 CFG-E-PRESET-EXISTS.
+	Overwrite bool `json:"overwrite"`
+}
+
+// SavePresetResponse answers PUT /presets/{name}.
+type SavePresetResponse struct {
+	Preset  Preset   `json:"preset"`
+	Path    string   `json:"path"`
+	Presets []Preset `json:"presets"`
+}
+
 // RunRequest is the body of POST /runs.
 type RunRequest struct {
 	Options CompareOptions `json:"options"`

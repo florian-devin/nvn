@@ -1,12 +1,14 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/compare/diff"
 )
 
 func write(t *testing.T, dir, name, content string) string {
@@ -266,26 +268,54 @@ func TestPresets(t *testing.T) {
 
 func TestSave(t *testing.T) {
 	dir := t.TempDir()
-	settings := []Setting{{Key: "tolerance", Value: "1%"}, {Key: "exclude", Value: "cell:x* kind:nmos;kind:cap"}, {Key: "netlist.a.top", Value: "TOP"}}
-	path, err := Save(dir, "My \"PEX\" review", "desc", "Cross-simulator", settings, false, LoadPresets(dir))
+	o := compare.Defaults()
+	_ = o.ApplyPreset("Cross-simulator")
+	o.Tolerance = 0.01
+	o.NetMap = map[string]string{"VDDA": "VDD"}
+	o.Exclude = []string{"cell:x* kind:nmos", "kind:cap"}
+	o.IgnoreParamsFor = append(o.IgnoreParamsFor, diff.ModelIgnore{Model: "nch*", Params: []string{"sa", "sb"}})
+	o.Shorts = [][2]string{{"a", "b"}}
+	o.ParamAliases = map[string]map[string]string{"mos": {"wf": "w"}}
+	o.CapTolerance = 0.02
+	path, err := Save(dir, "My \"PEX\" review", "desc", "cross-simulator", o, false, LoadPresets(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if filepath.Base(path) != "my-pex-review.toml" {
 		t.Errorf("path %s", path)
 	}
+	data, _ := os.ReadFile(path)
+	// Only the options that differ from the base are written.
+	if strings.Contains(string(data), "merge_caps") || !strings.Contains(string(data), "tolerance = 0.01\n") {
+		t.Errorf("file:\n%s", data)
+	}
 	p := LoadPresets(dir)
 	f := p.Get("my \"pex\" review")
-	if f == nil || f.Base != "Cross-simulator" || f.Description != "desc" || len(f.Settings) != 3 || f.Settings[2].Key != "netlist.a.top" {
+	if f == nil || f.Base != "Cross-simulator" || f.Description != "desc" || len(f.Warnings) > 0 {
 		t.Fatalf("read back: %+v %v", f, p.Errors)
 	}
-	if _, err := Save(dir, "My \"PEX\" review", "", "", nil, false, p); err != ErrExists {
+	c, err := p.Resolve(f.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := (&Effective{Preset: c, After: f.Settings}).Apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Preset = f.Name
+	if a, b := fmt.Sprint(FormatOptions(got)), fmt.Sprint(FormatOptions(o)); a != b {
+		t.Errorf("round trip:\n%s\nwant\n%s", a, b)
+	}
+	if _, err := Save(dir, "my \"PEX\" REVIEW", "", "", o, false, p); err != ErrExists {
 		t.Errorf("second save: %v", err)
 	}
-	if _, err := Save(dir, "My \"PEX\" review", "", "", nil, true, p); err != nil {
-		t.Errorf("overwrite: %v", err)
+	if path2, err := Save(dir, "My \"PEX\" review", "", "", o, true, p); err != nil || path2 != path {
+		t.Errorf("overwrite: %v %s", err, path2)
 	}
-	if _, err := Save(dir, "schematic VS schematic", "", "", nil, true, p); err == nil {
+	if _, err := Save(dir, "schematic VS schematic", "", "", o, true, p); err == nil {
 		t.Error("saved over a built-in preset")
+	}
+	if _, err := Save(dir, "my pex review", "", "", o, false, LoadPresets(dir)); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Errorf("same file name: %v", err)
 	}
 }

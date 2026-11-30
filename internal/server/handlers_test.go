@@ -273,3 +273,22 @@ func TestExportOfMissingRun(t *testing.T) {
 		t.Errorf("export of a missing run: %d %q %s", w.Code, w.Header().Get("Content-Disposition"), w.Body.String())
 	}
 }
+
+// Covers: PUT /presets/{name} (specs/api/http-api.md)
+func TestSavePresetErrors(t *testing.T) {
+	s, _ := newAppServer(t)
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	body, _ := json.Marshal(api.SavePresetRequest{Options: presets[0].Options})
+	var e api.Error
+	if code := call(t, s, "PUT", "/api/v1/presets/Cross-simulator", string(body), &e); code != 400 || e.Error.Code != "CFG-E-PRESET-NAME" {
+		t.Errorf("built-in name: %d %+v", code, e)
+	}
+	// The test session has no config directory.
+	if code := call(t, s, "PUT", "/api/v1/presets/Mine", string(body), &e); code != 409 || e.Error.Code != "CFG-E-PRESET-SAVE" {
+		t.Errorf("no store: %d %+v", code, e)
+	}
+	if code := call(t, s, "POST", "/api/v1/presets/Mine", string(body), nil); code != 405 {
+		t.Errorf("POST: %d", code)
+	}
+}

@@ -34,8 +34,8 @@ type Config struct {
 	// layers and the command line, REQ-CFG-001).
 	Options compare.Options
 	// Presets are the presets offered in the UI; nil is the built-in
-	// presets.
-	Presets []Preset
+	// presets, which cannot be extended.
+	Presets PresetStore
 	// ProgressEvery is the interval of job.progress events (default
 	// 250 ms, REQ-GEN-025).
 	ProgressEvery time.Duration
@@ -65,6 +65,9 @@ func errorf(status int, code, format string, a ...any) *Error {
 // Session is the state of one nvn process.
 type Session struct {
 	cfg Config
+
+	// presetMu serialises preset saves.
+	presetMu sync.Mutex
 
 	mu      sync.Mutex
 	sides   [2]*side

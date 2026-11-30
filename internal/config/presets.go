@@ -162,13 +162,24 @@ func (p *Presets) available() string {
 	return s
 }
 
+// BaseOf returns the built-in preset a preset is based on, or the
+// default built-in preset when name is unknown.
+func (p *Presets) BaseOf(name string) string {
+	if c, err := p.Resolve(name); err == nil {
+		return c.Builtin
+	}
+	return compare.DefaultPreset
+}
+
 // builtinKeys are the options a built-in preset sets.
 var builtinKeys = []string{"net_names", "ignore_instance_names", "parasitic_resistors", "merge_caps", "merge_parallel_mos", "min_cap", "tolerance", "cap_tolerance", "ignore_params"}
 
-// Save writes a user preset with the given settings (in --set text form)
-// to dir/<file name>.toml, replacing an existing file of that preset
-// only when overwrite is set. It returns the path written.
-func Save(dir, name, description, base string, settings []Setting, overwrite bool, existing *Presets) (string, error) {
+// Save writes a user preset to dir/<file stem>.toml: its options are
+// those of o that differ from the built-in preset base (default: the
+// default built-in preset), written with their TOML types, so that the
+// preset gives back o. An existing preset of that name is replaced only
+// when overwrite is set; its file is kept. It returns the path written.
+func Save(dir, name, description, base string, o compare.Options, overwrite bool, existing *Presets) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", fmt.Errorf("a preset needs a name")
@@ -176,6 +187,13 @@ func Save(dir, name, description, base string, settings []Setting, overwrite boo
 	if IsBuiltin(name) {
 		return "", fmt.Errorf("%q is a built-in preset: choose another name", name)
 	}
+	if base == "" {
+		base = compare.DefaultPreset
+	}
+	if !IsBuiltin(base) {
+		return "", fmt.Errorf("base %q is not a built-in preset", base)
+	}
+	base = builtinName(base)
 	if dir == "" {
 		return "", fmt.Errorf("no config directory (set HOME or XDG_CONFIG_HOME)")
 	}
@@ -185,36 +203,23 @@ func Save(dir, name, description, base string, settings []Setting, overwrite boo
 			return "", ErrExists
 		}
 		path = f.Path
-	} else if _, err := os.Stat(path); err == nil && !overwrite {
-		return "", ErrExists
+	} else if _, err := os.Stat(path); err == nil {
+		// Another preset (or a broken file) uses this file name.
+		return "", fmt.Errorf("%s already exists: choose another name", path)
 	}
 	var b strings.Builder
 	b.WriteString("# nvn preset, saved from the UI.\nversion = 1\n")
 	fmt.Fprintf(&b, "name = %s\n", toml.Quote(name))
-	if description != "" {
+	if description = strings.TrimSpace(description); description != "" {
 		fmt.Fprintf(&b, "description = %s\n", toml.Quote(description))
 	}
-	if base != "" {
-		fmt.Fprintf(&b, "base = %s\n", toml.Quote(base))
-	}
-	var opts, nl []Setting
-	for _, s := range settings {
-		if strings.HasPrefix(s.Key, "netlist.") {
-			nl = append(nl, s)
-		} else {
-			opts = append(opts, s)
-		}
-	}
-	if len(opts) > 0 {
-		b.WriteString("\n[options]\n")
-		for _, s := range opts {
-			fmt.Fprintf(&b, "%s = %s\n", toml.Key(s.Key), toml.Quote(s.Value))
-		}
-	}
-	if len(nl) > 0 {
-		b.WriteString("\n[netlist]\n")
-		for _, s := range nl {
-			fmt.Fprintf(&b, "%s = %s\n", strings.TrimPrefix(s.Key, "netlist."), toml.Quote(s.Value))
+	fmt.Fprintf(&b, "base = %s\n\n[options]\n", toml.Quote(base))
+	bo := compare.Defaults()
+	_ = bo.ApplyPreset(base)
+	want, have := FormatOptions(o), FormatOptions(bo)
+	for _, k := range compare.Keys() {
+		if v, ok := want[k]; ok && v != have[k] {
+			fmt.Fprintf(&b, "%s = %s\n", k, v)
 		}
 	}
 	// Check that the file reads back before replacing anything.

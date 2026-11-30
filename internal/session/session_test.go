@@ -495,7 +495,7 @@ func TestUserPresetOptions(t *testing.T) {
 	mine := compare.Defaults()
 	_ = mine.ApplyPreset("Cross-simulator")
 	mine.Preset, mine.NetMap = "Mine", map[string]string{"VDDA": "VDD"}
-	s := &Session{cfg: Config{Presets: append(BuiltinPresets(), Preset{Name: "Mine", User: true, Options: mine})}}
+	s := &Session{cfg: Config{Presets: StaticPresets(append(BuiltinPresets(), Preset{Name: "Mine", User: true, Options: mine}))}}
 	ps := s.Presets()
 	if len(ps) != 5 || !ps[4].User || ps[4].Name != "Mine" {
 		t.Fatalf("presets %+v", ps)

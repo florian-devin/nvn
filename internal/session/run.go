@@ -18,6 +18,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/query"
@@ -73,12 +74,81 @@ func apiPresets(ps []Preset) []api.Preset {
 	return out
 }
 
+// PresetStore lists the presets and saves user presets.
+type PresetStore interface {
+	// List returns the built-in then the user presets.
+	List() []Preset
+	// Save writes a user preset with the options o, based on the
+	// built-in preset that from (the preset the options were edited
+	// from) is based on, and returns its path. It returns
+	// config.ErrExists when the preset exists and overwrite is false.
+	Save(name, description, from string, o compare.Options, overwrite bool) (string, error)
+}
+
+// StaticPresets is a store of fixed presets that cannot be saved to.
+type StaticPresets []Preset
+
+// List returns the presets.
+func (p StaticPresets) List() []Preset { return p }
+
+// Save refuses to save.
+func (p StaticPresets) Save(string, string, string, compare.Options, bool) (string, error) {
+	return "", errors.New("presets cannot be saved in this session (no config directory)")
+}
+
+func (s *Session) presetList() []Preset {
+	if s.cfg.Presets == nil {
+		return BuiltinPresets()
+	}
+	return s.cfg.Presets.List()
+}
+
 // Presets returns the presets of the session (built-in and user).
 func (s *Session) Presets() []api.Preset {
-	if s.cfg.Presets == nil {
-		return Presets()
+	return apiPresets(s.presetList())
+}
+
+// SavePreset saves the options of the Load screen as a user preset
+// (specs/ui/screens/load-and-configure.md#footer-bar).
+func (s *Session) SavePreset(name string, req api.SavePresetRequest) (api.SavePresetResponse, error) {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "a preset needs a name")
+	case len(name) > 100:
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "the preset name is too long (100 characters at most)")
+	case strings.ContainsAny(name, "\x00\n\r"):
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "the preset name must be on one line")
 	}
-	return apiPresets(s.cfg.Presets)
+	for _, b := range compare.Presets {
+		if strings.EqualFold(b, name) {
+			return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "%q is a built-in preset: choose another name", b)
+		}
+	}
+	co, err := compareOptions(req.Options, s.presetBase)
+	if err != nil {
+		return api.SavePresetResponse{}, err
+	}
+	if s.cfg.Presets == nil {
+		return api.SavePresetResponse{}, errorf(409, "CFG-E-PRESET-SAVE", "presets cannot be saved in this session")
+	}
+	co.Preset = name
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	path, err := s.cfg.Presets.Save(name, req.Description, req.Options.Preset, co, req.Overwrite)
+	if errors.Is(err, config.ErrExists) {
+		return api.SavePresetResponse{}, errorf(409, "CFG-E-PRESET-EXISTS", "a preset named %q already exists", name)
+	}
+	if err != nil {
+		return api.SavePresetResponse{}, errorf(500, "CFG-E-PRESET-SAVE", "cannot save the preset: %v", err)
+	}
+	out := api.SavePresetResponse{Path: path, Presets: s.Presets()}
+	for _, p := range out.Presets {
+		if strings.EqualFold(p.Name, name) {
+			out.Preset = p
+		}
+	}
+	return out, nil
 }
 
 // CompareOptions converts API options with the built-in presets.
@@ -94,7 +164,7 @@ func (s *Session) presetBase(name string) (compare.Options, bool) {
 	if strings.EqualFold(name, s.cfg.Options.Preset) && s.cfg.Options.Preset != "" {
 		return s.cfg.Options, true
 	}
-	for _, p := range s.cfg.Presets {
+	for _, p := range s.presetList() {
 		if strings.EqualFold(p.Name, name) {
 			return p.Options, true
 		}

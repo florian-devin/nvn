@@ -507,6 +507,29 @@ export interface Preset {
 }
 
 /**
+ * SavePresetRequest is the body of PUT /presets/{name}: the options of
+ * the Load screen, saved as a user preset.
+ */
+export interface SavePresetRequest {
+  description: string;
+  options: CompareOptions;
+  /**
+   * Overwrite replaces an existing user preset of that name; without
+   * it the request answers 409 CFG-E-PRESET-EXISTS.
+   */
+  overwrite: boolean;
+}
+
+/**
+ * SavePresetResponse answers PUT /presets/{name}.
+ */
+export interface SavePresetResponse {
+  preset: Preset;
+  path: string;
+  presets: Preset[];
+}
+
+/**
  * RunRequest is the body of POST /runs.
  */
 export interface RunRequest {

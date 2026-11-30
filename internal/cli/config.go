@@ -1,15 +1,13 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
-	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/config"
@@ -126,19 +124,35 @@ func (l *layers) general() config.File {
 	return *l.cfg
 }
 
-// uiPresets returns the presets offered in the UI: built-in then user
-// presets, each applied on top of the user config. A user preset that
-// cannot be applied is left out with a warning.
-func (l *layers) uiPresets(env Env) []session.Preset {
+// presetStore offers the presets in the UI: built-in then user presets,
+// each applied on top of the user config (session.PresetStore). Saving
+// writes a user preset file and re-reads the presets folder.
+type presetStore struct {
+	env Env
+	l   *layers
+
+	mu   sync.Mutex
+	list []session.Preset
+}
+
+func newPresetStore(env Env, l *layers) *presetStore {
+	p := &presetStore{env: env, l: l}
+	p.list = p.compute()
+	return p
+}
+
+// compute applies every preset; one that cannot be applied is left out
+// with a warning.
+func (p *presetStore) compute() []session.Preset {
 	var out []session.Preset
 	add := func(name, desc string, user bool) {
-		eff, err := config.Resolve(config.Inputs{Config: l.cfg, Presets: l.presets, Preset: name})
+		eff, err := config.Resolve(config.Inputs{Config: p.l.cfg, Presets: p.l.presets, Preset: name})
 		var co compare.Options
 		if err == nil {
 			co, _, err = eff.Apply()
 		}
 		if err != nil {
-			fmt.Fprintf(env.Stderr, "nvn: warning: preset %q: %v\n", name, err)
+			fmt.Fprintf(p.env.Stderr, "nvn: warning: preset %q: %v\n", name, err)
 			return
 		}
 		out = append(out, session.Preset{Name: eff.Preset.Name, Description: desc, User: user, Options: co})
@@ -146,10 +160,35 @@ func (l *layers) uiPresets(env Env) []session.Preset {
 	for _, n := range compare.Presets {
 		add(n, "", false)
 	}
-	for _, n := range l.presets.Names() {
-		add(n, l.presets.Get(n).Description, true)
+	for _, n := range p.l.presets.Names() {
+		add(n, p.l.presets.Get(n).Description, true)
 	}
 	return out
+}
+
+func (p *presetStore) List() []session.Preset {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.list
+}
+
+func (p *presetStore) Save(name, description, from string, o compare.Options, overwrite bool) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.l.configDir == "" {
+		return "", fmt.Errorf("no config directory (set HOME or XDG_CONFIG_HOME)")
+	}
+	dir := filepath.Join(p.l.configDir, "presets")
+	path, err := config.Save(dir, name, description, p.l.presets.BaseOf(from), o, overwrite, p.l.presets)
+	if err != nil {
+		return "", err
+	}
+	p.l.presets = config.LoadPresets(dir)
+	for _, err := range p.l.presets.Errors {
+		fmt.Fprintf(p.env.Stderr, "nvn: warning: %v (preset ignored)\n", err)
+	}
+	p.list = p.compute()
+	return path, nil
 }
 
 // runPresets implements nvn presets [list | show NAME].
@@ -233,20 +272,13 @@ func presetTOML(c *config.Chain, co compare.Options, netlist []config.Setting) s
 		fmt.Fprintf(&b, "base = %s\n", toml.Quote(c.Builtin))
 	}
 	b.WriteString("\n[options]\n")
-	data, _ := json.Marshal(co)
-	var m map[string]any
-	_ = json.Unmarshal(data, &m)
-	keys := compare.Keys()
-	for _, k := range keys {
-		v, ok := m[k]
-		if !ok {
-			continue
-		}
-		if k == "cap_tolerance" && co.CapTolerance < 0 {
+	values := config.FormatOptions(co)
+	for _, k := range compare.Keys() {
+		if v, ok := values[k]; ok {
+			fmt.Fprintf(&b, "%s = %s\n", k, v)
+		} else if k == "cap_tolerance" {
 			b.WriteString("# cap_tolerance: same as tolerance\n")
-			continue
 		}
-		fmt.Fprintf(&b, "%s = %s\n", k, tomlValue(v))
 	}
 	if len(netlist) > 0 {
 		b.WriteString("\n[netlist]\n")
@@ -255,36 +287,4 @@ func presetTOML(c *config.Chain, co compare.Options, netlist []config.Setting) s
 		}
 	}
 	return b.String()
-}
-
-// tomlValue writes a JSON-decoded value as TOML.
-func tomlValue(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "[]"
-	case string:
-		return toml.Quote(x)
-	case bool:
-		return strconv.FormatBool(x)
-	case float64:
-		return strconv.FormatFloat(x, 'g', -1, 64)
-	case []any:
-		parts := make([]string, len(x))
-		for i, e := range x {
-			parts[i] = tomlValue(e)
-		}
-		return "[" + strings.Join(parts, ", ") + "]"
-	case map[string]any:
-		keys := make([]string, 0, len(x))
-		for k := range x {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		parts := make([]string, len(keys))
-		for i, k := range keys {
-			parts[i] = toml.Key(k) + " = " + tomlValue(x[k])
-		}
-		return "{ " + strings.Join(parts, ", ") + " }"
-	}
-	return fmt.Sprint(v)
 }

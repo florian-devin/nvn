@@ -200,7 +200,7 @@ func runInteractive(env Env, o options) int {
 		base[i] = po
 	}
 	app := session.New(session.Config{
-		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: lay.uiPresets(env),
+		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
 		BaseParse: func(side ir.Side) parse.Options {
 			if side == ir.SideB {
 				return base[1]

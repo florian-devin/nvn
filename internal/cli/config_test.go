@@ -164,3 +164,48 @@ func jsonOf(v any) string {
 }
 
 func jsonIndent(buf *bytes.Buffer, s string) error { return json.Indent(buf, []byte(s), "", "  ") }
+
+// Covers: Save as preset (specs/ui/screens/load-and-configure.md#footer-bar)
+func TestPresetStoreSave(t *testing.T) {
+	cfgHome := t.TempDir()
+	vars := map[string]string{"XDG_CONFIG_HOME": cfgHome}
+	writeFile(t, filepath.Join(cfgHome, "nvn", "config.toml"), "version = 1\n[options]\nmerge_series_r = true\n")
+	e, _, errb := env(nil, vars)
+	e.defaults()
+	l, err := loadLayers(e, defaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newPresetStore(e, l)
+	if n := len(store.List()); n != 4 {
+		t.Fatalf("%d presets", n)
+	}
+	o := store.List()[3].Options // Cross-simulator over the user config
+	o.Tolerance, o.NetMap = 0.02, map[string]string{"VDDA": "VDD"}
+	o.Preset = "Mine"
+	path, err := store.Save("Mine", "my review", "Cross-simulator", o, false)
+	if err != nil {
+		t.Fatal(err, errb.String())
+	}
+	if path != filepath.Join(cfgHome, "nvn", "presets", "mine.toml") {
+		t.Errorf("path %s", path)
+	}
+	list := store.List()
+	if len(list) != 5 || list[4].Name != "Mine" || !list[4].User || list[4].Description != "my review" {
+		t.Fatalf("list %+v", list)
+	}
+	if jsonOf(list[4].Options) != jsonOf(o) {
+		t.Errorf("saved preset gives\n%s\nwant\n%s", jsonOf(list[4].Options), jsonOf(o))
+	}
+	if _, err := store.Save("mine", "", "Mine", o, false); err != config.ErrExists {
+		t.Errorf("second save: %v", err)
+	}
+	// Saving again from the user preset keeps its built-in base.
+	o.Tolerance = 0.03
+	if _, err := store.Save("Mine", "", "Mine", o, true); err != nil {
+		t.Fatal(err)
+	}
+	if f := config.LoadPresets(filepath.Join(cfgHome, "nvn", "presets")).Get("mine"); f == nil || f.Base != "Cross-simulator" {
+		t.Errorf("overwritten preset %+v", f)
+	}
+}
