@@ -1,4 +1,29 @@
-import type { Error as ApiError, QuitResponse, Session } from "./types.gen";
+import type {
+  ClassificationPatch,
+  CompareOptions,
+  DeviceDetail,
+  DevicePage,
+  DiagnosticPage,
+  Error as ApiError,
+  FsComplete,
+  FsList,
+  IncludeTree,
+  Job,
+  JobStarted,
+  LoadRequest,
+  PasteRequest,
+  Preset,
+  QueryCompletion,
+  QueryValidation,
+  QuitResponse,
+  RunStarted,
+  RunSummary,
+  Session,
+  Side,
+  SidePatch,
+  Sides,
+  SourceLines,
+} from "./types.gen";
 
 /** Base path of the local API (specs/api/http-api.md). */
 export const apiBase = "/api/v1";
@@ -15,29 +40,116 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) {
+    payload = body;
+  } else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
   const res = await fetch(apiBase + path, {
     method,
     credentials: "same-origin",
-    headers: { Accept: "application/json" },
+    headers,
+    body: payload,
+    signal,
   });
   if (!res.ok) {
     let code = "API-E-HTTP";
     let message = `${res.status} ${res.statusText}`;
     try {
-      const body = (await res.json()) as ApiError;
-      code = body.error.code;
-      message = body.error.message;
+      const err = (await res.json()) as ApiError;
+      code = err.error.code;
+      message = err.error.message;
     } catch {
       // Not a JSON error body.
     }
     throw new ApiRequestError(res.status, code, message);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+const enc = encodeURIComponent;
+
+export type SideLetter = "a" | "b";
+
+/** Parameters of a device listing. */
+export interface DeviceListing {
+  q: string;
+  sort: string;
+  desc: boolean;
+  offset: number;
+  limit: number;
+  facets: string[];
 }
 
 export const api = {
   session: () => request<Session>("GET", "/session"),
   quit: () => request<QuitResponse>("POST", "/quit"),
   eventsUrl: apiBase + "/events",
+
+  side: (s: SideLetter) => request<Side>("GET", `/sides/${s}`),
+  load: (s: SideLetter, req: LoadRequest) => request<JobStarted>("PUT", `/sides/${s}`, req),
+  paste: (s: SideLetter, req: PasteRequest) => request<JobStarted>("POST", `/sides/${s}/paste`, req),
+  upload: (s: SideLetter, files: { file: File; path: string }[]) => {
+    const form = new FormData();
+    for (const f of files) form.append("file", f.file, f.path);
+    return request<JobStarted>("POST", `/sides/${s}/upload`, form);
+  },
+  patchSide: (s: SideLetter, p: Partial<SidePatch>) =>
+    request<JobStarted>("PATCH", `/sides/${s}`, {
+      dialect: null,
+      top: null,
+      include_paths: null,
+      entry_files: null,
+      ignore_includes: null,
+      ...p,
+    }),
+  unload: (s: SideLetter) => request<void>("DELETE", `/sides/${s}`),
+  swap: () => request<Sides>("POST", "/sides/swap"),
+  includes: (s: SideLetter) => request<IncludeTree>("GET", `/sides/${s}/includes`),
+  diagnostics: (s: SideLetter) => request<DiagnosticPage>("GET", `/sides/${s}/diagnostics?limit=1000`),
+
+  job: (id: string) => request<Job>("GET", `/jobs/${enc(id)}`),
+  cancel: (id: string) => request<void>("DELETE", `/jobs/${enc(id)}`),
+
+  presets: () => request<Preset[]>("GET", "/presets"),
+  run: (options: CompareOptions) => request<RunStarted>("POST", "/runs", { options }),
+  runSummary: (run: string) => request<RunSummary>("GET", `/runs/${enc(run)}`),
+  reclassify: (run: string, p: Partial<ClassificationPatch>) =>
+    request<RunSummary>("PATCH", `/runs/${enc(run)}/classification`, {
+      tolerance: null,
+      ignore_params: null,
+      ignore_params_for: null,
+      ...p,
+    }),
+  devices: (run: string, l: DeviceListing, signal?: AbortSignal) => {
+    const sort = `${l.sort}:${l.desc ? "desc" : "asc"}`;
+    const qs = `q=${enc(l.q)}&sort=${enc(sort)}&offset=${l.offset}&limit=${l.limit}&facets=${l.facets.join(",")}`;
+    return request<DevicePage>("GET", `/runs/${enc(run)}/devices?${qs}`, undefined, signal);
+  },
+  device: (run: string, id: number) => request<DeviceDetail>("GET", `/runs/${enc(run)}/devices/${id}`),
+  exportUrl: (run: string) => `${apiBase}/runs/${enc(run)}/export?format=json`,
+
+  validate: (view: string, q: string, run: string) =>
+    request<QueryValidation>("POST", "/query/validate", { view, q, run }),
+  complete: (view: string, q: string, cursor: number, run: string) =>
+    request<QueryCompletion>(
+      "GET",
+      `/query/complete?view=${enc(view)}&q=${enc(q)}&cursor=${cursor}&run=${enc(run)}`,
+    ),
+
+  fsList: (path: string) => request<FsList>("GET", `/fs/list?path=${enc(path)}`),
+  fsComplete: (prefix: string) => request<FsComplete>("GET", `/fs/complete?prefix=${enc(prefix)}`),
+  source: (s: SideLetter, file: string, from: number, to: number) =>
+    request<SourceLines>("GET", `/source/${s}/${enc(file)}?from=${from}&to=${to}`),
 };
+
+/** The message of an error, for display. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiRequestError) return `${e.message} [${e.code}]`;
+  return e instanceof Error ? e.message : String(e);
+}

@@ -81,3 +81,24 @@
   display: flex;
   gap: var(--space-8);
 }
+
+.shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+}
+
+.shortcuts > div {
+  display: flex;
+  gap: var(--space-16);
+}
+
+.shortcuts dt {
+  min-width: 96px;
+}
+
+.shortcuts dd {
+  margin: 0;
+  color: var(--text-secondary);
+}

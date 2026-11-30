@@ -152,3 +152,14 @@ Only pre-comparison fields: `name`, `path`, `cell`, `type`, `model`, `net`,
   ([HTTP API](../api/http-api.md)).
 - Golden tests in `testdata/query/` cover parsing (AST), error messages and
   evaluation on a small fixed result.
+
+Implemented in M5 (`internal/query`): a recursive-descent parser (the
+grammar has three precedence levels), the type check with suggestions
+(Levenshtein distance ≤ 2) for unknown fields, enum values and
+parameters, compilation to a predicate over a store through a `Binder`
+interface, and completion. Unknown bare names are parameters only when
+the result has them; scope filters checked before reading accept any name
+that is not close to a field name as a parameter. `delta` compares the
+absolute relative difference; `absdelta` the absolute difference. The
+glob matcher folds ASCII case only. The front end tokenises the query for
+highlighting and facet sync (`web/src/lib/queryText.ts`).

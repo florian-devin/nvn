@@ -4,10 +4,12 @@
 package parse
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path"
 	"strings"
+	"sync/atomic"
 
 	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/include"
@@ -85,8 +87,27 @@ type Options struct {
 	// MemoryLimitSource says where the limit comes from.
 	MemoryLimitSource string
 
+	// Ctx cancels loading: chunks are no longer parsed once it is done,
+	// and the caller discards the result. nil never cancels.
+	Ctx context.Context
+	// Progress, when set, counts the files and bytes read (REQ-GEN-025).
+	Progress *Progress
+
 	rules para.Rules
 }
+
+// Progress counts what loading has done so far; it is safe for concurrent
+// use.
+type Progress struct {
+	// Files is the number of files opened and FilesDone of files parsed.
+	Files, FilesDone atomic.Int64
+	// Bytes is the total size of the files opened and BytesDone the bytes
+	// parsed.
+	Bytes, BytesDone atomic.Int64
+}
+
+// Cancelled reports whether loading was cancelled.
+func (o *Options) Cancelled() bool { return o.Ctx != nil && o.Ctx.Err() != nil }
 
 // Validate checks the options that can be invalid: the regular
 // expressions and the parasitic mode.
@@ -147,6 +168,9 @@ func (o *Options) fill() {
 	}
 	if o.Pool == nil {
 		o.Pool = parallel.New(1)
+	}
+	if o.Progress == nil {
+		o.Progress = &Progress{}
 	}
 	if o.Expander.LookupEnv == nil {
 		o.Expander = d.Expander

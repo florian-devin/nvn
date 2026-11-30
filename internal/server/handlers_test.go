@@ -1,0 +1,245 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/server/api"
+	"github.com/florian-devin/nvn/internal/session"
+)
+
+func newAppServer(t *testing.T) (*Server, *session.Session) {
+	o := compare.Defaults()
+	_ = o.ApplyPreset(compare.DefaultPreset)
+	app := session.New(session.Config{Version: "test", Pool: parallel.New(2), TmpDir: t.TempDir(), Options: o})
+	t.Cleanup(app.Close)
+	return newTestServer(t, func(c *Config) { c.App = app }), app
+}
+
+func call(t *testing.T, s *Server, method, target, body string, out any) int {
+	t.Helper()
+	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if out != nil && w.Code < 300 {
+		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
+			t.Fatalf("%s %s: %v: %s", method, target, err, w.Body.String())
+		}
+	}
+	if w.Code >= 400 && out != nil {
+		if e, ok := out.(*api.Error); ok {
+			_ = json.Unmarshal(w.Body.Bytes(), e)
+		}
+	}
+	return w.Code
+}
+
+func TestLoadCompareOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance")
+	for _, side := range []string{"a", "b"} {
+		var js api.JobStarted
+		body := `{"paths":["` + filepath.Join(fx, side, "top.cir") + `"]}`
+		if code := call(t, s, "PUT", "/api/v1/sides/"+side, body, &js); code != 202 || js.Job == "" {
+			t.Fatalf("PUT side %s: %d", side, code)
+		}
+		app.Wait(js.Job)
+	}
+	var sd api.Side
+	if call(t, s, "GET", "/api/v1/sides/a", "", &sd); sd.State != api.SideLoaded {
+		t.Fatalf("side a = %+v", sd)
+	}
+	var presets []api.Preset
+	if call(t, s, "GET", "/api/v1/presets", "", &presets); len(presets) != 4 {
+		t.Fatalf("presets = %d", len(presets))
+	}
+	opts, _ := json.Marshal(api.RunRequest{Options: presets[0].Options})
+	var rs api.RunStarted
+	if code := call(t, s, "POST", "/api/v1/runs", string(opts), &rs); code != 202 {
+		t.Fatalf("POST runs: %d", code)
+	}
+	if j := app.Wait(rs.Job); j.State != "done" {
+		t.Fatalf("job = %+v", j)
+	}
+	var job api.Job
+	if call(t, s, "GET", "/api/v1/jobs/"+rs.Job, "", &job); job.State != "done" || job.Run != rs.Run {
+		t.Errorf("job = %+v", job)
+	}
+	var page api.DevicePage
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/devices?q=type:nmos&sort=instance:desc&facets=status,type&limit=10", "", &page); code != 200 {
+		t.Fatalf("devices: %d", code)
+	}
+	if len(page.Facets["status"]) == 0 || page.Error != nil {
+		t.Errorf("page = %+v", page)
+	}
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/devices?sort=size", "", nil); code != 400 {
+		t.Errorf("bad sort: %d", code)
+	}
+	var sum api.RunSummary
+	if code := call(t, s, "PATCH", "/api/v1/runs/"+rs.Run+"/classification", `{"tolerance":0.2}`, &sum); code != 200 || sum.Version != 1 {
+		t.Errorf("PATCH classification: %d %+v", code, sum)
+	}
+	var det api.DeviceDetail
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/devices/1", "", &det); code != 200 || det.Row.ID != 1 {
+		t.Errorf("detail: %d", code)
+	}
+	var v api.QueryValidation
+	call(t, s, "POST", "/api/v1/query/validate", `{"view":"devices","q":"modle:x","run":"`+rs.Run+`"}`, &v)
+	if v.OK || len(v.Errors) != 1 || v.Errors[0].Suggestion != "model" {
+		t.Errorf("validate = %+v", v)
+	}
+	var c api.QueryCompletion
+	call(t, s, "GET", "/api/v1/query/complete?view=devices&q=stat&cursor=4&run="+rs.Run, "", &c)
+	if len(c.Candidates) != 1 || c.Candidates[0].Text != "status" {
+		t.Errorf("complete = %+v", c)
+	}
+	r := httptest.NewRequest("GET", "/api/v1/runs/"+rs.Run+"/export?format=json", nil)
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") || !json.Valid(w.Body.Bytes()) {
+		t.Errorf("export: %d", w.Code)
+	}
+	if code := call(t, s, "GET", "/api/v1/runs/r99", "", nil); code != 404 {
+		t.Errorf("unknown run: %d", code)
+	}
+	if code := call(t, s, "POST", "/api/v1/sides/swap", "", nil); code != 200 {
+		t.Errorf("swap: %d", code)
+	}
+	if code := call(t, s, "DELETE", "/api/v1/sides/b", "", nil); code != 204 {
+		t.Errorf("unload: %d", code)
+	}
+	if code := call(t, s, "POST", "/api/v1/sides/a", "", nil); code != 405 {
+		t.Errorf("POST side: %d", code)
+	}
+	if code := call(t, s, "PUT", "/api/v1/sides/c", `{"paths":["x"]}`, nil); code != 404 {
+		t.Errorf("side c: %d", code)
+	}
+}
+
+func TestRequestBodies(t *testing.T) {
+	s, _ := newAppServer(t)
+	r := httptest.NewRequest("PUT", "/api/v1/sides/a", strings.NewReader(`{"paths":[]}`))
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", "text/plain")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("text/plain body: %d", w.Code)
+	}
+	var e api.Error
+	if code := call(t, s, "PUT", "/api/v1/sides/a", `{"paths":`, &e); code != 400 {
+		t.Errorf("bad JSON: %d", code)
+	}
+}
+
+// Covers: REQ-IN-001
+func TestUploadFolder(t *testing.T) {
+	s, app := newAppServer(t)
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for name, text := range map[string]string{
+		"design/top.sp":        "* top\n.include 'cells/inv.inc'\nX1 a b inv\n.end\n",
+		"design/cells/inv.inc": ".subckt inv a b\nR1 a b 1k\n.ends\n",
+	} {
+		fw, _ := mw.CreateFormFile("file", name)
+		_, _ = fw.Write([]byte(text))
+	}
+	_ = mw.Close()
+	r := httptest.NewRequest("POST", "/api/v1/sides/a/upload", &body)
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 202 {
+		t.Fatalf("upload: %d %s", w.Code, w.Body.String())
+	}
+	var js api.JobStarted
+	_ = json.Unmarshal(w.Body.Bytes(), &js)
+	app.Wait(js.Job)
+	sd, _ := app.Side("a")
+	if sd.State != api.SideLoaded || sd.Summary.EntryName != "top.sp" || sd.Summary.Files != 2 || sd.Summary.MissingIncludes != 0 {
+		t.Errorf("uploaded side = %+v %+v", sd, sd.Summary)
+	}
+	// Paths escaping the upload directory are refused.
+	body.Reset()
+	mw = multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "../evil.sp")
+	_, _ = fw.Write([]byte("x"))
+	_ = mw.Close()
+	r = httptest.NewRequest("POST", "/api/v1/sides/b/upload", &body)
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	w = httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 400 {
+		t.Errorf("../ upload: %d", w.Code)
+	}
+}
+
+func TestEventsCarrySessionEvents(t *testing.T) {
+	s, app := newAppServer(t)
+	srv := httptest.NewServer(s.Handler())
+	defer srv.Close()
+	req, _ := http.NewRequest("GET", srv.URL+"/api/v1/events", nil)
+	req.Host = "127.0.0.1:43127"
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	buf := make([]byte, 4096)
+	n, _ := resp.Body.Read(buf) // heartbeat
+	if !strings.Contains(string(buf[:n]), "heartbeat") {
+		t.Fatalf("first event: %q", buf[:n])
+	}
+	time.Sleep(20 * time.Millisecond)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance/a/top.cir")
+	if _, err := app.Load("a", api.LoadRequest{Paths: []string{fx}}); err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(got, "event: job.done") && time.Now().Before(deadline) {
+		n, err := resp.Body.Read(buf)
+		got += string(buf[:n])
+		if err != nil {
+			break
+		}
+	}
+	if !strings.Contains(got, "event: side.changed") || !strings.Contains(got, "event: job.done") {
+		t.Errorf("events: %q", got)
+	}
+}
+
+// Review of PR 6, point 6: an export of a missing run is a JSON error, not a download.
+func TestExportOfMissingRun(t *testing.T) {
+	s, _ := newAppServer(t)
+	r := httptest.NewRequest("GET", "/api/v1/runs/r7/export?format=json", nil)
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 404 || w.Header().Get("Content-Disposition") != "" || !strings.Contains(w.Body.String(), "API-E-NOT-FOUND") {
+		t.Errorf("export of a missing run: %d %q %s", w.Code, w.Header().Get("Content-Disposition"), w.Body.String())
+	}
+}

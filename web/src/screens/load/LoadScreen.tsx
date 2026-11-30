@@ -1,18 +1,121 @@
-import type { Side } from "../../api/types.gen";
+import { useCallback, useEffect, useState, type DragEvent } from "react";
+import { api, errorMessage, type SideLetter } from "../../api/client";
+import type { CompareOptions } from "../../api/types.gen";
+import type { AppState } from "../../app/App";
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
-import { SideBadge } from "../../components/SideBadge";
 import { strings } from "../../strings";
+import { droppedFiles } from "./drop";
+import { OptionsCard } from "./OptionsCard";
+import { SideCard } from "./SideCard";
+import { PasteDialog } from "./dialogs";
 import styles from "./LoadScreen.module.css";
 
-/**
- * Load & configure screen (specs/ui/screens/load-and-configure.md). This is
- * the M1 shell: title block, dialect chips and the two side cards; loading,
- * options and comparison arrive in later milestones.
- */
-export function LoadScreen({ a, b }: { a: Side; b: Side }) {
+interface LoadScreenProps {
+  state: AppState;
+  disabled: boolean;
+  upToDate: boolean;
+  onOptions: (o: CompareOptions) => void;
+  onCompare: () => void;
+  onViewResults: () => void;
+  onError: (m: string) => void;
+}
+
+/** Load & configure screen (specs/ui/screens/load-and-configure.md). */
+export function LoadScreen({
+  state,
+  disabled,
+  upToDate,
+  onOptions,
+  onCompare,
+  onViewResults,
+  onError,
+}: LoadScreenProps) {
   const t = strings.load;
+  const [dragging, setDragging] = useState(false);
+  const [askDrop, setAskDrop] = useState<{ file: File; path: string }[] | null>(null);
+  const [paste, setPaste] = useState<SideLetter | null>(null);
+  const { a, b } = state.sides;
+
+  const upload = useCallback(
+    async (side: SideLetter, files: { file: File; path: string }[]) => {
+      try {
+        await api.upload(side, files);
+      } catch (e) {
+        onError(errorMessage(e));
+      }
+    },
+    [onError],
+  );
+
+  const onDrop = async (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const files = await droppedFiles(e.dataTransfer);
+    if (files.length === 0) return;
+    if (a.state === "empty") void upload("a", files);
+    else if (b.state === "empty") void upload("b", files);
+    else setAskDrop(files);
+  };
+
+  // Footer status (specs/ui/screens/load-and-configure.md#footer-bar).
+  const status = (() => {
+    const f = t.footer;
+    if (state.runJob) return { text: f.running, ready: false };
+    for (const [letter, side] of [
+      ["A", a],
+      ["B", b],
+    ] as const) {
+      if (side.state === "loading" || side.state === "pending") {
+        const j = side.job ? state.jobs[side.job] : undefined;
+        return { text: f.parsing(letter, j?.files_done ?? 0, j?.files ?? 0), ready: false };
+      }
+    }
+    if (a.state === "error") return { text: f.sideError("A"), ready: false };
+    if (b.state === "error") return { text: f.sideError("B"), ready: false };
+    if (a.state !== "loaded") return { text: f.missing("A"), ready: false };
+    if (b.state !== "loaded") return { text: f.missing("B"), ready: false };
+    if (upToDate) return { text: f.upToDate, ready: true, view: true };
+    for (const [letter, side] of [
+      ["A", a],
+      ["B", b],
+    ] as const) {
+      const n = side.summary?.missing_includes ?? 0;
+      if (n > 0) return { text: f.withErrors(letter, n), ready: true, warn: true };
+    }
+    return { text: f.ready, ready: true };
+  })();
+
+  const primary = () => {
+    if (!status.ready || disabled) return;
+    if (status.view) onViewResults();
+    else onCompare();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        primary();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
-    <main className={styles.page}>
+    <main
+      className={`${styles.page} ${dragging ? styles.dragging : ""}`}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
+      onDrop={(e) => void onDrop(e)}
+    >
       <div className={styles.titleBlock}>
         <div className={styles.intro}>
           <h1 className={styles.title}>{t.title}</h1>
@@ -27,40 +130,72 @@ export function LoadScreen({ a, b }: { a: Side; b: Side }) {
         </ul>
       </div>
       <div className={styles.sides}>
-        <SideCard letter="A" role={t.sideA} side={a} />
-        <SideCard letter="B" role={t.sideB} side={b} />
+        <SideCard
+          letter="a"
+          role={t.sideA}
+          side={a}
+          job={a.job ? state.jobs[a.job] : undefined}
+          onUpload={(f) => void upload("a", f)}
+          onPaste={() => setPaste("a")}
+          onError={onError}
+        />
+        <SideCard
+          letter="b"
+          role={t.sideB}
+          side={b}
+          job={b.job ? state.jobs[b.job] : undefined}
+          onUpload={(f) => void upload("b", f)}
+          onPaste={() => setPaste("b")}
+          onError={onError}
+          onSwap={() => api.swap().catch((e: unknown) => onError(errorMessage(e)))}
+        />
       </div>
-    </main>
-  );
-}
-
-function SideCard({ letter, role, side }: { letter: "A" | "B"; role: string; side: Side }) {
-  const t = strings.load;
-  return (
-    <section className={styles.card} aria-label={`${letter} · ${role}`}>
-      <header className={styles.cardHead}>
-        <SideBadge side={letter} />
-        <h2 className={styles.role}>{role}</h2>
-      </header>
-      {side.state === "empty" ? (
-        <div className={styles.empty}>
-          <p>{t.sideEmpty}</p>
-          <p className={styles.hint}>{t.startHint}</p>
-          <code className={styles.command}>{t.startCommand}</code>
-        </div>
-      ) : (
-        <>
-          <ul className={styles.files}>
-            {side.paths.map((p) => (
-              <li key={p} className={styles.fileRow} title={p}>
-                <Icon name="file" size={16} />
-                <span className={styles.fileName}>{p}</span>
-              </li>
+      <p className={styles.dropHint}>
+        <Icon name="upload" size={16} />
+        <span>
+          {t.dropHint1}
+          <button
+            type="button"
+            className={styles.inlineLink}
+            onClick={() => setPaste(a.state === "empty" ? "a" : "b")}
+          >
+            {t.pasteLink}
+          </button>
+          {t.dropHint2}
+          <span className={styles.mono}>{t.dropHint3}</span>.
+        </span>
+      </p>
+      <OptionsCard options={state.options} presets={state.presets} sides={state.sides} onChange={onOptions} />
+      <footer className={styles.footer}>
+        <span className={`${styles.footerStatus} ${status.warn ? styles.warn : ""}`} role="status">
+          {status.text}
+        </span>
+        <Button disabled title={t.footer.savePresetLater}>
+          {t.footer.savePreset}
+        </Button>
+        <Button variant="primary" size={46} disabled={!status.ready || disabled} onClick={primary}>
+          {status.view ? t.footer.viewResults : t.footer.compare}
+          <Icon name="arrowRight" size={16} />
+        </Button>
+      </footer>
+      {askDrop && (
+        <Dialog title={t.dropAsk} closeLabel={strings.common.close} onClose={() => setAskDrop(null)}>
+          <div className={styles.dialogActions}>
+            {(["a", "b"] as const).map((s) => (
+              <Button
+                key={s}
+                onClick={() => {
+                  void upload(s, askDrop);
+                  setAskDrop(null);
+                }}
+              >
+                {t.dropReplace(s.toUpperCase())}
+              </Button>
             ))}
-          </ul>
-          <p className={styles.hint}>{t.sidePending}</p>
-        </>
+          </div>
+        </Dialog>
       )}
-    </section>
+      {paste && <PasteDialog side={paste} onClose={() => setPaste(null)} onError={onError} />}
+    </main>
   );
 }

@@ -1,0 +1,157 @@
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--height-query);
+  padding: 0 var(--space-10);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-search);
+}
+
+.field:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.icon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.stack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.overlay,
+.input {
+  position: absolute;
+  inset: 0;
+  font: var(--mono-md);
+  white-space: pre;
+  padding: 0;
+  border: none;
+  line-height: calc(var(--height-query) - 2px);
+}
+
+.overlay {
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text-primary);
+}
+
+.input {
+  width: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-primary);
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+  font: var(--type-control);
+}
+
+.tok-text,
+.tok-space {
+  color: var(--text-primary);
+}
+
+.tok-field {
+  color: var(--accent-text);
+}
+
+.tok-op,
+.tok-not,
+.tok-paren {
+  color: var(--text-secondary);
+}
+
+.tok-keyword {
+  color: var(--mismatch-text);
+}
+
+.tok-value {
+  color: var(--side-a-text);
+}
+
+.bad {
+  text-decoration: underline wavy var(--danger);
+}
+
+.clear {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-tiny);
+  cursor: pointer;
+}
+
+.list {
+  position: absolute;
+  top: calc(var(--height-query) + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  max-height: 280px;
+  overflow: auto;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-tiny);
+  cursor: pointer;
+}
+
+.item[aria-selected="true"] {
+  background: var(--bg-control-active);
+}
+
+.itemText {
+  font: var(--mono-sm);
+}
+
+.itemDoc {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.error {
+  font: var(--type-small);
+  color: var(--danger);
+}
+
+.errorHint {
+  color: var(--text-secondary);
+}
+
+.input:focus-visible {
+  outline: none;
+}

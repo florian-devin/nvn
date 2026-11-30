@@ -21,6 +21,11 @@ type Session struct {
 	LatestRun *string `json:"latest_run"`
 	// ConfigDir is the user configuration directory.
 	ConfigDir string `json:"config_dir"`
+	// Options are the comparison options the session started with
+	// (preset and --set of the command line).
+	Options CompareOptions `json:"options"`
+	// AutoRun is set when nvn was started with --run.
+	AutoRun bool `json:"auto_run"`
 }
 
 // Resources describes the CPU and memory allocation in use.
@@ -64,8 +69,22 @@ type Sides struct {
 // Side is the state of one netlist side.
 type Side struct {
 	State SideState `json:"state"`
-	// Paths given for this side, as typed by the user.
+	// Paths given for this side, as typed by the user (uploads and pasted
+	// text are written to the private temporary directory).
 	Paths []string `json:"paths"`
+	// Source says how the side was given: "path", "upload" or "paste".
+	Source       string   `json:"source"`
+	Dialect      string   `json:"dialect"`
+	Top          string   `json:"top"`
+	IncludePaths []string `json:"include_paths"`
+	Recursive    bool     `json:"recursive"`
+	// Generation increases every time the side is (re)loaded; a run
+	// records the generations it compared.
+	Generation int `json:"generation"`
+	// Job is the loading job, "" when none runs.
+	Job     string       `json:"job"`
+	Summary *SideSummary `json:"summary"`
+	Error   *ErrorDetail `json:"error"`
 }
 
 // SideState is the loading state of a side.
@@ -75,10 +94,15 @@ type SideState string
 const (
 	SideEmpty   SideState = "empty"
 	SidePending SideState = "pending"
+	SideLoading SideState = "loading"
+	SideLoaded  SideState = "loaded"
+	SideError   SideState = "error"
 )
 
 // Values lists the allowed values (used by the TypeScript generator).
-func (SideState) Values() []string { return []string{string(SideEmpty), string(SidePending)} }
+func (SideState) Values() []string {
+	return []string{string(SideEmpty), string(SidePending), string(SideLoading), string(SideLoaded), string(SideError)}
+}
 
 // Heartbeat is the data of the "heartbeat" server-sent event.
 type Heartbeat struct {
@@ -106,4 +130,9 @@ type QuitResponse struct {
 var All = []any{
 	Session{}, Resources{}, Note{}, Sides{}, Side{}, Heartbeat{},
 	Error{}, ErrorDetail{}, QuitResponse{},
+	LoadRequest{}, PasteRequest{}, SidePatch{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
+	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
+	Preset{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
+	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
+	SourceLines{},
 }

@@ -1,0 +1,6 @@
+* b: the same circuit without the dummy, the decap and the tiny resistor
+.model nch nmos level=1
+.subckt top a b c
+M1 a b c 0 nch w=420n l=100n
+M2 b a c 0 nch w=1u l=100n
+.ends

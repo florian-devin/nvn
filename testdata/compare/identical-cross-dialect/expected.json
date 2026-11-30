@@ -98,7 +98,8 @@
       "vss",
       "vss!"
     ],
-    "top_contributors": 16
+    "top_contributors": 16,
+    "exclude": []
   },
   "summary": {
     "topology": "matches",
@@ -142,6 +143,7 @@
       "heuristic_pairs": 0,
       "edge_visits": 116
     },
+    "scope": [],
     "a": {
       "elaboration": {
         "instances": 2,

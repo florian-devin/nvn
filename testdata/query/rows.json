@@ -1,0 +1,15 @@
+[
+  {"id": "d1", "status": "mismatch", "a": {"path": "MN12", "type": "nmos", "model": "nch_svt", "nets": {"d": "BL", "g": "WL", "s": "n_14", "b": "VSS"}, "params": {"w": 4.2e-7, "l": 4e-8, "nf": 1}, "file": "top.cir", "line": 12, "merged": 1},
+        "b": {"path": "XI3.M0", "type": "nmos", "model": "nch_svt", "nets": {"d": "BL", "g": "WL", "s": "net014", "b": "VSS"}, "params": {"w": 4.5e-7, "l": 4e-8, "nf": 1}, "file": "pex.dspf", "line": 803, "merged": 1},
+   "changed": ["w"], "delta": 0.0714, "deltas": {"w": 0.0714, "l": 0, "nf": 0}, "absdeltas": {"w": 3e-8, "l": 0, "nf": 0}, "method": "topology", "waived": false},
+  {"id": "d2", "status": "identical", "a": {"path": "XI3.MP1", "type": "pmos", "model": "pch_lvt", "nets": {"d": "OUT", "g": "IN", "s": "VDD", "b": "VDD"}, "params": {"w": 1e-6, "l": 4e-8}, "file": "top.cir", "line": 20, "merged": 2},
+        "b": {"path": "XI3.MP1", "type": "pmos", "model": "pch_lvt", "nets": {"d": "OUT", "g": "IN", "s": "VDD", "b": "VDD"}, "params": {"w": 1e-6, "l": 4e-8}, "file": "pex.dspf", "line": 900, "merged": 1},
+   "changed": [], "delta": 0, "deltas": {"w": 0, "l": 0}, "absdeltas": {"w": 0, "l": 0}, "method": "anchor-name", "waived": false},
+  {"id": "d3", "status": "a-only", "a": {"path": "XI_testmux.R5", "cell": "testmux", "type": "res", "model": "", "nets": {"p": "A", "n": "B"}, "params": {"r": 1000}, "file": "top.cir", "line": 31, "merged": 1},
+   "changed": [], "delta": 0, "deltas": {}, "absdeltas": {}, "method": "unmatched", "waived": false},
+  {"id": "d4", "status": "b-only", "b": {"path": "c_1184", "type": "cap", "model": "", "nets": {"p": "BL", "n": "BLB"}, "params": {"c": 2e-15}, "file": "pex_out/top.pex", "line": 4, "merged": 3},
+   "changed": [], "delta": 0, "deltas": {}, "absdeltas": {}, "method": "unmatched", "waived": false},
+  {"id": "d5", "status": "conn", "a": {"path": "MN7", "type": "nmos", "model": "nch_svt", "nets": {"d": "WL0", "g": "EN", "s": "VSS", "b": "VSS"}, "params": {"w": 2e-7, "l": 4e-8, "nf": 2}, "file": "top.cir", "line": 40, "merged": 1},
+        "b": {"path": "MN7", "type": "nmos", "model": "nch_svt", "nets": {"d": "WL1", "g": "EN", "s": "VSS", "b": "VSS"}, "params": {"w": 2.2e-7, "l": 4e-8, "nf": 2}, "file": "pex.dspf", "line": 77, "merged": 1},
+   "changed": ["w"], "delta": 0.1, "deltas": {"w": 0.1, "l": 0, "nf": 0}, "absdeltas": {"w": 2e-8, "l": 0, "nf": 0}, "method": "partial", "waived": false}
+]

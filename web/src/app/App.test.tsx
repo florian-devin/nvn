@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { Session } from "../api/types.gen";
+import type { CompareOptions, Session, Side } from "../api/types.gen";
 import { App } from "./App";
 
 const session: Session = {
@@ -16,12 +16,49 @@ const session: Session = {
     notes: [],
   },
   sides: {
-    a: { state: "pending", paths: ["/proj/sram_ctrl_rev12.cir"] },
-    b: { state: "empty", paths: [] },
+    a: side("loading", ["/proj/sram_ctrl_rev12.cir"]),
+    b: side("empty", []),
   },
   latest_run: null,
   config_dir: "/home/u/.config/nvn",
+  options: options(),
+  auto_run: false,
 };
+
+function side(state: Side["state"], paths: string[]): Side {
+  return {
+    state,
+    paths,
+    source: "path",
+    dialect: "",
+    top: "",
+    include_paths: [],
+    recursive: false,
+    generation: 0,
+    job: "",
+    summary: null,
+    error: null,
+  };
+}
+
+function options(): CompareOptions {
+  return {
+    preset: "Schematic vs post-layout",
+    ignore_instance_names: true,
+    net_names: "ports",
+    hierarchy: "flatten",
+    fold_parasitics: true,
+    merge_caps: true,
+    merge_parallel_mos: true,
+    merge_series_r: false,
+    min_cap: 1e-17,
+    tolerance: 0.005,
+    ignore_params: ["ad", "as"],
+    ignore_params_for: [],
+    exclude: [],
+    extra: [],
+  };
+}
 
 class FakeEventSource {
   static last: FakeEventSource | undefined;
@@ -43,6 +80,8 @@ describe("App", () => {
   beforeEach(() => {
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/v1/session") return new Response(JSON.stringify(session));
+      if (url === "/api/v1/presets")
+        return new Response(JSON.stringify([{ name: "Schematic vs post-layout", options: options() }]));
       if (url === "/api/v1/quit" && init?.method === "POST")
         return new Response(JSON.stringify({ stopping: true }));
       return new Response("{}", { status: 404 });
@@ -59,8 +98,11 @@ describe("App", () => {
     render(<App />);
     expect(screen.getByText("nvn")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Compare two SPICE netlists" })).toBeInTheDocument();
-    expect(screen.getByText("/proj/sram_ctrl_rev12.cir")).toBeInTheDocument();
-    expect(screen.getByText("No netlist given.")).toBeInTheDocument();
+    // A is loading (REQ-CLI-002), B waits for a netlist.
+    expect(screen.getByText("sram_ctrl_rev12.cir")).toBeInTheDocument();
+    expect(screen.getByText("Drop a netlist file or folder")).toBeInTheDocument();
+    expect(screen.getByText("Parsing A…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Compare netlists/ })).toBeDisabled();
     expect(FakeEventSource.last?.url).toBe("/api/v1/events");
   });
 

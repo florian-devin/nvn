@@ -55,9 +55,9 @@ The initial request, and where each point is addressed:
 | REQ-GEN-020 | Parsing ≥ 50 MB/s per worker, also within one large file. | [performance](../architecture/performance.md) | M2 | Draft (about 28 MB/s per worker measured in M2; to be met in M8) |
 | REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft (class M measured in M4: 500 k devices against a 200 MB DSPF in 27 s with 4 workers, 36 s with the JSON result; reference-host checks of classes L and XL in M8) |
 | REQ-GEN-022 | Memory model: parasitic elements not stored. | [performance](../architecture/performance.md) | M4 | Draft (flat parasitic memory tested since M3; the design-growth check moves to M8 with the scaling job) |
-| REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Draft |
-| REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Draft |
-| REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M5 | Draft (the pipeline reports its stages since M4; jobs with progress and cancellation come with the Load screen) |
+| REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Implemented (device store: 1 M rows filtered, sorted and paged with five facets in 70–170 ms on 4 workers; sort orders precomputed when a result is classified) |
+| REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Implemented (tables: one page of at most 250 rows, 100 by default; source view in M6) |
+| REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M5 | Draft (job.progress every 250 ms with files and bytes; loading stops within a chunk; a comparison stops only at the next stage boundary: cancellation within matching and elaboration in M8) |
 | REQ-GEN-026 | Class XL (100 GB) supported, never part of a test suite. | [performance](../architecture/performance.md) | M8 | Draft |
 | REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M8 | Draft (measured with the class L benchmark) |
 | REQ-GEN-028 | Time linear in input size. | [performance](../architecture/performance.md) | M8 | Draft (no super-linear comparison stage since M4; scaling fit in M8) |
@@ -67,7 +67,7 @@ The initial request, and where each point is addressed:
 | REQ-GEN-032 | Multi-host LSF allocation: local slots only, with a note. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-033 | Oversubscription warning for `-j` above the allocation. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
 | REQ-GEN-034 | Memory limit detection (cgroups, rlimits) and GC limit. | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented |
-| REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Implemented (estimate from head samples, terminal and IR; UI banner in M5; ±25 % accuracy check in M8) |
+| REQ-GEN-035 | Memory pre-check before parsing. | [parallelism](../architecture/parallelism-and-resources.md) | M3 | Implemented (estimate from head samples, terminal, IR and the side card since M5; ±25 % accuracy check in M8) |
 | REQ-GEN-036 | Resources and their source reported (terminal, UI, exports). | [parallelism](../architecture/parallelism-and-resources.md) | M1 | Implemented (terminal, UI, `nvn parse`; exports when they exist) |
 | REQ-GEN-037 | Every size-dependent stage runs in parallel. | [parallelism](../architecture/parallelism-and-resources.md) | M4 | Draft (parsing, elaboration, normalisation, the MOS merge, device classification and capacitance rows run in parallel since M4; matching runs on one worker until M8) |
 | REQ-GEN-038 | Parallelism never changes results. | [parallelism](../architecture/parallelism-and-resources.md) | M2 | Implemented (parsing; comparison since M4) |
@@ -80,7 +80,7 @@ The initial request, and where each point is addressed:
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
 | REQ-CLI-001 | `nvn` starts the server and opens Firefox. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
-| REQ-CLI-002 | Inputs start loading immediately. | [CLI](../cli/nvn-command.md) | M5 | Draft (moved: needs the load screen to show progress) |
+| REQ-CLI-002 | Inputs start loading immediately. | [CLI](../cli/nvn-command.md) | M5 | Implemented |
 | REQ-CLI-003 | Browser selection order (`--browser`, `NVN_BROWSER`, firefox, firefox-esr, xdg-open). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-004 | No display → print URL and SSH forwarding hint. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-005 | Server exit conditions (signals, Quit, idle timeout). | [CLI](../cli/nvn-command.md) | M1 | Implemented |
@@ -91,14 +91,14 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-IN-001 | Files and folders accepted by every input way. | [sources](../input/sources.md) | M3 | Implemented (command line; UI ways in M5) |
-| REQ-IN-002 | Server-side path field and file browser. | [sources](../input/sources.md) | M5 | Draft |
+| REQ-IN-001 | Files and folders accepted by every input way. | [sources](../input/sources.md) | M3 | Implemented (command line, path field, file browser, drag and drop of files and folders, paste) |
+| REQ-IN-002 | Server-side path field and file browser. | [sources](../input/sources.md) | M5 | Implemented |
 | REQ-IN-003 | Transparent `.gz` decompression. | [sources](../input/sources.md) | M2 | Implemented |
-| REQ-IN-004 | Folder entry-file discovery algorithm. | [sources](../input/sources.md) | M3 | Implemented (deselection checkboxes in M5) |
+| REQ-IN-004 | Folder entry-file discovery algorithm. | [sources](../input/sources.md) | M3 | Implemented (deselection of entry files in the side card since M5) |
 | REQ-IN-005 | Duplicate subcircuit policy. | [sources](../input/sources.md) | M2 | Implemented |
 | REQ-IN-010 | Dialect detected per file. | [format detection](../input/format-detection.md) | M3 | Implemented |
 | REQ-IN-011 | Forced dialect scope. | [format detection](../input/format-detection.md) | M3 | Implemented |
-| REQ-IN-012 | Dialect confidence recorded and shown. | [format detection](../input/format-detection.md) | M3 | Implemented (IR and `nvn parse`; side summary in M5) |
+| REQ-IN-012 | Dialect confidence recorded and shown. | [format detection](../input/format-detection.md) | M3 | Implemented (IR, `nvn parse` and the side card) |
 | REQ-INC-001 | All include/library statements, also inside subcircuits. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-002 | Exact library section selection. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-003 | Environment variable and `~` expansion. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
@@ -106,7 +106,7 @@ The initial request, and where each point is addressed:
 | REQ-INC-005 | Ambiguous resolution reported. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-006 | Missing include does not stop loading. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-007 | Model library read modes. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
-| REQ-INC-008 | Include tree with fix actions in the UI. | [includes](../input/includes-and-libraries.md) | M5 | Draft |
+| REQ-INC-008 | Include tree with fix actions in the UI. | [includes](../input/includes-and-libraries.md) | M5 | Implemented (*Locate file…* adds the folder that makes the written path resolve as a search path) |
 
 ### Parsing and dialects
 
@@ -126,7 +126,7 @@ The initial request, and where each point is addressed:
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Implemented (parse-level kinds in M2; elaboration since M4) |
 | REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Implemented (3 to 6 nodes accepted; implicit bulk on a placeholder net at elaboration since M4) |
-| REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Implemented (counts per rule in the side summary in M5) |
+| REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Implemented (counts per rule in the side summary since M5) |
 | REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
@@ -141,7 +141,7 @@ The initial request, and where each point is addressed:
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
 | REQ-CMP-001 | Deterministic results. | [pipeline](../comparison/pipeline.md) | M4 | Implemented |
-| REQ-CMP-002 | Reclassification without re-matching. | [pipeline](../comparison/pipeline.md) | M5 | Draft (the engine re-runs stages 7–10 on a stored matching since M4; the results screen comes in M5) |
+| REQ-CMP-002 | Reclassification without re-matching. | [pipeline](../comparison/pipeline.md) | M5 | Implemented |
 | REQ-CMP-010 | Symmetric, non-merging name normalisation. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
 | REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
 | REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Implemented |
@@ -165,21 +165,21 @@ The initial request, and where each point is addressed:
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
-| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Draft (scope filters need the query language) |
-| REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Draft |
-| REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Draft |
+| REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Implemented (devices; scope rules on nets and cells as such come with the per-subcircuit mode in M6) |
+| REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Implemented |
+| REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Implemented |
 | REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Draft |
-| REQ-FLT-010 | Text matching follows the name-case rule. | [query language](../filtering/query-language.md) | M5 | Draft |
-| REQ-FLT-011 | Query errors with ranges and suggestions. | [query language](../filtering/query-language.md) | M5 | Draft |
+| REQ-FLT-010 | Text matching follows the name-case rule. | [query language](../filtering/query-language.md) | M5 | Implemented |
+| REQ-FLT-011 | Query errors with ranges and suggestions. | [query language](../filtering/query-language.md) | M5 | Implemented |
 
 ### UI, API, configuration, exports
 
 | ID | Summary | Spec | Milestone | Status |
 | --- | --- | --- | --- | --- |
 | REQ-UI-001 | All UI text in English, in one strings module. | [interaction](../ui/interaction-and-accessibility.md) | M1 | Implemented |
-| REQ-UI-002 | Semantic, labelled controls. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
-| REQ-UI-003 | Colour never the only signal. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
-| REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Draft |
+| REQ-UI-002 | Semantic, labelled controls. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
+| REQ-UI-003 | Colour never the only signal. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
+| REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
 | REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Draft |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Draft |

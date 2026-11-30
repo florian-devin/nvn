@@ -138,6 +138,14 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.modTime = st.ModTime()
 	}
 	r.size, r.gzip = sf.Size, sf.Gzip
+	o.Progress.Files.Add(1)
+	o.Progress.Bytes.Add(sf.Size)
+	defer func() {
+		o.Progress.FilesDone.Add(1)
+		if sf.Gzip {
+			o.Progress.BytesDone.Add(sf.Size)
+		}
+	}()
 	head, err := sf.Head(detect.HeadSize)
 	if err != nil {
 		r.err = err
@@ -159,6 +167,10 @@ func readFile(o *Options, k fileKey) *fileResult {
 	init := chunkCtx{lang: r.dialect}
 	pc := &chunkParser{o: o, r: r, entry: k.entry}
 	pc.prepare(head)
+	if o.Cancelled() {
+		r.err = o.Ctx.Err()
+		return r
+	}
 
 	if sf.Gzip {
 		res, err := gzipPass(o, sf, nil, func(c source.Chunk) chunkResult { return pc.parse(c, init) })
@@ -185,6 +197,10 @@ func readFile(o *Options, k fileKey) *fileResult {
 	errs := make([]error, n)
 	ra := sf.ReaderAt()
 	read := func(i int, ctx chunkCtx) {
+		if o.Cancelled() {
+			errs[i] = o.Ctx.Err()
+			return
+		}
 		c, err := source.ReadChunk(ra, sf.Size, i, o.ChunkSize)
 		if err != nil {
 			errs[i] = err
@@ -192,7 +208,10 @@ func readFile(o *Options, k fileKey) *fileResult {
 		}
 		r.chunks[i] = pc.parse(c, ctx)
 	}
-	o.Pool.For(n, func(i int) { read(i, init) })
+	o.Pool.For(n, func(i int) {
+		read(i, init)
+		o.Progress.BytesDone.Add(min(o.ChunkSize, sf.Size-int64(i)*o.ChunkSize))
+	})
 	if redo := contexts(r.chunks, init); len(redo) > 0 {
 		idx := make([]int, 0, len(redo))
 		for i := range redo {

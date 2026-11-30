@@ -33,6 +33,30 @@ const paths = {
     </>
   ),
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  swap: <path d="M7 4v16M7 4L3.5 7.5M7 4l3.5 3.5M17 20V4M17 20l-3.5-3.5M17 20l3.5-3.5" />,
+  swapH: <path d="M4 8h16M20 8l-3.5-3.5M20 8l-3.5 3.5M20 16H4M4 16l3.5-3.5M4 16l3.5 3.5" />,
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  download: <path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  capacitor: <path d="M3 12h7M14 12h7M10 6v12M14 6v12" />,
+  graph: (
+    <>
+      <circle cx="6" cy="6" r="2.2" />
+      <circle cx="18" cy="8" r="2.2" />
+      <circle cx="10" cy="18" r="2.2" />
+      <path d="M8 6.8l7.9 1M7 8l2.2 7.9M16.4 9.6l-4.8 6.8" />
+    </>
+  ),
+  chevronDown: <path d="M6 9l6 6 6-6" />,
+  chevronRight: <path d="M9 6l6 6-6 6" />,
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 } as const;
 
 export type IconName = keyof typeof paths;

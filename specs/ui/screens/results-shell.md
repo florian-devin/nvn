@@ -62,3 +62,14 @@ The Capacitance tab replaces these with its own summary cards
   (Loading, Normalising, Reducing, Matching, Diffing) and *Cancel*; the
   previous result remains visible underneath when there is one.
 - **Failed** — danger callout with the error and *Back to Load & configure*.
+
+## Implementation notes (M5)
+
+The Devices tab is implemented; the other tabs are shown disabled with
+their reason until M6. *Export report* downloads the JSON result (HTML and
+CSV in M7). Stale detection compares the options of the Load screen with
+those of the run, and the side generations recorded by the run with the
+current ones; tolerance and parameter changes made on the results screen
+update the Load screen's options, so they do not make the result stale.
+Scope rules are listed under the run line with the excluded paths in a
+tooltip.

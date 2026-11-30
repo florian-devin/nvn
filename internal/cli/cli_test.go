@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
+
 	"bytes"
 	"errors"
+	"github.com/florian-devin/nvn/internal/server/api"
 	"io"
 	"net/http"
 	"os"
@@ -457,4 +460,42 @@ func TestLockedProfile(t *testing.T) {
 			t.Errorf("lockedProfile(%q) = true", s)
 		}
 	}
+}
+
+// Covers: REQ-CLI-002
+func TestInteractiveLoadsInputsAndRuns(t *testing.T) {
+	fx := "../../testdata/compare/param-tolerance"
+	r := startInteractive(t, []string{"--no-browser", "--run", fx + "/a/top.cir", fx + "/b/top.cir"}, nil, nil)
+	base := strings.SplitN(r.url, "/?t=", 2)
+	get := func() api.Session {
+		req, _ := http.NewRequest(http.MethodGet, base[0]+"/api/v1/session", nil)
+		req.Header.Set("Authorization", "Bearer "+base[1])
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var s api.Session
+		if err := json.NewDecoder(resp.Body).Decode(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	var s api.Session
+	for time.Now().Before(deadline) {
+		s = get()
+		if s.LatestRun != nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if s.LatestRun == nil || s.Sides.A.State != api.SideLoaded || s.Sides.B.State != api.SideLoaded || !s.AutoRun {
+		t.Fatalf("session = %+v", s)
+	}
+	if s.Options.Preset != "Schematic vs post-layout" {
+		t.Errorf("options = %+v", s.Options)
+	}
+	r.sig <- syscall.SIGINT
+	r.wait(t)
 }

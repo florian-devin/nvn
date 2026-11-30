@@ -15,9 +15,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
 	"github.com/florian-devin/nvn/internal/server"
 	"github.com/florian-devin/nvn/internal/server/api"
+	"github.com/florian-devin/nvn/internal/session"
 	"github.com/florian-devin/nvn/web"
 )
 
@@ -175,28 +179,72 @@ func runInteractive(env Env, o options) int {
 		}
 	}()
 
+	co, netlist, err := compareOptionsFrom(o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	pool := parallel.New(alloc.CPU.Workers)
+	var base [2]parse.Options
+	for i, side := range []ir.Side{ir.SideA, ir.SideB} {
+		po, err := sideOptions(env, o, &co, netlist, side, pool)
+		if err != nil {
+			return usageFail(env, err)
+		}
+		if alloc.Memory.Limit > 0 && alloc.Memory.Limit < 1<<62 {
+			po.MemoryLimit, po.MemoryLimitSource = int64(alloc.Memory.Limit), alloc.Memory.Source
+		}
+		base[i] = po
+	}
+	app := session.New(session.Config{
+		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co,
+		BaseParse: func(side ir.Side) parse.Options {
+			if side == ir.SideB {
+				return base[1]
+			}
+			return base[0]
+		},
+	})
+	defer app.Close()
+
 	l, err := net.Listen("tcp", addr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "nvn: cannot listen on %s: %v\n", addr, err)
 		return ExitInput
 	}
 
-	session := api.Session{
-		Version:   env.Version,
-		SessionID: sessionID,
-		Resources: apiResources(alloc),
-		Sides:     api.Sides{A: apiSide(pathsA), B: apiSide(pathsB)},
-		ConfigDir: configDir(env.Getenv),
-	}
+	res := apiResources(alloc)
+	cfgDir := configDir(env.Getenv)
 	srv := server.New(server.Config{
 		Token:       token,
 		SessionID:   sessionID,
 		AllowRemote: o.allowRemote,
 		Assets:      web.Dist(),
-		Session:     func() api.Session { return session },
+		Session: func() api.Session {
+			return api.Session{Version: env.Version, SessionID: sessionID, Resources: res, Sides: app.Sides(),
+				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run}
+		},
 		IdleTimeout: o.idleTimeout,
 		Logger:      log,
+		App:         app,
 	})
+	// Inputs start loading at once, so that the UI shows their progress
+	// when it opens (REQ-CLI-002); --run compares them when both are
+	// loaded.
+	app.SetAutoRun(o.run && len(pathsA) > 0 && len(pathsB) > 0)
+	for _, s := range []struct {
+		letter string
+		paths  []string
+		base   parse.Options
+		top    string
+	}{{"a", pathsA, base[0], o.topA}, {"b", pathsB, base[1], o.topB}} {
+		if len(s.paths) == 0 {
+			continue
+		}
+		if _, err := app.Load(s.letter, api.LoadRequest{Paths: s.paths, Top: s.top, Recursive: o.recursive,
+			Dialect: string(s.base.Dialect)}); err != nil {
+			log.Warn("cannot load", "side", s.letter, "error", err)
+		}
+	}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(l) }()
 
@@ -304,13 +352,6 @@ loop:
 		log.Debug("shutdown", "error", err)
 	}
 	return code
-}
-
-func apiSide(paths []string) api.Side {
-	if len(paths) == 0 {
-		return api.Side{State: api.SideEmpty, Paths: []string{}}
-	}
-	return api.Side{State: api.SidePending, Paths: paths}
 }
 
 func apiResources(a resources.Allocation) api.Resources {

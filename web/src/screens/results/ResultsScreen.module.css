@@ -1,0 +1,72 @@
+.page {
+  padding: var(--space-24) var(--page-padding-x) var(--space-40);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.runLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.input {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.file {
+  font: var(--mono-md);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+
+.dialect {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.faint {
+  color: var(--icon-faint);
+}
+
+.meta {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.scope {
+  margin: 0;
+  padding-left: var(--space-20);
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.staleText {
+  flex: 1;
+  margin-right: var(--space-12);
+}
+
+.actions {
+  margin-top: var(--space-8);
+}
+
+.running {
+  padding: var(--space-16) var(--space-20);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-12);
+}

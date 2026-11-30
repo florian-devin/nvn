@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/server/api"
+	"github.com/florian-devin/nvn/internal/session"
 )
 
 // StopReason says why the server asks the process to stop (REQ-CLI-005).
@@ -47,6 +48,9 @@ type Config struct {
 	Heartbeat time.Duration
 	// Logger receives request errors; never the token.
 	Logger *slog.Logger
+	// App is the session state behind the sides, jobs and runs endpoints;
+	// nil answers them with 503 (tests of the security layer).
+	App *session.Session
 }
 
 // Server is the nvn HTTP server.
@@ -172,6 +176,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc(api.Prefix+"/session", method(http.MethodGet, s.handleSession))
 	mux.HandleFunc(api.Prefix+"/events", method(http.MethodGet, s.handleEvents))
 	mux.HandleFunc(api.Prefix+"/quit", method(http.MethodPost, s.handleQuit))
+	s.appRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "API-E-NOT-FOUND", "no such API endpoint")
 	})
@@ -240,6 +245,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if !send() {
 		return
 	}
+	var events <-chan session.Event
+	if s.cfg.App != nil {
+		ch, stop := s.cfg.App.Subscribe()
+		defer stop()
+		events = ch
+	}
 	t := time.NewTicker(s.cfg.Heartbeat)
 	defer t.Stop()
 	for {
@@ -252,6 +263,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if !send() {
 				return
 			}
+		case ev := <-events:
+			if writeEvent(w, ev.Name, ev.Data) != nil {
+				return
+			}
+			flusher.Flush()
 		}
 	}
 }

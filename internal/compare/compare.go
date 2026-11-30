@@ -56,7 +56,9 @@ type Compare struct {
 	Options Options
 	Diags   ir.Diags
 	Fatal   bool
-	pool    *parallel.Pool
+	// Scope lists what each exclusion rule removed (REQ-FLT-001).
+	Scope []ScopeRule
+	pool  *parallel.Pool
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -109,6 +111,15 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	for _, s := range []*Side{&c.A, &c.B} {
 		s.NetStats = normalize.Nets(s.Design, &no)
 		normalize.Devices(s.Design, &no)
+	}
+	if len(o.Exclude) > 0 {
+		progress("scope")
+		rules, ok := applyScope(o.Exclude, fold, c.A.Design, c.B.Design, &c.Diags, env.Pool)
+		c.Scope = rules
+		if !ok {
+			c.Fatal = true
+			return c
+		}
 	}
 	progress("reduce")
 	ro := reduce.Options{
@@ -218,6 +229,7 @@ type Summary struct {
 	Nets        NetCounts    `json:"nets"`
 	Capacitance CapSummary   `json:"capacitance"`
 	Matching    match.Stats  `json:"matching"`
+	Scope       []ScopeRule  `json:"scope"`
 	SidesA      SideSummary  `json:"a"`
 	SidesB      SideSummary  `json:"b"`
 }
@@ -394,6 +406,10 @@ func (c *Compare) Classify(version string) *Result {
 	}
 	r.Summary.Topology = topo
 	r.Summary.Matching = m.Stats
+	r.Summary.Scope = c.Scope
+	if r.Summary.Scope == nil {
+		r.Summary.Scope = []ScopeRule{}
+	}
 	r.Summary.SidesA = sideSummary(&c.A)
 	r.Summary.SidesB = sideSummary(&c.B)
 	return r

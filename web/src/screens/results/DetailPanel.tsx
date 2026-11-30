@@ -1,0 +1,269 @@
+import { forwardRef, useEffect, useState } from "react";
+import { api, errorMessage } from "../../api/client";
+import type { ClassificationPatch, DeviceDetail, Origin, Param, RunSummary } from "../../api/types.gen";
+import { Button } from "../../components/Button";
+import { Callout } from "../../components/Callout";
+import { DeltaBadge, LinkButton, OutlineBadge } from "../../components/Display";
+import { Icon } from "../../components/Icon";
+import { eng, signedPercent } from "../../lib/format";
+import { strings } from "../../strings";
+import styles from "./DevicesView.module.css";
+
+interface DetailPanelProps {
+  run: RunSummary;
+  id: number;
+  onClose: () => void;
+  onSelect: (id: number) => void;
+  onReclassify: (p: Partial<ClassificationPatch>) => void;
+}
+
+/** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
+export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function DetailPanel(
+  { run, id, onClose, onSelect, onReclassify },
+  ref,
+) {
+  const t = strings.detail;
+  const [d, setD] = useState<DeviceDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.device(run.id, id).then(
+      (x) => {
+        setD(x);
+        setError(null);
+      },
+      (e: unknown) => setError(errorMessage(e)),
+    );
+  }, [run.id, run.version, id]);
+
+  const row = d?.row;
+  const model = row?.a?.model || row?.b?.model || "";
+  const differing = d?.params.filter((p) => !p.equal && !p.ignored && p.name !== "model") ?? [];
+  const ignoreFor = (p: string) =>
+    onReclassify({
+      ignore_params_for: [
+        ...run.options.ignore_params_for.filter((m) => m.model !== model),
+        {
+          model,
+          params: [...(run.options.ignore_params_for.find((m) => m.model === model)?.params ?? []), p],
+        },
+      ],
+    });
+
+  return (
+    <aside
+      ref={ref}
+      tabIndex={-1}
+      className={styles.panel}
+      aria-label={t.overline}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className={styles.panelHead}>
+        <div className={styles.panelTitle}>
+          <span className={styles.overline}>{t.overline}</span>
+          {row && (
+            <span className={styles.pairNames}>
+              <span className={styles.pathA}>{row.a?.path ?? "—"}</span>
+              <span className={styles.faint}> ↔ </span>
+              <span className={styles.pathB}>{row.b?.path ?? "—"}</span>
+            </span>
+          )}
+        </div>
+        <Button variant="icon" size={32} aria-label={t.close} onClick={onClose}>
+          <Icon name="close" size={16} />
+        </Button>
+      </div>
+      {error && <Callout variant="danger">{error}</Callout>}
+      {d && row && (
+        <>
+          <Callout
+            variant={row.status === "identical" ? "info" : row.status === "mismatch" ? "info" : "warning"}
+          >
+            {!row.a || !row.b ? (
+              <>
+                {t.notFoundIn(row.a ? "B" : "A")}{" "}
+                {d.closest && (
+                  <>
+                    {t.closest}{" "}
+                    <LinkButton onClick={() => d.closest_id >= 0 && onSelect(d.closest_id)}>
+                      <span className={styles.mono}>{d.closest}</span>
+                    </LinkButton>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {d.explanation}
+                {d.score > 0 && <span className={styles.faint}> ({t.score(d.score.toFixed(2))})</span>}
+              </>
+            )}
+          </Callout>
+
+          <section className={styles.panelSection}>
+            <h3 className={styles.overline}>{t.source}</h3>
+            <SourceLines side="A" origins={d.origins_a.slice(0, 4)} params={differing} which="a" />
+            <SourceLines side="B" origins={d.origins_b.slice(0, 4)} params={differing} which="b" />
+          </section>
+
+          {d.terminals.length > 0 && (
+            <section className={styles.panelSection}>
+              <h3 className={styles.overline}>{t.terminals}</h3>
+              <table className={styles.grid}>
+                <thead>
+                  <tr>
+                    <th scope="col">{t.role}</th>
+                    <th scope="col">A</th>
+                    <th scope="col">B</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.terminals.map((x) => (
+                    <tr key={x.role} className={x.paired ? undefined : styles.badRow}>
+                      <td>{x.role}</td>
+                      <td className={styles.pathA}>{x.a || "—"}</td>
+                      <td className={styles.pathB}>
+                        {x.b || "—"}{" "}
+                        {x.auto_mapped && (
+                          <OutlineBadge title={t.autoMappedHint}>{t.autoMapped}</OutlineBadge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {d.params.length > 0 && (
+            <section className={styles.panelSection}>
+              <h3 className={styles.overline}>{t.params}</h3>
+              <table className={styles.grid}>
+                <thead>
+                  <tr>
+                    <th scope="col">{t.param}</th>
+                    <th scope="col">A</th>
+                    <th scope="col">B</th>
+                    <th scope="col">{t.delta}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.params.map((p) => (
+                    <ParamRow key={p.name} p={p} />
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {(d.origins_a.length > 1 || d.origins_b.length > 1) && (
+            <section className={styles.panelSection}>
+              <h3 className={styles.overline}>{t.merged}</h3>
+              <ul className={styles.plain}>
+                {[
+                  ...d.origins_a.map((o) => ["A", o] as const),
+                  ...d.origins_b.map((o) => ["B", o] as const),
+                ].map(([s, o], i) =>
+                  (s === "A" ? d.origins_a : d.origins_b).length > 1 ? (
+                    <li key={i}>
+                      <span className={s === "A" ? styles.pathA : styles.pathB}>
+                        {s} {o.path}
+                      </span>{" "}
+                      <span className={styles.faint}>{o.location}</span>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </section>
+          )}
+
+          <div className={styles.panelActions}>
+            {differing[0] && model && (
+              <Button size={32} onClick={() => ignoreFor(differing[0]!.name)}>
+                {t.ignoreFor(differing[0].name, model)}
+              </Button>
+            )}
+            <Button size={32} disabled title={t.markExpectedLater}>
+              {t.markExpected}
+            </Button>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+});
+
+function ParamRow({ p }: { p: Param }) {
+  const t = strings.detail;
+  const differs = !p.equal && !p.ignored;
+  const show = (s: string, n: number | null) => (n !== null ? eng(n) : s || "—");
+  return (
+    <tr className={differs ? styles.diffRow : p.ignored ? styles.ignoredRow : undefined}>
+      <td>
+        {p.name}
+        {p.ignored && <span className={styles.faint}> {t.ignored}</span>}
+        {p.default && <span className={styles.faint}> {t.dflt}</span>}
+      </td>
+      <td>{show(p.a, p.a_num)}</td>
+      <td>{show(p.b, p.b_num)}</td>
+      <td>
+        {differs && p.delta !== null && !p.new && <DeltaBadge delta={p.delta} />}
+        {differs && p.new && p.delta !== null && <DeltaBadge text={`+${eng(p.delta)} (new)`} />}
+        {!differs && p.delta !== null && p.delta !== 0 && (
+          <span className={styles.faint}>{signedPercent(p.delta)}</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/** Source lines as written, differing values highlighted, with file:line. */
+function SourceLines({
+  side,
+  origins,
+  params,
+  which,
+}: {
+  side: string;
+  origins: Origin[];
+  params: Param[];
+  which: "a" | "b";
+}) {
+  if (origins.length === 0) return null;
+  const names = params.map((p) => p.name).filter((n) => /^[a-z0-9_]+$/i.test(n));
+  const re = names.length ? new RegExp(`\\b(${names.join("|")})\\s*=\\s*[^\\s)]+`, "gi") : null;
+  return (
+    <div className={styles.source}>
+      {origins.map((o, i) => (
+        <div key={i} className={styles.sourceLine}>
+          <span className={`${styles.sideLabel} ${which === "a" ? styles.pathA : styles.pathB}`}>{side}</span>
+          <code className={styles.code}>{highlight(o.text || strings.detail.noSourceText, re)}</code>
+          <span className={styles.loc} title={o.file}>
+            {o.location}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function highlight(text: string, re: RegExp | null) {
+  if (!re) return text;
+  const out: (string | JSX.Element)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const i = m.index ?? 0;
+    out.push(text.slice(last, i));
+    out.push(
+      <mark key={i} className={styles.mark}>
+        {m[0]}
+      </mark>,
+    );
+    last = i + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}

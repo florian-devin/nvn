@@ -86,3 +86,17 @@ type), per-side include search paths.
 
 - *Save as preset* opens a dialog (name, overwrite confirmation).
 - `Ctrl+Enter` triggers the primary action.
+
+## Implementation notes (M5)
+
+- *Save as preset* and user presets come with M7; *Browse devices* with
+  M6; *Per subcircuit* is disabled with its reason until M6.
+- The *Advanced* section has *Exclude from comparison* (one query per
+  line, validated as you type) and *Other options* (`KEY = VALUE` lines
+  with the `--set` syntax); dedicated controls for the other advanced
+  options come with M7.
+- *Locate file…* adds, as a search path, the folder that makes the
+  include resolve as written. The card shows the parasitic counts per
+  rule and the memory pre-check warning.
+- The dialect and top-cell selectors re-read the side; the footer stays
+  visible at the bottom of the window.

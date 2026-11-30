@@ -144,7 +144,7 @@ debugging include paths and dialect detection.
 | `-p`, `--preset NAME\|FILE` | Start from a preset ([presets](../config/presets-and-config.md)). |
 | `--options FILE` | Load comparison options from a TOML file. |
 | `--set KEY=VALUE` | Override one option, e.g. `--set tolerance=1%` (repeatable). |
-| `--scope QUERY` | Scope filter: exclude what does not match from the comparison. |
+| `--scope QUERY` | Scope filter: exclude what QUERY matches from the comparison (repeatable). |
 | `--waivers FILE` | Waiver file ([waivers](../comparison/waivers.md)). |
 | `--config FILE` | Use this config file instead of the default location. |
 | `-j N`, `--jobs N` | Number of workers. `0` (default) = all cores allocated to the job (LSF slots, cgroup quota, affinity) — see [parallelism](../architecture/parallelism-and-resources.md#cpu-allocation). |
@@ -164,10 +164,11 @@ default log level is `warn`; `-v` selects `info` and `-q` `error`.
 
 Until a milestone delivers them, `presets` answers that it is not
 available yet (exit code 2), and options of later milestones are unknown
-options. M1 implements the interactive mode with `-a`, `-b`, `-j`,
-`--memory-limit`, `-v`, `-q`, `--log-level`, `--log-file` and the
-interactive-only options except `--run`; input paths are checked and listed
-but not loaded yet.
+options. Since M5 the interactive mode starts loading its inputs at once
+(REQ-CLI-002), compares them when both are loaded with `--run`, and takes
+the netlist and comparison options of `nvn compare` (`--dialect-a/-b`,
+`--top-a/-b`, `-I`, `--include-path-a/-b`, `-D`, `--define-a/-b`,
+`--set`, `--preset`, `--scope`, `-r`) as the session's initial values.
 
 `nvn parse` reads files of the six dialects (M2: the SPICE family; M3:
 Spectre, DSPF, folders and parasitic reduction). A PATH may be a folder
@@ -209,8 +210,9 @@ standard output, which suppresses the summary), `--summary` /
 `--no-summary`, `--fail-on` and `--strict`. With `--fail-on any`,
 capacitance pairs outside tolerance also count as differences.
 `hierarchy = per_subckt` is refused with a usage error until M6.
-`--report`, `--csv`, `--view`, `--options`, `--waivers`, `--scope`,
-`--config` and `--timestamps` come with M5 and M7. The summary lists the
+`--scope QUERY` (repeatable) adds a scope filter (M5); `--report`,
+`--csv`, `--view`, `--options`, `--waivers`, `--config` and
+`--timestamps` come with M7. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
 differences and the first 20 warnings and errors.

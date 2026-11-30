@@ -136,3 +136,42 @@ with heartbeats, and `POST /quit`.
   "waived": false
 }
 ```
+
+## Implementation notes (M5)
+
+`internal/session` holds the session state; `internal/server` maps the
+endpoints onto it. Implemented in M5: sessions and events (`side.changed`,
+`job.progress` every 250 ms while a job runs, `job.done`, `job.failed`,
+`run.updated` after a run ends and after every reclassification); file
+system listing and completion; every side endpoint (`ignore_includes` in
+the `PATCH` body marks missing includes as ignored without re-reading);
+jobs; `GET /presets` (the built-in presets); runs with
+`classification`, `devices` (`facets=status,type,model,hierarchy,method`)
+and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
+validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
+file path of the side as listed in its summary (other paths answer 404).
+Not yet: `caps`, `nets`, `subckts` (M6), `/sides/{a|b}/devices` (M6),
+configuration, saved filters and waivers (M7).
+
+- Uploads: each multipart part is one file whose file name is its path
+  relative to the dropped folder; parts are written below a new directory
+  of the private temporary directory (`..` and absolute names are
+  refused) and the side is loaded from the common root folder. Pasted
+  text is written there too.
+- Query error ranges and completion ranges count UTF-16 code units, as
+  JavaScript strings do.
+- A device listing whose query has an error answers `200` with `error`
+  set and the rows of the empty query; the UI keeps showing the rows of
+  the last valid query.
+- Additional error codes: `API-E-BAD-REQUEST` (400), `API-E-CONFLICT`
+  (409: side not loaded, run without a result), `API-E-GONE` (410),
+  `API-E-UNAVAILABLE` (503), `CFG-E-OPTION` (400: invalid option),
+  `FLT-E-QUERY` (400: invalid scope query).
+- A request that is refused (400, 409) changes nothing: sides are
+  validated before they change, and a refused run creates no job.
+- A compare job re-reads a side first when the options that act while
+  reading (`parasitic_resistors`, `min_cap`, `top_contributors`) changed
+  since it was read, or when one of its files changed on disk. When the
+  side is swapped, unloaded or loaded again meanwhile, the run keeps the
+  netlist it read but the side keeps its new state, and the result shows
+  as stale.
