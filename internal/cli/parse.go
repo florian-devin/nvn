@@ -5,14 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
-	"github.com/florian-devin/nvn/internal/units"
 )
 
 func parseUsage() string {
@@ -117,104 +115,40 @@ func applySet(po *parse.Options, s string, sideB bool) error {
 		return fmt.Errorf("invalid --set %q (expected KEY=VALUE)", s)
 	}
 	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+	key, ok := netlistKey(k, sideB)
+	if !ok {
+		return nil // the other side's option
+	}
+	if key == "" {
+		return fmt.Errorf("--set %s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", k)
+	}
+	if key == "top" {
+		return nil // read by the caller (compare.Env)
+	}
+	if err := po.Set(key, v); err != nil {
+		return fmt.Errorf("--set %s: %v", k, err)
+	}
+	return nil
+}
+
+// netlistKey strips the netlist., netlist.a. or netlist.b. prefix of a
+// key. ok is false for the other side's key; key is "" when k is not a
+// netlist key.
+func netlistKey(k string, sideB bool) (key string, ok bool) {
 	own, other := "netlist.a.", "netlist.b."
 	if sideB {
 		own, other = other, own
 	}
 	if strings.HasPrefix(k, other) {
-		return nil // the other side's option
+		return "", false
 	}
-	key, ok := strings.CutPrefix(k, own)
-	if !ok {
-		if key, ok = strings.CutPrefix(k, "netlist."); !ok {
-			return fmt.Errorf("--set %s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", k)
-		}
+	if key, ok := strings.CutPrefix(k, own); ok {
+		return key, true
 	}
-	list := func() []string {
-		var out []string
-		for _, x := range strings.Split(v, ",") {
-			if x = strings.TrimSpace(x); x != "" {
-				out = append(out, x)
-			}
-		}
-		return out
+	if key, ok := strings.CutPrefix(k, "netlist."); ok {
+		return key, true
 	}
-	boolean := func() (bool, error) {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return false, fmt.Errorf("--set %s: expected true or false", k)
-		}
-		return b, nil
-	}
-	var err error
-	switch key {
-	case "title_line":
-		if v != "auto" && v != "always" && v != "never" {
-			return fmt.Errorf("--set %s: expected auto, always or never", k)
-		}
-		po.TitleLine = v
-	case "include_once":
-		po.IncludeOnce, err = boolean()
-	case "cdl_bang_is_global":
-		po.CDLBangIsGlobal, err = boolean()
-	case "max_include_depth":
-		n, e := strconv.Atoi(v)
-		if e != nil || n < 1 {
-			return fmt.Errorf("--set %s: expected a positive integer", k)
-		}
-		po.MaxIncludeDepth = n
-	case "model_libraries":
-		switch v {
-		case "declarations", "full":
-			po.ModelLibraries = ir.ReadMode(v)
-		case "skip", "skipped":
-			po.ModelLibraries = ir.ReadSkipped
-		default:
-			return fmt.Errorf("--set %s: expected declarations, full or skip", k)
-		}
-	case "model_library_globs":
-		po.ModelLibraryGlobs = list()
-	case "blackbox_cells":
-		po.BlackboxCells = list()
-	case "duplicate_subckt":
-		if v != "last" && v != "first" && v != "error" {
-			return fmt.Errorf("--set %s: expected last, first or error", k)
-		}
-		po.DuplicateSubckt = v
-	case "scale":
-		n, ok := units.Parse(v, units.SPICE)
-		if !ok || n <= 0 {
-			return fmt.Errorf("--set %s: expected a positive number", k)
-		}
-		po.Scale = n
-	case "parasitic_resistors":
-		if v != "fold" && v != "keep" {
-			return fmt.Errorf("--set %s: expected fold or keep", k)
-		}
-		po.ParasiticResistors = v
-	case "min_cap":
-		n, ok := units.Parse(v, units.SPICE)
-		if !ok || n < 0 {
-			return fmt.Errorf("--set %s: expected a capacitance", k)
-		}
-		po.MinCap = n
-	case "top_contributors":
-		n, e := strconv.Atoi(v)
-		if e != nil || n < 1 {
-			return fmt.Errorf("--set %s: expected a positive integer", k)
-		}
-		po.TopContributors = n
-	case "subnode_pattern":
-		po.SubnodePattern = v
-	case "parasitic_name_patterns":
-		po.ParasiticNamePatterns = list()
-		if po.ParasiticNamePatterns == nil {
-			po.ParasiticNamePatterns = []string{}
-		}
-	default:
-		return fmt.Errorf("--set %s: unknown netlist option", k)
-	}
-	return err
+	return "", true
 }
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
