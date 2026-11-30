@@ -342,11 +342,11 @@ type CapPage struct {
 
 // CapElement is one capacitor of a net pair.
 type CapElement struct {
-	Name  string  `json:"name"`
-	Value float64 `json:"value"`
-	File     string `json:"file"`
-	Line     int    `json:"line"`
-	Location string `json:"location"`
+	Name     string  `json:"name"`
+	Value    float64 `json:"value"`
+	File     string  `json:"file"`
+	Line     int     `json:"line"`
+	Location string  `json:"location"`
 	// DeviceID is the row of the Devices view of a designed capacitor,
 	// -1 for a parasitic one.
 	DeviceID int `json:"device_id"`
@@ -379,8 +379,8 @@ type NetRow struct {
 	// side (aliases and folded sub-nodes).
 	AliasesA int     `json:"aliases_a"`
 	AliasesB int     `json:"aliases_b"`
-	CTotalA float64 `json:"ctotal_a"`
-	CTotalB float64 `json:"ctotal_b"`
+	CTotalA  float64 `json:"ctotal_a"`
+	CTotalB  float64 `json:"ctotal_b"`
 	// Delta is the relative change of the total capacitance (0 when ΣA = 0).
 	Delta float64 `json:"delta"`
 }

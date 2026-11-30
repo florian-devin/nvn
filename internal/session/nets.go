@@ -25,7 +25,6 @@ type netView struct {
 
 	pinsOnce sync.Once
 	pins     [2]netPins
-	rowOfNet [2][]int32
 }
 
 // netPins lists the device pins of every net (CSR form).

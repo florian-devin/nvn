@@ -203,7 +203,9 @@ func (s *Session) newSubcktView(r *run) *subcktView {
 		},
 		"instances": func(i int, _ query.Side, y func(float64) bool) bool { return y(float64(len(sv.children[i]))) },
 	}
-	t.free = func(i int, y func(string) bool) bool { return y(nodes[i].path) || y(nodes[i].cellA) || y(nodes[i].cellB) }
+	t.free = func(i int, y func(string) bool) bool {
+		return y(nodes[i].path) || y(nodes[i].cellA) || y(nodes[i].cellB)
+	}
 	pos := make([]int32, len(nodes))
 	for k, i := range sv.order {
 		pos[i] = int32(k)
