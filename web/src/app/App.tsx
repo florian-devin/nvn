@@ -20,6 +20,7 @@ import { ResultsScreen } from "../screens/results/ResultsScreen";
 import { SettingsDialog } from "../screens/settings/SettingsDialog";
 import { ShortcutsDialog } from "../screens/settings/ShortcutsDialog";
 import { strings } from "../strings";
+import { ExportMenu } from "./ExportMenu";
 import { useConnection, type EventName } from "./useConnection";
 import styles from "./App.module.css";
 
@@ -264,15 +265,7 @@ export function App() {
                 >
                   {strings.header.rerun}
                 </Button>
-                <a
-                  className={styles.export}
-                  href={api.exportUrl(run.id)}
-                  download
-                  title={strings.header.exportJson}
-                >
-                  <Icon name="download" size={16} />
-                  {strings.header.export}
-                </a>
+                <ExportMenu run={run.id} />
               </>
             )}
             <Button

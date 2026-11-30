@@ -33,6 +33,11 @@ type Config struct {
 	// Options are the initial comparison options (all configuration
 	// layers and the command line, REQ-CFG-001).
 	Options compare.Options
+	// WorkersSource, MemoryLimit and MemorySource describe the resources
+	// in use, for exports.
+	WorkersSource string
+	MemoryLimit   uint64
+	MemorySource  string
 	// WaiversFile is the waiver file given with --waivers ("" = the
 	// default file of the sides in WaiversDir, REQ-CMP-071).
 	WaiversFile string

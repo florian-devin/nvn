@@ -77,8 +77,9 @@ count.
 ## Implementation notes (M5)
 
 The Devices tab is implemented; the other tabs are shown disabled with
-their reason until M6. *Export report* downloads the JSON result (HTML and
-CSV in M7). Stale detection compares the options of the Load screen with
+their reason until M6. *Export report* downloads the JSON result (M5); since M7 it
+is a menu with the HTML report, the CSV of the current view and the JSON
+result ([exports](../../reports/exports.md#implementation-notes-m7)). Stale detection compares the options of the Load screen with
 those of the run, and the side generations recorded by the run with the
 current ones; tolerance and parameter changes made on the results screen
 update the Load screen's options, so they do not make the result stale.

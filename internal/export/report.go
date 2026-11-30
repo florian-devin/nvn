@@ -51,7 +51,7 @@ type ReportOptions struct {
 
 type reportSide struct {
 	Letter, Entry, Dialects, Top string
-	Devices, Nets, Files     int
+	Devices, Nets, Files         int
 }
 
 type reportCard struct {
@@ -451,8 +451,10 @@ func optionTable(r *compare.Result) reportTable {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		origin := "built-in default"
-		if r.Run != nil {
+		// Without origins (a result made in the UI) the column is empty.
+		origin := ""
+		if r.Run != nil && r.Run.OptionOrigins != nil {
+			origin = "built-in default"
 			if o, ok := r.Run.OptionOrigins[k]; ok {
 				origin = o
 			}

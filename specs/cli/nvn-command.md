@@ -221,8 +221,8 @@ capacitance pairs outside tolerance also count as differences.
 (`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
 `--preset`, `--scope`) are also accepted by `nvn` without a command.
 `--scope QUERY` (repeatable) adds a scope filter (M5); `--options`,
-`--config` and `--waivers` (M7); `--report`, `--csv`, `--view` and
-`--timestamps` come with later M7 steps. With `--waivers`, a missing
+`--config`, `--waivers`, `--report`, `--csv`, `--csv-params LIST`,
+`--view` and `--timestamps` since M7 ([exports](../reports/exports.md#implementation-notes-m7)). With `--waivers`, a missing
 file is an input error (3) and an invalid one a usage error (2) naming
 `file:line`; waived differences do not set the exit code; the summary
 counts waived rows and lists stale and invalid waivers. `nvn --waivers

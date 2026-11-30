@@ -542,12 +542,6 @@ func (s *Session) runByID(id string) (*run, error) {
 	return nil, errorf(404, "API-E-NOT-FOUND", "no run %q", id)
 }
 
-// CheckResult reports whether a run has a result to export.
-func (s *Session) CheckResult(id string) error {
-	_, err := s.doneRun(id)
-	return err
-}
-
 // doneRun returns a run with a result.
 func (s *Session) doneRun(id string) (*run, error) {
 	r, err := s.runByID(id)

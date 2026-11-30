@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/session"
@@ -566,21 +565,19 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request, a *sessio
 	return nil
 }
 
-// handleExport downloads the full result as JSON (HTML and CSV come with
-// M7, specs/reports/exports.md).
+// handleExport downloads an export of a run: format=json (default),
+// html or csv&view=devices|capacitance|nets|subcircuits; q is the query
+// of the Devices view (specs/reports/exports.md).
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request, a *session.Session) error {
-	if f := r.URL.Query().Get("format"); f != "" && f != "json" {
-		return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "only the JSON export is available in this version"}
-	}
-	run := r.PathValue("run")
-	// Check the run first, so that an error is answered as JSON and not
+	q := r.URL.Query()
+	req := session.ExportRequest{Format: q.Get("format"), View: q.Get("view"), Q: q.Get("q")}
+	// Errors found before the first byte are answered as JSON, not
 	// downloaded as a file.
-	if err := a.CheckResult(run); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="nvn-result-%s-%s.json"`, run, time.Now().Format("20060102-150405")))
-	return a.WriteResult(run, w)
+	return a.Export(r.PathValue("run"), req, func(contentType, name string) {
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(name, `"`, "_")+"\"; filename*=UTF-8''"+url.PathEscape(name))
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}, w)
 }
 
 // writeEvent writes one server-sent event.

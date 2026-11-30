@@ -338,9 +338,14 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
           >
             {strings.devices.next}
           </Button>
-          <Button size={32} disabled title={t.exportLater}>
+          <a
+            className={styles.exportLink}
+            href={api.exportUrl(run.id, "csv", "capacitance")}
+            download
+            title={t.exportCsvHint}
+          >
             {t.exportCsv}
-          </Button>
+          </a>
         </footer>
       </section>
 

@@ -17,7 +17,10 @@ export const strings = {
     exportJson: "JSON (full result)",
     exportHtml: "HTML report",
     exportCsv: "CSV (current view)",
-    exportLater: "Available in a later version",
+    exportHtmlHint: "Self-contained report, opens offline. Device rows follow the current Devices query.",
+    exportCsvHint: (view: string) =>
+      view === "Devices" ? "Devices: the rows of the current query." : `${view}: every row of the table.`,
+    exportJsonHint: "Every row and option, machine-readable.",
   },
   common: {
     close: "Close",
@@ -349,7 +352,7 @@ export const strings = {
     noneOutside: "No net pair is outside tolerance.",
     showAll: "Show all pairs",
     exportCsv: "Export CSV",
-    exportLater: "CSV export comes with a later version",
+    exportCsvHint: "Every net pair of the comparison, as capacitance.csv.",
     newPair: "new",
     removed: "removed",
     openDevice: "Open in Devices",

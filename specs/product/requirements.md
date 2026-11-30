@@ -184,4 +184,4 @@ The initial request, and where each point is addressed:
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented (origin tooltip in the UI pending) |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
-| REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Draft |
+| REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Implemented |

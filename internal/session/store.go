@@ -526,6 +526,26 @@ type listing struct {
 // FacetNames are the facets of the Devices view.
 var FacetNames = []string{"status", "type", "model", "hierarchy", "method"}
 
+// match compiles a query of the Devices view as the view applies it:
+// without a status clause, only unwaived differences match.
+func (st *store) match(q string) (func(int) bool, error) {
+	n, perr := query.Parse(q)
+	if perr != nil {
+		return nil, perr
+	}
+	if errs := query.Check(n, st.schema); len(errs) > 0 {
+		return nil, &errs[0]
+	}
+	p, err := query.Compile(n, st.schema, st, query.Options{CaseSensitive: !st.fold})
+	if err != nil {
+		return nil, err
+	}
+	if query.HasField(n, func(f string) bool { return f == "status" }) {
+		return func(i int) bool { return p(i) }, nil
+	}
+	return func(i int) bool { return defaultStatuses[st.rows[i].status] && p(i) }, nil
+}
+
 // list filters with a parsed query (nil for none), sorts and pages.
 func (st *store) list(n query.Node, sortKey string, desc bool, offset, limit int, facets []string) (listing, error) {
 	isStatus := func(f string) bool { return f == "status" }

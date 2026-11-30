@@ -153,7 +153,8 @@ built-in name, `409 CFG-E-PRESET-EXISTS` when the preset exists and
 `overwrite` is false, `409 CFG-E-PRESET-SAVE` when the session has no
 config directory); runs with
 `classification`, `devices` (`facets=status,type,model,hierarchy,method`)
-and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
+and `devices/{id}`; `export?format=json|html|csv` (M7: `view=devices|capacitance|nets|subcircuits`
+for CSV, `q` the Devices query; errors are JSON, never downloads); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
 Waivers (M7): `GET /waivers?run=ID` (the waiver file of the run, else

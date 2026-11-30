@@ -197,7 +197,13 @@ export const api = {
   net: (run: string, id: number) => request<NetDetail>("GET", `/runs/${enc(run)}/nets/${id}`),
   subckts: (run: string, l: Listing, signal?: AbortSignal) =>
     request<SubcktPage>("GET", `/runs/${enc(run)}/subckts?${listingQuery(l)}`, undefined, signal),
-  exportUrl: (run: string) => `${apiBase}/runs/${enc(run)}/export?format=json`,
+  /** Download URL of an export (specs/reports/exports.md). */
+  exportUrl: (run: string, format: "json" | "html" | "csv" = "json", view = "", q = "") => {
+    const p = new URLSearchParams({ format });
+    if (view) p.set("view", view);
+    if (q) p.set("q", q);
+    return `${apiBase}/runs/${enc(run)}/export?${p.toString()}`;
+  },
 
   validate: (view: string, q: string, run: string) =>
     request<QueryValidation>("POST", "/query/validate", { view, q, run }),

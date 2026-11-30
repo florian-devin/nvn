@@ -53,6 +53,55 @@
   text-decoration: none;
 }
 
+.exportMenu {
+  position: relative;
+}
+
+.exportMenu .export {
+  border: 0;
+  cursor: pointer;
+}
+
+.exportList {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-6));
+  z-index: 20;
+  width: 320px;
+  margin: 0;
+  padding: var(--space-6);
+  list-style: none;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 40%);
+}
+
+.exportItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-chip);
+  color: var(--text-primary);
+}
+
+.exportItem:hover,
+.exportItem:focus-visible {
+  background: var(--bg-selected);
+  text-decoration: none;
+}
+
+.exportLabel {
+  font: var(--type-control);
+  font-weight: 600;
+}
+
+.exportHint {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
 .pulse {
   animation: pulse 1.2s ease-out 1;
 }
@@ -67,6 +116,55 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .exportMenu {
+    position: relative;
+  }
+
+  .exportMenu .export {
+    border: 0;
+    cursor: pointer;
+  }
+
+  .exportList {
+    position: absolute;
+    right: 0;
+    top: calc(100% + var(--space-6));
+    z-index: 20;
+    width: 320px;
+    margin: 0;
+    padding: var(--space-6);
+    list-style: none;
+    background: var(--bg-raised);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 40%);
+  }
+
+  .exportItem {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-10);
+    border-radius: var(--radius-chip);
+    color: var(--text-primary);
+  }
+
+  .exportItem:hover,
+  .exportItem:focus-visible {
+    background: var(--bg-selected);
+    text-decoration: none;
+  }
+
+  .exportLabel {
+    font: var(--type-control);
+    font-weight: 600;
+  }
+
+  .exportHint {
+    font: var(--type-small);
+    color: var(--text-secondary);
+  }
+
   .pulse {
     animation: none;
   }

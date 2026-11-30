@@ -97,7 +97,9 @@ the design.
 
 Exports use the current view filter by default ("Export filtered rows" /
 "Export all rows" choice) and record the query in the report header
-([exports](../reports/exports.md)).
+([exports](../reports/exports.md)). M7 implements the filtered export of
+the Devices rows; all rows are in the JSON result and in `nvn compare
+--csv` (the choice in the menu is not there yet).
 
 ## Exploring one side
 

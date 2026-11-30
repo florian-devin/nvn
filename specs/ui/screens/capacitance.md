@@ -63,8 +63,8 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   *Cancel*; a cancelled scan can be started again with *Scan for all of
   them*. The re-scan result is kept with the run until it is reclassified.
 - The note on folded sub-nodes is not shown: sub-node names are not kept
-  ([DSPF](../../parsing/dialects/dspf.md)). *Export CSV* is disabled
-  until M7.
+  ([DSPF](../../parsing/dialects/dspf.md)). *Export CSV* downloads
+  `capacitance.csv` (M7).
 - A designed capacitor opens the Devices tab with `a.path="<name>"` (or
   `b.path`) and the row selected; a parasitic one opens the source tab at
   its line.

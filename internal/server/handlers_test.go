@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -144,6 +145,31 @@ func TestLoadCompareOverHTTP(t *testing.T) {
 	s.Handler().ServeHTTP(w, r)
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") || !json.Valid(w.Body.Bytes()) {
 		t.Errorf("export: %d", w.Code)
+	}
+	get := func(target string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", target, nil)
+		r.Host = "127.0.0.1:43127"
+		r.Header.Set("Authorization", "Bearer "+testToken)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		return w
+	}
+	base := "/api/v1/runs/" + rs.Run + "/export"
+	if w := get(base + "?format=html&q=type:nmos"); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), `filename="nvn-top-vs-top-`) || !strings.Contains(w.Body.String(), "type:nmos") {
+		t.Errorf("html export: %d %v", w.Code, w.Header())
+	}
+	if w := get(base + "?format=csv&view=devices&q=" + url.QueryEscape("status:identical,mismatch")); w.Code != 200 ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), "-devices.csv") || strings.Count(w.Body.String(), "\n") != 5 {
+		t.Errorf("csv export: %d %q", w.Code, w.Body.String())
+	}
+	if w := get(base + "?format=csv&view=nets"); w.Code != 200 || !strings.HasPrefix(w.Body.String(), "net_a,net_b,") {
+		t.Errorf("nets csv: %d", w.Code)
+	}
+	for _, bad := range []string{"?format=pdf", "?format=csv&view=source", "?format=csv&q=modle:x"} {
+		if w := get(base + bad); w.Code != 400 || w.Header().Get("Content-Disposition") != "" {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
 	}
 	if code := call(t, s, "GET", "/api/v1/runs/r99", "", nil); code != 404 {
 		t.Errorf("unknown run: %d", code)

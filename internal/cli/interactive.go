@@ -25,6 +25,13 @@ import (
 	"github.com/florian-devin/nvn/web"
 )
 
+func memLimit(a resources.Allocation) uint64 {
+	if a.Memory.Limit > 0 && a.Memory.Limit < 1<<62 {
+		return a.Memory.Limit
+	}
+	return 0
+}
+
 // resolveResources applies -j/--memory-limit, their environment
 // defaults, then the jobs and memory_limit of the user config.
 func resolveResources(env Env, o options, l *layers) (resources.Options, error) {
@@ -212,7 +219,8 @@ func runInteractive(env Env, o options) int {
 	}
 	app := session.New(session.Config{
 		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
-		WaiversFile: waiversFile, WaiversDir: waiversDir,
+		WaiversFile: waiversFile, WaiversDir: waiversDir, WorkersSource: alloc.CPU.Source,
+		MemoryLimit: memLimit(alloc), MemorySource: alloc.Memory.Source,
 		BaseParse: func(side ir.Side) parse.Options {
 			if side == ir.SideB {
 				return base[1]
