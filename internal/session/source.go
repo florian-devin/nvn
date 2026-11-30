@@ -129,3 +129,86 @@ func (s *Session) Source(letter, file string, from, to int) (api.SourceLines, er
 	}
 	return api.SourceLines{File: f.Path, From: from, Lines: lines, Total: f.Lines}, nil
 }
+
+// sourceFile returns a file of a side by full path (or base name).
+func (s *Session) sourceFile(letter, file string) (*ir.File, error) {
+	nl, _, err := s.netlist(letter)
+	if err != nil {
+		return nil, err
+	}
+	var f *ir.File
+	for _, x := range nl.Files {
+		if x.Path == file || filepath.Base(x.Path) == file && f == nil {
+			f = x
+		}
+	}
+	if f == nil {
+		return nil, errorf(404, "API-E-NOT-FOUND", "%s is not a file of side %s", file, strings.ToUpper(letter))
+	}
+	return f, nil
+}
+
+// Find returns the next line at or after from that contains text,
+// case-insensitive, wrapping to the start of the file once
+// (GET /source/{a|b}/{file}/find).
+func (s *Session) Find(letter, file, text string, from int) (api.SourceFind, error) {
+	f, err := s.sourceFile(letter, file)
+	if err != nil {
+		return api.SourceFind{}, err
+	}
+	if text == "" {
+		return api.SourceFind{}, errorf(400, "API-E-BAD-REQUEST", "text is empty")
+	}
+	if from < 1 {
+		from = 1
+	}
+	needle := strings.ToLower(text)
+	scan := func(start, end int64) int {
+		fh, err := os.Open(f.Path)
+		if err != nil {
+			return 0
+		}
+		defer fh.Close()
+		var r io.Reader = fh
+		line := int64(1)
+		if f.Gzip {
+			gz, err := gzip.NewReader(fh)
+			if err != nil {
+				return 0
+			}
+			defer func() { _ = gz.Close() }()
+			r = gz
+		} else if cps := f.Checkpoints; len(cps) > 0 {
+			k := sort.Search(len(cps), func(i int) bool { return cps[i].Line > start }) - 1
+			if k >= 0 {
+				if _, err := fh.Seek(cps[k].Offset, io.SeekStart); err == nil {
+					line = cps[k].Line
+				}
+			}
+		}
+		br := bufio.NewReaderSize(r, 64<<10)
+		for end <= 0 || line < end {
+			l, err := readOne(br)
+			if err != nil && l == "" {
+				return 0
+			}
+			if line >= start && strings.Contains(strings.ToLower(l), needle) {
+				return int(line)
+			}
+			if err != nil {
+				return 0
+			}
+			line++
+		}
+		return 0
+	}
+	if n := scan(int64(from), 0); n > 0 {
+		return api.SourceFind{Line: n}, nil
+	}
+	if from > 1 {
+		if n := scan(1, int64(from)); n > 0 {
+			return api.SourceFind{Line: n, Wrapped: true}, nil
+		}
+	}
+	return api.SourceFind{}, nil
+}

@@ -107,6 +107,29 @@ func TestLoadCompareOverHTTP(t *testing.T) {
 	if len(c.Candidates) != 1 || c.Candidates[0].Text != "status" {
 		t.Errorf("complete = %+v", c)
 	}
+	var caps api.CapPage
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/caps?ground_merge=true&outside_only=false&sort=pair:asc&facets=outside,net", "", &caps); code != 200 || caps.Error != nil {
+		t.Errorf("caps: %d %+v", code, caps)
+	}
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/caps/999999/elements?side=a", "", nil); code != 404 {
+		t.Errorf("unknown cap pair: %d", code)
+	}
+	var nets api.NetPage
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/nets?facets=method,kind", "", &nets); code != 200 || nets.Total == 0 {
+		t.Errorf("nets: %d %+v", code, nets)
+	}
+	var nd api.NetDetail
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/nets/0", "", &nd); code != 200 || nd.Row.ID != 0 {
+		t.Errorf("net detail: %d", code)
+	}
+	var sub api.SubcktPage
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/subckts?show_all=true&toggle=X1", "", &sub); code != 200 || sub.Total == 0 {
+		t.Errorf("subckts: %d %+v", code, sub)
+	}
+	call(t, s, "POST", "/api/v1/query/validate", `{"view":"capacitance","q":"pair:a","run":"`+rs.Run+`"}`, &v)
+	if v.OK {
+		t.Errorf("pair with one value accepted: %+v", v)
+	}
 	r := httptest.NewRequest("GET", "/api/v1/runs/"+rs.Run+"/export?format=json", nil)
 	r.Host = "127.0.0.1:43127"
 	r.Header.Set("Authorization", "Bearer "+testToken)

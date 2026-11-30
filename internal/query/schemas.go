@@ -80,3 +80,69 @@ func DeviceType(kind string) string {
 func PinMatches(arg, role string) bool {
 	return arg == role || arg == "sd" && (role == "s" || role == "d")
 }
+
+// sideArgs are the arguments of the per-side numeric fields (c.a, c.b).
+var sideArgs = []string{"a", "b"}
+
+// sidedNumber returns a numeric field written name, a.name, b.name,
+// name.a or name.b.
+func sidedNumber(name, doc string) []*Field {
+	return []*Field{
+		{Name: name, Type: Number, Sided: true, Doc: doc},
+		{Name: name, Type: Number, Arg: true, ArgValues: sideArgs, Doc: doc + " on one side (" + name + ".a, " + name + ".b)"},
+	}
+}
+
+// CapacitanceSchema is the schema of the Capacitance view
+// (specs/filtering/query-language.md#fields--capacitance-view).
+func CapacitanceSchema() *Schema {
+	fields := []*Field{
+		{Name: "net", Type: Text, Sided: true, Doc: "either net of the pair"},
+		{Name: "pair", Type: List, Pair: true, Doc: "pair:X,Y — unordered pair, each glob matching a different net"},
+	}
+	fields = append(fields, sidedNumber("c", "total capacitance in farads (c.b>5f)")...)
+	fields = append(fields, sidedNumber("count", "number of capacitors aggregated")...)
+	fields = append(fields,
+		&Field{Name: "delta", Type: Number, Doc: "relative change (delta>2%)"},
+		&Field{Name: "absdelta", Type: Number, Doc: "absolute change in farads"},
+		&Field{Name: "outside", Type: Bool, Doc: "outside tolerance"},
+		&Field{Name: "ground", Type: Bool, Doc: "one net is a ground net"},
+		&Field{Name: "unmatched", Type: Bool, Doc: "a net of the pair is not paired"},
+	)
+	return &Schema{Name: "capacitance", Fields: fields}
+}
+
+// NetMethods are the net pairing methods.
+var NetMethods = []string{"anchor-name", "anchor-port", "anchor-user", "topology", "tie-break", "partial", "vote", "unmatched"}
+
+// NetSchema is the schema of the Net mapping view.
+func NetSchema() *Schema {
+	fields := []*Field{
+		{Name: "net", Type: Text, Sided: true, Doc: "net name, aliases included"},
+		{Name: "method", Type: Enum, Values: NetMethods, Aliases: map[string]string{
+			"name": "anchor-name", "port": "anchor-port", "user": "anchor-user", "auto": "topology",
+		}, Expand: map[string][]string{"auto-mapped": {"topology", "tie-break", "partial", "vote"}},
+			Doc: "anchor-name, anchor-port, anchor-user, topology, tie-break, vote, unmatched"},
+		{Name: "port", Type: Bool, Doc: "net is a port"},
+		{Name: "global", Type: Bool, Doc: "net is a global"},
+	}
+	fields = append(fields, sidedNumber("pins", "number of connected device pins")...)
+	fields = append(fields, sidedNumber("ctotal", "total capacitance of the net")...)
+	fields = append(fields, &Field{Name: "subnodes", Type: Number, Doc: "sub-nodes and aliases folded into the net"})
+	return &Schema{Name: "nets", Fields: fields}
+}
+
+// SubcktStatuses are the statuses of Subcircuits rows.
+var SubcktStatuses = []string{"identical", "differs", "a-only", "b-only", "unused"}
+
+// SubcktSchema is the schema of the Subcircuits view.
+func SubcktSchema() *Schema {
+	return &Schema{Name: "subckts", Fields: []*Field{
+		{Name: "cell", Type: Text, Sided: true, Doc: "cell name"},
+		{Name: "path", Type: Text, Doc: "instance path (flatten mode)"},
+		{Name: "status", Type: Enum, Values: SubcktStatuses, Doc: "identical, differs, a-only, b-only, unused"},
+		{Name: "differences", Type: Number, Doc: "number of differences"},
+		{Name: "devices", Type: Number, Sided: true, Doc: "number of devices"},
+		{Name: "instances", Type: Number, Sided: true, Doc: "number of instances"},
+	}}
+}

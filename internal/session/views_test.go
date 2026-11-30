@@ -1,0 +1,191 @@
+package session
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/server/api"
+)
+
+func dspfRun(t *testing.T, workers int) (*Session, string) {
+	t.Helper()
+	s := newTestSession(t, workers)
+	load(t, s, "a", filepath.Join(fixtures, "schematic-vs-dspf/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "schematic-vs-dspf/b/buf.dspf"))
+	o := s.InitialOptions()
+	o.Preset = "Schematic vs post-layout"
+	return s, runCompare(t, s, o)
+}
+
+func pairName(r api.CapRow) string {
+	n := r.NetsA
+	if n[0] == "" {
+		n = r.NetsB
+	}
+	return n[0] + "-" + n[1]
+}
+
+// Covers: REQ-CMP-060
+func TestCapsListingAndGroundMerge(t *testing.T) {
+	for _, workers := range []int{1, 4} {
+		s, id := dspfRun(t, workers)
+		page, err := s.Caps(id, CapQuery{Facets: capFacets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Total == 0 || page.Summary.Pairs != page.Total || page.Summary.CapsB == 0 {
+			t.Fatalf("page = %+v", page)
+		}
+		// Default sort: |Δ| descending.
+		for i := 1; i < len(page.Rows); i++ {
+			if page.Rows[i].AbsDelta > page.Rows[i-1].AbsDelta {
+				t.Errorf("rows not sorted by |Δ|: %+v", page.Rows)
+			}
+		}
+		if len(page.Facets["outside"]) == 0 || len(page.Facets["net"]) == 0 {
+			t.Errorf("facets = %+v", page.Facets)
+		}
+		mid, err := s.Caps(id, CapQuery{Q: "pair:mid,vss"})
+		if err != nil || mid.Total != 1 || mid.Rows[0].CB < 0.29e-15 || mid.Rows[0].CB > 0.31e-15 {
+			t.Fatalf("pair:mid,vss = %+v, %v", mid, err)
+		}
+		rev, _ := s.Caps(id, CapQuery{Q: "pair:vss,mid"})
+		if rev.Total != 1 {
+			t.Errorf("pair is not unordered: %+v", rev)
+		}
+		big, _ := s.Caps(id, CapQuery{Q: "c.b>1f"})
+		if big.Total != 1 || pairName(big.Rows[0]) != "out-vss" && pairName(big.Rows[0]) != "vss-out" {
+			t.Errorf("c.b>1f = %+v", big.Rows)
+		}
+		bad, _ := s.Caps(id, CapQuery{Q: "c.x>1f"})
+		if bad.Error == nil || !strings.Contains(bad.Error.Message, "c.a or c.b") {
+			t.Errorf("c.x error = %+v", bad.Error)
+		}
+		// Ground merge sums every pair to vss into {net, GND}.
+		g, err := s.Caps(id, CapQuery{GroundMerge: true, Limit: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range g.Rows {
+			if r.Ground && r.NetsA[1] != GroundNet && r.NetsB[1] != GroundNet {
+				t.Errorf("ground row not merged: %+v", r)
+			}
+		}
+		if g.Summary.TotalB != page.Summary.TotalB {
+			t.Errorf("merging changed the total: %v != %v", g.Summary.TotalB, page.Summary.TotalB)
+		}
+		el, err := s.CapElements(id, mid.Rows[0].ID, "b", false)
+		if err != nil || len(el.Elements) != 1 || el.Elements[0].Name == "" || el.Elements[0].Line == 0 || !el.Complete {
+			t.Errorf("elements = %+v, %v", el, err)
+		}
+		cl, _ := s.Caps(id, CapQuery{Q: "pair:out,vss"})
+		el, _ = s.CapElements(id, cl.Rows[0].ID, "a", false)
+		if len(el.Elements) != 1 || el.Elements[0].DeviceID < 0 {
+			t.Errorf("designed capacitor not linked to its device row: %+v", el)
+		}
+	}
+}
+
+func TestNetsListingAndDetail(t *testing.T) {
+	s, id := dspfRun(t, 2)
+	page, err := s.Nets(id, NetQuery{Facets: netFacets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total == 0 || page.Summary.Paired == 0 || page.Summary.Paired != page.Summary.Anchored+page.Summary.Auto {
+		t.Fatalf("page = %+v", page)
+	}
+	ports, _ := s.Nets(id, NetQuery{PortsOnly: true})
+	for _, r := range ports.Rows {
+		if !r.Port && !r.Global {
+			t.Errorf("not a port: %+v", r)
+		}
+	}
+	mid, err := s.Nets(id, NetQuery{Q: "a.net:mid"})
+	if err != nil || mid.Total != 1 || mid.Rows[0].B != "mid" {
+		t.Fatalf("mid = %+v, %v", mid, err)
+	}
+	d, err := s.NetDetail(id, mid.Rows[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.DeviceCount != 4 || len(d.Devices) != 4 || d.Explanation == "" || len(d.Caps) == 0 {
+		t.Errorf("detail = %+v", d)
+	}
+	if _, err := s.Nets(id, NetQuery{Sort: "nope"}); err == nil {
+		t.Error("unknown sort key accepted")
+	}
+}
+
+func TestSubcktsTree(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "extra-device/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "extra-device/b/top.cir"))
+	id := runCompare(t, s, s.InitialOptions())
+	page, err := s.Subckts(id, SubcktQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Mode != "flatten" || page.Total < 3 || page.Rows[0].Path != "" || page.Rows[0].Depth != 0 {
+		t.Fatalf("page = %+v", page)
+	}
+	all, _ := s.Subckts(id, SubcktQuery{ShowAll: true})
+	top := all.Rows[0]
+	if top.DevicesA != 8 || top.Children != 2 || !top.Expanded {
+		t.Errorf("top = %+v", top)
+	}
+	collapsed, _ := s.Subckts(id, SubcktQuery{ShowAll: true, Toggled: []string{""}})
+	if collapsed.Total != 1 {
+		t.Errorf("collapsing the top left %d rows", collapsed.Total)
+	}
+	x1, _ := s.Subckts(id, SubcktQuery{Q: "path:x1"})
+	if x1.Total != 1 || x1.Rows[0].Query != "path:X1" || x1.Rows[0].CellA != "nand2" {
+		t.Errorf("x1 = %+v", x1.Rows)
+	}
+}
+
+func TestSubcktsVirtualHierarchy(t *testing.T) {
+	s := newTestSession(t, 1)
+	load(t, s, "a", filepath.Join(fixtures, "schematic-vs-dspf/b/buf.dspf"))
+	load(t, s, "b", filepath.Join(fixtures, "schematic-vs-dspf/a/top.cir"))
+	o := s.InitialOptions()
+	o.Preset = "Schematic vs post-layout"
+	id := runCompare(t, s, o)
+	page, err := s.Subckts(id, SubcktQuery{ShowAll: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range page.Rows {
+		names = append(names, r.Path)
+		if r.Path != "" && (!r.Virtual || r.Query == "") {
+			t.Errorf("row = %+v", r)
+		}
+	}
+	if len(page.Rows) != 3 {
+		t.Errorf("virtual rows = %q", names)
+	}
+}
+
+func TestSourceFind(t *testing.T) {
+	s := newTestSession(t, 1)
+	p, _ := filepath.Abs(filepath.Join(fixtures, "extra-device/a/top.cir"))
+	load(t, s, "a", p)
+	f, err := s.Find("a", p, "NAND2", 1)
+	if err != nil || f.Line != 4 || f.Wrapped {
+		t.Errorf("find = %+v, %v", f, err)
+	}
+	f, _ = s.Find("a", p, "nand2", 5)
+	if f.Line <= 5 {
+		t.Errorf("find from 5 = %+v", f)
+	}
+	f, _ = s.Find("a", p, "* a", 3)
+	if f.Line != 1 || !f.Wrapped {
+		t.Errorf("wrapped = %+v", f)
+	}
+	f, _ = s.Find("a", p, "zzz", 1)
+	if f.Line != 0 {
+		t.Errorf("missing = %+v", f)
+	}
+}

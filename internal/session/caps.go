@@ -1,0 +1,408 @@
+package session
+
+import (
+	"fmt"
+	"math"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/query"
+	"github.com/florian-devin/nvn/internal/server/api"
+)
+
+// views holds the stores of the Capacitance, Net mapping and Subcircuits
+// views of one classification, built on first use.
+type views struct {
+	mu     sync.Mutex
+	caps   [2]*capView // [0] as computed, [1] with ground pairs merged
+	nets   *netView
+	subckt *subcktView
+}
+
+// GroundNet is the name of the merged ground net of the Capacitance view.
+const GroundNet = "GND"
+
+// capView is the Capacitance view over a list of rows.
+type capView struct {
+	rows []compare.CapRow
+	t    *table
+	sum  api.CapSummary
+}
+
+// capViewOf returns the capacitance view of a run, r.mu held for reading.
+func (s *Session) capViewOf(r *run, ground bool) *capView {
+	r.vw.mu.Lock()
+	defer r.vw.mu.Unlock()
+	k := 0
+	if ground {
+		k = 1
+	}
+	if r.vw.caps[k] == nil {
+		rows := r.res.Capacitance
+		if ground {
+			rows = mergeGround(rows, r.cmpOptions)
+		}
+		r.vw.caps[k] = s.newCapView(rows, r.cmpOptions)
+	}
+	return r.vw.caps[k]
+}
+
+// groundSet returns a test for the ground-like names of cap_ground_names.
+func groundSet(o compare.Options) func(string) bool {
+	set := map[string]bool{}
+	for _, n := range o.CapGroundNames {
+		set[strings.ToLower(n)] = true
+	}
+	return func(n string) bool { return set[strings.ToLower(n)] }
+}
+
+// mergeGround sums the pairs of every net with any ground-like net into
+// one {net, GND} pair (the *Treat 0 / VSS / gnd! as one* setting).
+func mergeGround(rows []compare.CapRow, o compare.Options) []compare.CapRow {
+	isGround := groundSet(o)
+	rel, abs := o.EffectiveCapTolerance(), o.CapAbsTolerance
+	other := func(s *compare.CapSide) (string, bool) {
+		if s == nil {
+			return "", false
+		}
+		g0, g1 := isGround(s.Nets[0]), isGround(s.Nets[1])
+		switch {
+		case g0 && !g1:
+			return s.Nets[1], true
+		case g1 && !g0:
+			return s.Nets[0], true
+		}
+		return "", false
+	}
+	type acc struct {
+		a, b      *compare.CapSide
+		unmatched bool
+	}
+	merge := func(dst **compare.CapSide, src *compare.CapSide, name string) {
+		if src == nil {
+			return
+		}
+		if *dst == nil {
+			*dst = &compare.CapSide{Nets: [2]string{name, GroundNet}}
+		}
+		d := *dst
+		d.Sum.AddSum(src.Sum)
+		d.Count += src.Count
+		d.Top = append(d.Top, src.Top...)
+	}
+	out := make([]compare.CapRow, 0, len(rows))
+	index := map[string]int{}
+	var accs []*acc
+	for _, row := range rows {
+		na, okA := other(row.A)
+		nb, okB := other(row.B)
+		if !okA && !okB || row.A != nil && !okA || row.B != nil && !okB {
+			out = append(out, row)
+			accs = append(accs, nil)
+			continue
+		}
+		key := "a:" + na
+		if row.A == nil {
+			key = "b:" + nb
+		}
+		i, ok := index[key]
+		if !ok {
+			i = len(out)
+			index[key] = i
+			out = append(out, compare.CapRow{})
+			accs = append(accs, &acc{})
+		}
+		x := accs[i]
+		merge(&x.a, row.A, na)
+		merge(&x.b, row.B, nb)
+		x.unmatched = x.unmatched || row.Unmatched
+	}
+	top := o.TopContributors
+	for i, x := range accs {
+		if x == nil {
+			continue
+		}
+		for _, s := range []*compare.CapSide{x.a, x.b} {
+			if s == nil {
+				continue
+			}
+			sort.SliceStable(s.Top, func(i, j int) bool { return s.Top[i].Value > s.Top[j].Value })
+			if top > 0 && len(s.Top) > top {
+				s.Top = s.Top[:top]
+			}
+		}
+		out[i] = compare.CapRowOf(x.a, x.b, x.unmatched, true, rel, abs)
+	}
+	return out
+}
+
+// capSortKeys are the sortable columns of the Capacitance view.
+var capSortKeys = []string{"delta", "ca", "cb", "pair"}
+
+// capFacets are the facets of the Capacitance view.
+var capFacets = []string{"outside", "ground", "net"}
+
+func capNets(r *compare.CapRow) [2]string {
+	if r.A != nil {
+		return r.A.Nets
+	}
+	if r.B != nil {
+		return r.B.Nets
+	}
+	return [2]string{}
+}
+
+func boolValue(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+func (s *Session) newCapView(rows []compare.CapRow, o compare.Options) *capView {
+	cv := &capView{rows: rows}
+	side := func(i, k int) *compare.CapSide {
+		if k == 0 {
+			return rows[i].A
+		}
+		return rows[i].B
+	}
+	absDelta := func(i int) float64 { return math.Abs(rows[i].CB - rows[i].CA) }
+	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.CapacitanceSchema(), fold: o.NameCase != "sensitive"}
+	t.text = map[string]func(int, query.Side, func(string) bool) bool{
+		"net": func(i int, sd query.Side, y func(string) bool) bool {
+			return eachSide(sd, func(k int) ([2]string, bool) {
+				s := side(i, k)
+				if s == nil {
+					return [2]string{}, false
+				}
+				return s.Nets, true
+			}, func(n [2]string) bool { return y(n[0]) || y(n[1]) })
+		},
+	}
+	t.num = map[string]func(int, query.Side, func(float64) bool) bool{
+		"c": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				if k == 0 {
+					return rows[i].CA, true
+				}
+				return rows[i].CB, true
+			}, y)
+		},
+		"count": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				s := side(i, k)
+				if s == nil {
+					return 0, true
+				}
+				return float64(s.Count), true
+			}, y)
+		},
+		"delta": func(i int, _ query.Side, y func(float64) bool) bool {
+			if rows[i].New {
+				return y(math.Inf(1))
+			}
+			return y(math.Abs(rows[i].Delta))
+		},
+		"absdelta": func(i int, _ query.Side, y func(float64) bool) bool { return y(absDelta(i)) },
+	}
+	t.boolean = map[string]func(int) bool{
+		"outside":   func(i int) bool { return rows[i].Outside },
+		"ground":    func(i int) bool { return rows[i].Ground },
+		"unmatched": func(i int) bool { return rows[i].Unmatched },
+	}
+	t.free = func(i int, y func(string) bool) bool {
+		for k := 0; k < 2; k++ {
+			if s := side(i, k); s != nil && (y(s.Nets[0]) || y(s.Nets[1])) {
+				return true
+			}
+		}
+		return false
+	}
+	t.pair = func(i int) (string, string) {
+		n := capNets(&rows[i])
+		return n[0], n[1]
+	}
+	pairName := func(i int) string {
+		n := capNets(&rows[i])
+		return n[0] + "\x00" + n[1]
+	}
+	t.less = map[string]func(a, b int) bool{
+		// |Δ| in farads, so that new pairs and relative changes compare.
+		"delta": func(a, b int) bool { return absDelta(a) < absDelta(b) },
+		"ca":    func(a, b int) bool { return rows[a].CA < rows[b].CA },
+		"cb":    func(a, b int) bool { return rows[a].CB < rows[b].CB },
+		"pair":  func(a, b int) bool { return pairName(a) < pairName(b) },
+	}
+	t.facets = map[string]tableFacet{
+		"outside": {fields: fieldIs("outside"), values: func(i int, add func(string)) { add(boolValue(rows[i].Outside)) }},
+		"ground":  {fields: fieldIs("ground"), values: func(i int, add func(string)) { add(boolValue(rows[i].Ground)) }},
+		"net": {fields: fieldIs("net", "a.net", "b.net", "pair"), values: func(i int, add func(string)) {
+			n := capNets(&rows[i])
+			add(n[0])
+			if n[1] != n[0] {
+				add(n[1])
+			}
+		}},
+	}
+	cv.t = t
+	var ta, tb ir.CapSum
+	for i := range rows {
+		x := &rows[i]
+		if x.Outside {
+			cv.sum.Outside++
+		}
+		if x.A != nil {
+			cv.sum.CapsA += x.A.Count
+			ta.AddSum(x.A.Sum)
+		}
+		if x.B != nil {
+			cv.sum.CapsB += x.B.Count
+			tb.AddSum(x.B.Sum)
+		}
+	}
+	cv.sum.Pairs = len(rows)
+	cv.sum.TotalA, cv.sum.TotalB = ta.Float64(), tb.Float64()
+	cv.sum.Tolerance, cv.sum.AbsTolerance = o.EffectiveCapTolerance(), o.CapAbsTolerance
+	return cv
+}
+
+// CapQuery are the parameters of a capacitance listing.
+type CapQuery struct {
+	Q           string
+	Sort        string
+	Desc        bool
+	Offset      int
+	Limit       int
+	Facets      []string
+	GroundMerge bool
+	OutsideOnly bool
+}
+
+func checkKeys(what, key string, keys []string) error {
+	for _, k := range keys {
+		if k == key {
+			return nil
+		}
+	}
+	return errorf(400, "API-E-BAD-REQUEST", "unknown %s %q (expected %s)", what, key, strings.Join(keys, ", "))
+}
+
+// Caps lists the net pairs of the Capacitance view (GET /runs/{run}/caps).
+func (s *Session) Caps(id string, cq CapQuery) (api.CapPage, error) {
+	start := time.Now()
+	r, err := s.doneRun(id)
+	if err != nil {
+		return api.CapPage{}, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if cq.Sort == "" {
+		cq.Sort, cq.Desc = "delta", true
+	}
+	if err := checkKeys("sort key", cq.Sort, capSortKeys); err != nil {
+		return api.CapPage{}, err
+	}
+	for _, f := range cq.Facets {
+		if err := checkKeys("facet", f, capFacets); err != nil {
+			return api.CapPage{}, err
+		}
+	}
+	cq.Offset, cq.Limit = pageLimits(cq.Offset, cq.Limit)
+	cv := s.capViewOf(r, cq.GroundMerge)
+	page := api.CapPage{Version: r.version, Offset: cq.Offset, Rows: []api.CapRow{}, Summary: cv.sum}
+	n, qerr := parseQuery(cq.Q, cv.t.schema)
+	page.Error = qerr
+	var base query.Predicate
+	if cq.OutsideOnly {
+		base = func(i int) bool { return cv.rows[i].Outside }
+	}
+	l, err := cv.t.list(n, base, cq.Sort, cq.Desc, cq.Offset, cq.Limit, cq.Facets)
+	if err != nil {
+		return api.CapPage{}, errorf(400, "FLT-E-QUERY", "%v", err)
+	}
+	page.Total, page.Facets = l.total, l.facets
+	for _, i := range l.rows {
+		page.Rows = append(page.Rows, apiCapRow(i, &cv.rows[i]))
+	}
+	page.ElapsedMicros = time.Since(start).Microseconds()
+	return page, nil
+}
+
+func apiCapRow(i int, x *compare.CapRow) api.CapRow {
+	out := api.CapRow{ID: i, CA: x.CA, CB: x.CB, Delta: x.Delta, AbsDelta: math.Abs(x.CB - x.CA), New: x.New,
+		Removed: x.Removed, Outside: x.Outside, Unmatched: x.Unmatched, Ground: x.Ground}
+	if x.A != nil {
+		out.NetsA, out.CountA = x.A.Nets, x.A.Count
+	}
+	if x.B != nil {
+		out.NetsB, out.CountB = x.B.Nets, x.B.Count
+	}
+	return out
+}
+
+// CapElements lists the kept contributors of one side of a pair
+// (GET /runs/{run}/caps/{pair}/elements).
+func (s *Session) CapElements(id string, pair int, side string, ground bool) (api.CapElements, error) {
+	r, err := s.doneRun(id)
+	if err != nil {
+		return api.CapElements{}, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	k, err := sideIndex(strings.ToLower(side))
+	if err != nil {
+		return api.CapElements{}, err
+	}
+	cv := s.capViewOf(r, ground)
+	if pair < 0 || pair >= len(cv.rows) {
+		return api.CapElements{}, errorf(404, "API-E-NOT-FOUND", "no capacitance pair %d", pair)
+	}
+	row := &cv.rows[pair]
+	cs := row.A
+	if k == 1 {
+		cs = row.B
+	}
+	out := api.CapElements{Side: strings.ToLower(side), Elements: []api.CapElement{}, Complete: true}
+	if cs == nil {
+		return out, nil
+	}
+	out.Nets, out.Sum, out.Count = cs.Nets, cs.Sum.Float64(), cs.Count
+	out.Complete = int64(len(cs.Top)) >= cs.Count
+	lk := r.st.lookups(r.cmp)
+	byPath := lk.rowOfA
+	if k == 1 {
+		byPath = lk.rowOfB
+	}
+	for _, c := range cs.Top {
+		e := api.CapElement{Name: c.Name, Value: c.Value, DeviceID: -1, Location: "-"}
+		if f, line := fileLine(r.nls[k], c.Source); f != nil {
+			e.File, e.Line, e.Location = f.Path, line, fmt.Sprintf("%s:%d", filepath.Base(f.Path), line)
+		}
+		if d, ok := byPath[c.Name]; ok && r.st.rows[d].typ == "cap" {
+			e.DeviceID = d
+		}
+		out.Elements = append(out.Elements, e)
+	}
+	return out, nil
+}
+
+// fileLine resolves a "file:line:col" location to its file and line.
+func fileLine(nl *ir.Netlist, loc string) (*ir.File, int) {
+	parts := strings.SplitN(loc, ":", 3)
+	if len(parts) < 2 || nl == nil {
+		return nil, 0
+	}
+	id, err := strconv.Atoi(parts[0])
+	if err != nil || id < 0 || id >= len(nl.Files) {
+		return nil, 0
+	}
+	line, _ := strconv.Atoi(strings.SplitN(parts[1], "-", 2)[0])
+	return nl.Files[id], line
+}

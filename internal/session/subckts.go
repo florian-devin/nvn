@@ -1,0 +1,315 @@
+package session
+
+import (
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/query"
+	"github.com/florian-devin/nvn/internal/server/api"
+)
+
+// subcktView is the Subcircuits view in flatten mode: the instance tree
+// of side A (or the virtual hierarchy built from the device names of a
+// flat side A) with the devices and differences below every node
+// (specs/comparison/hierarchy.md#subcircuit-statuses).
+type subcktView struct {
+	nodes    []subcktNode
+	children [][]int32 // sorted: most differences first, then path
+	t        *table
+	order    []int32 // pre-order of the whole tree
+}
+
+type subcktNode struct {
+	path, cellA, cellB string
+	sep                byte // separator before the last component (0 for the top)
+	depth              int
+	parent             int32
+	devA, devB, diffs  int
+	worst              uint8 // statusRank of the worst difference, 255 when none
+	virtual            bool
+	slash              bool // devices below are named node/…
+}
+
+func (n *subcktNode) status() string {
+	if n.diffs > 0 {
+		return "differs"
+	}
+	return "identical"
+}
+
+func (s *Session) subcktViewOf(r *run) *subcktView {
+	r.vw.mu.Lock()
+	defer r.vw.mu.Unlock()
+	if r.vw.subckt == nil {
+		r.vw.subckt = s.newSubcktView(r)
+	}
+	return r.vw.subckt
+}
+
+// splitPath returns the prefixes of a hierarchical name split at "." and
+// "/", with the separator that precedes each next component.
+func splitPath(p string) (prefixes []string, seps []byte) {
+	for i := 0; i < len(p); i++ {
+		if p[i] == '.' || p[i] == '/' {
+			if i > 0 {
+				prefixes = append(prefixes, p[:i])
+				seps = append(seps, p[i])
+			}
+		}
+	}
+	return
+}
+
+func (s *Session) newSubcktView(r *run) *subcktView {
+	a, b := r.cmp.A.Design, r.cmp.B.Design
+	sv := &subcktView{}
+	index := map[string]int32{}
+	sv.nodes = append(sv.nodes, subcktNode{cellA: a.Top, cellB: b.Top, parent: -1, worst: 255})
+	index[""] = 0
+	cellsB := map[string]string{}
+	for _, in := range b.Instances {
+		cellsB[in.Path] = in.Cell
+	}
+	add := func(path string, sep byte, cell string, virtual bool) int32 {
+		if i, ok := index[path]; ok {
+			return i
+		}
+		prefixes, _ := splitPath(path)
+		parent := int32(0)
+		for k := len(prefixes) - 1; k >= 0; k-- {
+			if i, ok := index[prefixes[k]]; ok {
+				parent = i
+				break
+			}
+		}
+		i := int32(len(sv.nodes))
+		sv.nodes = append(sv.nodes, subcktNode{path: path, sep: sep, cellA: cell, cellB: cellsB[path], parent: parent,
+			depth: sv.nodes[parent].depth + 1, worst: 255, virtual: virtual})
+		index[path] = i
+		return i
+	}
+	for _, in := range a.Instances {
+		_, seps := splitPath(in.Path)
+		sep := byte('.')
+		if len(seps) > 0 {
+			sep = seps[len(seps)-1]
+		}
+		add(in.Path, sep, in.Cell, false)
+	}
+	// A flat side A gets a virtual hierarchy from its device names.
+	if len(a.Instances) == 0 {
+		for _, row := range r.res.Devices {
+			ds := row.A
+			if ds == nil {
+				ds = row.B
+			}
+			prefixes, seps := splitPath(ds.Path)
+			for k, p := range prefixes {
+				sep := byte('.')
+				if k > 0 {
+					sep = seps[k-1]
+				}
+				add(p, sep, "", true)
+			}
+		}
+	}
+	// Devices and differences below every node: A paths, then B paths of
+	// the rows without an A device.
+	for _, row := range r.res.Devices {
+		path, k := "", 0
+		if row.A != nil {
+			path = row.A.Path
+		} else {
+			path, k = row.B.Path, 1
+		}
+		node := int32(0)
+		prefixes, seps := splitPath(path)
+		for j := len(prefixes) - 1; j >= 0; j-- {
+			if i, ok := index[prefixes[j]]; ok {
+				node = i
+				if seps[j] == '/' {
+					sv.nodes[i].slash = true
+				}
+				break
+			}
+		}
+		rank := statusRank[row.Status]
+		for i := node; i >= 0; i = sv.nodes[i].parent {
+			n := &sv.nodes[i]
+			if k == 0 {
+				n.devA++
+				if row.B != nil {
+					n.devB++
+				}
+			} else {
+				n.devB++
+			}
+			if row.Status != diff.Identical {
+				n.diffs++
+				if rank < n.worst {
+					n.worst = rank
+				}
+			}
+		}
+	}
+	sv.children = make([][]int32, len(sv.nodes))
+	for i := 1; i < len(sv.nodes); i++ {
+		p := sv.nodes[i].parent
+		sv.children[p] = append(sv.children[p], int32(i))
+	}
+	for _, ch := range sv.children {
+		sort.SliceStable(ch, func(x, y int) bool {
+			nx, ny := &sv.nodes[ch[x]], &sv.nodes[ch[y]]
+			if nx.diffs != ny.diffs {
+				return nx.diffs > ny.diffs
+			}
+			return nx.path < ny.path
+		})
+	}
+	sv.order = make([]int32, 0, len(sv.nodes))
+	var walk func(i int32)
+	walk = func(i int32) {
+		sv.order = append(sv.order, i)
+		for _, c := range sv.children[i] {
+			walk(c)
+		}
+	}
+	walk(0)
+	nodes := sv.nodes
+	t := &table{n: len(nodes), pool: s.cfg.Pool, schema: query.SubcktSchema(), fold: r.cmpOptions.NameCase != "sensitive"}
+	t.text = map[string]func(int, query.Side, func(string) bool) bool{
+		"cell": func(i int, sd query.Side, y func(string) bool) bool {
+			return eachSide(sd, func(k int) (string, bool) {
+				if k == 0 {
+					return nodes[i].cellA, nodes[i].cellA != ""
+				}
+				return nodes[i].cellB, nodes[i].cellB != ""
+			}, y)
+		},
+		"path":   func(i int, _ query.Side, y func(string) bool) bool { return y(nodes[i].path) },
+		"status": func(i int, _ query.Side, y func(string) bool) bool { return y(nodes[i].status()) },
+	}
+	t.num = map[string]func(int, query.Side, func(float64) bool) bool{
+		"differences": func(i int, _ query.Side, y func(float64) bool) bool { return y(float64(nodes[i].diffs)) },
+		"devices": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				if k == 0 {
+					return float64(nodes[i].devA), true
+				}
+				return float64(nodes[i].devB), true
+			}, y)
+		},
+		"instances": func(i int, _ query.Side, y func(float64) bool) bool { return y(float64(len(sv.children[i]))) },
+	}
+	t.free = func(i int, y func(string) bool) bool { return y(nodes[i].path) || y(nodes[i].cellA) || y(nodes[i].cellB) }
+	pos := make([]int32, len(nodes))
+	for k, i := range sv.order {
+		pos[i] = int32(k)
+	}
+	t.less = map[string]func(x, y int) bool{"tree": func(x, y int) bool { return pos[x] < pos[y] }}
+	t.facets = map[string]tableFacet{
+		"status": {fields: fieldIs("status"), values: func(i int, add func(string)) { add(nodes[i].status()) }},
+	}
+	sv.t = t
+	return sv
+}
+
+// SubcktQuery are the parameters of a Subcircuits listing.
+type SubcktQuery struct {
+	Q      string
+	Offset int
+	Limit  int
+	Facets []string
+	// ShowAll expands every row; otherwise rows with differences are
+	// expanded. Toggled paths invert that default.
+	ShowAll bool
+	Toggled []string
+}
+
+// quoteValue writes a query value, quoted when needed.
+func quoteValue(v string) string {
+	if v == "" || strings.ContainsAny(v, " \t,()\":'|&!<>=~") {
+		return `"` + strings.ReplaceAll(v, `"`, `\"`) + `"`
+	}
+	return v
+}
+
+// Subckts lists the Subcircuits rows (GET /runs/{run}/subckts): the
+// visible part of the tree in pre-order without a query, the matching
+// rows in tree order with one.
+func (s *Session) Subckts(id string, sq SubcktQuery) (api.SubcktPage, error) {
+	start := time.Now()
+	r, err := s.doneRun(id)
+	if err != nil {
+		return api.SubcktPage{}, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, f := range sq.Facets {
+		if err := checkKeys("facet", f, []string{"status"}); err != nil {
+			return api.SubcktPage{}, err
+		}
+	}
+	sq.Offset, sq.Limit = pageLimits(sq.Offset, sq.Limit)
+	sv := s.subcktViewOf(r)
+	page := api.SubcktPage{Version: r.version, Mode: "flatten", Offset: sq.Offset, Rows: []api.SubcktRow{}}
+	for i := range sv.nodes {
+		if sv.nodes[i].diffs > 0 {
+			page.WithDiffs++
+		}
+	}
+	n, qerr := parseQuery(sq.Q, sv.t.schema)
+	page.Error = qerr
+	toggled := map[string]bool{}
+	for _, p := range sq.Toggled {
+		toggled[p] = true
+	}
+	expanded := func(i int32) bool {
+		def := sq.ShowAll || sv.nodes[i].diffs > 0
+		return def != toggled[sv.nodes[i].path]
+	}
+	var base query.Predicate
+	if n == nil {
+		// The visible rows: those whose ancestors are all expanded.
+		visible := make([]bool, len(sv.nodes))
+		for _, i := range sv.order {
+			p := sv.nodes[i].parent
+			visible[i] = p < 0 || visible[p] && expanded(p)
+		}
+		base = func(i int) bool { return visible[i] }
+	}
+	l, err := sv.t.list(n, base, "tree", false, sq.Offset, sq.Limit, sq.Facets)
+	if err != nil {
+		return api.SubcktPage{}, errorf(400, "FLT-E-QUERY", "%v", err)
+	}
+	page.Total, page.Facets = l.total, l.facets
+	for _, i := range l.rows {
+		x := &sv.nodes[i]
+		row := api.SubcktRow{ID: i, Path: x.path, Depth: x.depth, Children: len(sv.children[i]), CellA: x.cellA, CellB: x.cellB,
+			Status: x.status(), Differences: x.diffs, DevicesA: x.devA, DevicesB: x.devB, InstancesA: len(sv.children[i]),
+			Virtual: x.virtual, Expanded: n == nil && len(sv.children[i]) > 0 && expanded(int32(i))}
+		if x.worst != 255 {
+			row.Worst = query.Statuses[statusIndex(x.worst)]
+		}
+		if x.path != "" {
+			if x.slash || sv.hasSlash(int32(i)) {
+				row.Query = "path:" + quoteValue(x.path+"/*")
+			} else {
+				row.Query = "path:" + quoteValue(x.path)
+			}
+		}
+		page.Rows = append(page.Rows, row)
+	}
+	page.ElapsedMicros = time.Since(start).Microseconds()
+	return page, nil
+}
+
+// hasSlash reports whether the children of a node are separated by "/".
+func (sv *subcktView) hasSlash(i int32) bool {
+	for _, c := range sv.children[i] {
+		return sv.nodes[c].sep == '/'
+	}
+	return false
+}

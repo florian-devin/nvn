@@ -151,6 +151,7 @@ type run struct {
 	cmp     *compare.Compare
 	res     *compare.Result
 	st      *store
+	vw      *views
 	nls     [2]*ir.Netlist
 }
 
@@ -268,6 +269,7 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			r.mu.Lock()
 			r.cmp, r.res, r.nls = cmp, res, [2]*ir.Netlist{in[0].nl, in[1].nl}
 			r.st = s.buildStore(r)
+			r.vw = &views{}
 			r.elapsed = s.cfg.Now().Sub(start)
 			r.mu.Unlock()
 			return nil
@@ -447,6 +449,11 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 			in = &out.B
 		}
 		in.Top, in.Devices, in.Nets = d.Top, len(d.Devices), len(d.Nets)
+		in.Files = []api.RunFile{}
+		for _, f := range d.Netlist.Files {
+			in.Files = append(in.Files, api.RunFile{Path: f.Path, Name: filepath.Base(f.Path), Dialect: string(f.Dialect),
+				Lines: f.Lines, Entry: f.IncludedAt == nil})
+		}
 		for _, f := range d.Netlist.Files {
 			if f.IncludedAt == nil {
 				in.Entry, in.EntryName, in.Dialect = f.Path, filepath.Base(f.Path), string(f.Dialect)
@@ -494,6 +501,7 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 	r.cmpOptions.Tolerance, r.cmpOptions.IgnoreParams, r.cmpOptions.IgnoreParamsFor = o.Tolerance, o.IgnoreParams, o.IgnoreParamsFor
 	r.res = r.cmp.Classify(s.cfg.Version)
 	r.st = s.buildStore(r)
+	r.vw = &views{}
 	r.version++
 	v := r.version
 	r.mu.Unlock()
@@ -757,10 +765,17 @@ func (s *Session) schema(view, runID string) *query.Schema {
 			}
 		}
 	}
-	if view == "scope" {
+	switch view {
+	case "scope":
 		sc := query.ScopeSchema(params)
 		sc.AnyParam = true
 		return sc
+	case "capacitance":
+		return query.CapacitanceSchema()
+	case "nets":
+		return query.NetSchema()
+	case "subckts":
+		return query.SubcktSchema()
 	}
 	if st != nil {
 		return st.schema

@@ -594,6 +594,21 @@ export interface RunInput {
   generation: number;
   devices: number;
   nets: number;
+  /**
+   * Files are the files read, in reading order (entry file first).
+   */
+  files: RunFile[];
+}
+
+/**
+ * RunFile is one file of a compared side (Side-by-side source tab).
+ */
+export interface RunFile {
+  path: string;
+  name: string;
+  dialect: string;
+  lines: number;
+  entry: boolean;
 }
 
 /**
