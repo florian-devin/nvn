@@ -29,6 +29,15 @@ export interface Session {
    * ConfigDir is the user configuration directory.
    */
   config_dir: string;
+  /**
+   * Options are the comparison options the session started with
+   * (preset and --set of the command line).
+   */
+  options: CompareOptions;
+  /**
+   * AutoRun is set when nvn was started with --run.
+   */
+  auto_run: boolean;
 }
 
 /**
@@ -94,15 +103,165 @@ export interface Sides {
 export interface Side {
   state: SideState;
   /**
-   * Paths given for this side, as typed by the user.
+   * Paths given for this side, as typed by the user (uploads and pasted
+   * text are written to the private temporary directory).
    */
   paths: string[];
+  /**
+   * Source says how the side was given: "path", "upload" or "paste".
+   */
+  source: string;
+  dialect: string;
+  top: string;
+  include_paths: string[];
+  recursive: boolean;
+  /**
+   * Generation increases every time the side is (re)loaded; a run
+   * records the generations it compared.
+   */
+  generation: number;
+  /**
+   * Job is the loading job, "" when none runs.
+   */
+  job: string;
+  summary: SideSummary | null;
+  error: ErrorDetail | null;
 }
 
 /**
  * SideState is the loading state of a side.
  */
-export type SideState = "empty" | "pending";
+export type SideState = "empty" | "pending" | "loading" | "loaded" | "error";
+
+/**
+ * SideSummary describes a loaded side (specs/input/sources.md#side-summary).
+ */
+export interface SideSummary {
+  /**
+   * Entry is the main entry file (full path) and EntryName its base name.
+   */
+  entry: string;
+  entry_name: string;
+  /**
+   * EntryFiles are the entry files read; Roots are all the roots found
+   * in the folders (for deselection).
+   */
+  entry_files: string[];
+  roots: string[];
+  files: number;
+  size: number;
+  loaded_at: string;
+  /**
+   * Dialect of the main entry file, with its confidence (detected,
+   * assumed, forced).
+   */
+  dialect: string;
+  confidence: string;
+  /**
+   * Dialects lists the dialects of all files.
+   */
+  dialects: string[];
+  devices: number;
+  nets: number;
+  subckts: number;
+  flat: boolean;
+  /**
+   * Top is the elaborated top cell ("" for the top level), TopReason the
+   * rule that chose it, TopCandidates the subcircuits that can be chosen.
+   */
+  top: string;
+  top_reason: string;
+  top_candidates: string[];
+  includes: number;
+  /**
+   * MissingIncludes counts unresolved includes that are not ignored.
+   */
+  missing_includes: number;
+  errors: number;
+  warnings: number;
+  infos: number;
+  /**
+   * Parasitics counts the parasitic elements per rule (REQ-PAR-035).
+   */
+  parasitics: Parasitics;
+  /**
+   * Memory is the memory pre-check warning, "" when there is none
+   * (REQ-GEN-035).
+   */
+  memory: string;
+  /**
+   * LoadMillis is the loading time.
+   */
+  load_ms: number;
+}
+
+/**
+ * Parasitics counts what parasitic reduction did while reading.
+ */
+export interface Parasitics {
+  folded_resistors: number;
+  dropped_caps: number;
+  by_section: number;
+  by_naming: number;
+  by_network: number;
+}
+
+/**
+ * ErrorDetail describes an API error.
+ */
+export interface ErrorDetail {
+  code: string;
+  message: string;
+  details?: Record<string, string>;
+}
+
+/**
+ * CompareOptions are the comparison options edited on the Load screen
+ * (specs/ui/screens/load-and-configure.md#comparison-options). Options
+ * without a control are set through Extra.
+ */
+export interface CompareOptions {
+  preset: string;
+  ignore_instance_names: boolean;
+  /**
+   * NetNames is exact, ports or auto.
+   */
+  net_names: string;
+  /**
+   * Hierarchy is flatten or per_subckt.
+   */
+  hierarchy: string;
+  /**
+   * FoldParasitics is parasitic_resistors = fold.
+   */
+  fold_parasitics: boolean;
+  merge_caps: boolean;
+  merge_parallel_mos: boolean;
+  merge_series_r: boolean;
+  min_cap: number;
+  /**
+   * Tolerance is relative (0.005 = 0.5 %).
+   */
+  tolerance: number;
+  ignore_params: string[];
+  ignore_params_for: ModelIgnore[];
+  /**
+   * Exclude are the scope filter queries.
+   */
+  exclude: string[];
+  /**
+   * Extra are other options as KEY=VALUE lines (the --set syntax).
+   */
+  extra: string[];
+}
+
+/**
+ * ModelIgnore ignores parameters for the models matching a glob.
+ */
+export interface ModelIgnore {
+  model: string;
+  params: string[];
+}
 
 /**
  * Heartbeat is the data of the "heartbeat" server-sent event.
@@ -119,17 +278,553 @@ export interface Error {
 }
 
 /**
- * ErrorDetail describes an API error.
- */
-export interface ErrorDetail {
-  code: string;
-  message: string;
-  details?: Record<string, string>;
-}
-
-/**
  * QuitResponse is the response of POST /api/v1/quit.
  */
 export interface QuitResponse {
   stopping: boolean;
+}
+
+/**
+ * LoadRequest is the body of PUT /sides/{a|b}.
+ */
+export interface LoadRequest {
+  /**
+   * Paths are files or folders on the server's file system.
+   */
+  paths: string[];
+  /**
+   * Dialect forces the dialect of the entry files ("" or "auto" detects it).
+   */
+  dialect: string;
+  /**
+   * Top is the top cell ("" chooses it automatically).
+   */
+  top: string;
+  /**
+   * IncludePaths are extra include search directories of this side.
+   */
+  include_paths: string[];
+  /**
+   * Recursive scans folders recursively.
+   */
+  recursive: boolean;
+}
+
+/**
+ * PasteRequest is the body of POST /sides/{a|b}/paste.
+ */
+export interface PasteRequest {
+  text: string;
+  dialect: string;
+}
+
+/**
+ * SidePatch is the body of PATCH /sides/{a|b}; null fields are unchanged.
+ */
+export interface SidePatch {
+  dialect: string | null;
+  top: string | null;
+  include_paths: string[] | null;
+  /**
+   * EntryFiles selects the entry files of a folder with several roots.
+   */
+  entry_files: string[] | null;
+  /**
+   * IgnoreIncludes marks missing includes (as written) as ignored.
+   */
+  ignore_includes: string[] | null;
+}
+
+/**
+ * JobStarted is the answer of a request that starts a job.
+ */
+export interface JobStarted {
+  job: string;
+}
+
+/**
+ * IncludeTree is the answer of GET /sides/{a|b}/includes.
+ */
+export interface IncludeTree {
+  roots: IncludeNode[];
+  /**
+   * Ignored are folder files that were not read, with their reason.
+   */
+  ignored: IgnoredFile[];
+}
+
+/**
+ * IncludeNode is one node of the include tree (REQ-INC-008).
+ */
+export interface IncludeNode {
+  /**
+   * Path is the resolved file path, or the path as written when the
+   * include was not resolved.
+   */
+  path: string;
+  written: string;
+  section: string;
+  dialect: string;
+  size: number;
+  /**
+   * Status is "entry", "ok" or the status of an include that failed
+   * (not-found, cycle, …); "ignored" for a missing include the user
+   * ignored.
+   */
+  status: string;
+  mode: string;
+  /**
+   * At is where the include statement is ("file:line").
+   */
+  at: string;
+  children: IncludeNode[];
+}
+
+/**
+ * IgnoredFile is a folder file that was not read.
+ */
+export interface IgnoredFile {
+  path: string;
+  reason: string;
+}
+
+/**
+ * DiagnosticPage is the answer of GET /sides/{a|b}/diagnostics.
+ */
+export interface DiagnosticPage {
+  total: number;
+  rows: Diagnostic[];
+}
+
+/**
+ * Diagnostic is a diagnostic with its location as "file:line:col".
+ */
+export interface Diagnostic {
+  code: string;
+  severity: Severity;
+  message: string;
+  location: string;
+  /**
+   * File and Line locate it for the source links (File is the full path).
+   */
+  file: string;
+  line: number;
+}
+
+/**
+ * Job is a long operation (loading a side, comparing).
+ */
+export interface Job {
+  id: string;
+  /**
+   * Kind is "load-a", "load-b" or "compare".
+   */
+  kind: string;
+  state: JobState;
+  /**
+   * Stage is the current stage: loading, elaborating, normalising,
+   * scope, reducing, matching, diffing.
+   */
+  stage: string;
+  files: number;
+  files_done: number;
+  bytes: number;
+  bytes_done: number;
+  /**
+   * ElapsedMillis since the job started.
+   */
+  elapsed_ms: number;
+  /**
+   * Run is the run ID of a compare job.
+   */
+  run: string;
+  error: ErrorDetail | null;
+}
+
+/**
+ * JobState is the state of a job.
+ */
+export type JobState = "running" | "done" | "failed" | "cancelled";
+
+/**
+ * FsList is the answer of GET /fs/list.
+ */
+export interface FsList {
+  path: string;
+  parent: string;
+  entries: FsEntry[];
+  /**
+   * Recent are the last paths loaded in this session.
+   */
+  recent: string[];
+}
+
+/**
+ * FsEntry is one entry of a directory listing.
+ */
+export interface FsEntry {
+  name: string;
+  dir: boolean;
+  size: number;
+  mtime: string;
+  /**
+   * Hint is the dialect guessed from the extension, "" when unknown.
+   */
+  hint: string;
+}
+
+/**
+ * FsComplete is the answer of GET /fs/complete.
+ */
+export interface FsComplete {
+  completions: string[];
+}
+
+/**
+ * SideEvent is the data of the "side.changed" event.
+ */
+export interface SideEvent {
+  side: string;
+  state: SideState;
+}
+
+/**
+ * RunEvent is the data of the "run.updated" event.
+ */
+export interface RunEvent {
+  run: string;
+  version: number;
+}
+
+/**
+ * Preset is a built-in preset and its options.
+ */
+export interface Preset {
+  name: string;
+  options: CompareOptions;
+}
+
+/**
+ * RunRequest is the body of POST /runs.
+ */
+export interface RunRequest {
+  options: CompareOptions;
+}
+
+/**
+ * RunStarted is the answer of POST /runs.
+ */
+export interface RunStarted {
+  job: string;
+  run: string;
+}
+
+/**
+ * RunSummary is the answer of GET /runs/{run}
+ * (specs/comparison/pipeline.md#result-summary).
+ */
+export interface RunSummary {
+  id: string;
+  /**
+   * Version increases with every reclassification.
+   */
+  version: number;
+  /**
+   * State is running, done, failed or cancelled.
+   */
+  state: JobState;
+  error: ErrorDetail | null;
+  created: string;
+  /**
+   * ElapsedMillis is the comparison time; Workers the worker count.
+   */
+  elapsed_ms: number;
+  workers: number;
+  options: CompareOptions;
+  a: RunInput;
+  b: RunInput;
+  /**
+   * Topology is matches, differs or error.
+   */
+  topology: string;
+  differences: number;
+  /**
+   * ByStatus counts device rows per status.
+   */
+  by_status: Record<string, number>;
+  matched: number;
+  total: number;
+  /**
+   * Cap* summarise the capacitance comparison.
+   */
+  cap_pairs: number;
+  cap_outside: number;
+  caps_a: number;
+  caps_b: number;
+  /**
+   * Net counts.
+   */
+  nets_paired: number;
+  nets_unpaired_a: number;
+  nets_unpaired_b: number;
+  /**
+   * Params are the parameter names present in the device rows.
+   */
+  params: string[];
+  scope: ScopeRule[];
+  reduction_a: Reduction;
+  reduction_b: Reduction;
+  errors: number;
+  warnings: number;
+  diagnostics: string[];
+  /**
+   * CaseSensitive is set when names compare with case (name_case).
+   */
+  case_sensitive: boolean;
+}
+
+/**
+ * RunInput describes one side as compared.
+ */
+export interface RunInput {
+  entry: string;
+  entry_name: string;
+  dialect: string;
+  top: string;
+  generation: number;
+  devices: number;
+  nets: number;
+}
+
+/**
+ * ScopeRule is what one exclusion query removed (REQ-FLT-001).
+ */
+export interface ScopeRule {
+  query: string;
+  excluded_a: number;
+  excluded_b: number;
+  examples: string[];
+}
+
+/**
+ * Reduction counts what reduction did on one side.
+ */
+export interface Reduction {
+  merged_caps: number;
+  merged_mos: number;
+  merged_series_r: number;
+  dropped_shorted: number;
+  folded_resistors: number;
+  dropped_caps: number;
+}
+
+/**
+ * ClassificationPatch is the body of PATCH /runs/{run}/classification;
+ * null fields are unchanged.
+ */
+export interface ClassificationPatch {
+  tolerance: number | null;
+  ignore_params: string[] | null;
+  ignore_params_for: ModelIgnore[] | null;
+}
+
+/**
+ * DevicePage is the answer of GET /runs/{run}/devices.
+ */
+export interface DevicePage {
+  version: number;
+  total: number;
+  offset: number;
+  rows: DeviceRow[];
+  /**
+   * Facets are counted with the facet's own clause removed
+   * (REQ-FLT-003).
+   */
+  facets: Record<string, FacetValue[]>;
+  /**
+   * DefaultStatus is set when the query has no status clause and only
+   * unwaived differences are shown.
+   */
+  default_status: boolean;
+  /**
+   * Error is the query error; the rows are then those of the empty
+   * query.
+   */
+  error: QueryError | null;
+  /**
+   * ElapsedMicros is the server time of the request.
+   */
+  elapsed_us: number;
+}
+
+/**
+ * DeviceRow is one row of the Devices view.
+ */
+export interface DeviceRow {
+  id: number;
+  status: string;
+  underlying_status: string;
+  /**
+   * Type is the value of the type field (nmos, res, blackbox, …).
+   */
+  type: string;
+  a: DeviceEnd | null;
+  b: DeviceEnd | null;
+  summary: string;
+  delta_max: number;
+  changed: string[];
+  method: string;
+  waived: boolean;
+  /**
+   * BadRoles are the pin roles whose nets do not correspond.
+   */
+  bad_roles: string[];
+}
+
+/**
+ * DeviceEnd is one side of a device row.
+ */
+export interface DeviceEnd {
+  path: string;
+  model: string;
+  /**
+   * Roles and Nets are the pins in canonical order.
+   */
+  roles: string[];
+  nets: string[];
+  merged: number;
+}
+
+/**
+ * FacetValue is a value of a facet with its count.
+ */
+export interface FacetValue {
+  value: string;
+  count: number;
+}
+
+/**
+ * QueryError is a query error with its range in UTF-16 code units.
+ */
+export interface QueryError {
+  start: number;
+  end: number;
+  message: string;
+  suggestion: string;
+}
+
+/**
+ * DeviceDetail is the answer of GET /runs/{run}/devices/{id}.
+ */
+export interface DeviceDetail {
+  row: DeviceRow;
+  explanation: string;
+  closest: string;
+  closest_id: number;
+  terminals: Terminal[];
+  params: Param[];
+  origins_a: Origin[];
+  origins_b: Origin[];
+  score: number;
+}
+
+/**
+ * Terminal is one pin of a device pair.
+ */
+export interface Terminal {
+  role: string;
+  a: string;
+  b: string;
+  paired: boolean;
+  /**
+   * AutoMapped is set when the net pair was not made by name.
+   */
+  auto_mapped: boolean;
+}
+
+/**
+ * Param is one parameter of a device pair; values are display strings,
+ * numbers also in SI units.
+ */
+export interface Param {
+  name: string;
+  a: string;
+  b: string;
+  a_num: number | null;
+  b_num: number | null;
+  equal: boolean;
+  ignored: boolean;
+  default: boolean;
+  delta: number | null;
+  new: boolean;
+}
+
+/**
+ * Origin is an element a device comes from.
+ */
+export interface Origin {
+  path: string;
+  /**
+   * File is the full path, Line the line ("" and 0 when unknown);
+   * Location is "name:line".
+   */
+  file: string;
+  line: number;
+  location: string;
+  /**
+   * Text is the source line as written (first line of the statement).
+   */
+  text: string;
+}
+
+/**
+ * QueryRequest is the body of POST /query/validate.
+ */
+export interface QueryRequest {
+  /**
+   * View is "devices" or "scope".
+   */
+  view: string;
+  q: string;
+  /**
+   * Run gives the parameter names of a result ("" for none).
+   */
+  run: string;
+}
+
+/**
+ * QueryValidation is the answer of POST /query/validate.
+ */
+export interface QueryValidation {
+  ok: boolean;
+  errors: QueryError[];
+}
+
+/**
+ * QueryCompletion is the answer of GET /query/complete; candidates
+ * replace the UTF-16 range Start..End of the query.
+ */
+export interface QueryCompletion {
+  start: number;
+  end: number;
+  candidates: QueryCandidate[];
+}
+
+/**
+ * QueryCandidate is a completion candidate.
+ */
+export interface QueryCandidate {
+  text: string;
+  kind: string;
+  doc: string;
+}
+
+/**
+ * SourceLines is the answer of GET /source/{a|b}/{file}.
+ */
+export interface SourceLines {
+  file: string;
+  from: number;
+  lines: string[];
+  total: number;
 }
