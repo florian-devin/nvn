@@ -1,6 +1,7 @@
 package compare_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
@@ -84,5 +85,21 @@ C1 out vss 1f
 	r := run(t, hier, upper, 2, "hierarchy=per_subckt")
 	if r.Summary.Differences != 0 {
 		t.Fatalf("differences: %+v", r.Summary.Devices.ByStatus)
+	}
+}
+
+// Cells paired through cell_map under names that differ in case, with
+// case-sensitive names: the parent's black boxes still match.
+func TestPerSubcktCellMapCaseSensitive(t *testing.T) {
+	b := strings.ReplaceAll(strings.ReplaceAll(hier, ".subckt inv ", ".subckt INVERTER "), " inv\n", " INVERTER\n")
+	r := run(t, hier, b, 1, "hierarchy=per_subckt", "name_case=sensitive", "cell_map=inv=INVERTER")
+	if r.Summary.Differences != 0 {
+		var rows []string
+		for _, d := range r.Devices {
+			if d.Status != "identical" {
+				rows = append(rows, d.Status+" "+d.Summary)
+			}
+		}
+		t.Fatalf("differences: %v", rows)
 	}
 }
