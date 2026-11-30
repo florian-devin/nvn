@@ -32,3 +32,21 @@ device pair.
 - **REQ-UI-010** Files of any size MUST open quickly: lines are fetched by
   range from the server and rendered virtually; the client never loads a
   whole file.
+
+## Implementation notes (M6)
+
+- Each pane fetches blocks of 200 lines around the visible range (plus 40
+  lines of overscan) and renders only those lines (REQ-UI-010,
+  REQ-GEN-024). The highlighted statement is the origin line and the
+  continuation lines after it (`+` lines; Spectre: lines after a trailing
+  backslash).
+- The view state is the selected pair (`sel`), the origin index (`o`) and,
+  when a file or line was chosen explicitly, `fa`/`la` and `fb`/`lb`.
+- *Previous / Next difference* follow the Devices tab's current query and
+  sort, differences only (a query with a `status` clause gets
+  `-status:identical`). Pages of 1,000 rows are read until the selected
+  row and its neighbour are found; the walk wraps at both ends.
+- *Sync scroll* moves the other pane by the same number of pixels; the
+  scroll event this causes in the other pane is not passed back.
+- *Find* searches on the server (`GET /source/{a|b}/{file}/find`),
+  case-insensitive, from the line after the last match and wrapping once.

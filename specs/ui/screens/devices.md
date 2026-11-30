@@ -77,6 +77,13 @@ For the selected pair, top to bottom:
 Keyboard: `↑`/`↓` move the selection, `Enter` focuses the panel, `Esc` closes
 it, `n`/`p` jump to the next/previous difference.
 
+## Implementation notes (M6)
+
+`file:line` links open the Side-by-side source tab at that line with the
+pair selected; terminal nets open Net mapping filtered with
+`a.net="<name>"` or `b.net="<name>"`. The query, sort and selected row
+are in the URL fragment.
+
 ## Implementation notes (M5)
 
 - The `file:line` of a source line is plain text until the Side-by-side

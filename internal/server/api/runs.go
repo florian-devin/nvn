@@ -58,6 +58,17 @@ type RunInput struct {
 	Generation int    `json:"generation"`
 	Devices    int    `json:"devices"`
 	Nets       int    `json:"nets"`
+	// Files are the files read, in reading order (entry file first).
+	Files []RunFile `json:"files"`
+}
+
+// RunFile is one file of a compared side (Side-by-side source tab).
+type RunFile struct {
+	Path    string `json:"path"`
+	Name    string `json:"name"`
+	Dialect string `json:"dialect"`
+	Lines   int64  `json:"lines"`
+	Entry   bool   `json:"entry"`
 }
 
 // ScopeRule is what one exclusion query removed (REQ-FLT-001).
@@ -280,4 +291,214 @@ type SourceLines struct {
 	From  int      `json:"from"`
 	Lines []string `json:"lines"`
 	Total int64    `json:"total"`
+}
+
+// CapRow is one row of the Capacitance view (GET /runs/{run}/caps).
+type CapRow struct {
+	ID int `json:"id"`
+	// NetsA and NetsB are the net names of the pair on each side ("" when
+	// the side has no counterpart).
+	NetsA  [2]string `json:"nets_a"`
+	NetsB  [2]string `json:"nets_b"`
+	CA     float64   `json:"c_a"`
+	CB     float64   `json:"c_b"`
+	CountA int64     `json:"count_a"`
+	CountB int64     `json:"count_b"`
+	// Delta is (ΣB − ΣA) / ΣA, or ΣB when ΣA = 0 (New).
+	Delta     float64 `json:"delta"`
+	AbsDelta  float64 `json:"absdelta"`
+	New       bool    `json:"new"`
+	Removed   bool    `json:"removed"`
+	Outside   bool    `json:"outside"`
+	Unmatched bool    `json:"unmatched"`
+	Ground    bool    `json:"ground"`
+}
+
+// CapSummary are the summary cards of the Capacitance view, for the
+// current view settings (ground merge).
+type CapSummary struct {
+	Pairs   int     `json:"pairs"`
+	Outside int     `json:"outside"`
+	CapsA   int64   `json:"caps_a"`
+	CapsB   int64   `json:"caps_b"`
+	TotalA  float64 `json:"total_a"`
+	TotalB  float64 `json:"total_b"`
+	// Tolerance and AbsTolerance are cap_tolerance and cap_abs_tolerance.
+	Tolerance    float64 `json:"tolerance"`
+	AbsTolerance float64 `json:"abs_tolerance"`
+}
+
+// CapPage is the answer of GET /runs/{run}/caps.
+type CapPage struct {
+	Version       int                     `json:"version"`
+	Total         int                     `json:"total"`
+	Offset        int                     `json:"offset"`
+	Rows          []CapRow                `json:"rows"`
+	Facets        map[string][]FacetValue `json:"facets"`
+	Summary       CapSummary              `json:"summary"`
+	Error         *QueryError             `json:"error"`
+	ElapsedMicros int64                   `json:"elapsed_us"`
+}
+
+// CapElement is one capacitor of a net pair.
+type CapElement struct {
+	Name     string  `json:"name"`
+	Value    float64 `json:"value"`
+	File     string  `json:"file"`
+	Line     int     `json:"line"`
+	Location string  `json:"location"`
+	// DeviceID is the row of the Devices view of a designed capacitor,
+	// -1 for a parasitic one.
+	DeviceID int `json:"device_id"`
+}
+
+// CapElements is the answer of GET /runs/{run}/caps/{pair}/elements.
+type CapElements struct {
+	Side  string    `json:"side"`
+	Nets  [2]string `json:"nets"`
+	Sum   float64   `json:"sum"`
+	Count int64     `json:"count"`
+	// Complete is false when the pair has more capacitors than the
+	// top_contributors kept (REQ-CMP-061).
+	Complete bool `json:"complete"`
+	// Rescanned is set when the list comes from a finished re-scan; Job is
+	// the re-scan job of the pair ("" when none was started) and
+	// RescanError its error.
+	Rescanned   bool   `json:"rescanned"`
+	Job         string `json:"job"`
+	RescanError string `json:"rescan_error"`
+	// Total is the number of capacitors listed; Elements is the page
+	// from Offset.
+	Total    int          `json:"total"`
+	Offset   int          `json:"offset"`
+	Elements []CapElement `json:"elements"`
+}
+
+// NetRow is one row of the Net mapping view (GET /runs/{run}/nets).
+type NetRow struct {
+	ID     int    `json:"id"`
+	A      string `json:"a"`
+	B      string `json:"b"`
+	Method string `json:"method"`
+	Port   bool   `json:"port"`
+	Global bool   `json:"global"`
+	Ground bool   `json:"ground"`
+	PinsA  int    `json:"pins_a"`
+	PinsB  int    `json:"pins_b"`
+	// AliasesA and AliasesB count the names merged into the net on each
+	// side (aliases and folded sub-nodes).
+	AliasesA int     `json:"aliases_a"`
+	AliasesB int     `json:"aliases_b"`
+	CTotalA  float64 `json:"ctotal_a"`
+	CTotalB  float64 `json:"ctotal_b"`
+	// Delta is the relative change of the total capacitance (0 when ΣA = 0).
+	Delta float64 `json:"delta"`
+}
+
+// NetSummary are the summary cards of the Net mapping view.
+type NetSummary struct {
+	NetsA     int `json:"nets_a"`
+	NetsB     int `json:"nets_b"`
+	Paired    int `json:"paired"`
+	Anchored  int `json:"anchored"`
+	Auto      int `json:"auto"`
+	UnpairedA int `json:"unpaired_a"`
+	UnpairedB int `json:"unpaired_b"`
+}
+
+// NetPage is the answer of GET /runs/{run}/nets.
+type NetPage struct {
+	Version       int                     `json:"version"`
+	Total         int                     `json:"total"`
+	Offset        int                     `json:"offset"`
+	Rows          []NetRow                `json:"rows"`
+	Facets        map[string][]FacetValue `json:"facets"`
+	Summary       NetSummary              `json:"summary"`
+	Error         *QueryError             `json:"error"`
+	ElapsedMicros int64                   `json:"elapsed_us"`
+}
+
+// NetDevice is a device pair connected to a net.
+type NetDevice struct {
+	ID     int    `json:"id"`
+	Role   string `json:"role"`
+	Status string `json:"status"`
+	A      string `json:"a"`
+	B      string `json:"b"`
+}
+
+// NetCap is a capacitance pair involving a net.
+type NetCap struct {
+	ID    int     `json:"id"`
+	Other string  `json:"other"`
+	CA    float64 `json:"c_a"`
+	CB    float64 `json:"c_b"`
+	Delta float64 `json:"delta"`
+}
+
+// NetDetail is the answer of GET /runs/{run}/nets/{id}.
+type NetDetail struct {
+	Row         NetRow `json:"row"`
+	Explanation string `json:"explanation"`
+	// Aliases are the first 20 names merged into the net; AliasCount
+	// counts them all.
+	Aliases    []string    `json:"aliases"`
+	AliasCount int         `json:"alias_count"`
+	Devices    []NetDevice `json:"devices"`
+	// DeviceCount counts the connected device pairs; Devices lists the
+	// first 50.
+	DeviceCount int      `json:"device_count"`
+	Caps        []NetCap `json:"caps"`
+}
+
+// SubcktRow is one row of the Subcircuits view (GET /runs/{run}/subckts).
+type SubcktRow struct {
+	ID int `json:"id"`
+	// Path is the instance path (flatten mode, "" for the top level);
+	// Depth its number of components; Children the rows below it.
+	Path     string `json:"path"`
+	Depth    int    `json:"depth"`
+	Children int    `json:"children"`
+	CellA    string `json:"cell_a"`
+	CellB    string `json:"cell_b"`
+	// Status is identical, differs, a-only, b-only or unused.
+	Status      string `json:"status"`
+	Worst       string `json:"worst"`
+	Differences int    `json:"differences"`
+	DevicesA    int    `json:"devices_a"`
+	DevicesB    int    `json:"devices_b"`
+	InstancesA  int    `json:"instances_a"`
+	InstancesB  int    `json:"instances_b"`
+	// Virtual marks a group built from name prefixes of a flat side.
+	Virtual bool `json:"virtual"`
+	// Expanded is set when the rows below it are listed.
+	Expanded bool `json:"expanded"`
+	// Query is the Devices view query that selects the row's devices.
+	Query string `json:"query"`
+	// Mapped marks a cell pair made by cell_map or by pairing the top
+	// cells under different names (per-subcircuit mode).
+	Mapped bool `json:"mapped"`
+}
+
+// SubcktPage is the answer of GET /runs/{run}/subckts.
+type SubcktPage struct {
+	Version int `json:"version"`
+	// Mode is flatten or per_subckt.
+	Mode          string                  `json:"mode"`
+	Total         int                     `json:"total"`
+	Offset        int                     `json:"offset"`
+	Rows          []SubcktRow             `json:"rows"`
+	Facets        map[string][]FacetValue `json:"facets"`
+	WithDiffs     int                     `json:"with_differences"`
+	Error         *QueryError             `json:"error"`
+	ElapsedMicros int64                   `json:"elapsed_us"`
+}
+
+// SourceFind is the answer of GET /source/{a|b}/{file}/find.
+type SourceFind struct {
+	// Line is the first line at or after from that contains the text
+	// (case-insensitive), searching to the end and then from the start;
+	// 0 when there is none.
+	Line    int  `json:"line"`
+	Wrapped bool `json:"wrapped"`
 }

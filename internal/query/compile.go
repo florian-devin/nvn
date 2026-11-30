@@ -19,6 +19,12 @@ type Binder interface {
 	FreeText() func(row int, yield func(string) bool) bool
 }
 
+// PairBinder is implemented by binders of views with a pair field: the
+// two names of a row.
+type PairBinder interface {
+	Pair(r Ref) func(row int) (string, string)
+}
+
 // Predicate reports whether a row matches.
 type Predicate func(row int) bool
 
@@ -114,6 +120,9 @@ func checkPred(p *Pred, s *Schema) *Error {
 		switch p.Op {
 		case "<", "<=", ">", ">=":
 			return opErr("use :, =, != or ~")
+		}
+		if f.Pair && (len(p.Values) != 2 || p.Op != ":" && p.Op != "!=" && p.Op != "=") {
+			return &Error{Start: p.FieldStart, End: p.End, Message: fmt.Sprintf("`%s` takes two names: %s:X,Y.", p.Field, p.Field)}
 		}
 		if p.Range {
 			return &Error{Start: p.FieldStart, End: p.End, Message: "Ranges are only for numeric fields."}
@@ -304,6 +313,9 @@ func (c *compiler) pred(p *Pred) (Predicate, error) {
 		}
 		return func(i int) bool { return get(i) == want }, nil
 	}
+	if f.Pair {
+		return c.pair(p, ref)
+	}
 	get := c.b.Text(ref)
 	var tests []func(string) bool
 	for _, v := range p.Values {
@@ -338,6 +350,31 @@ func (c *compiler) pred(p *Pred) (Predicate, error) {
 		return func(i int) bool { return !get(i, m) }, nil
 	}
 	return func(i int) bool { return get(i, m) }, nil
+}
+
+// pair compiles pair:X,Y: X matches one name of the row and Y the other.
+func (c *compiler) pair(p *Pred, ref Ref) (Predicate, error) {
+	pb, ok := c.b.(PairBinder)
+	if !ok {
+		return nil, fmt.Errorf("field %s is not available here", p.Field)
+	}
+	get := pb.Pair(ref)
+	var t [2]func(string) bool
+	for i, v := range p.Values {
+		if p.Op == "=" || p.Op == "!=" {
+			t[i] = c.equal(v.Raw)
+		} else {
+			t[i] = c.glob(v.Raw, false)
+		}
+	}
+	match := func(i int) bool {
+		x, y := get(i)
+		return t[0](x) && t[1](y) || t[0](y) && t[1](x)
+	}
+	if p.Op == "!=" {
+		return func(i int) bool { return !match(i) }, nil
+	}
+	return match, nil
 }
 
 func numEqual(a, b float64) bool {

@@ -150,8 +150,8 @@ jobs; `GET /presets` (the built-in presets); runs with
 and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
-Not yet: `caps`, `nets`, `subckts` (M6), `/sides/{a|b}/devices` (M6),
-configuration, saved filters and waivers (M7).
+Not yet: `/sides/{a|b}/devices`, configuration, saved filters and
+waivers (M7).
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory
@@ -175,3 +175,31 @@ configuration, saved filters and waivers (M7).
   side is swapped, unloaded or loaded again meanwhile, the run keeps the
   netlist it read but the side keeps its new state, and the result shows
   as stale.
+
+## Implementation notes (M6)
+
+- `GET /runs/{run}/caps`: `q`, `sort` (`delta`, `ca`, `cb`, `pair`;
+  default `delta:desc`), `offset`, `limit`, `facets=outside,ground,net`,
+  `ground_merge`, `outside_only`. The page carries the summary cards for
+  the ground-merge setting. Pair IDs are row indexes of that setting;
+  `elements` takes the same `ground_merge`, plus `offset`, `limit` (≤ 1,000)
+  and `sort` (`value`, the default, or `name`); it answers `total`,
+  `complete`, and `job`, `rescanned` and `rescan_error` for the pair's
+  re-scan. `POST /runs/{run}/caps/{pair}/rescan?side=&ground_merge=`
+  starts the re-scan job (REQ-CMP-061) and answers `202` with the job ID;
+  it returns the running or finished job of the pair when there is one.
+  Re-scan jobs have the kind `rescan` and the stages `locating`, `probing`,
+  `scanning`.
+- `GET /runs/{run}/nets`: sort keys `a`, `b`, `method`, `pins`, `ctotal`,
+  `delta`; `facets=method,kind` (`port`, `global`, `internal`);
+  `ports_only`. `GET /runs/{run}/nets/{id}`: explanation, aliases (first
+  20), connected device pairs (first 50) with their row IDs, ten largest
+  capacitance pairs.
+- `GET /runs/{run}/subckts`: `q`, `facets=status`, `show_all`, repeated
+  `toggle=<path>`; rows in tree pre-order with depth, child count,
+  expansion state and the Devices query of the row. `mode` is `flatten`.
+- `GET /source/{a|b}/{file}/find?text=&from=` answers `{line, wrapped}`.
+- `GET /runs/{run}` lists the files of each side (`a.files`, `b.files`)
+  for the source tab.
+- Rows are filtered, sorted and counted on the server in parallel over
+  fixed shards of 16,384 rows (REQ-GEN-023).

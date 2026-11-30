@@ -87,5 +87,35 @@ computed for both sides and shown in the *Net mapping* view.
   `ground` marks a pair with a ground net. With `--fail-on any`, pairs
   outside tolerance make the exit code 1; a schematic compared with an
   extraction therefore fails on capacitance unless `--fail-on topology`
-  is used. The view-level settings, `cap_ground_names` included, come with
-  the Capacitance view (M6).
+  is used. The view-level settings come with the Capacitance view (M6):
+  ground merging sums, per side, every pair whose one net is in
+  `cap_ground_names` (case-insensitive) into `{net, GND}`, with exact
+  sums, the counts added and the largest contributors kept; a pair between
+  two ground-like nets is left as it is.
+
+## Implementation notes (M6): re-scan
+
+Parasitic capacitors are aggregated by candidate node names while a chunk
+is parsed, and candidates are resolved to nets only once the whole side is
+read ([streaming reduction](reduction.md#streaming-reduction)), so the
+re-scan job (`POST /runs/{run}/caps/{pair}/rescan?side=`) works in three
+steps, with memory bounded by the pair's capacitors:
+
+1. *Locating*: the stored netlist is elaborated again (no file is read)
+   with a hook that notes which parasitic pairs of which cell bodies land
+   on the pair's flat nets (their keys and aliases), under which instance
+   paths. In per-subcircuit mode only the pair's cell is elaborated.
+2. *Pass 1*: the side is read with a probe on those cells' nets; the fold
+   lists every candidate name that resolves to them.
+3. *Pass 2*: the side is read again, keeping every capacitor whose two
+   candidates are in that list; the fold resolves them to net pairs, and
+   the capacitors of the located pairs are listed under each instance
+   path. Designed capacitors come from the elaborated design.
+
+Both passes read the files in parallel chunks like a load, with progress
+per pass and cancellation. The job refuses to run when a file changed
+since the comparison. The list is complete when it holds as many
+capacitors as the comparison aggregated for the pair; for a pair to the
+merged ground of the view, every underlying pair is scanned. Reading only
+the two nets' DSPF sections by recorded byte ranges is left to M8
+(`chore/perf`).

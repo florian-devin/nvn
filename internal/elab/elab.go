@@ -137,6 +137,16 @@ type Options struct {
 	Rules          []classify.Rule
 	TopContrib     int
 	Pool           *parallel.Pool
+	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
+	Cell *ir.Subckt
+	// Leaves keeps the subcircuit instances of the top cell as black-box
+	// devices whose model is the instantiated cell (per-subcircuit mode).
+	Leaves bool
+	// CapHook, when set, is called for every parasitic capacitance pair of
+	// a cell body as it is placed: the cell, the instance path ("" at the
+	// top), the pair's local net names and the keys of the flat nets they
+	// land on. It is called from several workers (capacitance re-scan).
+	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
 }
 
 // DefaultOptions returns the defaults of the spec.
@@ -165,7 +175,13 @@ func Elaborate(nl *ir.Netlist, o Options) *Design {
 	}
 	e := &elaborator{nl: nl, o: o, d: d}
 	e.index()
-	top := e.chooseTop()
+	var top *ir.Subckt
+	if o.Cell != nil {
+		top = o.Cell
+		d.Top, d.TopReason = o.Cell.Name, "cell"
+	} else {
+		top = e.chooseTop()
+	}
 	if top == nil {
 		d.Fatal = true
 		return d
@@ -684,6 +700,13 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 		path = f.prefix + "." + el.Name
 		pkey = f.pkey + "." + pkey
 	}
+	if c != nil && sh.e.o.Leaves {
+		bb := *el
+		bb.Kind = ir.KindBlackBox
+		bb.Master = c.Name
+		sh.element(f, &bb, depth)
+		return
+	}
 	if c == nil || depth >= MaxDepth || onStack(f, c) {
 		l := el.Loc
 		if c != nil {
@@ -766,6 +789,9 @@ func (sh *shard) parasitics(f *frame) {
 	for _, cp := range p.CapPairs {
 		a := sh.net(f, cp.Nets[0], f.cell.Spectre)
 		b := sh.net(f, cp.Nets[1], f.cell.Spectre)
+		if h := sh.e.o.CapHook; h != nil {
+			h(f.cell, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key})
+		}
 		top := make([]ir.Contributor, len(cp.Top))
 		for i, c := range cp.Top {
 			if f.prefix != "" {

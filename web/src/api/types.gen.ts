@@ -594,6 +594,21 @@ export interface RunInput {
   generation: number;
   devices: number;
   nets: number;
+  /**
+   * Files are the files read, in reading order (entry file first).
+   */
+  files: RunFile[];
+}
+
+/**
+ * RunFile is one file of a compared side (Side-by-side source tab).
+ */
+export interface RunFile {
+  path: string;
+  name: string;
+  dialect: string;
+  lines: number;
+  entry: boolean;
 }
 
 /**
@@ -832,4 +847,280 @@ export interface SourceLines {
   from: number;
   lines: string[];
   total: number;
+}
+
+/**
+ * SourceFind is the answer of GET /source/{a|b}/{file}/find.
+ */
+export interface SourceFind {
+  /**
+   * Line is the first line at or after from that contains the text
+   * (case-insensitive), searching to the end and then from the start;
+   * 0 when there is none.
+   */
+  line: number;
+  wrapped: boolean;
+}
+
+/**
+ * CapPage is the answer of GET /runs/{run}/caps.
+ */
+export interface CapPage {
+  version: number;
+  total: number;
+  offset: number;
+  rows: CapRow[];
+  facets: Record<string, FacetValue[]>;
+  summary: CapSummary;
+  error: QueryError | null;
+  elapsed_us: number;
+}
+
+/**
+ * CapRow is one row of the Capacitance view (GET /runs/{run}/caps).
+ */
+export interface CapRow {
+  id: number;
+  /**
+   * NetsA and NetsB are the net names of the pair on each side ("" when
+   * the side has no counterpart).
+   */
+  nets_a: [string, string];
+  nets_b: [string, string];
+  c_a: number;
+  c_b: number;
+  count_a: number;
+  count_b: number;
+  /**
+   * Delta is (ΣB − ΣA) / ΣA, or ΣB when ΣA = 0 (New).
+   */
+  delta: number;
+  absdelta: number;
+  new: boolean;
+  removed: boolean;
+  outside: boolean;
+  unmatched: boolean;
+  ground: boolean;
+}
+
+/**
+ * CapSummary are the summary cards of the Capacitance view, for the
+ * current view settings (ground merge).
+ */
+export interface CapSummary {
+  pairs: number;
+  outside: number;
+  caps_a: number;
+  caps_b: number;
+  total_a: number;
+  total_b: number;
+  /**
+   * Tolerance and AbsTolerance are cap_tolerance and cap_abs_tolerance.
+   */
+  tolerance: number;
+  abs_tolerance: number;
+}
+
+/**
+ * CapElements is the answer of GET /runs/{run}/caps/{pair}/elements.
+ */
+export interface CapElements {
+  side: string;
+  nets: [string, string];
+  sum: number;
+  count: number;
+  /**
+   * Complete is false when the pair has more capacitors than the
+   * top_contributors kept (REQ-CMP-061).
+   */
+  complete: boolean;
+  /**
+   * Rescanned is set when the list comes from a finished re-scan; Job is
+   * the re-scan job of the pair ("" when none was started) and
+   * RescanError its error.
+   */
+  rescanned: boolean;
+  job: string;
+  rescan_error: string;
+  /**
+   * Total is the number of capacitors listed; Elements is the page
+   * from Offset.
+   */
+  total: number;
+  offset: number;
+  elements: CapElement[];
+}
+
+/**
+ * CapElement is one capacitor of a net pair.
+ */
+export interface CapElement {
+  name: string;
+  value: number;
+  file: string;
+  line: number;
+  location: string;
+  /**
+   * DeviceID is the row of the Devices view of a designed capacitor,
+   * -1 for a parasitic one.
+   */
+  device_id: number;
+}
+
+/**
+ * NetPage is the answer of GET /runs/{run}/nets.
+ */
+export interface NetPage {
+  version: number;
+  total: number;
+  offset: number;
+  rows: NetRow[];
+  facets: Record<string, FacetValue[]>;
+  summary: NetSummary;
+  error: QueryError | null;
+  elapsed_us: number;
+}
+
+/**
+ * NetRow is one row of the Net mapping view (GET /runs/{run}/nets).
+ */
+export interface NetRow {
+  id: number;
+  a: string;
+  b: string;
+  method: string;
+  port: boolean;
+  global: boolean;
+  ground: boolean;
+  pins_a: number;
+  pins_b: number;
+  /**
+   * AliasesA and AliasesB count the names merged into the net on each
+   * side (aliases and folded sub-nodes).
+   */
+  aliases_a: number;
+  aliases_b: number;
+  ctotal_a: number;
+  ctotal_b: number;
+  /**
+   * Delta is the relative change of the total capacitance (0 when ΣA = 0).
+   */
+  delta: number;
+}
+
+/**
+ * NetSummary are the summary cards of the Net mapping view.
+ */
+export interface NetSummary {
+  nets_a: number;
+  nets_b: number;
+  paired: number;
+  anchored: number;
+  auto: number;
+  unpaired_a: number;
+  unpaired_b: number;
+}
+
+/**
+ * NetDetail is the answer of GET /runs/{run}/nets/{id}.
+ */
+export interface NetDetail {
+  row: NetRow;
+  explanation: string;
+  /**
+   * Aliases are the first 20 names merged into the net; AliasCount
+   * counts them all.
+   */
+  aliases: string[];
+  alias_count: number;
+  devices: NetDevice[];
+  /**
+   * DeviceCount counts the connected device pairs; Devices lists the
+   * first 50.
+   */
+  device_count: number;
+  caps: NetCap[];
+}
+
+/**
+ * NetDevice is a device pair connected to a net.
+ */
+export interface NetDevice {
+  id: number;
+  role: string;
+  status: string;
+  a: string;
+  b: string;
+}
+
+/**
+ * NetCap is a capacitance pair involving a net.
+ */
+export interface NetCap {
+  id: number;
+  other: string;
+  c_a: number;
+  c_b: number;
+  delta: number;
+}
+
+/**
+ * SubcktPage is the answer of GET /runs/{run}/subckts.
+ */
+export interface SubcktPage {
+  version: number;
+  /**
+   * Mode is flatten or per_subckt.
+   */
+  mode: string;
+  total: number;
+  offset: number;
+  rows: SubcktRow[];
+  facets: Record<string, FacetValue[]>;
+  with_differences: number;
+  error: QueryError | null;
+  elapsed_us: number;
+}
+
+/**
+ * SubcktRow is one row of the Subcircuits view (GET /runs/{run}/subckts).
+ */
+export interface SubcktRow {
+  id: number;
+  /**
+   * Path is the instance path (flatten mode, "" for the top level);
+   * Depth its number of components; Children the rows below it.
+   */
+  path: string;
+  depth: number;
+  children: number;
+  cell_a: string;
+  cell_b: string;
+  /**
+   * Status is identical, differs, a-only, b-only or unused.
+   */
+  status: string;
+  worst: string;
+  differences: number;
+  devices_a: number;
+  devices_b: number;
+  instances_a: number;
+  instances_b: number;
+  /**
+   * Virtual marks a group built from name prefixes of a flat side.
+   */
+  virtual: boolean;
+  /**
+   * Expanded is set when the rows below it are listed.
+   */
+  expanded: boolean;
+  /**
+   * Query is the Devices view query that selects the row's devices.
+   */
+  query: string;
+  /**
+   * Mapped marks a cell pair made by cell_map or by pairing the top
+   * cells under different names (per-subcircuit mode).
+   */
+  mapped: boolean;
 }

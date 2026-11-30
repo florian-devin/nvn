@@ -257,7 +257,9 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 		}
 	}
 	sum.Devices, sum.Nets, sum.Subckts = len(d.Devices), len(d.Nets), len(nl.Subckts)
-	sum.Flat = len(nl.Subckts) == 0
+	// A side is flat when its top cell instantiates no subcircuit: the
+	// per-subcircuit mode is then refused (REQ-CMP-021).
+	sum.Flat = d.Stats.Instances == 0
 	sum.Top, sum.TopReason = d.Top, d.TopReason
 	for _, sc := range nl.Subckts {
 		sum.TopCandidates = append(sum.TopCandidates, sc.Name)

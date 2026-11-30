@@ -383,13 +383,16 @@ func modelKey(d *elab.Design, dev *elab.Device, modelMap map[string]string, o *O
 		name = m.BinOf
 	}
 	key := name
-	if !dev.Spectre || o.Fold {
+	lower := !dev.Spectre || o.Fold
+	if lower {
 		key = strings.ToLower(name)
 	}
 	if d.Side == ir.SideA {
 		if v, ok := modelMap[strings.ToLower(key)]; ok {
+			// The mapped name is keyed like a model name of side B: SPICE
+			// family model keys are always lower case.
 			key = v
-			if o.Fold {
+			if lower {
 				key = strings.ToLower(key)
 			}
 		}

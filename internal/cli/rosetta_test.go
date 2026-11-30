@@ -103,7 +103,9 @@ func TestCompareExitCodes(t *testing.T) {
 		{[]string{"--fail-on", "topology", filepath.Join(compareCases, "extra-device/a"), filepath.Join(compareCases, "extra-device/b")}, ExitDifferences},
 		{[]string{"--top-a", "nosuchcell", a, b}, ExitInput},
 		{[]string{"--preset", "nosuch", a, b}, ExitUsage},
+		// param-tolerance is flat: the per-subcircuit mode is refused (REQ-CMP-021).
 		{[]string{"--set", "hierarchy=per_subckt", a, b}, ExitUsage},
+		{[]string{"--set", "hierarchy=per_subckt", filepath.Join(compareCases, "per-subckt/a"), filepath.Join(compareCases, "per-subckt/b")}, ExitDifferences},
 		{[]string{"--set", "netlist.b.scale=x", a, b}, ExitUsage},
 		{[]string{"--strict", filepath.Join(compareCases, "conn-difference/a"), filepath.Join(compareCases, "conn-difference/b")}, ExitInput},
 	}

@@ -63,6 +63,17 @@ The Capacitance tab replaces these with its own summary cards
   previous result remains visible underneath when there is one.
 - **Failed** — danger callout with the error and *Back to Load & configure*.
 
+## Implementation notes (M6)
+
+Every tab is enabled; the device stat cards are shown on the Devices tab
+only, and the capacitance card opens the Capacitance tab. The fragment
+`#/results/<tab>?q=…&sort=…&sel=…` holds the active tab and its view
+state (REQ-FLT-004): changing tab and following a cross-link add a
+history entry, editing the query, sort or selection replaces it, and
+reloading the page restores it once the latest run is loaded. The Load
+screen is `#/load`. Keys `1`–`5` switch tabs. The Subcircuits tab shows no
+count.
+
 ## Implementation notes (M5)
 
 The Devices tab is implemented; the other tabs are shown disabled with

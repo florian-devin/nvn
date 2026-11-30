@@ -117,7 +117,10 @@ exceeds its memory limit. nvn adapts to the limit instead of being killed.
 - **REQ-GEN-037** Every stage whose cost grows with input size MUST run in
   parallel on the workers. Sequential work is limited to steps whose cost is
   proportional to the number of *structural events* (subcircuit boundaries,
-  sections, includes) or to merging per-worker results.
+  sections, includes) or to merging per-worker results. Inserting
+  per-row keys into a hash map to number groups in first-occurrence
+  order (ground merging, the Subcircuits nodes) counts as such a merge:
+  the per-row work around it runs in parallel.
 
 | Stage | Unit of parallel work |
 | --- | --- |
@@ -128,7 +131,8 @@ exceeds its memory limit. nvn adapts to the limit instead of being killed.
 | Normalisation, other reductions | Shards of devices and nets |
 | Matching | Each refinement round: vertices in parallel, then a parallel sort to form classes |
 | Diff, capacitance comparison | Shards of pairs |
-| Result store, filtering, facets | Row shards scanned in parallel |
+| Result store, filtering, facets | Row shards scanned in parallel; sort orders by a parallel stable merge sort over fixed shards (`parallel.SortStable`) |
+| Result views (Capacitance, Net mapping, Subcircuits) | Row and net shards; the Subcircuits tree is built level by level (totals bottom-up, pre-order positions top-down), with atomic counters; ground merging computes group keys and merged rows in parallel |
 | Exports | Sections written from parallel producers, assembled in order |
 
 - **REQ-GEN-038** Parallelism MUST NOT change results: work is split in units

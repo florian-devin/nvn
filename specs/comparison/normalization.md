@@ -91,4 +91,6 @@ macro-models use the per-finger convention.
   effective totals (`w`, `nf`, `ad`, `as`, `pd`, `ps` × `m`, then `m = 1`),
   so that a single device with `m = k` compares with `k` merged fingers.
 - A model that is an HSPICE bin of a family is keyed by the family name;
-  `model_map` applies to side-A model keys.
+  `model_map` applies to side-A model keys. The mapped name is keyed like
+  a model name: lower case for SPICE family devices or with case-insensitive
+  names, so that `cell_map` pairs whose names differ in case match.

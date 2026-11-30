@@ -246,7 +246,21 @@ export function Drawer({
   );
 }
 
-const stageOrder = ["loading", "elaborating", "normalising", "scope", "reducing", "matching", "diffing"];
+const stageOrder = [
+  "loading",
+  "elaborating",
+  "normalising",
+  "scope",
+  "reducing",
+  "matching",
+  "diffing",
+  "locating",
+  "probing",
+  "scanning",
+];
+
+/** Stages whose bytes read make a progress bar. */
+const readingStages = new Set(["loading", "probing", "scanning"]);
 
 /** Job progress: stage list, files and bytes, throughput, Cancel. */
 export function JobProgress({
@@ -262,7 +276,8 @@ export function JobProgress({
   const frac = job.bytes > 0 ? Math.min(1, job.bytes_done / job.bytes) : undefined;
   const secs = job.elapsed_ms / 1000;
   const rate = secs > 0.2 && job.bytes_done > 0 ? `${bytes(job.bytes_done / secs)}/s` : "";
-  const stages = job.kind === "compare" ? t.compareStages : t.loadStages;
+  const stages =
+    job.kind === "compare" ? t.compareStages : job.kind === "rescan" ? t.rescanStages : t.loadStages;
   const cur = stageOrder.indexOf(job.stage);
   return (
     <div className={styles.job} role="status" aria-live="polite">
@@ -280,7 +295,7 @@ export function JobProgress({
           </Button>
         )}
       </div>
-      {frac !== undefined && job.stage === "loading" && (
+      {frac !== undefined && readingStages.has(job.stage) && (
         <span
           className={styles.bar}
           role="progressbar"

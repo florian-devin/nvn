@@ -134,5 +134,5 @@ var All = []any{
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
 	Preset{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
-	SourceLines{},
+	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 }

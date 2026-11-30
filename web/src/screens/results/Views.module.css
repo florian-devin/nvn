@@ -1,0 +1,392 @@
+/* Shared layout of the Capacitance, Net mapping, Subcircuits and Source tabs. */
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.titleBlock {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-heading);
+}
+
+.lead {
+  margin: var(--space-4) 0 0;
+  font: var(--type-small);
+  color: var(--text-secondary);
+  max-width: 72ch;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.toolbarQuery {
+  flex: 1 1 260px;
+  min-width: 220px;
+  max-width: 360px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font: var(--type-control);
+  white-space: nowrap;
+  min-height: 32px;
+}
+
+.select {
+  height: var(--height-select);
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: var(--type-control);
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.cards > * {
+  flex: 1 1 180px;
+}
+
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-20);
+  align-items: flex-start;
+}
+
+.mono {
+  font: var(--mono-sm);
+  overflow-wrap: anywhere;
+}
+
+.monoXs {
+  font: var(--mono-xs);
+}
+
+.sub {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.arrow {
+  color: var(--text-muted);
+  padding: 0 var(--space-4);
+}
+
+.chevron {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform var(--transition);
+}
+
+.chevron:hover {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.chevron[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.dualBar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 96px;
+}
+
+.dualBar span {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  min-width: 1px;
+}
+
+.barA {
+  background: var(--side-a);
+}
+
+.barB {
+  background: var(--side-b);
+}
+
+.expanded > td {
+  background: var(--bg-header);
+  cursor: default;
+}
+
+.expansion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-20);
+  padding: var(--space-4) 0 var(--space-4) var(--space-32);
+}
+
+.expansionSide {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.elements {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font: var(--mono-xs);
+}
+
+.elements li {
+  display: flex;
+  gap: var(--space-8);
+  align-items: baseline;
+}
+
+.elementName {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  white-space: nowrap;
+}
+
+.note {
+  flex-basis: 100%;
+  font: var(--type-small);
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.unmatched {
+  color: var(--danger);
+}
+
+.tree {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.treeSpacer {
+  display: inline-block;
+  width: 24px;
+}
+
+.diffCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.miniBar {
+  display: inline-block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--mismatch);
+  min-width: 2px;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-left: var(--space-6);
+  vertical-align: middle;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font: var(--mono-xs);
+}
+
+.list li {
+  display: flex;
+  gap: var(--space-6);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+/* Side-by-side source */
+
+.sourceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.panes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.pane {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.paneHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border-bottom: 1px solid var(--border-divider);
+}
+
+.paneHead .select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.small {
+  width: 84px;
+  height: var(--height-input-sm);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: var(--type-small);
+}
+
+.findInput {
+  width: 140px;
+}
+
+.code {
+  position: relative;
+  height: 60vh;
+  min-height: 280px;
+  overflow: auto;
+  font: var(--mono-xs);
+  background: var(--bg-canvas);
+  outline: none;
+}
+
+.code:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.codeLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  white-space: pre;
+  height: 18px;
+  line-height: 18px;
+}
+
+.lineNo {
+  flex: none;
+  width: 64px;
+  padding-right: var(--space-8);
+  text-align: right;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.lineText {
+  flex: 1;
+  color: var(--text-code);
+}
+
+.hl {
+  background: var(--bg-selected);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.found {
+  background: var(--warning-bg);
+}
+
+.tkComment {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.tkKeyword {
+  color: var(--accent-text);
+}
+
+.tkElement {
+  color: var(--side-a-text);
+}
+
+.tkParam {
+  color: var(--text-secondary);
+}
+
+.tkNumber {
+  color: var(--side-b-text);
+}
+
+.tkString {
+  color: var(--warning);
+}
+
+.tkMark {
+  background: var(--mismatch-bg);
+  color: var(--mismatch-strong-text);
+  border-radius: var(--radius-highlight);
+}

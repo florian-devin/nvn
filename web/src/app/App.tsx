@@ -15,6 +15,7 @@ import { Button } from "../components/Button";
 import { Callout } from "../components/Callout";
 import { Icon } from "../components/Icon";
 import { LoadScreen } from "../screens/load/LoadScreen";
+import { parseHash, writeHash } from "../lib/nav";
 import { ResultsScreen } from "../screens/results/ResultsScreen";
 import { SettingsDialog } from "../screens/settings/SettingsDialog";
 import { ShortcutsDialog } from "../screens/settings/ShortcutsDialog";
@@ -133,9 +134,11 @@ export function App() {
               () => {},
             );
         }
+        // A results fragment reopens the latest result (REQ-FLT-004).
+        const wanted = parseHash(window.location.hash)?.screen === "results";
         if (session.latest_run) {
           pendingRun.current = session.auto_run ? session.latest_run : null;
-          loadRun(session.latest_run, session.auto_run);
+          loadRun(session.latest_run, session.auto_run || wanted);
         } else if (session.auto_run) {
           setScreen("results");
         }
@@ -143,6 +146,29 @@ export function App() {
       (e: unknown) => setLoad({ state: "error", message: e instanceof Error ? e.message : String(e) }),
     );
   }, [loadRun]);
+
+  // The Load screen has its own fragment; back and forward switch screens.
+  // The first render keeps the URL the page was opened with: no fragment
+  // is the Load screen, and a results fragment is restored once the latest
+  // run is loaded. "#/load" is written when coming back from the results.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (screen !== "load" || load.state !== "ready") return;
+    if (!opened.current) {
+      opened.current = true;
+      return;
+    }
+    writeHash({ screen: "load", tab: "devices", view: {} }, true);
+  }, [screen, load.state]);
+  useEffect(() => {
+    const onPop = () => {
+      const nav = parseHash(window.location.hash);
+      if (nav?.screen === "load") setScreen("load");
+      else if (nav?.screen === "results" && runRef.current?.state === "done") setScreen("results");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const quit = useCallback(async () => {
     await api.quit();

@@ -204,7 +204,7 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 			case rb == nil:
 				rb = &CapSide{Nets: [2]string{b.Nets[jb.k[0]].Name, b.Nets[jb.k[1]].Name}, Top: []CapContributor{}}
 			}
-			rows[x] = capRow(ra, rb, jb.unmatched, ground, rel, abs)
+			rows[x] = CapRowOf(ra, rb, jb.unmatched, ground, rel, abs)
 		}
 	})
 	for _, x := range rows {
@@ -219,7 +219,9 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 	return totals
 }
 
-func capRow(ra, rb *CapSide, unmatched, ground bool, rel, abs float64) CapRow {
+// CapRowOf compares the two sides of a net pair: Δ, new, removed and
+// outside tolerance (specs/comparison/capacitance.md#comparison).
+func CapRowOf(ra, rb *CapSide, unmatched, ground bool, rel, abs float64) CapRow {
 	x := CapRow{A: ra, B: rb, Unmatched: unmatched, Ground: ground}
 	if ra != nil {
 		x.CA = ra.Sum.Float64()

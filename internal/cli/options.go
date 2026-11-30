@@ -323,8 +323,12 @@ func parseArgs(args []string) (options, error) {
 	if o.command != "" && len(interactiveOnly) > 0 {
 		return o, usagef("option %s is only valid in interactive mode", interactiveOnly[0])
 	}
+	mode := o.command
+	if mode == "" {
+		mode = "interactive" // nvn without a command
+	}
 	for _, u := range restricted {
-		if !u.opt.validIn(o.command) && !o.help {
+		if !u.opt.validIn(mode) && !o.help {
 			return o, usagef("option %s is only valid with nvn %s", u.name, strings.ReplaceAll(u.opt.command, ",", " and nvn "))
 		}
 	}

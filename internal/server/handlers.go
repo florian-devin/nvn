@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -99,6 +100,80 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		return nil
 	})))
 	mux.HandleFunc(p+"/runs/{run}/export", method(http.MethodGet, s.app(s.handleExport)))
+	mux.HandleFunc(p+"/runs/{run}/caps", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		lq := listQuery(q)
+		page, err := a.Caps(r.PathValue("run"), session.CapQuery{Q: lq.q, Sort: lq.sort, Desc: lq.desc, Offset: lq.offset,
+			Limit: lq.limit, Facets: lq.facets, GroundMerge: flag(q.Get("ground_merge")), OutsideOnly: flag(q.Get("outside_only"))})
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/caps/{pair}/elements", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		pair, err := strconv.Atoi(r.PathValue("pair"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no capacitance pair " + r.PathValue("pair")}
+		}
+		q := r.URL.Query()
+		eq := session.ElementQuery{Sort: q.Get("sort")}
+		eq.Offset, _ = strconv.Atoi(q.Get("offset"))
+		eq.Limit, _ = strconv.Atoi(q.Get("limit"))
+		el, err := a.CapElements(r.PathValue("run"), pair, q.Get("side"), flag(q.Get("ground_merge")), eq)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, el)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/caps/{pair}/rescan", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		pair, err := strconv.Atoi(r.PathValue("pair"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no capacitance pair " + r.PathValue("pair")}
+		}
+		q := r.URL.Query()
+		started, err := a.Rescan(r.PathValue("run"), pair, q.Get("side"), flag(q.Get("ground_merge")))
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusAccepted, started)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/nets", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		lq := listQuery(q)
+		page, err := a.Nets(r.PathValue("run"), session.NetQuery{Q: lq.q, Sort: lq.sort, Desc: lq.desc, Offset: lq.offset,
+			Limit: lq.limit, Facets: lq.facets, PortsOnly: flag(q.Get("ports_only"))})
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/nets/{id}", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no net row " + r.PathValue("id")}
+		}
+		d, err := a.NetDetail(r.PathValue("run"), id)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, d)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/subckts", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		lq := listQuery(q)
+		page, err := a.Subckts(r.PathValue("run"), session.SubcktQuery{Q: lq.q, Offset: lq.offset, Limit: lq.limit,
+			Facets: lq.facets, ShowAll: flag(q.Get("show_all")), Toggled: q["toggle"]})
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
+	})))
 	mux.HandleFunc(p+"/query/validate", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.QueryRequest
 		if err := readJSON(r, &req); err != nil {
@@ -139,7 +214,44 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, lines)
 		return nil
 	})))
+	mux.HandleFunc(p+"/source/{side}/{file}/find", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		from, _ := strconv.Atoi(q.Get("from"))
+		res, err := a.Find(r.PathValue("side"), r.PathValue("file"), q.Get("text"), from)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
 }
+
+// listParams are the common parameters of a paged listing.
+type listParams struct {
+	q      string
+	sort   string
+	desc   bool
+	offset int
+	limit  int
+	facets []string
+}
+
+func listQuery(q url.Values) listParams {
+	l := listParams{q: q.Get("q")}
+	l.offset, _ = strconv.Atoi(q.Get("offset"))
+	l.limit, _ = strconv.Atoi(q.Get("limit"))
+	if sortSpec := q.Get("sort"); sortSpec != "" {
+		k, dir, _ := strings.Cut(strings.Split(sortSpec, ",")[0], ":")
+		l.sort, l.desc = k, dir == "desc"
+	}
+	if f := q.Get("facets"); f != "" {
+		l.facets = strings.Split(f, ",")
+	}
+	return l
+}
+
+// flag reads a boolean query parameter.
+func flag(v string) bool { return v == "true" || v == "1" || v == "yes" }
 
 type appHandler func(http.ResponseWriter, *http.Request, *session.Session) error
 

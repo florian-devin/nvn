@@ -209,7 +209,9 @@ KEY=VALUE` for every [comparison option](../config/presets-and-config.md#compari
 standard output, which suppresses the summary), `--summary` /
 `--no-summary`, `--fail-on` and `--strict`. With `--fail-on any`,
 capacitance pairs outside tolerance also count as differences.
-`hierarchy = per_subckt` is refused with a usage error until M6.
+`hierarchy = per_subckt` with a flat side is refused with a usage error
+(`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
+`--preset`, `--scope`) are also accepted by `nvn` without a command.
 `--scope QUERY` (repeatable) adds a scope filter (M5); `--report`,
 `--csv`, `--view`, `--options`, `--waivers`, `--config` and
 `--timestamps` come with M7. The summary lists the

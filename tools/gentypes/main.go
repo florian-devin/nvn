@@ -109,7 +109,7 @@ func generate(all []any, docs docSet) ([]byte, error) {
 	var order []reflect.Type
 	var visit func(t reflect.Type)
 	visit = func(t reflect.Type) {
-		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Map {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
 			t = t.Elem()
 		}
 		if t.PkgPath() != reflect.TypeOf(api.Session{}).PkgPath() || named[t] {
@@ -215,6 +215,14 @@ func tsType(t reflect.Type) (string, error) {
 			e = "(" + e + ")"
 		}
 		return e + "[]", err
+	case reflect.Array:
+		// A fixed-size array is a tuple: [2]string → [string, string].
+		e, err := tsType(t.Elem())
+		parts := make([]string, t.Len())
+		for i := range parts {
+			parts[i] = e
+		}
+		return "[" + strings.Join(parts, ", ") + "]", err
 	case reflect.Map:
 		if t.Key().Kind() != reflect.String {
 			return "", fmt.Errorf("map key %s is not a string", t.Key())

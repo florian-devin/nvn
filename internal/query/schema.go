@@ -46,6 +46,11 @@ type Field struct {
 	// Arg is set for fields written field.<arg> (pin.g, delta.w); the
 	// argument is required.
 	Arg bool
+	// ArgValues, when set, are the allowed arguments (c.a, c.b).
+	ArgValues []string
+	// Pair marks the pair field: two values, each matching a different
+	// value of the row (pair:X,Y); the binder must be a PairBinder.
+	Pair bool
 	// Doc is a one-line description for completion.
 	Doc string
 }
@@ -118,6 +123,9 @@ func (s *Schema) Resolve(name string) (Ref, *Error) {
 	if f := s.field(head, hasArg); f != nil {
 		if r.Side != Either && !f.Sided {
 			return r, &Error{Message: fmt.Sprintf("`%s` cannot be restricted to one side.", head)}
+		}
+		if f.ArgValues != nil && !contains(f.ArgValues, arg) {
+			return r, &Error{Message: fmt.Sprintf("`%s.%s`: expected %s.", head, arg, strings.Join(prefixed(head, f.ArgValues), " or "))}
 		}
 		r.Field, r.Arg = f, arg
 		return r, nil
@@ -219,4 +227,21 @@ func distance(a, b string) int {
 		prev, cur = cur, prev
 	}
 	return prev[len(b)]
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func prefixed(head string, args []string) []string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = head + "." + a
+	}
+	return out
 }
