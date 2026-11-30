@@ -82,6 +82,10 @@ type side struct {
 	letter string
 	st     api.Side
 	nl     *ir.Netlist
+	// epoch increases with every change of the side's inputs or state
+	// (load, patch, unload, swap): a comparison that re-read the side
+	// stores its netlist back only when the epoch did not change.
+	epoch int
 	// parseKey is the reading options key the netlist was read with.
 	parseKey string
 	ignored  map[string]bool

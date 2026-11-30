@@ -51,6 +51,10 @@ func readLines(f *ir.File, from int64, n int) []string {
 	var out []string
 	for {
 		s, err := readOne(br)
+		if err != nil && s == "" {
+			// End of file: a final newline does not start another line.
+			return out
+		}
 		if line >= from {
 			out = append(out, s)
 			if len(out) == n {

@@ -8,6 +8,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/query"
 )
 
@@ -58,7 +59,10 @@ func scopeParams(ds ...*elab.Design) map[string]bool {
 
 // applyScope removes the devices matched by an exclusion rule from both
 // designs (stage 4) and returns the per-rule counts.
-func applyScope(rules []string, fold bool, a, b *elab.Design, diags *ir.Diags) ([]ScopeRule, bool) {
+// The rules are evaluated in parallel over fixed shards of devices; the
+// removal pass is a linear scan in device order, so the result does not
+// depend on the number of workers (REQ-GEN-037, REQ-GEN-038).
+func applyScope(rules []string, fold bool, a, b *elab.Design, diags *ir.Diags, pool *parallel.Pool) ([]ScopeRule, bool) {
 	if len(rules) == 0 {
 		return nil, true
 	}
@@ -82,16 +86,27 @@ func applyScope(rules []string, fold bool, a, b *elab.Design, diags *ir.Diags) (
 			preds[i][k] = p
 		}
 	}
+	if pool == nil {
+		pool = parallel.New(1)
+	}
 	for k, d := range []*elab.Design{a, b} {
-		kept := d.Devices[:0]
-		for i := range d.Devices {
-			hit := -1
-			for ri := range rules {
-				if preds[ri][k](i) {
-					hit = ri
-					break
+		// hits[i] is the first matching rule of device i, -1 for none.
+		hits := make([]int32, len(d.Devices))
+		shards := parallel.Shards(len(d.Devices), rowShard)
+		pool.For(len(shards), func(si int) {
+			for i := shards[si][0]; i < shards[si][1]; i++ {
+				hits[i] = -1
+				for ri := range rules {
+					if preds[ri][k](i) {
+						hits[i] = int32(ri)
+						break
+					}
 				}
 			}
+		})
+		kept := d.Devices[:0]
+		for i := range d.Devices {
+			hit := int(hits[i])
 			if hit < 0 {
 				kept = append(kept, d.Devices[i])
 				continue

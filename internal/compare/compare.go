@@ -114,7 +114,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	}
 	if len(o.Exclude) > 0 {
 		progress("scope")
-		rules, ok := applyScope(o.Exclude, fold, c.A.Design, c.B.Design, &c.Diags)
+		rules, ok := applyScope(o.Exclude, fold, c.A.Design, c.B.Design, &c.Diags, env.Pool)
 		c.Scope = rules
 		if !ok {
 			c.Fatal = true

@@ -90,12 +90,7 @@ func CompareOptions(a api.CompareOptions) (compare.Options, error) {
 		return o, errorf(400, "CFG-E-OPTION", "tolerance must be between 0 %% and 100 %%")
 	}
 	o.MinCap, o.Tolerance = a.MinCap, a.Tolerance
-	o.IgnoreParams = []string{}
-	for _, p := range a.IgnoreParams {
-		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
-			o.IgnoreParams = append(o.IgnoreParams, p)
-		}
-	}
+	o.IgnoreParams = normaliseParams(a.IgnoreParams)
 	o.IgnoreParamsFor = []diff.ModelIgnore{}
 	for _, m := range a.IgnoreParamsFor {
 		o.IgnoreParamsFor = append(o.IgnoreParamsFor, diff.ModelIgnore{Model: m.Model, Params: m.Params})
@@ -123,6 +118,20 @@ func CompareOptions(a api.CompareOptions) (compare.Options, error) {
 		return o, errorf(400, "FLT-E-QUERY", "%v", err)
 	}
 	return o, nil
+}
+
+// normaliseParams lower-cases and trims parameter names, and drops empty
+// and repeated ones.
+func normaliseParams(ps []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, p := range ps {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // run is a comparison and its result.
@@ -163,17 +172,16 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			return api.RunStarted{}, errorf(409, "API-E-CONFLICT", "load netlist %s before comparing", strings.ToUpper(sd.letter))
 		}
 	}
-	s.nextRun++
-	r := &run{id: "r" + strconv.Itoa(s.nextRun), created: s.cfg.Now(), opts: ao, cmpOptions: co, state: "running"}
-	j := s.newJob("compare")
-	j.pub.Run = r.id
-	r.job = j
+	// Everything that can fail is done before the job exists, so that a
+	// refused run leaves no job behind.
 	key := parseKey(&co)
 	type sideIn struct {
 		nl     *ir.Netlist
 		reload bool
 		po     parse.Options
 		top    string
+		epoch  int
+		gen    int
 	}
 	var in [2]sideIn
 	for i, sd := range s.sides {
@@ -181,8 +189,16 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 		if err != nil {
 			return api.RunStarted{}, err
 		}
-		in[i] = sideIn{nl: sd.nl, reload: sd.parseKey != key || changedOnDisk(sd), po: po, top: sd.st.Top}
-		r.inputs[i] = api.RunInput{Generation: sd.st.Generation}
+		in[i] = sideIn{nl: sd.nl, reload: sd.parseKey != key || changedOnDisk(sd), po: po, top: sd.st.Top,
+			epoch: sd.epoch, gen: sd.st.Generation}
+	}
+	s.nextRun++
+	r := &run{id: "r" + strconv.Itoa(s.nextRun), created: s.cfg.Now(), opts: ao, cmpOptions: co, state: "running"}
+	j := s.newJob("compare")
+	j.pub.Run = r.id
+	r.job = j
+	for i := range in {
+		r.inputs[i] = api.RunInput{Generation: in[i].gen}
 	}
 	s.pendingRun(r)
 	go func() {
@@ -207,11 +223,18 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 					return err
 				}
 				s.mu.Lock()
-				sd.nl, sd.parseKey, sd.st.Summary, sd.loadedAt = nl, key, sum, s.cfg.Now()
-				sd.modTimes = modTimes(nl)
-				sd.st.Generation++
-				r.inputs[i].Generation = sd.st.Generation
-				s.publish("side.changed", api.SideEvent{Side: sd.letter, State: sd.st.State})
+				// The side may have been swapped, unloaded or replaced while
+				// it was re-read: then the run keeps its netlist but the side
+				// is left alone, and the result shows as stale.
+				if sd.epoch == in[i].epoch {
+					sd.epoch++
+					in[i].epoch = sd.epoch
+					sd.nl, sd.parseKey, sd.st.Summary, sd.loadedAt = nl, key, sum, s.cfg.Now()
+					sd.modTimes = modTimes(nl)
+					sd.st.Generation++
+					r.inputs[i].Generation = sd.st.Generation
+					s.publish("side.changed", api.SideEvent{Side: sd.letter, State: sd.st.State})
+				}
 				s.mu.Unlock()
 				in[i].nl = nl
 			}
@@ -271,7 +294,10 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 				s.runs = s.runs[len(s.runs)-2:]
 			}
 		}
-		s.publish("run.updated", api.RunEvent{Run: r.id, Version: 0})
+		r.mu.RLock()
+		v := r.version
+		r.mu.RUnlock()
+		s.publish("run.updated", api.RunEvent{Run: r.id, Version: v})
 		j.finish(err)
 	}()
 	return api.RunStarted{Job: j.pub.ID, Run: r.id}, nil
@@ -345,6 +371,12 @@ func (s *Session) runByID(id string) (*run, error) {
 		}
 	}
 	return nil, errorf(404, "API-E-NOT-FOUND", "no run %q", id)
+}
+
+// CheckResult reports whether a run has a result to export.
+func (s *Session) CheckResult(id string) error {
+	_, err := s.doneRun(id)
+	return err
 }
 
 // doneRun returns a run with a result.
@@ -443,16 +475,17 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 		r.opts.Tolerance = *p.Tolerance
 	}
 	if p.IgnoreParams != nil {
-		o.IgnoreParams = []string{}
-		for _, x := range *p.IgnoreParams {
-			o.IgnoreParams = append(o.IgnoreParams, strings.ToLower(x))
-		}
+		o.IgnoreParams = normaliseParams(*p.IgnoreParams)
 		r.opts.IgnoreParams = append([]string{}, o.IgnoreParams...)
 	}
 	if p.IgnoreParamsFor != nil {
 		o.IgnoreParamsFor = []diff.ModelIgnore{}
 		r.opts.IgnoreParamsFor = []api.ModelIgnore{}
 		for _, m := range *p.IgnoreParamsFor {
+			m.Params = normaliseParams(m.Params)
+			if strings.TrimSpace(m.Model) == "" || len(m.Params) == 0 {
+				continue
+			}
 			o.IgnoreParamsFor = append(o.IgnoreParamsFor, diff.ModelIgnore{Model: m.Model, Params: m.Params})
 			r.opts.IgnoreParamsFor = append(r.opts.IgnoreParamsFor, m)
 		}
@@ -578,19 +611,13 @@ func (s *Session) Devices(id string, dq DeviceQuery) (api.DevicePage, error) {
 
 // devIndex finds the design devices of row k: rows are every A device in
 // order, then the unpaired B devices in order (compare.Classify).
-func devIndex(c *compare.Compare, k int) (ia, ib int32) {
+func devIndex(c *compare.Compare, st *store, k int) (ia, ib int32) {
 	a, m := c.A.Design, c.Match
 	if k < len(a.Devices) {
 		return int32(k), m.DevA[k]
 	}
-	n := k - len(a.Devices)
-	for j := range m.DevB {
-		if m.DevB[j] < 0 {
-			if n == 0 {
-				return -1, int32(j)
-			}
-			n--
-		}
+	if n := k - len(a.Devices); n < len(st.lookups(c).bOnly) {
+		return -1, st.lookups(c).bOnly[n]
 	}
 	return -1, -1
 }
@@ -609,7 +636,7 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	src := &r.res.Devices[row]
 	d := api.DeviceDetail{Row: r.st.apiRow(row), Explanation: src.Explanation, Closest: src.Closest, ClosestID: -1,
 		Terminals: []api.Terminal{}, Params: []api.Param{}, OriginsA: []api.Origin{}, OriginsB: []api.Origin{}, Score: src.Score}
-	ia, ib := devIndex(r.cmp, row)
+	ia, ib := devIndex(r.cmp, r.st, row)
 	a, b := r.cmp.A.Design, r.cmp.B.Design
 	// Terminals: from the diff for differing rows, from the pins otherwise.
 	if len(src.Terminals) > 0 {
@@ -673,13 +700,13 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	d.OriginsB = origins(r.nls[1], src.B, ib, b)
 	if src.Closest != "" {
 		// The closest candidate is a device of the other side: find its row.
-		other := ib < 0
-		for k := range r.res.Devices {
-			x := &r.res.Devices[k]
-			if other && x.B != nil && x.B.Path == src.Closest || !other && x.A != nil && x.A.Path == src.Closest {
-				d.ClosestID = k
-				break
-			}
+		lk := r.st.lookups(r.cmp)
+		byPath := lk.rowOfA
+		if ib < 0 {
+			byPath = lk.rowOfB
+		}
+		if k, ok := byPath[src.Closest]; ok {
+			d.ClosestID = k
 		}
 	}
 	return d, nil

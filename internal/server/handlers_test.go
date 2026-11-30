@@ -230,3 +230,16 @@ func TestEventsCarrySessionEvents(t *testing.T) {
 		t.Errorf("events: %q", got)
 	}
 }
+
+// Review of PR 6, point 6: an export of a missing run is a JSON error, not a download.
+func TestExportOfMissingRun(t *testing.T) {
+	s, _ := newAppServer(t)
+	r := httptest.NewRequest("GET", "/api/v1/runs/r7/export?format=json", nil)
+	r.Host = "127.0.0.1:43127"
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 404 || w.Header().Get("Content-Disposition") != "" || !strings.Contains(w.Body.String(), "API-E-NOT-FOUND") {
+		t.Errorf("export of a missing run: %d %q %s", w.Code, w.Header().Get("Content-Disposition"), w.Body.String())
+	}
+}

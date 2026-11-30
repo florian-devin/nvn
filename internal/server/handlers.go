@@ -394,12 +394,17 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request, a *session
 		return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "only the JSON export is available in this version"}
 	}
 	run := r.PathValue("run")
+	// Check the run first, so that an error is answered as JSON and not
+	// downloaded as a file.
+	if err := a.CheckResult(run); err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="nvn-result-%s-%s.json"`, run, time.Now().Format("20060102-150405")))
 	return a.WriteResult(run, w)
 }
 
-// streamEvents forwards session events to an SSE stream.
+// writeEvent writes one server-sent event.
 func writeEvent(w io.Writer, name string, data any) error {
 	b, err := json.Marshal(data)
 	if err != nil {

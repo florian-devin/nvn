@@ -111,7 +111,8 @@ Devices view facets: Status, Device type, Model, Hierarchy (first path
 component of A or B, one level) and Pairing method; *Changed parameter*,
 hierarchy expansion, saved filters, URL state (REQ-FLT-004) and *Browse
 devices* come with M6 and M7. Scope filters remove devices of either side
-after normalisation (stage 4); the run summary lists, per rule, the
+after normalisation (stage 4), evaluated in parallel over fixed shards of
+devices (the result does not depend on the number of workers); the run summary lists, per rule, the
 number of devices excluded on each side and the first 20 paths. They are
 set with `--scope` (repeatable), the `exclude` option (`--set
 exclude=Q1;Q2`) and the Load screen's *Advanced* section.

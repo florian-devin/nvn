@@ -70,9 +70,15 @@ func (s *Session) load(letter string, req api.LoadRequest, source string) (strin
 			return "", errorf(400, "IN-E-NOT-FOUND", "%s: cannot read: %v", p, unwrap(err))
 		}
 	}
+	// Validate before changing the side: a refused request leaves it as
+	// it was.
+	if err := checkDialect(req.Dialect); err != nil {
+		return "", err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sd := s.sides[i]
+	sd.epoch++
 	sd.st.Paths, sd.st.Source = paths, source
 	sd.st.Dialect, sd.st.Top, sd.st.Recursive = req.Dialect, req.Top, req.Recursive
 	sd.st.IncludePaths = append([]string{}, req.IncludePaths...)
@@ -81,6 +87,17 @@ func (s *Session) load(letter string, req api.LoadRequest, source string) (strin
 		s.remember(paths...)
 	}
 	return s.startLoad(sd)
+}
+
+// checkDialect validates a dialect choice ("" and "auto" detect it).
+func checkDialect(d string) error {
+	if d == "" || d == "auto" {
+		return nil
+	}
+	if _, ok := ir.ParseDialect(d); !ok {
+		return errorf(400, "API-E-BAD-REQUEST", "unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", d)
+	}
+	return nil
 }
 
 func unwrap(err error) error {
@@ -352,6 +369,16 @@ func (s *Session) Patch(letter string, p api.SidePatch) (string, error) {
 	if len(sd.st.Paths) == 0 {
 		return "", errorf(409, "API-E-CONFLICT", "side %s is not loaded", strings.ToUpper(letter))
 	}
+	// Validate everything before changing the side.
+	if p.Dialect != nil {
+		if err := checkDialect(*p.Dialect); err != nil {
+			return "", err
+		}
+	}
+	if p.EntryFiles != nil && len(*p.EntryFiles) == 0 {
+		return "", errorf(400, "API-E-BAD-REQUEST", "select at least one entry file")
+	}
+	sd.epoch++
 	reload := false
 	if p.Dialect != nil && *p.Dialect != sd.st.Dialect {
 		sd.st.Dialect, reload = *p.Dialect, true
@@ -363,9 +390,6 @@ func (s *Session) Patch(letter string, p api.SidePatch) (string, error) {
 		sd.st.IncludePaths, reload = append([]string{}, (*p.IncludePaths)...), true
 	}
 	if p.EntryFiles != nil {
-		if len(*p.EntryFiles) == 0 {
-			return "", errorf(400, "API-E-BAD-REQUEST", "select at least one entry file")
-		}
 		sd.entries, reload = append([]string{}, (*p.EntryFiles)...), true
 	}
 	if p.IgnoreIncludes != nil {
@@ -403,8 +427,8 @@ func (s *Session) Unload(letter string) error {
 	if sd.cancel != nil {
 		sd.cancel()
 	}
-	gen := sd.st.Generation + 1
-	*sd = side{id: sd.id, letter: sd.letter, ignored: map[string]bool{},
+	gen, epoch := sd.st.Generation+1, sd.epoch+1
+	*sd = side{id: sd.id, letter: sd.letter, ignored: map[string]bool{}, epoch: epoch,
 		st: api.Side{State: api.SideEmpty, Paths: []string{}, IncludePaths: []string{}, Generation: gen}}
 	s.publish("side.changed", api.SideEvent{Side: sd.letter, State: api.SideEmpty})
 	return nil
@@ -425,6 +449,7 @@ func (s *Session) Swap() error {
 	a.entries, b.entries = b.entries, a.entries
 	a.loadedAt, b.loadedAt = b.loadedAt, a.loadedAt
 	a.modTimes, b.modTimes = b.modTimes, a.modTimes
+	a.epoch, b.epoch = max(a.epoch, b.epoch)+1, max(a.epoch, b.epoch)+1
 	// A netlist knows its side; the generations change so that the
 	// result is invalidated.
 	for _, sd := range []*side{a, b} {

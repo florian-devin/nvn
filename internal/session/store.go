@@ -65,6 +65,43 @@ type store struct {
 
 	mu    sync.Mutex
 	perms map[string][]int32
+
+	lookupOnce sync.Once
+	lookup     lookups
+}
+
+// lookups are the indexes of the detail panel, built on first use.
+type lookups struct {
+	// bOnly maps the unpaired B rows, in order, to their B devices.
+	bOnly []int32
+	// rowOfA and rowOfB map a device path to its row (first one).
+	rowOfA, rowOfB map[string]int
+}
+
+func (st *store) lookups(c *compare.Compare) *lookups {
+	st.lookupOnce.Do(func() {
+		lk := &st.lookup
+		for j, p := range c.Match.DevB {
+			if p < 0 {
+				lk.bOnly = append(lk.bOnly, int32(j))
+			}
+		}
+		lk.rowOfA, lk.rowOfB = map[string]int{}, map[string]int{}
+		for k := range st.src {
+			r := &st.src[k]
+			if r.A != nil {
+				if _, ok := lk.rowOfA[r.A.Path]; !ok {
+					lk.rowOfA[r.A.Path] = k
+				}
+			}
+			if r.B != nil {
+				if _, ok := lk.rowOfB[r.B.Path]; !ok {
+					lk.rowOfB[r.B.Path] = k
+				}
+			}
+		}
+	})
+	return &st.lookup
 }
 
 // shard is the number of rows per filtering task.

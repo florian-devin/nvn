@@ -3,6 +3,7 @@ package session
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -384,5 +385,102 @@ func TestSideSummaryCountsParasitics(t *testing.T) {
 	p := st.Summary.Parasitics
 	if st.Summary.Dialect != "dspf" || p.FoldedResistors == 0 || p.BySection+p.ByNaming+p.ByNetwork == 0 {
 		t.Errorf("summary = %+v, parasitics %+v", st.Summary, p)
+	}
+}
+
+// Review of PR 6, point 1: a run refused before it starts leaves no job.
+func TestRefusedRunLeavesNoJob(t *testing.T) {
+	s := newTestSession(t, 1)
+	load(t, s, "a", filepath.Join(fixtures, "param-tolerance/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "param-tolerance/b/top.cir"))
+	s.mu.Lock()
+	s.sides[1].st.Dialect = "bogus" // only reachable through a bug: Load and Patch validate it
+	jobs := len(s.jobs)
+	s.mu.Unlock()
+	if _, err := s.Run(api.RunRequest{Options: s.InitialOptions()}); err == nil {
+		t.Fatal("run accepted")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.jobs) != jobs || s.nextRun != 0 {
+		t.Errorf("a refused run created a job or a run ID: %d jobs, next run %d", len(s.jobs), s.nextRun)
+	}
+}
+
+// Review of PR 6, point 2: refused requests do not change the side.
+func TestRefusedRequestsKeepTheSide(t *testing.T) {
+	s := newTestSession(t, 1)
+	path := filepath.Join(fixtures, "param-tolerance/a/top.cir")
+	before := load(t, s, "a", path)
+	if _, err := s.Load("a", api.LoadRequest{Paths: []string{filepath.Join(fixtures, "param-tolerance/b/top.cir")}, Dialect: "bogus"}); err == nil {
+		t.Fatal("bad dialect accepted by Load")
+	}
+	bad := "bogus"
+	if _, err := s.Patch("a", api.SidePatch{Dialect: &bad, Top: &bad}); err == nil {
+		t.Fatal("bad dialect accepted by Patch")
+	}
+	if _, err := s.Patch("a", api.SidePatch{Top: &bad, EntryFiles: &[]string{}}); err == nil {
+		t.Fatal("empty entry files accepted")
+	}
+	after, _ := s.Side("a")
+	if fmt.Sprint(after.Paths, after.Dialect, after.Top, after.Generation) != fmt.Sprint(before.Paths, before.Dialect, before.Top, before.Generation) {
+		t.Errorf("side changed by refused requests: %+v → %+v", before, after)
+	}
+	load(t, s, "b", filepath.Join(fixtures, "param-tolerance/b/top.cir"))
+	runCompare(t, s, s.InitialOptions())
+}
+
+// Review of PR 6, point 3: a side changed while a comparison re-reads it
+// keeps the change.
+func TestSwapDuringComparisonReload(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		s := newTestSession(t, 2)
+		load(t, s, "a", filepath.Join(fixtures, "param-tolerance/a/top.cir"))
+		load(t, s, "b", filepath.Join(fixtures, "schematic-vs-dspf/b"))
+		o := s.InitialOptions()
+		o.MinCap = 1e-15 // a reading option: the comparison re-reads both sides
+		started, err := s.Run(api.RunRequest{Options: o})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Swap(); err != nil {
+			t.Fatal(err)
+		}
+		s.Wait(started.Job)
+		a, _ := s.Side("a")
+		b, _ := s.Side("b")
+		if a.Summary.Dialect != "dspf" || b.Summary.EntryName != "top.cir" {
+			t.Fatalf("after swap during the comparison: A %s, B %s", a.Summary.EntryName, b.Summary.EntryName)
+		}
+		s.mu.Lock()
+		okA, okB := s.sides[0].nl.Side == ir.SideA, s.sides[1].nl.Side == ir.SideB
+		s.mu.Unlock()
+		if !okA || !okB {
+			t.Fatal("a netlist is stored on the wrong side")
+		}
+	}
+}
+
+// Review of PR 6, points 5 and 7.
+func TestSourceEOFAndReclassifyNormalises(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "x.sp")
+	_ = os.WriteFile(p, []byte("* one\nR1 a b 1\n"), 0o600)
+	s := newTestSession(t, 1)
+	load(t, s, "a", p)
+	lines, err := s.Source("a", p, 1, 10)
+	if err != nil || len(lines.Lines) != 2 {
+		t.Errorf("lines = %q, %v", lines.Lines, err)
+	}
+	load(t, s, "b", p)
+	id := runCompare(t, s, s.InitialOptions())
+	sum, err := s.Reclassify(id, api.ClassificationPatch{IgnoreParams: &[]string{" W ", "", "w", "L"},
+		IgnoreParamsFor: &[]api.ModelIgnore{{Model: "", Params: []string{"w"}}, {Model: "nch*", Params: []string{" AD", ""}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(sum.Options.IgnoreParams) != "[w l]" || len(sum.Options.IgnoreParamsFor) != 1 ||
+		fmt.Sprint(sum.Options.IgnoreParamsFor[0].Params) != "[ad]" {
+		t.Errorf("options = %+v", sum.Options)
 	}
 }
