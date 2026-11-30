@@ -41,6 +41,7 @@ type options struct {
 	idleSet     bool
 	configFile  string
 	optionsFile string
+	waivers     string
 	help        bool
 	version     bool
 
@@ -176,6 +177,8 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.scope = append(o.scope, v); return nil }},
 	{long: "options", arg: "FILE", command: "parse,compare,interactive", help: "Read options from this TOML file instead of ./nvn.toml.",
 		set: func(o *options, v string) error { o.optionsFile = v; return nil }},
+	{long: "waivers", arg: "FILE", command: "compare,interactive", help: "Waiver file: differences marked as expected (interactive default: ~/.local/nvn/waivers/<A>-vs-<B>.toml).",
+		set: func(o *options, v string) error { o.waivers = v; return nil }},
 	{long: "preset", short: 'p', arg: "NAME|FILE", command: "compare,interactive", help: "Start from a built-in or user preset, or a preset file (default: Schematic vs post-layout).",
 		set: func(o *options, v string) error { o.preset = v; return nil }},
 	{long: "summary", command: "compare", help: "Print a text summary (default).",

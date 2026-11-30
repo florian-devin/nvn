@@ -20,6 +20,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/query"
 	"github.com/florian-devin/nvn/internal/server/api"
@@ -487,7 +488,12 @@ func (s *Session) pendingRun(r *run) {
 }
 
 func (s *Session) buildStore(r *run) *store {
-	a, b := r.cmp.A.Design, r.cmp.B.Design
+	return storeFor(r.cmp, r.nls, r.res, s.cfg.Pool)
+}
+
+// storeFor builds the Devices store of a result.
+func storeFor(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, pool *parallel.Pool) *store {
+	a, b := c.A.Design, c.B.Design
 	cells := [2]map[string]string{{}, {}}
 	for i, d := range [2]*elabDesign{a, b} {
 		for _, in := range d.Instances {
@@ -501,8 +507,8 @@ func (s *Session) buildStore(r *run) *store {
 		}
 		return tops[side]
 	}
-	fileName := func(side int, loc string) (string, int) { return fileOf(r.nls[side], loc) }
-	return newStore(r.res.Devices, s.cfg.Pool, r.cmpOptions.NameCase == "sensitive", cell, fileName)
+	fileName := func(side int, loc string) (string, int) { return fileOf(nls[side], loc) }
+	return newStore(res.Devices, pool, res.Options.NameCase == "sensitive", cell, fileName)
 }
 
 // runByID returns a finished or running run.

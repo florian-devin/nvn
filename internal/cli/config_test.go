@@ -209,3 +209,66 @@ func TestPresetStoreSave(t *testing.T) {
 		t.Errorf("overwritten preset %+v", f)
 	}
 }
+
+// Covers: REQ-CMP-070, REQ-CLI-007
+func TestCompareWaivers(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
+	tmp := t.TempDir()
+	run := func(waivers string, extra ...string) (int, string, string) {
+		t.Helper()
+		path := writeFile(t, filepath.Join(tmp, "w.toml"), waivers)
+		args := append([]string{"compare", "-j", "1", "--waivers", path}, extra...)
+		args = append(append(args, caseArgs(t, dir)...), filepath.Join(dir, "a"), filepath.Join(dir, "b"))
+		e, out, errb := env(args, nil)
+		e.Cwd = tmp
+		return Main(e), out.String(), errb.String()
+	}
+	all := `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "device", a = "M1", b = "M1" }
+param = "w"
+expect = { a = "420n", b = "450n" }
+reason = "upsized"
+[[waiver]]
+id = "w-0002"
+query = "type:cap"
+reason = "caps"
+[[waiver]]
+id = "w-0003"
+target = { kind = "cap", a = ["c", "b"] }
+reason = "coupling"
+`
+	code, out, errb := run(all)
+	if code != ExitOK {
+		t.Fatalf("all waived: exit %d\n%s%s", code, out, errb)
+	}
+	for _, s := range []string{"Topology matches · 0 differences", "2 waived", "w.toml: 3 applied, 0 unused, 0 stale, 0 invalid", "0 outside"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("summary lacks %q:\n%s", s, out)
+		}
+	}
+	code, out, _ = run(strings.Replace(all, `"420n"`, `"400n"`, 1), "--json", "-")
+	if code != ExitDifferences {
+		t.Errorf("stale waiver: exit %d", code)
+	}
+	var res struct {
+		Devices []struct {
+			Status, UnderlyingStatus string `json:"underlying_status"`
+		} `json:"devices"`
+		Waivers []struct{ ID, Status, Message string } `json:"waivers"`
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Waivers[0].Status != "stale" || res.Waivers[0].Message != "w changed: now 420n → 450n (expected 400n → 450n)" {
+		t.Errorf("waivers %+v", res.Waivers)
+	}
+	if code, _, errb := run("version = 1\n[[waiver]]\nid = \"x\"\n"); code != ExitUsage || !strings.Contains(errb, "w.toml:2: waiver x: give either target or query") {
+		t.Errorf("invalid file: exit %d %s", code, errb)
+	}
+	e, _, eb := env([]string{"compare", "--waivers", filepath.Join(tmp, "none.toml"), filepath.Join(dir, "a"), filepath.Join(dir, "b")}, nil)
+	if code := Main(e); code != ExitInput || !strings.Contains(eb.String(), "none.toml: cannot read") {
+		t.Errorf("missing file: exit %d %s", code, eb.String())
+	}
+}

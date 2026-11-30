@@ -17,7 +17,9 @@ import (
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
+	"github.com/florian-devin/nvn/internal/session"
 	"github.com/florian-devin/nvn/internal/units"
+	"github.com/florian-devin/nvn/internal/waiver"
 )
 
 func compareUsage() string {
@@ -153,6 +155,10 @@ func runCompare(env Env, o options) int {
 	if err != nil {
 		return usageFail(env, err)
 	}
+	wf, code := loadWaivers(env, o.waivers, true)
+	if code != ExitOK {
+		return code
+	}
 	ro, err := resolveResources(env, o, l)
 	if err != nil {
 		return usageFail(env, err)
@@ -199,6 +205,7 @@ func runCompare(env Env, o options) int {
 	}
 	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
 	res := cmp.Classify(env.Version)
+	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
@@ -235,6 +242,27 @@ func runCompare(env Env, o options) int {
 		}
 	}
 	return exitFor(o.failOn, res)
+}
+
+// loadWaivers reads the --waivers file. In batch mode (mustExist) a
+// missing file is an input error; in a session it is created by the
+// first Mark as expected. An invalid file is a usage error.
+func loadWaivers(env Env, path string, mustExist bool) (*waiver.File, int) {
+	if path == "" {
+		return nil, ExitOK
+	}
+	f, err := waiver.Load(path)
+	if err != nil {
+		return nil, usageFail(env, usageError{err.Error()})
+	}
+	if mustExist && !f.Exists {
+		fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: no such file [IN-E-NOT-FOUND]\n", path)
+		return nil, ExitInput
+	}
+	for _, w := range f.Warnings {
+		fmt.Fprintf(env.Stderr, "nvn: warning: %s\n", w)
+	}
+	return f, ExitOK
 }
 
 func exitFor(failOn string, r *compare.Result) int {
@@ -338,9 +366,13 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	}
 	t.line(fmt.Sprintf("%s · %d differences · preset %s", topo, sum.Differences, r.Options.Preset))
 	dc := sum.Devices
-	t.line(fmt.Sprintf("Devices      %d matched of %d rows: %d identical, %d mismatch, %d conn, %d A only, %d B only",
+	waived := ""
+	if n := dc.ByStatus[diff.Waived]; n > 0 {
+		waived = fmt.Sprintf(", %d waived", n)
+	}
+	t.line(fmt.Sprintf("Devices      %d matched of %d rows: %d identical, %d mismatch, %d conn, %d A only, %d B only%s",
 		dc.Matched, dc.Total, dc.ByStatus[diff.Identical], dc.ByStatus[diff.Mismatch], dc.ByStatus[diff.Conn],
-		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly]))
+		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly], waived))
 	nc := sum.Nets
 	t.line(fmt.Sprintf("Nets         %d paired; unmatched: %d in A, %d in B", nc.Paired, nc.UnpairedA, nc.UnpairedB))
 	cs := sum.Capacitance
@@ -349,9 +381,22 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	for _, sr := range sum.Scope {
 		t.line(fmt.Sprintf("Excluded     %d in A, %d in B by %s", sr.ExcludedA, sr.ExcludedB, sr.Query))
 	}
+	if r.WaiversFile != "" {
+		by := map[string]int{}
+		for _, w := range r.Waivers {
+			by[w.Status]++
+		}
+		t.line(fmt.Sprintf("Waivers      %s: %d applied, %d unused, %d stale, %d invalid", r.WaiversFile,
+			by[compare.WaiverApplied], by[compare.WaiverUnused], by[compare.WaiverStale], by[compare.WaiverInvalid]))
+		for _, w := range r.Waivers {
+			if w.Status == compare.WaiverStale || w.Status == compare.WaiverInvalid {
+				t.line(fmt.Sprintf("  %s:%d: %s %s: %s", r.WaiversFile, w.Line, w.ID, w.Status, w.Message))
+			}
+		}
+	}
 	shown := 0
 	for _, row := range r.Devices {
-		if row.Status == diff.Identical {
+		if row.Status == diff.Identical || row.Status == diff.Waived {
 			continue
 		}
 		if shown == 0 {
