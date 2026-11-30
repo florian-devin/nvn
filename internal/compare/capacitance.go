@@ -36,6 +36,10 @@ type CapRow struct {
 	Outside   bool     `json:"outside"`
 	Unmatched bool     `json:"unmatched,omitempty"`
 	Ground    bool     `json:"ground,omitempty"`
+	// Waived is set when a waiver covers a pair outside tolerance;
+	// Outside is then false.
+	Waived   bool     `json:"waived,omitempty"`
+	WaivedBy []string `json:"waived_by,omitempty"`
 }
 
 // CapSummary are the capacitance cards.

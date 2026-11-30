@@ -26,6 +26,8 @@ const (
 	Conn      = "conn"
 	AOnly     = "a-only"
 	BOnly     = "b-only"
+	// Waived is a difference covered by waivers (stage 9).
+	Waived = "waived"
 )
 
 // ModelIgnore ignores parameters for models matching a glob

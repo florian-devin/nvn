@@ -220,6 +220,11 @@ type DeviceRow struct {
 	ClassSize        int32         `json:"class_size,omitempty"`
 	Score            float64       `json:"score,omitempty"`
 	Closest          string        `json:"closest_candidate,omitempty"`
+	// Waived is set when waivers cover the row's difference (status
+	// waived, UnderlyingStatus kept); WaivedBy lists the waivers that
+	// cover the row or one of its parameters (stage 9, REQ-CMP-070).
+	Waived   bool     `json:"waived,omitempty"`
+	WaivedBy []string `json:"waived_by,omitempty"`
 	diff.Row
 }
 
@@ -305,6 +310,64 @@ type Result struct {
 	Subcircuits []SubcktRow         `json:"subcircuits"`
 	// Cells are the cell pairs of the per-subcircuit mode.
 	Cells []CellRow `json:"cells,omitempty"`
+	// WaiversFile and Waivers are the waiver file and the state of each
+	// of its waivers (stage 9); empty without a waiver file.
+	WaiversFile string        `json:"waivers_file,omitempty"`
+	Waivers     []WaiverState `json:"waivers,omitempty"`
+}
+
+// WaiverState is the state of one waiver for a result
+// (specs/comparison/waivers.md#semantics).
+type WaiverState struct {
+	ID string `json:"id"`
+	// Status is applied (it covers at least one difference), unused
+	// (its target exists but has no difference to cover), stale (its
+	// target is gone or its expected values changed) or invalid.
+	Status  string `json:"status"`
+	Rows    int    `json:"rows"`
+	Message string `json:"message,omitempty"`
+	Line    int    `json:"line"`
+}
+
+// Waiver states.
+const (
+	WaiverApplied = "applied"
+	WaiverUnused  = "unused"
+	WaiverStale   = "stale"
+	WaiverInvalid = "invalid"
+)
+
+// Recount recomputes the device counts, the number of differences, the
+// topology verdict and the capacitance pairs outside tolerance from the
+// rows, after waivers changed statuses. Waived rows count as waived and
+// not as differences.
+func (r *Result) Recount() {
+	if r.Summary.Topology == "error" {
+		return
+	}
+	by := map[string]int{}
+	diffs := 0
+	for i := range r.Devices {
+		st := r.Devices[i].Status
+		by[st]++
+		if st != diff.Identical && st != diff.Waived {
+			diffs++
+		}
+	}
+	r.Summary.Devices.ByStatus = by
+	r.Summary.Differences = diffs
+	topo := "matches"
+	if by[diff.AOnly]+by[diff.BOnly]+by[diff.Conn] > 0 || r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {
+		topo = "differs"
+	}
+	r.Summary.Topology = topo
+	out := 0
+	for i := range r.Capacitance {
+		if r.Capacitance[i].Outside {
+			out++
+		}
+	}
+	r.Summary.Capacitance.Outside = out
 }
 
 func sideInfo(d *elab.Design) SideInfo {

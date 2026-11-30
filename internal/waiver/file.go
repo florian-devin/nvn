@@ -1,0 +1,497 @@
+// Package waiver reads and writes waiver files and applies waivers to a
+// comparison result (stage 9, specs/comparison/waivers.md).
+//
+// Waiver files are TOML (ADR-0006) and meant to be edited by hand and
+// committed: nvn appends new waivers at the end of the file and rewrites
+// only the block of a waiver it changes or deletes, so that the rest of
+// the file, comments included, is kept.
+package waiver
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/query"
+	"github.com/florian-devin/nvn/internal/toml"
+)
+
+// Target kinds.
+const (
+	KindDevice = "device"
+	KindCap    = "cap"
+	KindNet    = "net"
+)
+
+// Target identifies one device pair (by A and/or B path), one
+// capacitance pair (by the names of its two nets on A and/or B) or one
+// net pair.
+type Target struct {
+	Kind string   `json:"kind"`
+	A    []string `json:"a,omitempty"`
+	B    []string `json:"b,omitempty"`
+}
+
+// Expect are the expected values of a value-locked waiver, as written.
+type Expect struct {
+	A string `json:"a"`
+	B string `json:"b"`
+}
+
+// Waiver is one [[waiver]] of a file.
+type Waiver struct {
+	ID     string  `json:"id"`
+	Target *Target `json:"target,omitempty"`
+	Query  string  `json:"query,omitempty"`
+	// Param limits a device waiver to one parameter.
+	Param string `json:"param,omitempty"`
+	// Expect makes a device waiver value-locked (with Param).
+	Expect  *Expect `json:"expect,omitempty"`
+	Reason  string  `json:"reason"`
+	Created string  `json:"created,omitempty"`
+	// Line is the line of the [[waiver]] header.
+	Line int `json:"line"`
+
+	start, end int // byte range of the block in the file
+}
+
+// File is a waiver file.
+type File struct {
+	Path    string
+	Waivers []Waiver
+	// Warnings are the unknown keys, as "file:line: message".
+	Warnings []string
+	// Exists is false for a file that does not exist yet (it is created
+	// by the first Add).
+	Exists bool
+
+	data []byte
+}
+
+// Error is an invalid waiver file.
+type Error struct {
+	File string
+	Line int
+	Msg  string
+}
+
+func (e *Error) Error() string {
+	if e.Line > 0 {
+		return fmt.Sprintf("%s:%d: %s", e.File, e.Line, e.Msg)
+	}
+	return fmt.Sprintf("%s: %s", e.File, e.Msg)
+}
+
+// Load reads a waiver file; a missing file is an empty file.
+func Load(path string) (*File, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return &File{Path: path}, nil
+	}
+	if err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, &Error{File: path, Msg: "cannot read: " + err.Error()}
+	}
+	f, err := Decode(path, data)
+	if err != nil {
+		return nil, err
+	}
+	f.Exists = true
+	return f, nil
+}
+
+// Decode decodes a waiver file; path is used in messages.
+func Decode(path string, data []byte) (*File, error) {
+	f := &File{Path: path, data: data, Waivers: []Waiver{}}
+	errf := func(line int, format string, a ...any) error {
+		return &Error{File: path, Line: line, Msg: fmt.Sprintf(format, a...)}
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return f, nil
+	}
+	root, err := toml.Parse(data)
+	if err != nil {
+		var te *toml.Error
+		if errors.As(err, &te) {
+			return nil, errf(te.Line, "%s", te.Msg)
+		}
+		return nil, errf(0, "%v", err)
+	}
+	v := root.Get("version")
+	switch {
+	case v == nil:
+		return nil, errf(1, "missing version = 1")
+	case v.Kind != toml.Integer || v.Int != 1:
+		return nil, errf(v.Line, "version: expected 1")
+	}
+	for _, k := range root.Keys {
+		switch k {
+		case "version", "waiver":
+		default:
+			f.Warnings = append(f.Warnings, errf(root.KeyLines[k], "unknown key %s", k).Error())
+		}
+	}
+	lines := lineStarts(data)
+	ws := root.Get("waiver")
+	if ws == nil {
+		return f, nil
+	}
+	if ws.Kind != toml.Array || ws.Str != "[[]]" {
+		return nil, errf(root.KeyLines["waiver"], "waiver: expected [[waiver]] tables")
+	}
+	ids := map[string]int{}
+	for i, e := range ws.Array {
+		w, err := decodeWaiver(f, e, errf)
+		if err != nil {
+			return nil, err
+		}
+		if l, ok := ids[w.ID]; ok {
+			return nil, errf(w.Line, "waiver id %q is already used on line %d", w.ID, l)
+		}
+		ids[w.ID] = w.Line
+		w.start = lines[w.Line-1]
+		w.end = len(data)
+		if i+1 < len(ws.Array) {
+			w.end = lines[ws.Array[i+1].Line-1]
+		}
+		f.Waivers = append(f.Waivers, w)
+	}
+	return f, nil
+}
+
+func lineStarts(data []byte) []int {
+	out := []int{0}
+	for i, c := range data {
+		if c == '\n' {
+			out = append(out, i+1)
+		}
+	}
+	return out
+}
+
+func decodeWaiver(f *File, e *toml.Value, errf func(int, string, ...any) error) (Waiver, error) {
+	w := Waiver{Line: e.Line}
+	t := e.Table
+	str := func(k string) (string, error) {
+		v := t.Get(k)
+		if v == nil {
+			return "", nil
+		}
+		switch v.Kind {
+		case toml.String, toml.Datetime:
+			return v.Str, nil
+		case toml.Integer:
+			return strconv.FormatInt(v.Int, 10), nil
+		case toml.Float:
+			return strconv.FormatFloat(v.Float, 'g', -1, 64), nil
+		}
+		return "", errf(t.KeyLines[k], "%s: expected a string", k)
+	}
+	for _, k := range t.Keys {
+		line := t.KeyLines[k]
+		var err error
+		switch k {
+		case "id":
+			w.ID, err = str(k)
+		case "query":
+			w.Query, err = str(k)
+		case "param":
+			w.Param, err = str(k)
+			w.Param = strings.ToLower(w.Param)
+		case "reason":
+			w.Reason, err = str(k)
+		case "created":
+			w.Created, err = str(k)
+		case "target":
+			w.Target, err = decodeTarget(t.Get(k), line, errf)
+		case "expect":
+			v := t.Get(k)
+			if v.Kind != toml.Table {
+				return w, errf(line, "expect: expected a table such as { a = \"420n\", b = \"450n\" }")
+			}
+			x := &Expect{}
+			for _, s := range v.Table.Keys {
+				val := v.Table.Values[s]
+				var text string
+				switch val.Kind {
+				case toml.String:
+					text = val.Str
+				case toml.Integer:
+					text = strconv.FormatInt(val.Int, 10)
+				case toml.Float:
+					text = strconv.FormatFloat(val.Float, 'g', -1, 64)
+				default:
+					return w, errf(line, "expect.%s: expected a value such as \"420n\"", s)
+				}
+				switch s {
+				case "a":
+					x.A = text
+				case "b":
+					x.B = text
+				default:
+					return w, errf(line, "expect: unknown key %s (expected a and b)", s)
+				}
+			}
+			w.Expect = x
+		default:
+			f.Warnings = append(f.Warnings, errf(line, "unknown key waiver.%s", k).Error())
+		}
+		if err != nil {
+			return w, err
+		}
+	}
+	switch {
+	case w.ID == "":
+		return w, errf(w.Line, "waiver: id is required")
+	case (w.Target == nil) == (w.Query == ""):
+		return w, errf(w.Line, "waiver %s: give either target or query", w.ID)
+	case w.Expect != nil && w.Param == "":
+		return w, errf(w.Line, "waiver %s: expect needs param", w.ID)
+	case (w.Param != "" || w.Expect != nil) && (w.Target == nil || w.Target.Kind != KindDevice):
+		return w, errf(w.Line, "waiver %s: param and expect apply to device targets only", w.ID)
+	}
+	if w.Query != "" {
+		if _, perr := query.Parse(w.Query); perr != nil {
+			return w, errf(w.Line, "waiver %s: query: %s", w.ID, perr.Message)
+		}
+	}
+	return w, nil
+}
+
+func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error) (*Target, error) {
+	if v.Kind != toml.Table {
+		return nil, errf(line, "target: expected a table such as { kind = \"device\", a = \"MN12\" }")
+	}
+	t := &Target{}
+	names := func(k string, x *toml.Value) ([]string, error) {
+		switch x.Kind {
+		case toml.String:
+			return []string{x.Str}, nil
+		case toml.Array:
+			var out []string
+			for _, e := range x.Array {
+				if e.Kind != toml.String {
+					return nil, errf(line, "target.%s: expected names", k)
+				}
+				out = append(out, e.Str)
+			}
+			return out, nil
+		}
+		return nil, errf(line, "target.%s: expected a name or a list of names", k)
+	}
+	for _, k := range v.Table.Keys {
+		x := v.Table.Values[k]
+		var err error
+		switch k {
+		case "kind":
+			if x.Kind != toml.String {
+				return nil, errf(line, "target.kind: expected device, cap or net")
+			}
+			t.Kind = x.Str
+		case "a":
+			t.A, err = names(k, x)
+		case "b":
+			t.B, err = names(k, x)
+		default:
+			return nil, errf(line, "target: unknown key %s (expected kind, a and b)", k)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	max := 1
+	switch t.Kind {
+	case KindDevice:
+	case KindCap, KindNet:
+		max = 2
+	default:
+		return nil, errf(line, "target.kind: expected device, cap or net")
+	}
+	if len(t.A) == 0 && len(t.B) == 0 {
+		return nil, errf(line, "target: give a, b or both")
+	}
+	if len(t.A) > max || len(t.B) > max {
+		return nil, errf(line, "target: a %s target takes at most %d name(s) per side", t.Kind, max)
+	}
+	if t.Kind == KindCap && (len(t.A) == 1 || len(t.B) == 1) {
+		return nil, errf(line, "target: a cap target names the two nets of the pair")
+	}
+	return t, nil
+}
+
+// encode writes a waiver as a [[waiver]] block.
+func encode(w *Waiver) string {
+	var b strings.Builder
+	b.WriteString("[[waiver]]\n")
+	fmt.Fprintf(&b, "id = %s\n", toml.Quote(w.ID))
+	if w.Target != nil {
+		names := func(ns []string) string {
+			if len(ns) == 1 {
+				return toml.Quote(ns[0])
+			}
+			return toml.StringArray(ns)
+		}
+		parts := []string{"kind = " + toml.Quote(w.Target.Kind)}
+		if len(w.Target.A) > 0 {
+			parts = append(parts, "a = "+names(w.Target.A))
+		}
+		if len(w.Target.B) > 0 {
+			parts = append(parts, "b = "+names(w.Target.B))
+		}
+		fmt.Fprintf(&b, "target = { %s }\n", strings.Join(parts, ", "))
+	}
+	if w.Query != "" {
+		fmt.Fprintf(&b, "query = %s\n", toml.Quote(w.Query))
+	}
+	if w.Param != "" {
+		fmt.Fprintf(&b, "param = %s\n", toml.Quote(w.Param))
+	}
+	if w.Expect != nil {
+		fmt.Fprintf(&b, "expect = { a = %s, b = %s }\n", toml.Quote(w.Expect.A), toml.Quote(w.Expect.B))
+	}
+	fmt.Fprintf(&b, "reason = %s\n", toml.Quote(w.Reason))
+	if w.Created != "" {
+		if isDate(w.Created) {
+			fmt.Fprintf(&b, "created = %s\n", w.Created)
+		} else {
+			fmt.Fprintf(&b, "created = %s\n", toml.Quote(w.Created))
+		}
+	}
+	return b.String()
+}
+
+func isDate(s string) bool {
+	if len(s) != 10 || s[4] != '-' || s[7] != '-' {
+		return false
+	}
+	for i, c := range s {
+		if i != 4 && i != 7 && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// Get returns a waiver by id, or nil.
+func (f *File) Get(id string) *Waiver {
+	for i := range f.Waivers {
+		if f.Waivers[i].ID == id {
+			return &f.Waivers[i]
+		}
+	}
+	return nil
+}
+
+// NextID returns an unused id of the form w-NNNN.
+func (f *File) NextID() string {
+	n := 0
+	for _, w := range f.Waivers {
+		if s, ok := strings.CutPrefix(w.ID, "w-"); ok {
+			if k, err := strconv.Atoi(s); err == nil && k > n {
+				n = k
+			}
+		}
+	}
+	for {
+		n++
+		id := fmt.Sprintf("w-%04d", n)
+		if f.Get(id) == nil {
+			return id
+		}
+	}
+}
+
+// Add appends waivers to the file (creating it, and its folder, when it
+// does not exist) and writes it. Waivers without id get one.
+func (f *File) Add(ws ...Waiver) ([]Waiver, error) {
+	data := append([]byte{}, f.data...)
+	if len(bytes.TrimSpace(data)) == 0 {
+		data = []byte("# nvn waivers: differences marked as expected (specs/comparison/waivers.md).\nversion = 1\n")
+	}
+	tmp := &File{Path: f.Path, Waivers: append([]Waiver{}, f.Waivers...)}
+	var added []Waiver
+	for _, w := range ws {
+		if w.ID == "" {
+			w.ID = tmp.NextID()
+		}
+		if tmp.Get(w.ID) != nil {
+			return nil, fmt.Errorf("waiver id %q is already used", w.ID)
+		}
+		if len(data) > 0 && data[len(data)-1] != '\n' {
+			data = append(data, '\n')
+		}
+		data = append(data, '\n')
+		data = append(data, encode(&w)...)
+		tmp.Waivers = append(tmp.Waivers, w)
+		added = append(added, w)
+	}
+	if err := f.write(data); err != nil {
+		return nil, err
+	}
+	for i := range added {
+		added[i] = *f.Get(added[i].ID)
+	}
+	return added, nil
+}
+
+// SetReason changes the reason of a waiver and writes the file.
+func (f *File) SetReason(id, reason string) error {
+	w := f.Get(id)
+	if w == nil {
+		return ErrNotFound
+	}
+	c := *w
+	c.Reason = reason
+	block := encode(&c)
+	// Keep the blank lines that separated the block from the next one.
+	old := f.data[w.start:w.end]
+	if n := len(bytes.TrimRight(old, "\n")); n+1 < len(old) {
+		block += string(old[n+1:])
+	}
+	data := append(append(append([]byte{}, f.data[:w.start]...), block...), f.data[w.end:]...)
+	return f.write(data)
+}
+
+// Delete removes a waiver and writes the file.
+func (f *File) Delete(id string) error {
+	w := f.Get(id)
+	if w == nil {
+		return ErrNotFound
+	}
+	data := append(append([]byte{}, f.data[:w.start]...), f.data[w.end:]...)
+	return f.write(data)
+}
+
+// ErrNotFound is returned for an unknown waiver id.
+var ErrNotFound = errors.New("no waiver with this id")
+
+// write checks that data decodes, writes it atomically and reloads the
+// waivers from it.
+func (f *File) write(data []byte) error {
+	nf, err := Decode(f.Path, data)
+	if err != nil {
+		return fmt.Errorf("internal error: the waiver file would not read back: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+		return err
+	}
+	tmp := f.Path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, f.Path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	*f = *nf
+	f.Exists = true
+	return nil
+}
