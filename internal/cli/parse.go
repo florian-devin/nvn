@@ -26,7 +26,7 @@ diagnostics.
 Options:
 `)
 	for _, opt := range optionTable {
-		if (opt.command == "parse" || opt.command == "") && !opt.hidden {
+		if opt.validIn("parse") && !opt.hidden {
 			b.WriteString(formatOption(opt))
 		}
 	}
@@ -54,14 +54,14 @@ func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
 	if len(o.b) > 0 {
 		return po, usagef("nvn parse reads one side: use PATH or -a PATH, not -b")
 	}
-	if o.dialect != "" && o.dialect != "auto" {
-		d, ok := ir.ParseDialect(o.dialect)
-		if !ok {
-			return po, usagef("unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", o.dialect)
-		}
-		po.Dialect = d
+	dialect := o.dialect
+	if o.dialectA != "" {
+		dialect = o.dialectA
 	}
-	po.IncludePaths = append(po.IncludePaths, o.includePaths...)
+	if err := setDialect(&po, dialect); err != nil {
+		return po, err
+	}
+	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), o.includePathsA...)
 	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
 		for _, d := range filepath.SplitList(p) {
 			if d != "" {
@@ -69,12 +69,12 @@ func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
 			}
 		}
 	}
-	for _, d := range o.defines {
-		n, v, _ := strings.Cut(d, "=")
-		po.Defines = append(po.Defines, parse.Define{Name: strings.TrimSpace(n), Value: strings.TrimSpace(v)})
-	}
+	addDefines(&po, o.defines, o.definesA)
 	for _, s := range o.sets {
-		if err := applySet(&po, s); err != nil {
+		if strings.HasPrefix(s, "netlist.b.") {
+			return po, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s)
+		}
+		if err := applySet(&po, s, false); err != nil {
 			return po, usageError{err.Error()}
 		}
 	}
@@ -89,17 +89,45 @@ func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
 	return po, nil
 }
 
-// applySet applies one --set netlist.KEY=VALUE (or netlist.a.KEY).
-func applySet(po *parse.Options, s string) error {
+func setDialect(po *parse.Options, dialect string) error {
+	if dialect != "" && dialect != "auto" {
+		d, ok := ir.ParseDialect(dialect)
+		if !ok {
+			return usagef("unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", dialect)
+		}
+		po.Dialect = d
+	}
+	return nil
+}
+
+func addDefines(po *parse.Options, lists ...[]string) {
+	for _, l := range lists {
+		for _, d := range l {
+			n, v, _ := strings.Cut(d, "=")
+			po.Defines = append(po.Defines, parse.Define{Name: strings.TrimSpace(n), Value: strings.TrimSpace(v)})
+		}
+	}
+}
+
+// applySet applies one --set netlist.KEY=VALUE (or netlist.a.KEY) to the
+// reading options of side A, or of side B when sideB is set.
+func applySet(po *parse.Options, s string, sideB bool) error {
 	k, v, ok := strings.Cut(s, "=")
 	if !ok {
 		return fmt.Errorf("invalid --set %q (expected KEY=VALUE)", s)
 	}
 	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-	key, ok := strings.CutPrefix(k, "netlist.a.")
+	own, other := "netlist.a.", "netlist.b."
+	if sideB {
+		own, other = other, own
+	}
+	if strings.HasPrefix(k, other) {
+		return nil // the other side's option
+	}
+	key, ok := strings.CutPrefix(k, own)
 	if !ok {
-		if key, ok = strings.CutPrefix(k, "netlist."); !ok || strings.HasPrefix(key, "b.") {
-			return fmt.Errorf("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", k)
+		if key, ok = strings.CutPrefix(k, "netlist."); !ok {
+			return fmt.Errorf("--set %s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", k)
 		}
 	}
 	list := func() []string {

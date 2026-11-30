@@ -1,0 +1,564 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/top.cir",
+          "dialect": "spice",
+          "size": 136,
+          "entry": true,
+          "mode": "full"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/top.cir",
+          "dialect": "spice",
+          "size": 141,
+          "entry": true,
+          "mode": "full"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": true,
+    "net_names": "ports",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "exclude_sources": true,
+    "tolerance": 0.01,
+    "tolerance_per_param": {
+      "r": 0.1
+    },
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "top_contributors": 16
+  },
+  "summary": {
+    "topology": "matches",
+    "differences": 2,
+    "devices": {
+      "total": 4,
+      "matched": 4,
+      "by_status": {
+        "identical": 2,
+        "mismatch": 2
+      },
+      "devices_a": 4,
+      "devices_b": 4,
+      "by_method": {
+        "topology": 4
+      }
+    },
+    "nets": {
+      "nets_a": 4,
+      "nets_b": 4,
+      "paired": 4,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {
+        "anchor-port": 4
+      }
+    },
+    "capacitance": {
+      "pairs": 1,
+      "outside": 1,
+      "caps_a": 1,
+      "caps_b": 1,
+      "total_a": 1e-14,
+      "total_b": 1.2e-14
+    },
+    "matching": {
+      "rounds": 3,
+      "tie_breaks": 0,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 0,
+      "edge_visits": 72
+    },
+    "a": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 4
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 4
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    }
+  },
+  "diagnostics": [],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "mismatch",
+      "kind": "nmos",
+      "a": {
+        "path": "M1",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "a",
+          "g": "b",
+          "s": "c"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "b": {
+        "path": "M1",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "a",
+          "g": "b",
+          "s": "c"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "w"
+      ],
+      "delta_max": 0.07142857142857137,
+      "summary": "w 420n → 450n",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "ad",
+          "a": 1e-12,
+          "b": 2e-12,
+          "equal": false,
+          "ignored": true,
+          "delta": 1
+        },
+        {
+          "name": "l",
+          "a": 1e-7,
+          "b": 1e-7,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 4.2e-7,
+          "b": 4.5e-7,
+          "equal": false,
+          "delta": 0.07142857142857137
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "a",
+          "b": "a",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "g",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "s",
+          "a": "c",
+          "b": "c",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "b",
+          "a": "0",
+          "b": "0",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "M2",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "b",
+          "g": "a",
+          "s": "c"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "b": {
+        "path": "M2",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "b",
+          "g": "a",
+          "s": "c"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0.004999999999999952,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": 1e-7,
+          "b": 1e-7,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001005,
+          "equal": true,
+          "delta": 0.004999999999999952
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "R1",
+        "kind": "res",
+        "nets": {
+          "n": "c",
+          "p": "a"
+        },
+        "source": [
+          "0:6:1"
+        ]
+      },
+      "b": {
+        "path": "R1",
+        "kind": "res",
+        "nets": {
+          "n": "c",
+          "p": "a"
+        },
+        "source": [
+          "0:6:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0.08333333333333333,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 120,
+          "b": 130,
+          "equal": true,
+          "delta": 0.08333333333333333
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C1",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "b": {
+        "path": "C1",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.19999999999999993,
+      "summary": "c 10f → 12f F",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": 1e-14,
+          "b": 1.2e-14,
+          "equal": false,
+          "delta": 0.19999999999999993
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "c",
+          "b": "c",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "net_a": "a",
+      "net_b": "a",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0
+    },
+    {
+      "net_a": "b",
+      "net_b": "b",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 1e-14,
+      "ctotal_b": 1.2e-14
+    },
+    {
+      "net_a": "c",
+      "net_b": "c",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 4,
+      "pins_b": 4,
+      "ctotal_a": 1e-14,
+      "ctotal_b": 1.2e-14
+    },
+    {
+      "net_a": "0",
+      "net_b": "0",
+      "method": "anchor-port",
+      "global": true,
+      "ground": true,
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0
+    }
+  ],
+  "capacitance": [
+    {
+      "a": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 1e-14,
+          "units_1e-24": "10000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C1",
+            "value": 1e-14,
+            "source": "0:7:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 1.2e-14,
+          "units_1e-24": "12000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C1",
+            "value": 1.2e-14,
+            "source": "0:7:1"
+          }
+        ]
+      },
+      "c_a": 1e-14,
+      "c_b": 1.2e-14,
+      "delta": 0.19999999999999993,
+      "outside": true
+    }
+  ],
+  "subcircuits": []
+}

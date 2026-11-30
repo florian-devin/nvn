@@ -1,0 +1,1317 @@
+// Package match pairs the devices and nets of two sides by anchored
+// colour refinement with local commits (specs/comparison/matching.md,
+// ADR-0005).
+//
+// Both sides form one bipartite graph (device and net vertices, edges
+// labelled with pin classes). Colours are the classes of a partition of
+// that graph, refined with Hopcroft's "process the smaller half" rule, so
+// that a refinement pass costs O((V + E) log V) (REQ-CMP-043). A class
+// holding one vertex of each side is a pair; committed pairs are frozen:
+// they keep their colour, so a structural difference only changes colours
+// near it.
+package match
+
+import (
+	"hash/fnv"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/compare/reduce"
+	"github.com/florian-devin/nvn/internal/elab"
+)
+
+// Method says how a pair was made.
+type Method string
+
+// Pairing methods.
+const (
+	None       Method = ""
+	AnchorName Method = "anchor-name"
+	AnchorPort Method = "anchor-port"
+	AnchorUser Method = "anchor-user"
+	Topology   Method = "topology"
+	TieBreak   Method = "tie-break"
+	Partial    Method = "partial"
+	Vote       Method = "vote"
+)
+
+// Options are the matching options.
+type Options struct {
+	// NetNames is exact, ports (default) or auto.
+	NetNames            string
+	IgnoreInstanceNames bool
+	MatchModel          bool
+	// NetMap pairs side-A net names with side-B net names (normalised).
+	NetMap           map[string]string
+	PartialThreshold float64
+}
+
+// Result holds the pairs, indexed by the device and net IDs of each side.
+type Result struct {
+	DevA, DevB []int32 // partner on the other side, -1 when unpaired
+	// DevMethod, DevClass and DevScore describe the pair of each A device:
+	// how it was made, the class size for tie-breaks, the similarity
+	// score for partial pairs.
+	DevMethod []Method
+	DevClass  []int32
+	DevScore  []float64
+	NetA      []int32
+	NetB      []int32
+	NetMethod []Method // per A net
+	NetClass  []int32
+	// ActiveA/ActiveB mark nets that take part in matching (connected to
+	// a device, or anchored).
+	ActiveA, ActiveB []bool
+	// ClosestA/ClosestB give, for each unpaired device, the most similar
+	// unpaired device of the other side (-1 when none).
+	ClosestA, ClosestB []int32
+	Stats              Stats
+}
+
+// Stats count the work of the matcher.
+type Stats struct {
+	Rounds    int `json:"rounds"`
+	TieBreaks int `json:"tie_breaks"`
+	Partial   int `json:"partial"`
+	Votes     int `json:"votes"`
+	// Heuristic is the number of device pairs made by tie-breaking or
+	// partial pairing (CMP-W-PARTIAL-MATCH).
+	Heuristic int `json:"heuristic_pairs"`
+	// EdgeVisits counts the edges scanned by refinement (REQ-CMP-043).
+	EdgeVisits int64 `json:"edge_visits"`
+}
+
+type edge struct {
+	to  int32
+	mix uint64
+}
+
+type matcher struct {
+	a, b *elab.Design
+	o    Options
+	// Vertex layout: A devices, A nets, B devices, B nets.
+	nda, nna, ndb, nnb int32
+	adjStart           []int32
+	adj                []edge
+	active             []bool
+	label              []uint64 // initial label of devices
+
+	elems []int32
+	pos   []int32
+	cls   []int32
+	// classes
+	start, end []int32
+	cntA       []int32
+	frozen     []bool
+	inQueue    []bool
+	partnerCls []int32
+
+	partner []int32 // vertex partner
+	method  []Method
+	csize   []int32
+	score   []float64
+
+	next    []int32
+	changed []int32
+	// pending are classes with one vertex per side, committed when they
+	// survived confirmRounds more rounds (or when refinement is stable);
+	// age counts the rounds survived.
+	pending []int32
+	age     map[int32]int
+	mark    []int32
+	epoch   int32
+	sig     []uint64
+
+	nameB map[string]int32 // normalised names of B vertices
+	st    Stats
+}
+
+func hashString(s string) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(s))
+	return h.Sum64()
+}
+
+func splitmix(x uint64) uint64 {
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
+}
+
+// Label is the matching label of a device: kind, model key (unless
+// match_model is off) and pin-class counts.
+func Label(dev *elab.Device, matchModel bool) string {
+	counts := map[string]int{}
+	for _, p := range dev.Pins {
+		counts[elab.PinClass(dev.Kind, p.Role)]++
+	}
+	keys := make([]string, 0, len(counts))
+	for k := range counts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString(string(dev.Kind))
+	b.WriteByte('|')
+	if matchModel {
+		b.WriteString(dev.ModelKey)
+	}
+	for _, k := range keys {
+		b.WriteByte('|')
+		b.WriteString(k)
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(counts[k]))
+	}
+	return b.String()
+}
+
+// Match pairs the devices and nets of a and b.
+func Match(a, b *elab.Design, o Options) *Result {
+	m := &matcher{a: a, b: b, o: o}
+	m.build()
+	m.initial()
+	m.refine()
+	for {
+		if m.tieBreak() > 0 {
+			m.refine()
+			continue
+		}
+		if m.partialPass() > 0 {
+			m.refine()
+			continue
+		}
+		// Nets around a difference may have lost every paired neighbour
+		// to the disturbance: pairing them by vote lets partial pairing
+		// resume from them.
+		if k := m.vote(true); k > 0 {
+			m.st.Votes += k
+			m.refine()
+			continue
+		}
+		break
+	}
+	return m.result()
+}
+
+func (m *matcher) isA(v int32) bool   { return v < m.nda+m.nna }
+func (m *matcher) isNet(v int32) bool { return v >= m.nda && v < m.nda+m.nna || v >= m.nda+m.nna+m.ndb }
+func (m *matcher) devB(i int32) int32 { return m.nda + m.nna + i }
+func (m *matcher) netA(i int32) int32 { return m.nda + i }
+func (m *matcher) netB(i int32) int32 { return m.nda + m.nna + m.ndb + i }
+
+// local returns the index of a vertex within its side's devices or nets.
+func (m *matcher) local(v int32) int32 {
+	switch {
+	case v < m.nda:
+		return v
+	case v < m.nda+m.nna:
+		return v - m.nda
+	case v < m.nda+m.nna+m.ndb:
+		return v - m.nda - m.nna
+	}
+	return v - m.nda - m.nna - m.ndb
+}
+
+func (m *matcher) device(v int32) *elab.Device {
+	if v < m.nda {
+		return &m.a.Devices[v]
+	}
+	return &m.b.Devices[v-m.nda-m.nna]
+}
+
+func (m *matcher) build() {
+	m.nda, m.nna = int32(len(m.a.Devices)), int32(len(m.a.Nets))
+	m.ndb, m.nnb = int32(len(m.b.Devices)), int32(len(m.b.Nets))
+	n := m.nda + m.nna + m.ndb + m.nnb
+	deg := make([]int32, n+1)
+	classMix := map[string]uint64{}
+	mixOf := func(c string) uint64 {
+		if v, ok := classMix[c]; ok {
+			return v
+		}
+		v := splitmix(hashString(c)) | 1
+		classMix[c] = v
+		return v
+	}
+	type pinEdge struct {
+		d, n int32
+		mix  uint64
+	}
+	var edges []pinEdge
+	add := func(devs []elab.Device, dev0, net0 int32) {
+		for i := range devs {
+			for _, p := range devs[i].Pins {
+				if p.Net < 0 {
+					continue
+				}
+				edges = append(edges, pinEdge{dev0 + int32(i), net0 + p.Net, mixOf(elab.PinClass(devs[i].Kind, p.Role))})
+			}
+		}
+	}
+	add(m.a.Devices, 0, m.nda)
+	add(m.b.Devices, m.nda+m.nna, m.nda+m.nna+m.ndb)
+	for _, e := range edges {
+		deg[e.d]++
+		deg[e.n]++
+	}
+	m.adjStart = make([]int32, n+1)
+	for i := int32(0); i < n; i++ {
+		m.adjStart[i+1] = m.adjStart[i] + deg[i]
+	}
+	m.adj = make([]edge, m.adjStart[n])
+	fill := append([]int32(nil), m.adjStart[:n]...)
+	for _, e := range edges {
+		m.adj[fill[e.d]] = edge{e.n, e.mix}
+		fill[e.d]++
+		m.adj[fill[e.n]] = edge{e.d, e.mix}
+		fill[e.n]++
+	}
+	m.active = make([]bool, n)
+	for v := int32(0); v < n; v++ {
+		m.active[v] = !m.isNet(v) || deg[v] > 0
+	}
+	m.label = make([]uint64, n)
+	for v := int32(0); v < n; v++ {
+		if !m.isNet(v) {
+			m.label[v] = hashString(Label(m.device(v), m.o.MatchModel))
+		}
+	}
+	m.partner = make([]int32, n)
+	for i := range m.partner {
+		m.partner[i] = -1
+	}
+	m.method = make([]Method, n)
+	m.csize = make([]int32, n)
+	m.score = make([]float64, n)
+	m.mark = make([]int32, n)
+	m.sig = make([]uint64, n)
+	m.cls = make([]int32, n)
+	m.pos = make([]int32, n)
+	m.nameB = map[string]int32{}
+	for i := range m.b.Devices {
+		if p := m.b.Devices[i].NormPath; p != "" {
+			m.nameB["d\x00"+p] = m.devB(int32(i))
+		}
+	}
+	for i := range m.b.Nets {
+		if nm := m.b.Nets[i].Norm; nm != "" {
+			m.nameB["n\x00"+nm] = m.netB(int32(i))
+		}
+	}
+}
+
+func (m *matcher) name(v int32) string {
+	if m.isNet(v) {
+		var nm string
+		if m.isA(v) {
+			nm = m.a.Nets[m.local(v)].Norm
+		} else {
+			nm = m.b.Nets[m.local(v)].Norm
+		}
+		if nm == "" {
+			return ""
+		}
+		return "n\x00" + nm
+	}
+	if p := m.device(v).NormPath; p != "" {
+		return "d\x00" + p
+	}
+	return ""
+}
+
+// anchors computes the anchor pairs (A vertex, B vertex, method).
+func (m *matcher) anchors() [][3]int32 {
+	var out [][3]int32
+	usedA := map[int32]bool{}
+	usedB := map[int32]bool{}
+	addPair := func(va, vb int32, meth Method) {
+		if usedA[va] || usedB[vb] {
+			return
+		}
+		usedA[va], usedB[vb] = true, true
+		out = append(out, [3]int32{va, vb, methodCode(meth)})
+	}
+	byNameA := map[string]int32{}
+	for i := range m.a.Nets {
+		if nm := m.a.Nets[i].Norm; nm != "" {
+			byNameA[nm] = m.netA(int32(i))
+		}
+	}
+	keys := make([]string, 0, len(m.o.NetMap))
+	for k := range m.o.NetMap {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		va, oka := byNameA[k]
+		vb, okb := m.nameB["n\x00"+m.o.NetMap[k]]
+		if oka && okb {
+			addPair(va, vb, AnchorUser)
+		}
+	}
+	ga, gb := int32(-1), int32(-1)
+	for i := range m.a.Nets {
+		if m.a.Nets[i].Ground {
+			ga = m.netA(int32(i))
+		}
+	}
+	for i := range m.b.Nets {
+		if m.b.Nets[i].Ground {
+			gb = m.netB(int32(i))
+		}
+	}
+	if ga >= 0 && gb >= 0 {
+		addPair(ga, gb, AnchorPort)
+	}
+	if m.o.NetNames == "exact" || m.o.NetNames == "ports" || m.o.NetNames == "" {
+		for i := range m.a.Nets {
+			na := &m.a.Nets[i]
+			if na.Norm == "" || na.Placeholder {
+				continue
+			}
+			vb, ok := m.nameB["n\x00"+na.Norm]
+			if !ok {
+				continue
+			}
+			nb := &m.b.Nets[m.local(vb)]
+			portish := (na.Port || na.Global || na.Ground) && (nb.Port || nb.Global || nb.Ground)
+			switch {
+			case portish:
+				addPair(m.netA(int32(i)), vb, AnchorPort)
+			case m.o.NetNames == "exact":
+				addPair(m.netA(int32(i)), vb, AnchorName)
+			}
+		}
+	}
+	if !m.o.IgnoreInstanceNames {
+		for i := range m.a.Devices {
+			va := int32(i)
+			p := m.a.Devices[i].NormPath
+			vb, ok := m.nameB["d\x00"+p]
+			if ok && p != "" && m.label[va] == m.label[vb] {
+				addPair(va, vb, AnchorName)
+			}
+		}
+	}
+	return out
+}
+
+var methods = []Method{None, AnchorName, AnchorPort, AnchorUser, Topology, TieBreak, Partial, Vote}
+
+func methodCode(x Method) int32 {
+	for i, y := range methods {
+		if x == y {
+			return int32(i)
+		}
+	}
+	return 0
+}
+
+func (m *matcher) newClass(s, e int32, cntA int32) int32 {
+	id := int32(len(m.start))
+	m.start = append(m.start, s)
+	m.end = append(m.end, e)
+	m.cntA = append(m.cntA, cntA)
+	m.frozen = append(m.frozen, false)
+	m.inQueue = append(m.inQueue, false)
+	m.partnerCls = append(m.partnerCls, -1)
+	return id
+}
+
+func (m *matcher) enqueue(c int32) {
+	if p := m.partnerCls[c]; p >= 0 && p < c {
+		c = p
+	}
+	if m.inQueue[c] {
+		return
+	}
+	m.inQueue[c] = true
+	if p := m.partnerCls[c]; p >= 0 {
+		m.inQueue[p] = true
+	}
+	m.next = append(m.next, c)
+}
+
+// initial builds the first partition: anchored pairs, devices by label,
+// free nets.
+func (m *matcher) initial() {
+	n := int32(len(m.cls))
+	anchored := map[int32]bool{}
+	anch := m.anchors()
+	for _, p := range anch {
+		anchored[p[0]], anchored[p[1]] = true, true
+		m.active[p[0]], m.active[p[1]] = true, true
+	}
+	// Group the other active vertices by initial colour.
+	type key struct {
+		net bool
+		lab uint64
+	}
+	groups := map[key][]int32{}
+	var order []key
+	for v := int32(0); v < n; v++ {
+		if !m.active[v] || anchored[v] {
+			continue
+		}
+		k := key{net: m.isNet(v), lab: m.label[v]}
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], v)
+	}
+	m.elems = make([]int32, 0, n)
+	place := func(vs []int32) int32 {
+		s := int32(len(m.elems))
+		cnt := int32(0)
+		for _, v := range vs {
+			m.pos[v] = int32(len(m.elems))
+			m.elems = append(m.elems, v)
+			if m.isA(v) {
+				cnt++
+			}
+		}
+		c := m.newClass(s, int32(len(m.elems)), cnt)
+		for _, v := range vs {
+			m.cls[v] = c
+		}
+		return c
+	}
+	for v := int32(0); v < n; v++ {
+		m.cls[v] = -1
+	}
+	for _, p := range anch {
+		c := place([]int32{p[0], p[1]})
+		m.frozen[c] = true
+		m.pair(p[0], p[1], methods[p[2]], 2, 1)
+		m.enqueue(c)
+	}
+	for _, k := range order {
+		c := place(groups[k])
+		m.enqueue(c)
+		m.changed = append(m.changed, c)
+	}
+}
+
+func (m *matcher) pair(va, vb int32, meth Method, size int32, score float64) {
+	m.partner[va], m.partner[vb] = vb, va
+	m.method[va], m.method[vb] = meth, meth
+	m.csize[va], m.csize[vb] = size, size
+	m.score[va], m.score[vb] = score, score
+}
+
+// refine runs rounds until no class splits; after each round, every
+// class with exactly one vertex per side is committed.
+func (m *matcher) refine() {
+	for len(m.next) > 0 || len(m.changed) > 0 {
+		cur := m.next
+		m.next = nil
+		for _, s := range cur {
+			if !m.inQueue[s] {
+				continue
+			}
+			m.inQueue[s] = false
+			if p := m.partnerCls[s]; p >= 0 {
+				m.inQueue[p] = false
+			}
+			m.splitBy(s)
+		}
+		m.st.Rounds++
+		m.commit()
+	}
+}
+
+// confirmRounds is the number of rounds a class with one vertex per side
+// must survive before it is committed: a structural difference can make
+// two unrelated vertices look unique together for a round or two, and a
+// wrong early commit would then be frozen.
+const confirmRounds = 1
+
+func (m *matcher) commit() {
+	stable := len(m.next) == 0
+	unique := func(c int32) bool {
+		return !m.frozen[c] && m.end[c]-m.start[c] == 2 && m.cntA[c] == 1
+	}
+	if m.age == nil {
+		m.age = map[int32]int{}
+	}
+	ch := m.changed
+	m.changed = nil
+	for _, c := range ch {
+		if unique(c) {
+			if _, ok := m.age[c]; !ok {
+				m.age[c] = 0
+				m.pending = append(m.pending, c)
+			}
+		}
+	}
+	var cands, keep []int32
+	for _, c := range m.pending {
+		if !unique(c) {
+			delete(m.age, c)
+			continue
+		}
+		if stable || m.age[c] >= confirmRounds {
+			cands = append(cands, c)
+			delete(m.age, c)
+			continue
+		}
+		m.age[c]++
+		keep = append(keep, c)
+	}
+	m.pending = keep
+	sort.Slice(cands, func(i, j int) bool { return cands[i] < cands[j] })
+	for _, c := range cands {
+		x, y := m.elems[m.start[c]], m.elems[m.start[c]+1]
+		if !m.isA(x) {
+			x, y = y, x
+		}
+		m.frozen[c] = true
+		m.pair(x, y, Topology, 2, 1)
+		m.enqueue(c)
+	}
+	// Classes that are still waiting keep refinement going.
+	if len(m.next) == 0 && len(m.pending) > 0 {
+		m.changed = append(m.changed, m.pending[0])
+	}
+}
+
+// splitBy refines every class by the number of edges (per pin class) to
+// the members of splitter class s and its partner.
+func (m *matcher) splitBy(s int32) {
+	m.epoch++
+	var touched []int32
+	visit := func(c int32) {
+		for i := m.start[c]; i < m.end[c]; i++ {
+			u := m.elems[i]
+			m.st.EdgeVisits += int64(m.adjStart[u+1] - m.adjStart[u])
+			for _, e := range m.adj[m.adjStart[u]:m.adjStart[u+1]] {
+				v := e.to
+				if !m.active[v] || m.frozen[m.cls[v]] {
+					continue
+				}
+				if m.mark[v] != m.epoch {
+					m.mark[v] = m.epoch
+					m.sig[v] = 0
+					touched = append(touched, v)
+				}
+				m.sig[v] += e.mix
+			}
+		}
+	}
+	visit(s)
+	if p := m.partnerCls[s]; p >= 0 {
+		visit(p)
+	}
+	m.splitTouched(touched)
+}
+
+// splitTouched splits the classes of the touched vertices by signature.
+func (m *matcher) splitTouched(touched []int32) {
+	sort.Slice(touched, func(i, j int) bool {
+		a, b := touched[i], touched[j]
+		if m.cls[a] != m.cls[b] {
+			return m.cls[a] < m.cls[b]
+		}
+		if m.sig[a] != m.sig[b] {
+			return m.sig[a] < m.sig[b]
+		}
+		return a < b
+	})
+	for i := 0; i < len(touched); {
+		j := i + 1
+		for j < len(touched) && m.cls[touched[j]] == m.cls[touched[i]] {
+			j++
+		}
+		m.split(m.cls[touched[i]], touched[i:j])
+		i = j
+	}
+}
+
+// split splits class c: the touched vertices T (sorted by signature) move
+// to the end of its segment, grouped by signature; the untouched rest
+// keeps the class.
+func (m *matcher) split(c int32, t []int32) {
+	size := m.end[c] - m.start[c]
+	if int32(len(t)) == size && m.sig[t[0]] == m.sig[t[len(t)-1]] {
+		return
+	}
+	tail := m.end[c] - int32(len(t))
+	for k, v := range t {
+		dst := tail + int32(k)
+		w := m.elems[dst]
+		pv := m.pos[v]
+		m.elems[dst], m.elems[pv] = v, w
+		m.pos[v], m.pos[w] = dst, pv
+	}
+	type part struct{ c, size int32 }
+	var parts []part
+	keep := tail - m.start[c]
+	first := 0
+	if keep == 0 {
+		// Every member was touched: the first signature group keeps c.
+		g := 1
+		for g < len(t) && m.sig[t[g]] == m.sig[t[0]] {
+			g++
+		}
+		keep = int32(g)
+		first = g
+	}
+	m.end[c] = m.start[c] + keep
+	parts = append(parts, part{c, keep})
+	moved := int32(0)
+	for i := first; i < len(t); {
+		j := i + 1
+		for j < len(t) && m.sig[t[j]] == m.sig[t[i]] {
+			j++
+		}
+		s := m.pos[t[i]]
+		cnt := int32(0)
+		for _, v := range t[i:j] {
+			if m.isA(v) {
+				cnt++
+			}
+		}
+		nc := m.newClass(s, s+int32(j-i), cnt)
+		for _, v := range t[i:j] {
+			m.cls[v] = nc
+		}
+		moved += cnt
+		parts = append(parts, part{nc, int32(j - i)})
+		i = j
+	}
+	m.cntA[c] -= moved
+	if m.inQueue[c] {
+		for _, p := range parts[1:] {
+			m.enqueue(p.c)
+		}
+	} else {
+		big := 0
+		for i, p := range parts {
+			if p.size > parts[big].size {
+				big = i
+			}
+		}
+		for i, p := range parts {
+			if i != big {
+				m.enqueue(p.c)
+			}
+		}
+	}
+	for _, p := range parts {
+		m.changed = append(m.changed, p.c)
+	}
+}
+
+// isolate moves v into a class of its own and returns it.
+func (m *matcher) isolate(v int32) int32 {
+	c := m.cls[v]
+	if m.end[c]-m.start[c] == 1 {
+		return c
+	}
+	m.sig[v] = 1
+	m.split(c, []int32{v})
+	return m.cls[v]
+}
+
+// commitPair pairs two vertices made by a heuristic: each gets a frozen
+// class of its own, linked to the other's.
+func (m *matcher) commitPair(va, vb int32, meth Method, size int32, score float64) {
+	ca := m.isolate(va)
+	cb := m.isolate(vb)
+	m.frozen[ca], m.frozen[cb] = true, true
+	m.partnerCls[ca], m.partnerCls[cb] = cb, ca
+	if m.inQueue[ca] || m.inQueue[cb] {
+		m.inQueue[ca], m.inQueue[cb] = false, false
+	}
+	m.enqueue(ca)
+	m.pair(va, vb, meth, size, score)
+}
+
+// tieBreak picks one pair in every class with equal counts on both sides
+// (> 1).
+func (m *matcher) tieBreak() int {
+	n := 0
+	nc := int32(len(m.start))
+	for c := int32(0); c < nc; c++ {
+		size := m.end[c] - m.start[c]
+		if m.frozen[c] || m.cntA[c] < 2 || 2*m.cntA[c] != size {
+			continue
+		}
+		var as, bs []int32
+		for i := m.start[c]; i < m.end[c]; i++ {
+			v := m.elems[i]
+			if m.isA(v) {
+				as = append(as, v)
+			} else {
+				bs = append(bs, v)
+			}
+		}
+		va := as[0]
+		for _, v := range as {
+			if v < va {
+				va = v
+			}
+		}
+		vb := int32(-1)
+		if nm := m.name(va); nm != "" {
+			if w, ok := m.nameB[nm]; ok && m.cls[w] == c {
+				vb = w
+			}
+		}
+		if vb < 0 {
+			best := math.Inf(1)
+			for _, w := range bs {
+				d := 0.0
+				if !m.isNet(va) {
+					d = Distance(m.device(va), m.device(w))
+				}
+				if d < best || d == best && w < vb {
+					best, vb = d, w
+				}
+			}
+		}
+		m.commitPair(va, vb, TieBreak, size/2, 1)
+		n++
+		if !m.isNet(va) {
+			m.st.Heuristic++
+		}
+	}
+	m.st.TieBreaks += n
+	return n
+}
+
+// Distance is the parameter distance of two devices: the sum of relative
+// differences of numeric parameters present on both, plus one per
+// parameter that differs otherwise.
+func Distance(a, b *elab.Device) float64 {
+	d := 0.0
+	i, j := 0, 0
+	for i < len(a.Params) || j < len(b.Params) {
+		switch {
+		case j >= len(b.Params) || i < len(a.Params) && a.Params[i].Name < b.Params[j].Name:
+			d++
+			i++
+		case i >= len(a.Params) || b.Params[j].Name < a.Params[i].Name:
+			d++
+			j++
+		default:
+			x, y := a.Params[i].Value, b.Params[j].Value
+			if x.IsNum && y.IsNum {
+				if den := math.Max(math.Abs(x.Num), math.Abs(y.Num)); den > 0 {
+					d += math.Abs(y.Num-x.Num) / den
+				}
+			} else if !reduce.Equal(x, y, 0) {
+				d++
+			}
+			i++
+			j++
+		}
+	}
+	return d
+}
+
+// netPartner returns the B net paired with an A net (or the A net paired
+// with a B net), as a local index, or -1.
+func (m *matcher) netPartnerA(n elab.NetID) elab.NetID {
+	p := m.partner[m.netA(n)]
+	if p < 0 {
+		return -1
+	}
+	return m.local(p)
+}
+
+// Correspondence maps each pin of a (side A) to a pin of b (side B) of the
+// same class: first pins whose nets are already paired with each other,
+// then the others in order. -1 when b has no pin left in that class.
+func Correspondence(a, b *elab.Device, partner func(elab.NetID) elab.NetID) []int {
+	out := make([]int, len(a.Pins))
+	used := make([]bool, len(b.Pins))
+	for i := range out {
+		out[i] = -1
+	}
+	for i, p := range a.Pins {
+		ca := elab.PinClass(a.Kind, p.Role)
+		pn := elab.NetID(-1)
+		if p.Net >= 0 {
+			pn = partner(p.Net)
+		}
+		if pn < 0 {
+			continue
+		}
+		for j, q := range b.Pins {
+			if !used[j] && q.Net == pn && elab.PinClass(b.Kind, q.Role) == ca {
+				out[i], used[j] = j, true
+				break
+			}
+		}
+	}
+	for i, p := range a.Pins {
+		if out[i] >= 0 {
+			continue
+		}
+		ca := elab.PinClass(a.Kind, p.Role)
+		// Same role first, then any pin of the class.
+		for pass := 0; pass < 2 && out[i] < 0; pass++ {
+			for j, q := range b.Pins {
+				if used[j] || elab.PinClass(b.Kind, q.Role) != ca || pass == 0 && q.Role != p.Role {
+					continue
+				}
+				out[i], used[j] = j, true
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Score is the similarity of two devices: the fraction of pins whose nets
+// are paired with each other.
+func Score(a, b *elab.Device, partner func(elab.NetID) elab.NetID) float64 {
+	n := max(len(a.Pins), len(b.Pins))
+	if n == 0 {
+		return 1
+	}
+	corr := Correspondence(a, b, partner)
+	ok := 0
+	for i, j := range corr {
+		if j >= 0 && a.Pins[i].Net >= 0 && partner(a.Pins[i].Net) == b.Pins[j].Net {
+			ok++
+		}
+	}
+	return float64(ok) / float64(n)
+}
+
+type cand struct {
+	a, b  int32 // vertices
+	score float64
+	dist  float64
+}
+
+// candidates returns the unpaired B devices with the label of A device va
+// that share one of va's paired nets (the two least connected ones).
+func (m *matcher) candidates(va int32, fromA bool) []int32 {
+	dev := m.device(va)
+	type nd struct {
+		v   int32
+		deg int32
+	}
+	var nets []nd
+	for _, p := range dev.Pins {
+		if p.Net < 0 {
+			continue
+		}
+		var nv int32
+		if fromA {
+			nv = m.netA(p.Net)
+		} else {
+			nv = m.netB(p.Net)
+		}
+		q := m.partner[nv]
+		if q < 0 {
+			continue
+		}
+		nets = append(nets, nd{q, m.adjStart[q+1] - m.adjStart[q]})
+	}
+	sort.Slice(nets, func(i, j int) bool {
+		if nets[i].deg != nets[j].deg {
+			return nets[i].deg < nets[j].deg
+		}
+		return nets[i].v < nets[j].v
+	})
+	seen := map[int32]bool{}
+	var out []int32
+	for k, x := range nets {
+		if k == 2 {
+			break
+		}
+		for _, e := range m.adj[m.adjStart[x.v]:m.adjStart[x.v+1]] {
+			w := e.to
+			if m.partner[w] < 0 && m.label[w] == m.label[va] && !seen[w] {
+				seen[w] = true
+				out = append(out, w)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+func (m *matcher) partnerFn(fromA bool) func(elab.NetID) elab.NetID {
+	if fromA {
+		return m.netPartnerA
+	}
+	return func(n elab.NetID) elab.NetID {
+		p := m.partner[m.netB(n)]
+		if p < 0 {
+			return -1
+		}
+		return m.local(p)
+	}
+}
+
+// partialPass pairs unpaired devices of equal labels by similarity: an
+// optimal assignment for groups of up to 64 × 64, greedy above.
+func (m *matcher) partialPass() int {
+	groupsA := map[uint64][]int32{}
+	groupsB := map[uint64][]int32{}
+	var order []uint64
+	for v := int32(0); v < m.nda; v++ {
+		if m.partner[v] < 0 {
+			if _, ok := groupsA[m.label[v]]; !ok {
+				order = append(order, m.label[v])
+			}
+			groupsA[m.label[v]] = append(groupsA[m.label[v]], v)
+		}
+	}
+	for i := int32(0); i < m.ndb; i++ {
+		v := m.devB(i)
+		if m.partner[v] < 0 {
+			groupsB[m.label[v]] = append(groupsB[m.label[v]], v)
+		}
+	}
+	pf := m.partnerFn(true)
+	var all []cand
+	for _, lab := range order {
+		as, bs := groupsA[lab], groupsB[lab]
+		if len(bs) == 0 {
+			continue
+		}
+		if len(as) <= 64 && len(bs) <= 64 {
+			all = append(all, m.assign(as, bs, pf)...)
+		} else {
+			all = append(all, m.greedy(as, pf)...)
+		}
+	}
+	// Most confident first: only the best score of this pass is
+	// committed; refinement then sharpens the others.
+	best := 0.0
+	for _, c := range all {
+		best = math.Max(best, c.score)
+	}
+	n := 0
+	if best < m.o.PartialThreshold || best <= 0 {
+		return 0
+	}
+	for _, c := range all {
+		if c.score < best-1e-12 || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
+			continue
+		}
+		meth := Partial
+		if c.score >= 1 {
+			meth = Topology
+		} else {
+			m.st.Heuristic++
+		}
+		m.commitPair(c.a, c.b, meth, 0, c.score)
+		n++
+	}
+	m.st.Partial += n
+	return n
+}
+
+func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
+	var cs []cand
+	for _, va := range as {
+		for _, vb := range m.candidates(va, true) {
+			s := Score(m.device(va), m.device(vb), pf)
+			if s > 0 {
+				cs = append(cs, cand{va, vb, s, Distance(m.device(va), m.device(vb))})
+			}
+		}
+	}
+	sortCands(cs)
+	takenA, takenB := map[int32]bool{}, map[int32]bool{}
+	var out []cand
+	for _, c := range cs {
+		if takenA[c.a] || takenB[c.b] {
+			continue
+		}
+		takenA[c.a], takenB[c.b] = true, true
+		out = append(out, c)
+	}
+	return out
+}
+
+func sortCands(cs []cand) {
+	sort.Slice(cs, func(i, j int) bool {
+		x, y := cs[i], cs[j]
+		if x.score != y.score {
+			return x.score > y.score
+		}
+		if x.dist != y.dist {
+			return x.dist < y.dist
+		}
+		if x.a != y.a {
+			return x.a < y.a
+		}
+		return x.b < y.b
+	})
+}
+
+// assign solves the assignment problem maximising the total score (ties
+// broken by parameter distance) with the Hungarian algorithm.
+func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand {
+	na, nb := len(as), len(bs)
+	n := max(na, nb)
+	cost := make([][]float64, n)
+	sc := make([][]float64, na)
+	ds := make([][]float64, na)
+	any := false
+	for i := range cost {
+		cost[i] = make([]float64, n)
+	}
+	for i, va := range as {
+		sc[i] = make([]float64, nb)
+		ds[i] = make([]float64, nb)
+		for j, vb := range bs {
+			s := Score(m.device(va), m.device(vb), pf)
+			d := Distance(m.device(va), m.device(vb))
+			sc[i][j], ds[i][j] = s, d
+			any = any || s > 0
+			cost[i][j] = -s + 1e-9*math.Min(d, 1e3)
+		}
+	}
+	if !any {
+		return nil
+	}
+	assignment := hungarian(cost)
+	var out []cand
+	for i := 0; i < na; i++ {
+		j := assignment[i]
+		if j < nb && sc[i][j] > 0 {
+			out = append(out, cand{as[i], bs[j], sc[i][j], ds[i][j]})
+		}
+	}
+	sortCands(out)
+	return out
+}
+
+// hungarian returns, for a square cost matrix, the column assigned to
+// each row minimising the total cost (O(n³)).
+func hungarian(a [][]float64) []int {
+	n := len(a)
+	inf := math.Inf(1)
+	u := make([]float64, n+1)
+	v := make([]float64, n+1)
+	p := make([]int, n+1)
+	way := make([]int, n+1)
+	for i := 1; i <= n; i++ {
+		p[0] = i
+		j0 := 0
+		minv := make([]float64, n+1)
+		used := make([]bool, n+1)
+		for j := range minv {
+			minv[j] = inf
+		}
+		for {
+			used[j0] = true
+			i0 := p[j0]
+			delta := inf
+			j1 := 0
+			for j := 1; j <= n; j++ {
+				if used[j] {
+					continue
+				}
+				cur := a[i0-1][j-1] - u[i0] - v[j]
+				if cur < minv[j] {
+					minv[j] = cur
+					way[j] = j0
+				}
+				if minv[j] < delta {
+					delta = minv[j]
+					j1 = j
+				}
+			}
+			for j := 0; j <= n; j++ {
+				if used[j] {
+					u[p[j]] += delta
+					v[j] -= delta
+				} else {
+					minv[j] -= delta
+				}
+			}
+			j0 = j1
+			if p[j0] == 0 {
+				break
+			}
+		}
+		for {
+			j1 := way[j0]
+			p[j0] = p[j1]
+			j0 = j1
+			if j0 == 0 {
+				break
+			}
+		}
+	}
+	out := make([]int, n)
+	for j := 1; j <= n; j++ {
+		if p[j] > 0 {
+			out[p[j]-1] = j - 1
+		}
+	}
+	return out
+}
+
+// vote pairs unpaired nets when the pins of paired devices touching an A
+// net land on a single unpaired B net for at least half of them. With
+// commit, the pairs are frozen into the partition so that refinement can
+// use them.
+func (m *matcher) vote(commit bool) int {
+	n := 0
+	pf := m.partnerFn(true)
+	for i := int32(0); i < m.nna; i++ {
+		va := m.netA(i)
+		if !m.active[va] || m.partner[va] >= 0 {
+			continue
+		}
+		tally := map[int32]int{}
+		total := 0
+		for _, e := range m.adj[m.adjStart[va]:m.adjStart[va+1]] {
+			da := e.to
+			db := m.partner[da]
+			if db < 0 {
+				continue
+			}
+			a, b := m.device(da), m.device(db)
+			corr := Correspondence(a, b, pf)
+			for k, p := range a.Pins {
+				if p.Net != i {
+					continue
+				}
+				total++
+				if j := corr[k]; j >= 0 && b.Pins[j].Net >= 0 {
+					tally[b.Pins[j].Net]++
+				}
+			}
+		}
+		best, bestN := int32(-1), 0
+		for nb, c := range tally {
+			if c > bestN || c == bestN && nb < best {
+				best, bestN = nb, c
+			}
+		}
+		if best < 0 || 2*bestN < total {
+			continue
+		}
+		vb := m.netB(best)
+		if m.partner[vb] >= 0 || !m.active[vb] {
+			continue
+		}
+		if commit {
+			m.commitPair(va, vb, Vote, 0, float64(bestN)/float64(total))
+		} else {
+			m.pair(va, vb, Vote, 0, float64(bestN)/float64(total))
+		}
+		n++
+	}
+	return n
+}
+
+func (m *matcher) result() *Result {
+	for pass := 0; pass < 4; pass++ {
+		k := m.vote(false)
+		m.st.Votes += k
+		if k == 0 {
+			break
+		}
+	}
+	// A partial pair whose terminals all landed on counterpart nets in the
+	// end is a pair by connectivity; only the others depend on the
+	// heuristic.
+	pf := m.partnerFn(true)
+	m.st.Heuristic = 0
+	for i := int32(0); i < m.nda; i++ {
+		p := m.partner[i]
+		if p < 0 {
+			continue
+		}
+		switch m.method[i] {
+		case Partial:
+			if sc := Score(m.device(i), m.device(p), pf); sc >= 1 {
+				m.method[i], m.method[p], m.score[i], m.score[p] = Topology, Topology, 1, 1
+			} else {
+				m.score[i], m.score[p] = sc, sc
+				m.st.Heuristic++
+			}
+		case TieBreak:
+			m.st.Heuristic++
+		}
+	}
+	r := &Result{Stats: m.st}
+	r.DevA = make([]int32, m.nda)
+	r.DevMethod = make([]Method, m.nda)
+	r.DevClass = make([]int32, m.nda)
+	r.DevScore = make([]float64, m.nda)
+	r.DevB = make([]int32, m.ndb)
+	for i := int32(0); i < m.nda; i++ {
+		p := m.partner[i]
+		r.DevA[i] = -1
+		if p >= 0 {
+			r.DevA[i] = m.local(p)
+			r.DevMethod[i], r.DevClass[i], r.DevScore[i] = m.method[i], m.csize[i], m.score[i]
+		}
+	}
+	for i := int32(0); i < m.ndb; i++ {
+		p := m.partner[m.devB(i)]
+		r.DevB[i] = -1
+		if p >= 0 {
+			r.DevB[i] = m.local(p)
+		}
+	}
+	r.NetA = make([]int32, m.nna)
+	r.NetMethod = make([]Method, m.nna)
+	r.NetClass = make([]int32, m.nna)
+	r.ActiveA = make([]bool, m.nna)
+	for i := int32(0); i < m.nna; i++ {
+		v := m.netA(i)
+		r.ActiveA[i] = m.active[v]
+		r.NetA[i] = -1
+		if p := m.partner[v]; p >= 0 {
+			r.NetA[i] = m.local(p)
+			r.NetMethod[i], r.NetClass[i] = m.method[v], m.csize[v]
+		}
+	}
+	r.NetB = make([]int32, m.nnb)
+	r.ActiveB = make([]bool, m.nnb)
+	for i := int32(0); i < m.nnb; i++ {
+		v := m.netB(i)
+		r.ActiveB[i] = m.active[v]
+		r.NetB[i] = -1
+		if p := m.partner[v]; p >= 0 {
+			r.NetB[i] = m.local(p)
+		}
+	}
+	r.ClosestA = m.closest(0, m.nda, true)
+	r.ClosestB = m.closest(m.nda+m.nna, m.ndb, false)
+	return r
+}
+
+// closest finds, for each unpaired device, the most similar unpaired
+// device of the other side.
+func (m *matcher) closest(base, n int32, fromA bool) []int32 {
+	out := make([]int32, n)
+	pf := m.partnerFn(fromA)
+	for i := int32(0); i < n; i++ {
+		out[i] = -1
+		v := base + i
+		if m.partner[v] >= 0 {
+			continue
+		}
+		best := cand{a: -1, b: -1}
+		for _, w := range m.candidates(v, fromA) {
+			s := Score(m.device(v), m.device(w), pf)
+			c := cand{v, w, s, Distance(m.device(v), m.device(w))}
+			if s > 0 && (best.b < 0 || c.score > best.score || c.score == best.score && (c.dist < best.dist || c.dist == best.dist && c.b < best.b)) {
+				best = c
+			}
+		}
+		if best.b >= 0 {
+			out[i] = m.local(best.b)
+		}
+	}
+	return out
+}

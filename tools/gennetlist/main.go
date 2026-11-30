@@ -19,7 +19,7 @@ import (
 const maxSize = 2 << 30
 
 func main() {
-	format := flag.String("format", gen.DSPF, "dspf or spice")
+	format := flag.String("format", gen.DSPF, "dspf, spice or schematic")
 	cells := flag.Int("cells", 1000, "number of inverters (2 MOS each)")
 	subnodes := flag.Int("subnodes", 0, "parasitic sub-nodes per net (instead of -size)")
 	size := flag.String("size", "", "target size, e.g. 50MB or 1GB (at most 2GB)")
@@ -33,7 +33,7 @@ func main() {
 		}
 		s = gen.ForSize(*format, *cells, n)
 	}
-	if s.SubNodes < 1 {
+	if s.SubNodes < 1 && *format != gen.Schematic {
 		fail(fmt.Errorf("give -size or -subnodes"))
 	}
 	if n := gen.Size(s); n > maxSize {

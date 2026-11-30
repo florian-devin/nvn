@@ -1,0 +1,9 @@
+* schematic
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt amp in out vdd vss
+MN_sa3 out in vss vss nch w=0.8u l=0.1u m=2
+MP1 out in vdd vdd pch w=2u l=0.1u nf=2
+MN2 x in vss vss nch w=1u l=0.2u
+MN3 out x vss vss nch w=1u l=0.1u
+.ends

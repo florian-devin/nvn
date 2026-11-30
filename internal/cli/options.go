@@ -10,13 +10,15 @@ import (
 // option describes one command-line option. Help text, completion scripts
 // and the man page are meant to be generated from this table.
 type option struct {
-	long    string // without "--"
-	short   byte   // 0 when none
-	arg     string // metavariable; "" for a flag without value
-	help    string
-	set     func(o *options, v string) error
-	command string // "" = all modes; "interactive" or "parse": that mode only
-	hidden  bool   // not listed in the help (test-only options)
+	long  string // without "--"
+	short byte   // 0 when none
+	arg   string // metavariable; "" for a flag without value
+	help  string
+	set   func(o *options, v string) error
+	// command is "" for all modes, else the modes the option is valid
+	// in: "interactive", "parse", "compare" or "parse,compare".
+	command string
+	hidden  bool // not listed in the help (test-only options)
 }
 
 // options are the parsed command line.
@@ -39,16 +41,28 @@ type options struct {
 	help        bool
 	version     bool
 
-	// nvn parse (and, from later milestones, every mode)
-	jsonOut      string
-	tree         bool
-	dialect      string
-	includePaths []string
-	defines      []string
-	sets         []string
-	strict       bool
-	chunkSize    int64
-	recursive    bool
+	// nvn parse and nvn compare
+	jsonOut       string
+	tree          bool
+	dialect       string // parse: --dialect
+	dialectA      string
+	dialectB      string
+	includePaths  []string // both sides
+	includePathsA []string
+	includePathsB []string
+	defines       []string // both sides
+	definesA      []string
+	definesB      []string
+	sets          []string
+	strict        bool
+	chunkSize     int64
+	recursive     bool
+
+	// nvn compare
+	topA, topB string
+	preset     string
+	noSummary  bool
+	failOn     string
 }
 
 func defaultOptions() options {
@@ -121,35 +135,53 @@ var optionTable = []option{
 // parseOptions are the options of nvn parse
 // (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 var parseOptions = []option{
-	{long: "json", arg: "FILE", command: "parse", help: "Write the parsed netlist as JSON to FILE (- for standard output).",
+	{long: "json", arg: "FILE", command: "parse,compare", help: "Write the parsed netlist (parse) or the comparison result (compare) as JSON to FILE (- for standard output).",
 		set: func(o *options, v string) error { o.jsonOut = v; return nil }},
 	{long: "tree", command: "parse", help: "Print only the include tree.",
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
 	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf.",
 		set: func(o *options, v string) error { o.dialect = v; return nil }},
-	{long: "dialect-a", arg: "D", command: "parse", help: "Same as --dialect.",
-		set: func(o *options, v string) error { o.dialect = v; return nil }},
-	{long: "include-path", short: 'I', arg: "DIR", command: "parse", help: "Extra include search directory (repeatable).",
+	{long: "dialect-a", arg: "D", command: "parse,compare", help: "Force the dialect of side A (nvn parse: same as --dialect).",
+		set: func(o *options, v string) error { o.dialectA = v; return nil }},
+	{long: "dialect-b", arg: "D", command: "compare", help: "Force the dialect of side B.",
+		set: func(o *options, v string) error { o.dialectB = v; return nil }},
+	{long: "top-a", arg: "CELL", command: "compare", help: "Top cell of side A (default: automatic).",
+		set: func(o *options, v string) error { o.topA = v; return nil }},
+	{long: "top-b", arg: "CELL", command: "compare", help: "Top cell of side B (default: automatic).",
+		set: func(o *options, v string) error { o.topB = v; return nil }},
+	{long: "include-path", short: 'I', arg: "DIR", command: "parse,compare", help: "Extra include search directory, for both sides (repeatable).",
 		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
-	{long: "include-path-a", arg: "DIR", command: "parse", help: "Same as --include-path.",
-		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
-	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse", help: "Override a top-level parameter (repeatable).",
+	{long: "include-path-a", arg: "DIR", command: "parse,compare", help: "Extra include search directory for side A.",
+		set: func(o *options, v string) error { o.includePathsA = append(o.includePathsA, v); return nil }},
+	{long: "include-path-b", arg: "DIR", command: "compare", help: "Extra include search directory for side B.",
+		set: func(o *options, v string) error { o.includePathsB = append(o.includePathsB, v); return nil }},
+	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse,compare", help: "Override a top-level parameter, on both sides (repeatable).",
+		set: func(o *options, v string) error { return addDefine(&o.defines, v) }},
+	{long: "define-a", arg: "NAME=VALUE", command: "parse,compare", help: "Override a top-level parameter of side A.",
+		set: func(o *options, v string) error { return addDefine(&o.definesA, v) }},
+	{long: "define-b", arg: "NAME=VALUE", command: "compare", help: "Override a top-level parameter of side B.",
+		set: func(o *options, v string) error { return addDefine(&o.definesB, v) }},
+	{long: "set", arg: "KEY=VALUE", command: "parse,compare", help: "Override an option, e.g. --set netlist.scale=1e-6 or --set tolerance=1% (repeatable).",
+		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
+	{long: "preset", short: 'p', arg: "NAME", command: "compare", help: "Start from a built-in preset (default: Schematic vs post-layout).",
+		set: func(o *options, v string) error { o.preset = v; return nil }},
+	{long: "summary", command: "compare", help: "Print a text summary (default).",
+		set: func(o *options, _ string) error { o.noSummary = false; return nil }},
+	{long: "no-summary", command: "compare", help: "Do not print the text summary.",
+		set: func(o *options, _ string) error { o.noSummary = true; return nil }},
+	{long: "fail-on", arg: "WHAT", command: "compare", help: "Differences that give exit code 1: any (default), topology or never.",
 		set: func(o *options, v string) error {
-			if n, _, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(n) == "" {
-				return fmt.Errorf("invalid define %q (expected NAME=VALUE)", v)
+			if v != "any" && v != "topology" && v != "never" {
+				return fmt.Errorf("invalid --fail-on %q (expected any, topology or never)", v)
 			}
-			o.defines = append(o.defines, v)
+			o.failOn = v
 			return nil
 		}},
-	{long: "define-a", arg: "NAME=VALUE", command: "parse", help: "Same as --define.",
-		set: func(o *options, v string) error { o.defines = append(o.defines, v); return nil }},
-	{long: "set", arg: "KEY=VALUE", command: "parse", help: "Override a netlist option, e.g. --set netlist.scale=1e-6 (repeatable).",
-		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
-	{long: "recursive", short: 'r', command: "parse", help: "Scan folder paths recursively.",
+	{long: "recursive", short: 'r', command: "parse,compare", help: "Scan folder paths recursively.",
 		set: func(o *options, _ string) error { o.recursive = true; return nil }},
-	{long: "strict", command: "parse", help: "Treat warnings as input errors (exit code 3).",
+	{long: "strict", command: "parse,compare", help: "Treat warnings as input errors (exit code 3).",
 		set: func(o *options, _ string) error { o.strict = true; return nil }},
-	{long: "chunk-size", arg: "BYTES", command: "parse", hidden: true, help: "Nominal chunk size (tests only).",
+	{long: "chunk-size", arg: "BYTES", command: "parse,compare", hidden: true, help: "Nominal chunk size (tests only).",
 		set: func(o *options, v string) error {
 			n, err := strconv.ParseInt(v, 10, 64)
 			if err != nil || n < 1 {
@@ -158,6 +190,27 @@ var parseOptions = []option{
 			o.chunkSize = n
 			return nil
 		}},
+}
+
+func addDefine(list *[]string, v string) error {
+	if n, _, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(n) == "" {
+		return fmt.Errorf("invalid define %q (expected NAME=VALUE)", v)
+	}
+	*list = append(*list, v)
+	return nil
+}
+
+// validIn reports whether an option is valid with a command.
+func (opt *option) validIn(cmd string) bool {
+	if opt.command == "" {
+		return true
+	}
+	for _, c := range strings.Split(opt.command, ",") {
+		if c == cmd {
+			return true
+		}
+	}
+	return false
 }
 
 func init() { optionTable = append(optionTable, parseOptions...) }
@@ -181,7 +234,11 @@ func parseArgs(args []string) (options, error) {
 	o := defaultOptions()
 	var operands []string
 	interactiveOnly := []string{}
-	parseOnly := []string{}
+	type used struct {
+		opt  *option
+		name string
+	}
+	var restricted []used
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -221,10 +278,11 @@ func parseArgs(args []string) (options, error) {
 				return o, usageError{err.Error()}
 			}
 			switch opt.command {
+			case "":
 			case "interactive":
 				interactiveOnly = append(interactiveOnly, "--"+name)
-			case "parse":
-				parseOnly = append(parseOnly, "--"+name)
+			default:
+				restricted = append(restricted, used{opt, "--" + name})
 			}
 			continue
 		}
@@ -246,8 +304,8 @@ func parseArgs(args []string) (options, error) {
 			if err := opt.set(&o, v); err != nil {
 				return o, usageError{err.Error()}
 			}
-			if opt.command == "parse" {
-				parseOnly = append(parseOnly, "-"+string(opt.short))
+			if opt.command != "" && opt.command != "interactive" {
+				restricted = append(restricted, used{opt, "-" + string(opt.short)})
 			}
 		}
 	}
@@ -259,8 +317,10 @@ func parseArgs(args []string) (options, error) {
 	if o.command != "" && len(interactiveOnly) > 0 {
 		return o, usagef("option %s is only valid in interactive mode", interactiveOnly[0])
 	}
-	if o.command != "parse" && len(parseOnly) > 0 && !o.help {
-		return o, usagef("option %s is only valid with nvn parse in this version", parseOnly[0])
+	for _, u := range restricted {
+		if !u.opt.validIn(o.command) && !o.help {
+			return o, usagef("option %s is only valid with nvn %s", u.name, strings.ReplaceAll(u.opt.command, ",", " and nvn "))
+		}
 	}
 	return o, nil
 }

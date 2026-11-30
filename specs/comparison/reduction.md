@@ -150,3 +150,16 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 The run summary lists, per side: folded nets and sub-nodes, dropped caps,
 dropped shorted devices, and merges per kind. These counts appear in the run
 header tooltip and in exports.
+
+### Implementation notes (M4)
+
+`internal/compare/reduce` applies steps 3 to 7 per side. Merges keep the
+first device (in source order) and append the origins of the others.
+Capacitors and resistors merge only when their values are numeric.
+Series resistors merge per connected chain whose two end nets are the
+nets used once in the chain; the internal nets are left without pins.
+Parallel MOS devices are grouped by kind, model, `g`, `b`, the unordered
+`{d, s}` pair and any other pin; within a group a device joins the first
+cluster whose first device has every other parameter equal within
+`tolerance` (a parameter present on one device only prevents the merge).
+The keys are computed in parallel over fixed shards.

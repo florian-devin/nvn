@@ -35,6 +35,26 @@ criteria pass in CI.
   the `tools/gennetlist` family parses in 2.4 s with one worker (35 MB/s)
   and 1.1 s with four.
 
+- **M4**: delivered on one branch. `nvn compare` runs elaboration,
+  normalisation, reduction, matching, parameter diff and capacitance and
+  writes the result as JSON; the metamorphic properties of
+  [testing](quality/testing.md#metamorphic-properties) pass, and the
+  Rosetta schematic files compare as identical in every dialect pair.
+  Class M benchmark (`NVN_BENCH_CELLS=250000 go test ./internal/compare
+  -bench Compare -benchtime 1x`: a 500 k-device schematic against its
+  200 MB DSPF extraction): 27 s with 4 workers, of which parsing 15.6 s,
+  elaboration 3.2 s, matching 1.8 s; 36 s end to end with the 600 MB JSON
+  result. Moved: per-subcircuit mode (REQ-CMP-021) and the virtual
+  hierarchy of flat sides to M6 with the Subcircuits view; scope filters
+  (REQ-FLT-001) to M5 with the query language; stage progress for jobs
+  (REQ-GEN-025) to M5; presets beyond the four built-in ones, option
+  files, waivers, HTML and CSV reports to M7; the design-growth memory
+  check, parallel efficiency and linear-time fits (REQ-GEN-022, -027,
+  -028) and parallel matching (REQ-GEN-037) to M8. Device classification
+  and capacitance rows run in parallel over fixed shards; the remaining
+  sequential parts of those stages are linear passes (counting, per-net
+  totals, the B-pair lookup).
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").

@@ -15,8 +15,12 @@ coupling capacitors (specs/quality/testing.md#fixtures).
   designed devices as elements, all of them on named nets after folding,
   and the parasitic totals listed below.
 
-The comparison of schematic and extracted variants (the documented
-differences) is a compare golden test from milestone M4.
+`go test ./internal/cli -run TestRosettaCompare` compares every pair of
+schematic files of a circuit (no difference) and each extracted variant
+with `spice.cir`: `inv-chain/extracted.dspf` has one difference, the
+first pull-up `MX1/M1` is 1u wide instead of 2u (`w 2u → 1u`), and 4
+capacitance pairs on side B only (0.80f in total); `sense-amp/extracted.scs`
+has identical devices and 3 capacitance pairs on side B only (1.713f).
 
 | Circuit | Schematic | Extracted variant | Expected parasitics of the variant |
 | --- | --- | --- | --- |

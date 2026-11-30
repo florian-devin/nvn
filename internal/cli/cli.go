@@ -102,6 +102,8 @@ func Main(env Env) (code int) {
 		return printHelp(env, o.args)
 	case "parse":
 		return runParse(env, o)
+	case "compare":
+		return runCompare(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
@@ -135,7 +137,9 @@ func printHelp(env Env, topic []string) int {
 		fmt.Fprint(env.Stdout, "Usage: nvn version\n\nPrint the version of nvn.\n")
 	case "parse":
 		fmt.Fprint(env.Stdout, parseUsage())
-	case "compare", "presets":
+	case "compare":
+		fmt.Fprint(env.Stdout, compareUsage())
+	case "presets":
 		fmt.Fprintf(env.Stdout, "The %s command is not available yet in nvn %s.\n", t, env.Version)
 	default:
 		return usageFail(env, usagef("no help for %q", t))
@@ -147,6 +151,7 @@ func usageText() string {
 	var b strings.Builder
 	b.WriteString(`Usage:
   nvn [OPTIONS] [A [B]]       start the user interface in Firefox
+  nvn compare [OPTIONS] A B   compare two netlists and write the result
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
   nvn version                 print the version
   nvn help [resources]        print this help, or how CPU and memory are chosen
@@ -175,10 +180,10 @@ Environment:
   NVN_MEMORY_LIMIT   default for --memory-limit
   NO_COLOR           disable coloured output
 
-Run 'nvn help parse' for the options of nvn parse.
+Run 'nvn help compare' and 'nvn help parse' for the options of these commands.
 
-Exit codes: 0 success, 2 usage error, 3 input error, 4 internal error,
-130 interrupted.
+Exit codes: 0 success, 1 differences found (nvn compare), 2 usage error,
+3 input error, 4 internal error, 130 interrupted.
 `)
 	return b.String()
 }

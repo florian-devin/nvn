@@ -72,3 +72,23 @@ macro-models use the per-finger convention.
 - HSPICE bins (`nch.3`) are reduced to the family name.
 - `model_map` declares equivalent model names across sides
   (`{ "nch" = "nch_svt" }`), for migrations and netlisters that rename models.
+
+## Implementation notes (M4)
+
+- `internal/compare/normalize` folds case when `name_case` is
+  `insensitive`, or `auto` and a file of either side is in a SPICE family
+  dialect (DSPF included). Nets of one side that normalise to the same
+  name are never merged: `CMP-W-NAME-COLLISION` reports them and the name
+  is not used for anchoring.
+- Ground aliases are nets that are not internal to an instance whose
+  normalised name is in `ground_aliases` (compared without case), plus the
+  DSPF `*|GROUND_NET`; shorts are `.connect` pairs and `shorts`, looked up
+  among the top-level nets. Capacitance pairs are re-keyed after merging;
+  pairs that become intra-net are dropped and counted.
+- Parameter names are lower-cased except on Spectre devices; the
+  positional value becomes `r`, `c`, `l`, `area` (diode) or `value`.
+- With `merge_parallel_mos` on, every MOS device is rewritten through its
+  effective totals (`w`, `nf`, `ad`, `as`, `pd`, `ps` × `m`, then `m = 1`),
+  so that a single device with `m = k` compares with `k` merged fingers.
+- A model that is an HSPICE bin of a family is keyed by the family name;
+  `model_map` applies to side-A model keys.

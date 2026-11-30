@@ -1,0 +1,11 @@
+* layout
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt amp in out vdd vss
+MN41 out in vss vss nch w=0.76u l=0.1u
+MN42 vss in out vss nch w=0.76u l=0.1u
+MP7 out in vdd vdd pch w=1u l=0.1u
+MP8 out in vdd vdd pch w=1u l=0.1u
+MN9 net7 in vss vss nch w=1u l=0.2u
+MN10 out net7 vss vss nch w=1u l=0.1u
+.ends

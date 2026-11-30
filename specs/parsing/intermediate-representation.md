@@ -197,3 +197,14 @@ additions:
   reason).
 - Definitions and models written in Spectre are keyed by their name as
   written; SPICE family ones by their lower-case name.
+
+## Implementation notes (M4)
+
+The elaborated design is `elab.Design`: `Nets` (display name, identity
+key, `Port`, `Global`, `Ground`, `Aliases`, `Internal` for nets local to
+an instance, `Placeholder` for the implicit bulk of a 3-terminal MOS),
+`Devices` (path, kind, model, pins in canonical role order, evaluated
+parameters, origins, and after normalisation `NormPath` and `ModelKey`),
+`Caps` (capacitance per flat net pair, from the parasitic aggregates) and
+`Instances` (every expanded instance path with its cell). There is no
+`Cells` list or per-subcircuit form until per-subcircuit mode (M6).

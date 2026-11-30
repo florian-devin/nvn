@@ -1,0 +1,526 @@
+// Package compare runs the comparison pipeline on two parsed netlists:
+// elaboration, normalisation, reduction, matching, parameter diff and
+// capacitance (specs/comparison/pipeline.md), and builds the result
+// written by `nvn compare --json` (specs/reports/exports.md#json).
+package compare
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/compare/match"
+	"github.com/florian-devin/nvn/internal/compare/normalize"
+	"github.com/florian-devin/nvn/internal/compare/reduce"
+	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
+)
+
+// Schema is the identifier of the result document.
+const Schema = "nvn.result/1"
+
+// Env are the run settings that are not comparison options.
+type Env struct {
+	Pool       *parallel.Pool
+	TopA, TopB string
+	// Progress, when set, is called at the start of every stage.
+	Progress func(stage string)
+	// Parse holds the reading options of each side (for black-box cells
+	// and device type rules).
+	ParseA, ParseB *parse.Options
+}
+
+// ApplyToParse copies the comparison options that act while parsing
+// (parasitic_resistors, min_cap, top_contributors) into reading options.
+func (o *Options) ApplyToParse(po *parse.Options) {
+	po.ParasiticResistors = o.ParasiticResistors
+	po.MinCap = o.MinCap
+	po.TopContributors = o.TopContributors
+}
+
+// Side is the state of one side after the per-side stages.
+type Side struct {
+	Design    *elab.Design
+	NetStats  normalize.NetStats
+	Reduction reduce.Stats
+}
+
+// Compare is a comparison: both sides, the matching, and the options it
+// was classified with. Classify can be called again with other
+// classification options without re-matching (REQ-CMP-002).
+type Compare struct {
+	A, B    Side
+	Match   *match.Result
+	Options Options
+	Diags   ir.Diags
+	Fatal   bool
+	pool    *parallel.Pool
+}
+
+// rowShard is the number of rows per classification task, fixed so that
+// results do not depend on the number of workers (REQ-GEN-038).
+const rowShard = 4096
+
+// Run runs stages 1 to 6 (elaboration to matching).
+func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
+	if env.Pool == nil {
+		env.Pool = parallel.New(1)
+	}
+	progress := func(s string) {
+		if env.Progress != nil {
+			env.Progress(s)
+		}
+	}
+	c := &Compare{Options: o, pool: env.Pool}
+	if o.Hierarchy == "per_subckt" {
+		c.Diags.Addf("CMP-E-UNSUPPORTED", nil, "hierarchy = per_subckt is not available in this version; use flatten")
+		c.Fatal = true
+		return c
+	}
+	progress("elaborate")
+	eo := func(top string, po *parse.Options) elab.Options {
+		x := elab.DefaultOptions()
+		x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, env.Pool
+		x.TopContrib = o.TopContributors
+		if po != nil {
+			x.BlackboxCells = po.BlackboxCells
+			if po.DeviceTypeRules != nil {
+				x.Rules = po.DeviceTypeRules
+			}
+		}
+		return x
+	}
+	c.A.Design = elab.Elaborate(a, eo(env.TopA, env.ParseA))
+	c.B.Design = elab.Elaborate(b, eo(env.TopB, env.ParseB))
+	if c.A.Design.Fatal || c.B.Design.Fatal {
+		c.Fatal = true
+		return c
+	}
+	progress("normalize")
+	fold := o.NameCase == "insensitive" || o.NameCase == "auto" && (c.A.Design.SpiceFamily || c.B.Design.SpiceFamily)
+	no := normalize.Options{
+		Fold: fold, PathSeparators: o.PathSeparators, BusBits: o.NormalizeBusbits, StripBang: o.StripBang,
+		MergeGround: o.MergeGroundAliases, GroundAliases: o.GroundAliases, Shorts: o.Shorts,
+		ParamAliases: o.ParamAliases, PerFinger: o.MOSWidthConvention == "per_finger", PerFingerModels: o.PerFingerModels,
+		MOSTotals: o.MergeParallelMOS, ModelMap: o.ModelMap, TopContributors: o.TopContributors, Pool: env.Pool,
+	}
+	for _, s := range []*Side{&c.A, &c.B} {
+		s.NetStats = normalize.Nets(s.Design, &no)
+		normalize.Devices(s.Design, &no)
+	}
+	progress("reduce")
+	ro := reduce.Options{
+		DropShorted: o.DropShortedDevices, MergeCaps: o.MergeCaps, MergeSeriesR: o.MergeSeriesR,
+		MergeParallelR: o.MergeParallelR, MergeParallelMOS: o.MergeParallelMOS, Tolerance: o.Tolerance, Pool: env.Pool,
+	}
+	for _, s := range []*Side{&c.A, &c.B} {
+		s.Reduction = reduce.Run(s.Design, ro)
+	}
+	progress("match")
+	netMap := map[string]string{}
+	for k, v := range o.NetMap {
+		netMap[normalize.Name(k, &no)] = normalize.Name(v, &no)
+	}
+	c.Match = match.Match(c.A.Design, c.B.Design, match.Options{
+		NetNames: o.NetNames, IgnoreInstanceNames: o.IgnoreInstanceNames, MatchModel: o.MatchModel,
+		NetMap: netMap, PartialThreshold: o.PartialMatchThreshold,
+	})
+	if h := c.Match.Stats.Heuristic; h > 0 {
+		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
+	}
+	return c
+}
+
+// diffOptions returns the classification options.
+func (o *Options) diffOptions() *diff.Options {
+	return &diff.Options{
+		Tolerance: o.Tolerance, TolerancePerParam: o.TolerancePerParam, AbsPerParam: o.AbsTolerancePerParam,
+		IgnoreParams: o.IgnoreParams, CompareParams: o.CompareParams, IgnoreFor: o.IgnoreParamsFor,
+		Defaults: o.ParamDefaults,
+	}
+}
+
+// SideInfo describes the inputs of one side.
+type SideInfo struct {
+	Files     []FileInfo `json:"files"`
+	Top       string     `json:"top"`
+	TopReason string     `json:"top_reason"`
+}
+
+// FileInfo is one file read for a side.
+type FileInfo struct {
+	Path    string      `json:"path"`
+	Dialect ir.Dialect  `json:"dialect"`
+	Size    int64       `json:"size"`
+	Entry   bool        `json:"entry,omitempty"`
+	Mode    ir.ReadMode `json:"mode"`
+}
+
+// DeviceSide is one side of a device row.
+type DeviceSide struct {
+	Path   string            `json:"path"`
+	Model  string            `json:"model,omitempty"`
+	Kind   ir.DeviceKind     `json:"kind"`
+	Nets   map[string]string `json:"nets"`
+	Merged int               `json:"merged,omitempty"`
+	Source []string          `json:"source"`
+	Origin []string          `json:"origin,omitempty"`
+	// Parasitic marks a parasitic resistor kept as a device.
+	Parasitic bool `json:"parasitic,omitempty"`
+}
+
+// DeviceRow is a row of the Devices view.
+type DeviceRow struct {
+	ID               int           `json:"id"`
+	UnderlyingStatus string        `json:"underlying_status"`
+	Kind             ir.DeviceKind `json:"kind"`
+	A                *DeviceSide   `json:"a"`
+	B                *DeviceSide   `json:"b"`
+	Method           match.Method  `json:"method,omitempty"`
+	ClassSize        int32         `json:"class_size,omitempty"`
+	Score            float64       `json:"score,omitempty"`
+	Closest          string        `json:"closest_candidate,omitempty"`
+	diff.Row
+}
+
+// NetRow is a row of the Net mapping view.
+type NetRow struct {
+	A       string       `json:"net_a,omitempty"`
+	B       string       `json:"net_b,omitempty"`
+	Method  match.Method `json:"method,omitempty"`
+	Port    bool         `json:"port,omitempty"`
+	Global  bool         `json:"global,omitempty"`
+	Ground  bool         `json:"ground,omitempty"`
+	PinsA   int          `json:"pins_a"`
+	PinsB   int          `json:"pins_b"`
+	CTotalA float64      `json:"ctotal_a"`
+	CTotalB float64      `json:"ctotal_b"`
+	Aliases []string     `json:"aliases_a,omitempty"`
+}
+
+// SubcktRow is a row of the Subcircuits view in flatten mode: one
+// instance path of side A with the differences below it.
+type SubcktRow struct {
+	Path        string `json:"path"`
+	Cell        string `json:"cell"`
+	DevicesA    int    `json:"devices_a"`
+	DevicesB    int    `json:"devices_b"`
+	Differences int    `json:"differences"`
+}
+
+// Summary is the run summary (specs/comparison/pipeline.md#result-summary).
+type Summary struct {
+	Topology    string       `json:"topology"`
+	Differences int          `json:"differences"`
+	Devices     DeviceCounts `json:"devices"`
+	Nets        NetCounts    `json:"nets"`
+	Capacitance CapSummary   `json:"capacitance"`
+	Matching    match.Stats  `json:"matching"`
+	SidesA      SideSummary  `json:"a"`
+	SidesB      SideSummary  `json:"b"`
+}
+
+// DeviceCounts counts device rows by status.
+type DeviceCounts struct {
+	Total    int            `json:"total"`
+	Matched  int            `json:"matched"`
+	ByStatus map[string]int `json:"by_status"`
+	DevicesA int            `json:"devices_a"`
+	DevicesB int            `json:"devices_b"`
+	ByMethod map[string]int `json:"by_method"`
+}
+
+// NetCounts counts nets.
+type NetCounts struct {
+	NetsA     int            `json:"nets_a"`
+	NetsB     int            `json:"nets_b"`
+	Paired    int            `json:"paired"`
+	UnpairedA int            `json:"unpaired_a"`
+	UnpairedB int            `json:"unpaired_b"`
+	ByMethod  map[string]int `json:"by_method"`
+}
+
+// SideSummary is what the per-side stages did.
+type SideSummary struct {
+	Elaboration elab.Stats         `json:"elaboration"`
+	Nets        normalize.NetStats `json:"normalization"`
+	Reduction   reduce.Stats       `json:"reduction"`
+	Parasitics  ir.FoldCounts      `json:"parasitic_endpoints"`
+	FoldedR     int64              `json:"parasitic_resistors"`
+	DroppedCaps int64              `json:"caps_below_min_cap"`
+}
+
+// Result is the document written by nvn compare --json.
+type Result struct {
+	Schema      string              `json:"schema"`
+	Version     string              `json:"version"`
+	Inputs      map[string]SideInfo `json:"inputs"`
+	Options     Options             `json:"options"`
+	Summary     Summary             `json:"summary"`
+	Diagnostics []ir.Diagnostic     `json:"diagnostics"`
+	Devices     []DeviceRow         `json:"devices"`
+	Nets        []NetRow            `json:"nets"`
+	Capacitance []CapRow            `json:"capacitance"`
+	Subcircuits []SubcktRow         `json:"subcircuits"`
+}
+
+func sideInfo(d *elab.Design) SideInfo {
+	s := SideInfo{Top: d.Top, TopReason: d.TopReason, Files: []FileInfo{}}
+	for _, f := range d.Netlist.Files {
+		s.Files = append(s.Files, FileInfo{Path: f.Path, Dialect: f.Dialect, Size: f.Size, Entry: f.IncludedAt == nil, Mode: f.Mode})
+	}
+	return s
+}
+
+// locString writes a location as "file:line:col" where file is the index
+// of the file in the side's inputs, as in nvn parse --json.
+func locString(_ *ir.Netlist, l ir.Loc) string { return l.String() }
+
+func deviceSide(d *elab.Design, i int32) *DeviceSide {
+	dev := &d.Devices[i]
+	s := &DeviceSide{Path: dev.Path, Model: dev.Model, Kind: dev.Kind, Nets: map[string]string{}, Parasitic: dev.Parasitic}
+	for _, p := range dev.Pins {
+		name := ""
+		if p.Net >= 0 {
+			name = d.Nets[p.Net].Name
+		}
+		if _, ok := s.Nets[p.Role]; !ok {
+			s.Nets[p.Role] = name
+		}
+	}
+	if len(dev.Origin) > 1 {
+		s.Merged = len(dev.Origin)
+		for _, o := range dev.Origin {
+			s.Origin = append(s.Origin, o.Path)
+		}
+	}
+	for _, o := range dev.Origin {
+		s.Source = append(s.Source, locString(d.Netlist, o.Loc))
+	}
+	return s
+}
+
+// Classify runs stages 7 to 10 on the stored matching and builds the
+// result document.
+func (c *Compare) Classify(version string) *Result {
+	r := &Result{Schema: Schema, Version: version, Options: c.Options,
+		Inputs: map[string]SideInfo{}, Diagnostics: []ir.Diagnostic{},
+		Devices: []DeviceRow{}, Nets: []NetRow{}, Capacitance: []CapRow{}, Subcircuits: []SubcktRow{}}
+	r.Options.CapTolerance = c.Options.EffectiveCapTolerance()
+	c.diagnostics(r)
+	if c.A.Design != nil {
+		r.Inputs["a"] = sideInfo(c.A.Design)
+	}
+	if c.B.Design != nil {
+		r.Inputs["b"] = sideInfo(c.B.Design)
+	}
+	if c.Fatal {
+		r.Summary.Topology = "error"
+		return r
+	}
+	a, b, m := c.A.Design, c.B.Design, c.Match
+	ctx := &diff.Context{A: a, B: b, M: m, O: c.Options.diffOptions()}
+	counts := DeviceCounts{ByStatus: map[string]int{}, ByMethod: map[string]int{}, DevicesA: len(a.Devices), DevicesB: len(b.Devices)}
+	// Rows: every A device, then the B devices without a pair. Rows are
+	// classified in parallel over fixed shards and kept in this order.
+	type job struct{ a, b int32 }
+	jobs := make([]job, 0, len(a.Devices)+len(b.Devices))
+	for i := range a.Devices {
+		jobs = append(jobs, job{int32(i), m.DevA[i]})
+	}
+	for i := range b.Devices {
+		if m.DevB[i] < 0 {
+			jobs = append(jobs, job{-1, int32(i)})
+		}
+	}
+	rows := make([]DeviceRow, len(jobs))
+	pool := c.pool
+	if pool == nil {
+		pool = parallel.New(1)
+	}
+	shards := parallel.Shards(len(jobs), rowShard)
+	pool.For(len(shards), func(si int) {
+		for k := shards[si][0]; k < shards[si][1]; k++ {
+			ia, ib := jobs[k].a, jobs[k].b
+			var row DeviceRow
+			if ia >= 0 {
+				row = DeviceRow{Row: ctx.Device(ia, ib), Kind: a.Devices[ia].Kind, A: deviceSide(a, ia)}
+				if ib >= 0 {
+					row.B = deviceSide(b, ib)
+					row.Method, row.ClassSize = m.DevMethod[ia], m.DevClass[ia]
+					if row.Method == match.Partial {
+						row.Score = m.DevScore[ia]
+					}
+				} else if cl := m.ClosestA[ia]; cl >= 0 {
+					row.Closest = b.Devices[cl].Path
+				}
+			} else {
+				row = DeviceRow{Row: ctx.Device(-1, ib), Kind: b.Devices[ib].Kind, B: deviceSide(b, ib)}
+				if cl := m.ClosestB[ib]; cl >= 0 {
+					row.Closest = a.Devices[cl].Path
+				}
+			}
+			row.ID = k
+			row.UnderlyingStatus = row.Status
+			rows[k] = row
+		}
+	})
+	r.Devices = rows
+	for _, row := range rows {
+		counts.ByStatus[row.Status]++
+		if row.Method != "" {
+			counts.ByMethod[string(row.Method)]++
+		}
+		if row.A != nil && row.B != nil {
+			counts.Matched++
+		}
+	}
+	counts.Total = len(r.Devices)
+	r.Summary.Devices = counts
+	for _, row := range r.Devices {
+		if row.Status != diff.Identical {
+			r.Summary.Differences++
+		}
+	}
+	caps := c.capacitance(r)
+	c.nets(r, caps)
+	c.subcircuits(r)
+	topo := "matches"
+	if counts.ByStatus[diff.AOnly]+counts.ByStatus[diff.BOnly]+counts.ByStatus[diff.Conn] > 0 ||
+		r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {
+		topo = "differs"
+	}
+	r.Summary.Topology = topo
+	r.Summary.Matching = m.Stats
+	r.Summary.SidesA = sideSummary(&c.A)
+	r.Summary.SidesB = sideSummary(&c.B)
+	return r
+}
+
+func sideSummary(s *Side) SideSummary {
+	ss := SideSummary{Elaboration: s.Design.Stats, Nets: s.NetStats, Reduction: s.Reduction}
+	walk := func(p *ir.Parasitics) {
+		if p == nil {
+			return
+		}
+		ss.Parasitics.Section += p.Endpoints.Section
+		ss.Parasitics.Naming += p.Endpoints.Naming
+		ss.Parasitics.Network += p.Endpoints.Network
+		ss.FoldedR += p.Resistors
+		ss.DroppedCaps += p.BelowMinCap
+	}
+	nl := s.Design.Netlist
+	walk(nl.Top.Parasitics)
+	keys := make([]string, 0, len(nl.Subckts))
+	for k := range nl.Subckts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		walk(nl.Subckts[k].Parasitics)
+	}
+	return ss
+}
+
+func (c *Compare) diagnostics(r *Result) {
+	add := func(side ir.Side, ds []ir.Diagnostic) {
+		for _, d := range ds {
+			if d.Side == ir.SideNone {
+				d.Side = side
+			}
+			r.Diagnostics = append(r.Diagnostics, d)
+		}
+	}
+	if c.A.Design != nil {
+		add(ir.SideA, c.A.Design.Netlist.Diags)
+		add(ir.SideA, c.A.Design.Diags.List)
+	}
+	if c.B.Design != nil {
+		add(ir.SideB, c.B.Design.Netlist.Diags)
+		add(ir.SideB, c.B.Design.Diags.List)
+	}
+	add(ir.SideNone, c.Diags.List)
+}
+
+func (c *Compare) nets(r *Result, totals [2][]float64) {
+	a, b, m := c.A.Design, c.B.Design, c.Match
+	pins := func(d *elab.Design) []int {
+		out := make([]int, len(d.Nets))
+		for _, dev := range d.Devices {
+			for _, p := range dev.Pins {
+				if p.Net >= 0 {
+					out[p.Net]++
+				}
+			}
+		}
+		return out
+	}
+	pa, pb := pins(a), pins(b)
+	nc := NetCounts{ByMethod: map[string]int{}}
+	for i := range a.Nets {
+		n := &a.Nets[i]
+		if !m.ActiveA[i] || n.Placeholder {
+			continue
+		}
+		nc.NetsA++
+		row := NetRow{A: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsA: pa[i], CTotalA: totals[0][i], Aliases: n.Aliases}
+		if j := m.NetA[i]; j >= 0 {
+			row.B, row.Method, row.PinsB, row.CTotalB = b.Nets[j].Name, m.NetMethod[i], pb[j], totals[1][j]
+			nc.Paired++
+			nc.ByMethod[string(row.Method)]++
+		} else {
+			nc.UnpairedA++
+		}
+		r.Nets = append(r.Nets, row)
+	}
+	for j := range b.Nets {
+		n := &b.Nets[j]
+		if !m.ActiveB[j] || n.Placeholder {
+			continue
+		}
+		nc.NetsB++
+		if m.NetB[j] >= 0 {
+			continue
+		}
+		nc.UnpairedB++
+		r.Nets = append(r.Nets, NetRow{B: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsB: pb[j], CTotalB: totals[1][j]})
+	}
+	r.Summary.Nets = nc
+}
+
+func (c *Compare) subcircuits(r *Result) {
+	a := c.A.Design
+	idx := map[string]int{}
+	for _, in := range a.Instances {
+		idx[in.Path] = len(r.Subcircuits)
+		r.Subcircuits = append(r.Subcircuits, SubcktRow{Path: in.Path, Cell: in.Cell})
+	}
+	if len(idx) == 0 {
+		return
+	}
+	for _, row := range r.Devices {
+		if row.A == nil {
+			continue
+		}
+		p := row.A.Path
+		for {
+			k := strings.LastIndexByte(p, '.')
+			if k < 0 {
+				break
+			}
+			p = p[:k]
+			if i, ok := idx[p]; ok {
+				s := &r.Subcircuits[i]
+				s.DevicesA++
+				if row.B != nil {
+					s.DevicesB++
+				}
+				if row.Status != diff.Identical {
+					s.Differences++
+				}
+			}
+		}
+	}
+}

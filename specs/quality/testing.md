@@ -37,6 +37,16 @@ Running the end-to-end suite locally: `make e2e` (Firefox from
 `NVN_E2E_BROWSER=chromium` (add `NVN_E2E_EXECUTABLE=/usr/bin/google-chrome`
 to use an installed Chrome). CI runs the suite in Firefox and in Chromium.
 
+A compare golden case is a folder `testdata/compare/<case>/` with
+`README.md`, the inputs `a/` and `b/` (folders, read with folder
+discovery), an optional `args.txt` (one `nvn compare` option per line,
+its value after the first space), `exit.txt` (the expected exit code) and
+`expected.json`, the indented output of `nvn compare --json -` with the
+case folder written as `.`. Every case also runs with 4 workers and must
+give the same output. Options are given as arguments until option files
+arrive with the TOML configuration (M7). Regenerate with
+`go test ./internal/cli -run TestCompareGolden -update`.
+
 ## Fixtures
 
 - Small, hand-written, one feature per case, with a `README.md` line saying
@@ -48,10 +58,13 @@ to use an installed Chrome). CI runs the suite in Firefox and in Chromium.
   compare as identical; schematic vs extracted must give the documented,
   expected differences. The set is in `testdata/rosetta/<circuit>/`
   (`spice.cir`, `hspice.sp`, `eldo.cir`, `cdl.cdl`, `spectre.scs`,
-  `extracted.dspf`, `extracted.scs`); until the comparison engine exists
-  (M4), `TestRosetta*` checks that the schematic files parse to the same IR
-  (names without case, no locations) and that the extracted variants fold
-  to their designed devices with the totals of its `README.md`.
+  `extracted.dspf`, `extracted.scs`). `TestRosetta*` in `internal/parse`
+  checks that the schematic files parse to the same IR (names without
+  case, no locations) and that the extracted variants fold to their
+  designed devices with the totals of its `README.md`;
+  `TestRosettaCompare` in `internal/cli` compares every pair of schematic
+  files (zero differences) and the extracted variants (the differences of
+  the `README.md`).
 - **Open-source corpus** — real netlists from open PDKs and tools, with
   licences and provenance, in `testdata/external/`
   ([test corpus](test-corpus.md)).
@@ -70,6 +83,14 @@ to use an installed Chrome). CI runs the suite in Firefox and in Chromium.
 | Every parser golden test with 64-byte chunks → same IR as with normal chunks | REQ-PAR-052 |
 | Capacitor statements shuffled → identical sums (exact fixed point) | REQ-CMP-062 |
 | Spectre `M` vs SPICE `M` suffix | REQ-PAR-020 |
+
+Implementation notes (M4): the properties above run on random flat
+circuits in `internal/compare` (`TestRenameShuffleInvariance`,
+`TestOneExtraDevice`, `TestSuffixRewrite`, `TestFingerSplit`,
+`TestWorkersDeterminism`, `TestCapShuffleExactSums`).
+`BenchmarkCompare` compares the `tools/gennetlist` schematic with its
+DSPF extraction (`NVN_BENCH_CELLS` inverters, 20 000 by default, 250 000
+for class M) and reports the time per stage.
 
 ## Scaling tests
 

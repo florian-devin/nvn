@@ -51,7 +51,7 @@
 | `shorts` | list of pairs | `[]` | normalisation |
 | `param_aliases` | table per kind | `{}` | [normalisation](../comparison/normalization.md#parameters) |
 | `param_defaults` | table per kind | `{ mos = { m = 1, nf = 1 } }` | normalisation |
-| `mos_width_convention` | `total` \| `per_finger` (+ per-model overrides) | `total` | [normalisation](../comparison/normalization.md#effective-mos-size) |
+| `mos_width_convention` | `total` \| `per_finger` (+ per-model overrides in `per_finger_models`, a list of model globs) | `total` | [normalisation](../comparison/normalization.md#effective-mos-size) |
 | `apply_scale` | bool | `true` | [values](../parsing/values-units-expressions.md#geometry-scaling) |
 | `parasitic_resistors` | `fold` \| `keep` | `fold` | [reduction](../comparison/reduction.md) |
 | `min_cap` | value | `0` | reduction |

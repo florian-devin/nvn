@@ -17,8 +17,9 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-Milestones **M1 (skeleton)**, **M2 (SPICE family parsing)** and **M3
-(Spectre, DSPF, folders, streaming reduction)** are implemented: `nvn`
+Milestones **M1 (skeleton)**, **M2 (SPICE family parsing)**, **M3
+(Spectre, DSPF, folders, streaming reduction)** and **M4 (comparison
+engine)** are implemented: `nvn`
 detects the CPU and memory allocated to it (LSF, cgroups, affinity), starts
 the authenticated local server, opens Firefox and serves the embedded UI
 shell; `nvn parse` reads SPICE, HSPICE, Eldo, CDL, Spectre and DSPF
@@ -26,7 +27,11 @@ netlists (files or folders) with their includes and libraries, detects the
 dialect of every file, folds parasitic resistors and sums parasitic
 capacitors per net pair while parsing, in parallel chunks, and prints what
 it read (`--tree` for the include tree, `--json` for the parsed netlist).
-The comparison engine comes next ([roadmap](specs/roadmap.md)). The full
+`nvn compare` elaborates and flattens both sides, normalises names and
+parameters, merges parallel devices, matches devices and nets by
+topology, compares parameters and capacitance per net pair, prints a
+summary and writes the result as JSON. The results screens come next
+([roadmap](specs/roadmap.md)). The full
 specification lives in [`specs/`](specs/README.md).
 
 ```bash
@@ -34,6 +39,8 @@ nvn parse top.sp -I cells/ --set netlist.scale=1e-6
 nvn parse --tree top.sp
 nvn parse --json - top.sp > top.json
 nvn parse -r extraction/          # a folder: its entry files are discovered
+nvn compare schematic.cdl layout.dspf --json result.json
+nvn compare a.sp b.scs --preset "Schematic vs schematic" --set tolerance=1%
 go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
 ```
 

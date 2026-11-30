@@ -1,0 +1,394 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
+	"github.com/florian-devin/nvn/internal/resources"
+	"github.com/florian-devin/nvn/internal/units"
+)
+
+func compareUsage() string {
+	var b strings.Builder
+	b.WriteString(`Usage: nvn compare [OPTIONS] A B
+
+Compare netlist A with netlist B (a file or a folder each; more paths per
+side with -a and -b), print a summary and write the result.
+
+Options:
+`)
+	for _, opt := range optionTable {
+		if opt.validIn("compare") && !opt.hidden {
+			b.WriteString(formatOption(opt))
+		}
+	}
+	b.WriteString("\n" + wrap("Comparison options for --set KEY=VALUE: "+strings.Join(compare.Keys(), ", ")+".", 72))
+	b.WriteString(`Netlist options: --set netlist.KEY=VALUE (both sides), netlist.a.KEY or
+netlist.b.KEY (see 'nvn help parse').
+
+` + wrap("Presets: "+strings.Join(compare.Presets, ", ")+".", 72) + `
+Exit codes: 0 no difference selected by --fail-on, 1 differences found,
+2 usage error, 3 input error, 4 internal error.
+`)
+	return b.String()
+}
+
+// compareOptionsFrom builds the comparison options: built-in defaults, the
+// preset, then --set.
+func compareOptionsFrom(o options) (compare.Options, []string, error) {
+	co := compare.Defaults()
+	preset := o.preset
+	if preset == "" {
+		preset = compare.DefaultPreset
+	}
+	if err := co.ApplyPreset(preset); err != nil {
+		return co, nil, usageError{err.Error()}
+	}
+	var netlist []string
+	for _, s := range o.sets {
+		k, v, ok := strings.Cut(s, "=")
+		if !ok {
+			return co, nil, usagef("invalid --set %q (expected KEY=VALUE)", s)
+		}
+		k = strings.TrimSpace(k)
+		if strings.HasPrefix(k, "netlist.") {
+			netlist = append(netlist, s)
+			continue
+		}
+		if err := co.Set(k, v); err != nil {
+			return co, nil, usageError{err.Error()}
+		}
+	}
+	if co.Hierarchy == "per_subckt" {
+		return co, nil, usagef("hierarchy = per_subckt is not available in this version (see specs/roadmap.md); use flatten")
+	}
+	return co, netlist, nil
+}
+
+func sideOptions(env Env, o options, co *compare.Options, netlist []string, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
+	po := parse.DefaultOptions()
+	po.Side = side
+	dialect, inc, defs := o.dialectA, o.includePathsA, o.definesA
+	po.Entries = append([]string{}, o.a...)
+	if side == ir.SideB {
+		dialect, inc, defs = o.dialectB, o.includePathsB, o.definesB
+		po.Entries = append([]string{}, o.b...)
+	}
+	if err := setDialect(&po, dialect); err != nil {
+		return po, err
+	}
+	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), inc...)
+	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
+		for _, d := range filepath.SplitList(p) {
+			if d != "" {
+				po.IncludePaths = append(po.IncludePaths, d)
+			}
+		}
+	}
+	addDefines(&po, o.defines, defs)
+	co.ApplyToParse(&po)
+	for _, s := range netlist {
+		if err := applySet(&po, s, side == ir.SideB); err != nil {
+			return po, usageError{err.Error()}
+		}
+	}
+	if o.chunkSize > 0 {
+		po.ChunkSize = o.chunkSize
+	}
+	po.Pool = pool
+	po.Recursive = o.recursive
+	if err := po.Validate(); err != nil {
+		return po, usageError{err.Error()}
+	}
+	return po, nil
+}
+
+// runCompare implements nvn compare (specs/cli/nvn-command.md#batch-mode-nvn-compare).
+func runCompare(env Env, o options) int {
+	switch len(o.args) {
+	case 0:
+	case 1:
+		o.a = append(o.a, o.args[0])
+	case 2:
+		o.a = append(o.a, o.args[0])
+		o.b = append(o.b, o.args[1])
+	default:
+		return usageFail(env, usagef("nvn compare takes two netlists, A and B (use -a and -b for more paths per side)"))
+	}
+	if len(o.a) == 0 || len(o.b) == 0 {
+		return usageFail(env, usagef("nvn compare needs a netlist for each side: nvn compare A B"))
+	}
+	co, netlist, err := compareOptionsFrom(o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	ro, err := resolveResources(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	host := resources.SystemHost()
+	if env.Host != nil {
+		host = *env.Host
+	}
+	alloc := resources.Detect(host, ro)
+	if !env.NoApply {
+		alloc.Apply()
+	}
+	pool := parallel.New(alloc.CPU.Workers)
+	var sides [2]parse.Options
+	for i, side := range []ir.Side{ir.SideA, ir.SideB} {
+		po, err := sideOptions(env, o, &co, netlist, side, pool)
+		if err != nil {
+			return usageFail(env, err)
+		}
+		if alloc.Memory.Limit > 0 && alloc.Memory.Limit < 1<<62 {
+			po.MemoryLimit, po.MemoryLimitSource = int64(alloc.Memory.Limit), alloc.Memory.Source
+		}
+		for _, p := range po.Entries {
+			if _, err := os.Stat(p); err != nil {
+				fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: %v [IN-E-NOT-FOUND]\n", p, unwrapPathError(err))
+				return ExitInput
+			}
+		}
+		sides[i] = po
+	}
+	nlA := parse.Load(sides[0])
+	nlB := parse.Load(sides[1])
+	for _, nl := range []*ir.Netlist{nlA, nlB} {
+		for _, d := range nl.Diags {
+			if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
+				printDiags(env.Stderr, nl, nl.Diags)
+				return ExitInput
+			}
+		}
+		if len(nl.Files) == 0 {
+			fmt.Fprintf(env.Stderr, "nvn: side %s: no netlist found\n", nl.Side)
+			return ExitInput
+		}
+	}
+	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
+	res := cmp.Classify(env.Version)
+
+	toStdout := o.jsonOut == "-"
+	if o.jsonOut != "" {
+		if code := writeResult(env, o.jsonOut, res); code != ExitOK {
+			return code
+		}
+	}
+	t := newTerm(env)
+	if toStdout {
+		t.w = env.Stderr
+	}
+	if cmp.Fatal {
+		for _, d := range res.Diagnostics {
+			if d.Severity == ir.SevError {
+				fmt.Fprintf(env.Stderr, "nvn: %s [%s]\n", d.Message, d.Code)
+			}
+		}
+		return ExitInput
+	}
+	if !o.noSummary && !toStdout {
+		printSummary(t, env.Version, alloc, cmp, res)
+	}
+	if o.strict {
+		for _, d := range res.Diagnostics {
+			if d.Severity != ir.SevInfo {
+				return ExitInput
+			}
+		}
+	}
+	return exitFor(o.failOn, res)
+}
+
+func exitFor(failOn string, r *compare.Result) int {
+	switch failOn {
+	case "never":
+		return ExitOK
+	case "topology":
+		if r.Summary.Topology != "matches" {
+			return ExitDifferences
+		}
+		return ExitOK
+	}
+	if r.Summary.Topology != "matches" || r.Summary.Differences > 0 || r.Summary.Capacitance.Outside > 0 {
+		return ExitDifferences
+	}
+	return ExitOK
+}
+
+// WriteResult writes the result document as compact JSON in a stable
+// order (REQ-CLI-006).
+func WriteResult(w io.Writer, r *compare.Result) error {
+	bw := bufio.NewWriterSize(w, 1<<20)
+	enc := json.NewEncoder(bw)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(r); err != nil {
+		return err
+	}
+	return bw.Flush()
+}
+
+func writeResult(env Env, path string, r *compare.Result) int {
+	w := env.Stdout
+	var f *os.File
+	var err error
+	if path != "-" {
+		if f, err = os.Create(path); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write %s: %v\n", path, err)
+			return ExitInput
+		}
+		w = f
+	}
+	err = WriteResult(w, r)
+	if f != nil {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: cannot write %s: %v\n", path, err)
+		return ExitInput
+	}
+	return ExitOK
+}
+
+func printDiags(w io.Writer, nl *ir.Netlist, ds []ir.Diagnostic) {
+	for _, d := range ds {
+		where := "-"
+		if d.Loc != nil {
+			where = nl.FormatLoc(*d.Loc)
+		}
+		fmt.Fprintf(w, "%s: %s: %s [%s]\n", where, d.Severity, d.Message, d.Code)
+	}
+}
+
+func printSummary(t term, version string, a resources.Allocation, c *compare.Compare, r *compare.Result) {
+	t.line(t.style("1", "nvn "+version))
+	t.field("CPU", a.CPULine())
+	t.field("Memory", a.MemoryLine())
+	for _, s := range []struct {
+		label string
+		side  compare.Side
+	}{{"A", c.A}, {"B", c.B}} {
+		d := s.side.Design
+		dialects := map[ir.Dialect]bool{}
+		entry := ""
+		for _, f := range d.Netlist.Files {
+			dialects[f.Dialect] = true
+			if entry == "" && f.IncludedAt == nil {
+				entry = f.Path
+			}
+		}
+		var ds []string
+		for k := range dialects {
+			ds = append(ds, string(k))
+		}
+		sort.Strings(ds)
+		top := d.Top
+		if top == "" {
+			top = "(top level)"
+		}
+		t.field(s.label, fmt.Sprintf("%s  %s  %d files  top %s  %d devices  %d nets", entry, strings.Join(ds, ","),
+			len(d.Netlist.Files), top, len(d.Devices), len(d.Nets)))
+	}
+	t.line("")
+	sum := r.Summary
+	topo := sum.Topology
+	if topo == "matches" {
+		topo = t.style("32", "Topology matches")
+	} else {
+		topo = t.style("31", "Topology differs")
+	}
+	t.line(fmt.Sprintf("%s · %d differences · preset %s", topo, sum.Differences, r.Options.Preset))
+	dc := sum.Devices
+	t.line(fmt.Sprintf("Devices      %d matched of %d rows: %d identical, %d mismatch, %d conn, %d A only, %d B only",
+		dc.Matched, dc.Total, dc.ByStatus[diff.Identical], dc.ByStatus[diff.Mismatch], dc.ByStatus[diff.Conn],
+		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly]))
+	nc := sum.Nets
+	t.line(fmt.Sprintf("Nets         %d paired; unmatched: %d in A, %d in B", nc.Paired, nc.UnpairedA, nc.UnpairedB))
+	cs := sum.Capacitance
+	t.line(fmt.Sprintf("Capacitance  %d net pairs, %d outside ±%s; total %sF → %sF", cs.Pairs, cs.Outside,
+		pct(r.Options.CapTolerance), units.Format(cs.TotalA), units.Format(cs.TotalB)))
+	shown := 0
+	for _, row := range r.Devices {
+		if row.Status == diff.Identical {
+			continue
+		}
+		if shown == 0 {
+			t.line("")
+			t.line(t.style("1", "Differences"))
+		}
+		if shown == 20 {
+			t.line(fmt.Sprintf("  … %d more (see --json)", sum.Differences-shown))
+			break
+		}
+		shown++
+		pa, pb := "—", "—"
+		if row.A != nil {
+			pa = row.A.Path
+		}
+		if row.B != nil {
+			pb = row.B.Path
+		}
+		t.line(fmt.Sprintf("  %-9s %-6s %-24s %-24s %s", row.Status, row.Kind, pa, pb, row.Summary))
+	}
+	var warn []ir.Diagnostic
+	for _, d := range r.Diagnostics {
+		if d.Severity != ir.SevInfo {
+			warn = append(warn, d)
+		}
+	}
+	if len(warn) > 0 {
+		t.line("")
+		t.line(t.style("1", fmt.Sprintf("Diagnostics (%d errors and warnings)", len(warn))))
+		for i, d := range warn {
+			if i == 20 {
+				t.line(fmt.Sprintf("  … %d more (see --json)", len(warn)-i))
+				break
+			}
+			nl := c.A.Design.Netlist
+			if d.Side == ir.SideB {
+				nl = c.B.Design.Netlist
+			}
+			where := "-"
+			if d.Loc != nil {
+				where = nl.FormatLoc(*d.Loc)
+			}
+			t.line(fmt.Sprintf("  %s: %s: %s [%s]", where, d.Severity, d.Message, d.Code))
+		}
+	}
+}
+
+func pct(f float64) string {
+	return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.4f", f*100), "0"), ".") + "%"
+}
+
+// wrap breaks text into lines of at most width columns.
+func wrap(s string, width int) string {
+	var b strings.Builder
+	n := 0
+	for _, w := range strings.Fields(s) {
+		if n > 0 && n+1+len(w) > width {
+			b.WriteByte('\n')
+			n = 0
+		} else if n > 0 {
+			b.WriteByte(' ')
+			n++
+		}
+		b.WriteString(w)
+		n += len(w)
+	}
+	b.WriteByte('\n')
+	return b.String()
+}

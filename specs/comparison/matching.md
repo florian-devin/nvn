@@ -113,3 +113,49 @@ Every device pair and net pair records **how** it was made, shown in the UI
   and meet the [performance targets](../architecture/performance.md).
 - If heuristics (tie-breaking or partial pairing) were needed,
   `CMP-W-PARTIAL-MATCH` reports how many pairs depend on them.
+
+## Implementation notes (M4)
+
+`internal/compare/match` implements the procedure on one partition of
+both sides (A and B vertices together), so that a colour is a class and
+"equal colours" means "same class":
+
+- Refinement splits classes by the multiset of pin classes of their edges
+  to a splitter class (a 64-bit sum of per-pin-class hashes), and only
+  the smaller parts of a split become splitters (Hopcroft), so a pass is
+  O((V + E) log V) (REQ-CMP-043). Splitters are processed in rounds; a
+  class with one A and one B vertex is committed and frozen (never split
+  again) once it has survived one more round, or when refinement is
+  stable. Next to a structural difference, two unrelated vertices can
+  look unique together for a round (a net that lost a pin on one side has
+  the degree of a net that gained one); waiting one round avoids freezing
+  such a pair. On random circuits with one mutation, 2 cases in 500 still
+  spread beyond the mutated device, against 6 when committing at once.
+- Anchors start as frozen pairs; other devices start in one class per
+  label, nets that are connected (or anchored) in one free class. Nets
+  without pins take no part in matching and are not reported.
+- Heuristic pairs (tie-break, partial) give each vertex a frozen class of
+  its own; the two classes are linked and refine as one colour.
+- Tie-breaking takes the A vertex with the smallest index, then the B
+  vertex of the class with the same normalised name, else the smallest
+  parameter distance, else the smallest index. Criterion 1 (paired
+  neighbours in common) is not evaluated: in a stable partition every
+  member of a class has the same neighbour colours, so it always ties.
+- Partial pairing groups unpaired devices by label. Groups of up to
+  64 × 64 are solved with the Hungarian algorithm (score first, then
+  parameter distance); larger groups are paired greedily among candidates
+  that share one of the two least connected paired nets of the device.
+  Each pass commits only the pairs with the best score found in it, then
+  refinement runs again. A pair whose pins are all on counterpart nets
+  once matching ends is recorded as `topology`; only pairs whose final
+  score is below 1 are `partial`, and only those and tie-breaks count for
+  `CMP-W-PARTIAL-MATCH`.
+- When neither tie-breaking nor partial pairing makes a pair, nets are
+  paired by vote (step 8) and frozen into the partition, and the loop
+  resumes: a difference can leave nets with no paired neighbour, whose
+  devices then score 0, and voting lets partial pairing recover them
+  step by step. The final votes run up to four passes, since a net paired
+  by vote can change the pin correspondence of its devices. The pin correspondence of a device
+  pair maps each A pin to a B pin of the same class, preferring pins
+  whose nets are already paired with each other, then the same role.
+- Matching runs on one worker; building the graph and labels is linear.
