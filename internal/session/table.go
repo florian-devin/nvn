@@ -92,31 +92,38 @@ func (t *table) Pair(query.Ref) func(int) (string, string) {
 	return t.pair
 }
 
-// perm returns the row order of a sort key ("" for row order).
+// perm returns the row order of a sort key ("" for row order). Orders
+// are sorted in parallel (REQ-GEN-038), without holding the lock, and
+// cached; two requests for a new key may both sort it.
 func (t *table) perm(key string, desc bool) []int32 {
 	k := key
 	if desc {
 		k += ":desc"
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.perms == nil {
-		t.perms = map[string][]int32{}
-	}
 	if p, ok := t.perms[k]; ok {
+		t.mu.Unlock()
 		return p
 	}
+	t.mu.Unlock()
 	p := make([]int32, t.n)
 	for i := range p {
 		p[i] = int32(i)
 	}
 	if less := t.less[key]; less != nil {
-		sort.SliceStable(p, func(i, j int) bool {
-			if desc {
-				return less(int(p[j]), int(p[i]))
-			}
-			return less(int(p[i]), int(p[j]))
-		})
+		cmp := func(a, b int32) bool { return less(int(a), int(b)) }
+		if desc {
+			cmp = func(a, b int32) bool { return less(int(b), int(a)) }
+		}
+		parallel.SortStable(t.pool, p, cmp)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.perms == nil {
+		t.perms = map[string][]int32{}
+	}
+	if q, ok := t.perms[k]; ok {
+		return q
 	}
 	t.perms[k] = p
 	return p

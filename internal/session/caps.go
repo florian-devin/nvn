@@ -12,6 +12,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/query"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
@@ -51,7 +52,7 @@ func (s *Session) capViewOf(r *run, ground bool) *capView {
 		rows := r.res.Capacitance
 		var parts [][]int
 		if ground {
-			rows, parts = mergeGround(rows, r.cmpOptions)
+			rows, parts = mergeGround(rows, r.cmpOptions, s.cfg.Pool)
 		} else {
 			parts = make([][]int, len(rows))
 			for i := range parts {
@@ -81,8 +82,11 @@ func groundSet(o compare.Options) func(string) bool {
 }
 
 // mergeGround sums the pairs of every net with any ground-like net into
-// one {net, GND} pair (the *Treat 0 / VSS / gnd! as one* setting).
-func mergeGround(rows []compare.CapRow, o compare.Options) ([]compare.CapRow, [][]int) {
+// one {net, GND} pair (the *Treat 0 / VSS / gnd! as one* setting). The
+// group key of every row and the merged rows are computed in parallel;
+// only the assignment of rows to groups, one map insertion per row, runs
+// on one worker. parts lists the result rows each row sums.
+func mergeGround(rows []compare.CapRow, o compare.Options, pool *parallel.Pool) ([]compare.CapRow, [][]int) {
 	isGround := groundSet(o)
 	rel, abs := o.EffectiveCapTolerance(), o.CapAbsTolerance
 	other := func(s *compare.CapSide) (string, bool) {
@@ -98,59 +102,74 @@ func mergeGround(rows []compare.CapRow, o compare.Options) ([]compare.CapRow, []
 		}
 		return "", false
 	}
-	type acc struct {
-		a, b      *compare.CapSide
-		unmatched bool
-	}
-	merge := func(dst **compare.CapSide, src *compare.CapSide, name string) {
-		if src == nil {
-			return
+	// 1. The group key of every row ("" when the row is kept as it is) and
+	// the non-ground net of each side.
+	type rowKey struct{ key, na, nb string }
+	keys := make([]rowKey, len(rows))
+	shards := parallel.Shards(len(rows), shard)
+	pool.For(len(shards), func(si int) {
+		for ri := shards[si][0]; ri < shards[si][1]; ri++ {
+			row := &rows[ri]
+			na, okA := other(row.A)
+			nb, okB := other(row.B)
+			if !okA && !okB || row.A != nil && !okA || row.B != nil && !okB {
+				continue
+			}
+			k := "a:" + na
+			if row.A == nil {
+				k = "b:" + nb
+			}
+			keys[ri] = rowKey{k, na, nb}
 		}
-		if *dst == nil {
-			*dst = &compare.CapSide{Nets: [2]string{name, GroundNet}}
-		}
-		d := *dst
-		d.Sum.AddSum(src.Sum)
-		d.Count += src.Count
-		d.Top = append(d.Top, src.Top...)
-	}
-	out := make([]compare.CapRow, 0, len(rows))
+	})
+	// 2. Groups in order of their first row.
 	var parts [][]int
+	merged := []bool{}
 	index := map[string]int{}
-	var accs []*acc
-	for ri, row := range rows {
-		na, okA := other(row.A)
-		nb, okB := other(row.B)
-		if !okA && !okB || row.A != nil && !okA || row.B != nil && !okB {
-			out = append(out, row)
-			accs = append(accs, nil)
+	for ri := range rows {
+		k := keys[ri].key
+		if k == "" {
 			parts = append(parts, []int{ri})
+			merged = append(merged, false)
 			continue
 		}
-		key := "a:" + na
-		if row.A == nil {
-			key = "b:" + nb
-		}
-		i, ok := index[key]
+		i, ok := index[k]
 		if !ok {
-			i = len(out)
-			index[key] = i
-			out = append(out, compare.CapRow{})
-			accs = append(accs, &acc{})
+			i = len(parts)
+			index[k] = i
 			parts = append(parts, nil)
+			merged = append(merged, true)
 		}
 		parts[i] = append(parts[i], ri)
-		x := accs[i]
-		merge(&x.a, row.A, na)
-		merge(&x.b, row.B, nb)
-		x.unmatched = x.unmatched || row.Unmatched
 	}
+	// 3. The merged rows.
+	out := make([]compare.CapRow, len(parts))
 	top := o.TopContributors
-	for i, x := range accs {
-		if x == nil {
-			continue
+	pool.For(len(parts), func(i int) {
+		if !merged[i] {
+			out[i] = rows[parts[i][0]]
+			return
 		}
-		for _, s := range []*compare.CapSide{x.a, x.b} {
+		var a, b *compare.CapSide
+		unmatched := false
+		add := func(dst **compare.CapSide, src *compare.CapSide, name string) {
+			if src == nil {
+				return
+			}
+			if *dst == nil {
+				*dst = &compare.CapSide{Nets: [2]string{name, GroundNet}}
+			}
+			d := *dst
+			d.Sum.AddSum(src.Sum)
+			d.Count += src.Count
+			d.Top = append(d.Top, src.Top...)
+		}
+		for _, ri := range parts[i] {
+			add(&a, rows[ri].A, keys[ri].na)
+			add(&b, rows[ri].B, keys[ri].nb)
+			unmatched = unmatched || rows[ri].Unmatched
+		}
+		for _, s := range []*compare.CapSide{a, b} {
 			if s == nil {
 				continue
 			}
@@ -159,8 +178,8 @@ func mergeGround(rows []compare.CapRow, o compare.Options) ([]compare.CapRow, []
 				s.Top = s.Top[:top]
 			}
 		}
-		out[i] = compare.CapRowOf(x.a, x.b, x.unmatched, true, rel, abs)
-	}
+		out[i] = compare.CapRowOf(a, b, unmatched, true, rel, abs)
+	})
 	return out, parts
 }
 
@@ -274,20 +293,39 @@ func (s *Session) newCapView(rows []compare.CapRow, o compare.Options) *capView 
 		}},
 	}
 	cv.t = t
+	// Summary cards: partial sums per shard, joined in order; capacitance
+	// sums are exact integers, so the totals do not depend on the split.
+	type part struct {
+		outside      int
+		capsA, capsB int64
+		ta, tb       ir.CapSum
+	}
+	shards := parallel.Shards(len(rows), shard)
+	parts := make([]part, len(shards))
+	s.cfg.Pool.For(len(shards), func(si int) {
+		ps := &parts[si]
+		for i := shards[si][0]; i < shards[si][1]; i++ {
+			x := &rows[i]
+			if x.Outside {
+				ps.outside++
+			}
+			if x.A != nil {
+				ps.capsA += x.A.Count
+				ps.ta.AddSum(x.A.Sum)
+			}
+			if x.B != nil {
+				ps.capsB += x.B.Count
+				ps.tb.AddSum(x.B.Sum)
+			}
+		}
+	})
 	var ta, tb ir.CapSum
-	for i := range rows {
-		x := &rows[i]
-		if x.Outside {
-			cv.sum.Outside++
-		}
-		if x.A != nil {
-			cv.sum.CapsA += x.A.Count
-			ta.AddSum(x.A.Sum)
-		}
-		if x.B != nil {
-			cv.sum.CapsB += x.B.Count
-			tb.AddSum(x.B.Sum)
-		}
+	for _, ps := range parts {
+		cv.sum.Outside += ps.outside
+		cv.sum.CapsA += ps.capsA
+		cv.sum.CapsB += ps.capsB
+		ta.AddSum(ps.ta)
+		tb.AddSum(ps.tb)
 	}
 	cv.sum.Pairs = len(rows)
 	cv.sum.TotalA, cv.sum.TotalB = ta.Float64(), tb.Float64()

@@ -4,11 +4,13 @@ import (
 	"maps"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 )
 
@@ -458,24 +460,41 @@ func (c *Compare) cellRows(r *Result) []CellRow {
 		}
 		return -1
 	}
+	// Rows are every A device in order, then the unpaired B devices in
+	// order: the B device of row nA+k is the k-th unpaired one.
 	nA := len(c.A.Design.Devices)
-	bOnly := 0
-	for k := range r.Devices {
-		row := &r.Devices[k]
-		var cell int
-		if k < nA {
-			cell = cellOf(0, k)
-		} else {
-			// Unpaired B devices follow in order.
-			for bOnly < len(c.Match.DevB) && c.Match.DevB[bOnly] >= 0 {
-				bOnly++
+	var bOnly []int32
+	for j, p := range c.Match.DevB {
+		if p < 0 {
+			bOnly = append(bOnly, int32(j))
+		}
+	}
+	diffs := make([]atomic.Int64, len(out))
+	shards := parallel.Shards(len(r.Devices), rowShard)
+	pool := c.pool
+	if pool == nil {
+		pool = parallel.New(1)
+	}
+	pool.For(len(shards), func(si int) {
+		for k := shards[si][0]; k < shards[si][1]; k++ {
+			if r.Devices[k].Status == diff.Identical {
+				continue
 			}
-			cell = cellOf(1, bOnly)
-			bOnly++
+			var cell int
+			if k < nA {
+				cell = cellOf(0, k)
+			} else if b := k - nA; b < len(bOnly) {
+				cell = cellOf(1, int(bOnly[b]))
+			} else {
+				continue
+			}
+			if cell >= 0 {
+				diffs[cell].Add(1)
+			}
 		}
-		if cell >= 0 && row.Status != diff.Identical {
-			out[cell].Differences++
-		}
+	})
+	for i := range out {
+		out[i].Differences = int(diffs[i].Load())
 	}
 	for i := range out {
 		if out[i].Status == CellCompared {

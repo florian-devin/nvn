@@ -5,11 +5,13 @@ import (
 	"math"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/query"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
@@ -38,31 +40,78 @@ func (np *netPins) of(n int32) (dev, pin []int32) {
 	return np.dev[np.start[n]:np.start[n+1]], np.pin[np.start[n]:np.start[n+1]]
 }
 
-func buildPins(d *elab.Design) netPins {
-	np := netPins{start: make([]int32, len(d.Nets)+1)}
-	for _, dev := range d.Devices {
-		for _, p := range dev.Pins {
-			if p.Net >= 0 {
-				np.start[p.Net+1]++
+// buildPins indexes the device pins of every net: counts and placement
+// run in parallel over fixed shards of devices with atomic counters, the
+// offsets are a two-level prefix sum, and each net's pins are then sorted
+// in parallel, so the index does not depend on the number of workers.
+func buildPins(d *elab.Design, pool *parallel.Pool) netPins {
+	nn := len(d.Nets)
+	counts := make([]atomic.Int32, nn)
+	devShards := parallel.Shards(len(d.Devices), shard)
+	pool.For(len(devShards), func(si int) {
+		for di := devShards[si][0]; di < devShards[si][1]; di++ {
+			for _, p := range d.Devices[di].Pins {
+				if p.Net >= 0 {
+					counts[p.Net].Add(1)
+				}
 			}
 		}
+	})
+	np := netPins{start: make([]int32, nn+1)}
+	netShards := parallel.Shards(nn, shard)
+	totals := make([]int32, len(netShards)+1)
+	pool.For(len(netShards), func(si int) {
+		sum := int32(0)
+		for n := netShards[si][0]; n < netShards[si][1]; n++ {
+			np.start[n+1] = sum + counts[n].Load()
+			sum = np.start[n+1]
+		}
+		totals[si+1] = sum
+	})
+	for si := 1; si < len(totals); si++ {
+		totals[si] += totals[si-1]
 	}
-	for i := 1; i < len(np.start); i++ {
-		np.start[i] += np.start[i-1]
-	}
-	n := np.start[len(d.Nets)]
-	np.dev, np.pin = make([]int32, n), make([]int32, n)
-	fill := append([]int32{}, np.start[:len(d.Nets)]...)
-	for di, dev := range d.Devices {
-		for pi, p := range dev.Pins {
-			if p.Net >= 0 {
-				k := fill[p.Net]
-				np.dev[k], np.pin[k] = int32(di), int32(pi)
-				fill[p.Net]++
+	pool.For(len(netShards), func(si int) {
+		for n := netShards[si][0]; n < netShards[si][1]; n++ {
+			np.start[n+1] += totals[si]
+		}
+	})
+	total := np.start[nn]
+	np.dev, np.pin = make([]int32, total), make([]int32, total)
+	fill := make([]atomic.Int32, nn)
+	pool.For(len(devShards), func(si int) {
+		for di := devShards[si][0]; di < devShards[si][1]; di++ {
+			for pi, p := range d.Devices[di].Pins {
+				if p.Net >= 0 {
+					k := np.start[p.Net] + fill[p.Net].Add(1) - 1
+					np.dev[k], np.pin[k] = int32(di), int32(pi)
+				}
 			}
 		}
-	}
+	})
+	pool.For(len(netShards), func(si int) {
+		for n := netShards[si][0]; n < netShards[si][1]; n++ {
+			lo, hi := np.start[n], np.start[n+1]
+			if hi-lo < 2 {
+				continue
+			}
+			ds, ps := np.dev[lo:hi], np.pin[lo:hi]
+			sort.Sort(pinOrder{ds, ps})
+		}
+	})
 	return np
+}
+
+// pinOrder sorts the pins of a net by device, then pin.
+type pinOrder struct{ dev, pin []int32 }
+
+func (o pinOrder) Len() int { return len(o.dev) }
+func (o pinOrder) Less(i, j int) bool {
+	return o.dev[i] < o.dev[j] || o.dev[i] == o.dev[j] && o.pin[i] < o.pin[j]
+}
+func (o pinOrder) Swap(i, j int) {
+	o.dev[i], o.dev[j] = o.dev[j], o.dev[i]
+	o.pin[i], o.pin[j] = o.pin[j], o.pin[i]
 }
 
 // netSortKeys are the sortable columns of the Net mapping view.
@@ -109,17 +158,31 @@ func (s *Session) newNetView(r *run) *netView {
 	a, b, m := r.cmp.A.Design, r.cmp.B.Design, r.cmp.Match
 	rows := r.res.Nets
 	nv := &netView{rows: rows, idx: make([][2]int32, 0, len(rows)), method: make([]string, len(rows))}
-	// Same order as compare.(*Compare).nets.
-	for i := range a.Nets {
-		if m.ActiveA[i] && !a.Nets[i].Placeholder {
-			nv.idx = append(nv.idx, [2]int32{int32(i), m.NetA[i]})
+	// Same order as compare.(*Compare).nets: the selected nets of each
+	// shard are found in parallel and joined in order.
+	pool := s.cfg.Pool
+	pick := func(n int, keep func(i int) (int32, int32, bool)) [][2]int32 {
+		shards := parallel.Shards(n, shard)
+		parts := make([][][2]int32, len(shards))
+		pool.For(len(shards), func(si int) {
+			for i := shards[si][0]; i < shards[si][1]; i++ {
+				if x, y, ok := keep(i); ok {
+					parts[si] = append(parts[si], [2]int32{x, y})
+				}
+			}
+		})
+		var out [][2]int32
+		for _, p := range parts {
+			out = append(out, p...)
 		}
+		return out
 	}
-	for j := range b.Nets {
-		if m.ActiveB[j] && !b.Nets[j].Placeholder && m.NetB[j] < 0 {
-			nv.idx = append(nv.idx, [2]int32{-1, int32(j)})
-		}
-	}
+	nv.idx = append(nv.idx, pick(len(a.Nets), func(i int) (int32, int32, bool) {
+		return int32(i), m.NetA[i], m.ActiveA[i] && !a.Nets[i].Placeholder
+	})...)
+	nv.idx = append(nv.idx, pick(len(b.Nets), func(j int) (int32, int32, bool) {
+		return -1, int32(j), m.ActiveB[j] && !b.Nets[j].Placeholder && m.NetB[j] < 0
+	})...)
 	if len(nv.idx) != len(rows) {
 		// Defensive: never index past the rows.
 		nv.idx = nv.idx[:min(len(nv.idx), len(rows))]
@@ -137,23 +200,35 @@ func (s *Session) newNetView(r *run) *netView {
 		}
 		return b.Nets[n].Aliases
 	}
-	for i := range rows {
-		nv.method[i] = netMethod(rows[i].Method)
-		x := &rows[i]
-		switch {
-		case x.A != "" && x.B != "":
-			nv.sum.Paired++
-			switch x.Method {
-			case match.AnchorName, match.AnchorPort, match.AnchorUser:
-				nv.sum.Anchored++
+	rowShards := parallel.Shards(len(rows), shard)
+	sums := make([]api.NetSummary, len(rowShards))
+	pool.For(len(rowShards), func(si int) {
+		sm := &sums[si]
+		for i := rowShards[si][0]; i < rowShards[si][1]; i++ {
+			nv.method[i] = netMethod(rows[i].Method)
+			x := &rows[i]
+			switch {
+			case x.A != "" && x.B != "":
+				sm.Paired++
+				switch x.Method {
+				case match.AnchorName, match.AnchorPort, match.AnchorUser:
+					sm.Anchored++
+				default:
+					sm.Auto++
+				}
+			case x.A != "":
+				sm.UnpairedA++
 			default:
-				nv.sum.Auto++
+				sm.UnpairedB++
 			}
-		case x.A != "":
-			nv.sum.UnpairedA++
-		default:
-			nv.sum.UnpairedB++
 		}
+	})
+	for _, sm := range sums {
+		nv.sum.Paired += sm.Paired
+		nv.sum.Anchored += sm.Anchored
+		nv.sum.Auto += sm.Auto
+		nv.sum.UnpairedA += sm.UnpairedA
+		nv.sum.UnpairedB += sm.UnpairedB
 	}
 	nv.sum.NetsA, nv.sum.NetsB = r.res.Summary.Nets.NetsA, r.res.Summary.Nets.NetsB
 	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.NetSchema(), fold: r.cmpOptions.NameCase != "sensitive"}
@@ -333,7 +408,9 @@ func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
 	c := r.cmp
 	designs := [2]*elab.Design{c.A.Design, c.B.Design}
 	nv.pinsOnce.Do(func() {
-		s.cfg.Pool.For(2, func(k int) { nv.pins[k] = buildPins(designs[k]) })
+		for k := range nv.pins {
+			nv.pins[k] = buildPins(designs[k], s.cfg.Pool)
+		}
 	})
 	d := api.NetDetail{Row: nv.apiRow(r, row), Aliases: []string{}, Devices: []api.NetDevice{}, Caps: []api.NetCap{}}
 	ia, ib := nv.idx[row][0], nv.idx[row][1]
@@ -392,23 +469,30 @@ func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
 		i int
 		c float64
 	}
-	var hits []hit
 	name := [2]string{nv.rows[row].A, nv.rows[row].B}
-	for i := range cv.rows {
-		x := &cv.rows[i]
-		var nets [2]string
-		k := 0
-		if x.A != nil && name[0] != "" {
-			nets = x.A.Nets
-		} else if x.B != nil && name[1] != "" {
-			nets, k = x.B.Nets, 1
-		} else {
-			continue
+	capShards := parallel.Shards(len(cv.rows), shard)
+	found := make([][]hit, len(capShards))
+	s.cfg.Pool.For(len(capShards), func(si int) {
+		for i := capShards[si][0]; i < capShards[si][1]; i++ {
+			x := &cv.rows[i]
+			var nets [2]string
+			k := 0
+			if x.A != nil && name[0] != "" {
+				nets = x.A.Nets
+			} else if x.B != nil && name[1] != "" {
+				nets, k = x.B.Nets, 1
+			} else {
+				continue
+			}
+			if nets[0] != name[k] && nets[1] != name[k] {
+				continue
+			}
+			found[si] = append(found[si], hit{i, math.Max(x.CA, x.CB)})
 		}
-		if nets[0] != name[k] && nets[1] != name[k] {
-			continue
-		}
-		hits = append(hits, hit{i, math.Max(x.CA, x.CB)})
+	})
+	var hits []hit
+	for _, f := range found {
+		hits = append(hits, f...)
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].c > hits[j].c })
 	for _, h := range hits[:min(len(hits), 10)] {

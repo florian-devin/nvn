@@ -1,6 +1,9 @@
 package session
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -238,5 +241,54 @@ func TestPerSubcktRun(t *testing.T) {
 	}
 	if _, err := flat.Run(api.RunRequest{Options: o}); err == nil || !strings.Contains(err.Error(), "B is flat") {
 		t.Errorf("run on a flat side: %v", err)
+	}
+}
+
+// The views are built in parallel over fixed shards: their answers do not
+// depend on the number of workers (REQ-GEN-038). The netlist is larger
+// than one shard and has a virtual hierarchy.
+func TestViewsSameWithAnyWorkers(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "big.sp")
+	var b strings.Builder
+	b.WriteString(".model nch nmos level=1\n")
+	for i := 0; i < 20000; i++ {
+		fmt.Fprintf(&b, "M%d/N%d n%d n%d n%d 0 nch w=%gu l=0.1u\n", i/300, i, i, i+1, (i*7)%20000, 1+float64(i%5)*0.1)
+		fmt.Fprintf(&b, "C%d n%d n%d %gf\n", i, i, (i*13+5)%20000, 1+float64(i%3))
+	}
+	_ = os.WriteFile(p, []byte(b.String()), 0o600)
+	answers := func(workers int) string {
+		s := newTestSession(t, workers)
+		load(t, s, "a", p)
+		load(t, s, "b", p)
+		id := runCompare(t, s, s.InitialOptions())
+		var out []any
+		sub, err := s.Subckts(id, SubcktQuery{ShowAll: true, Limit: 1000, Facets: []string{"status"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nets, _ := s.Nets(id, NetQuery{Sort: "ctotal", Desc: true, Limit: 1000, Facets: netFacets})
+		caps, _ := s.Caps(id, CapQuery{Sort: "pair", Limit: 1000, Facets: capFacets})
+		gcaps, _ := s.Caps(id, CapQuery{Sort: "cb", Desc: true, Limit: 1000, GroundMerge: true})
+		detail, _ := s.NetDetail(id, nets.Rows[3].ID)
+		for _, x := range []any{&sub, &nets, &caps, &gcaps} {
+			switch v := x.(type) {
+			case *api.SubcktPage:
+				v.ElapsedMicros = 0
+			case *api.NetPage:
+				v.ElapsedMicros = 0
+			case *api.CapPage:
+				v.ElapsedMicros = 0
+			}
+		}
+		out = append(out, sub, nets, caps, gcaps, detail)
+		if sub.Total < 60 || caps.Total < 1000 {
+			t.Fatalf("too small: %d subcircuit rows, %d pairs", sub.Total, caps.Total)
+		}
+		js, _ := json.Marshal(out)
+		return string(js)
+	}
+	if one, four := answers(1), answers(4); one != four {
+		t.Error("views differ between 1 and 4 workers")
 	}
 }

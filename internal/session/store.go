@@ -421,10 +421,10 @@ func (st *store) instance(i int) string {
 // sortAll computes the ascending order of every sort key in parallel
 // when the store is built, so that requests only scan (REQ-GEN-023).
 func (st *store) sortAll() {
-	perms := make([][]int32, len(SortKeys))
-	st.pool.For(len(SortKeys), func(i int) { perms[i] = st.sorted(SortKeys[i]) })
-	for i, k := range SortKeys {
-		st.perms[k] = perms[i]
+	// One key after the other, each sorted on every worker (a pool task
+	// must not start a loop on the pool).
+	for _, k := range SortKeys {
+		st.perms[k] = st.sorted(k)
 	}
 }
 
@@ -498,17 +498,17 @@ func (st *store) sorted(key string) []int32 {
 	default:
 		cmp = statusLess
 	}
-	sort.Slice(p, func(i, j int) bool {
-		c := cmp(int(p[i]), int(p[j]))
+	parallel.SortStable(st.pool, p, func(a, b int32) bool {
+		c := cmp(int(a), int(b))
 		if c != 0 {
 			return c < 0
 		}
 		if key != "status" {
-			if s := statusLess(int(p[i]), int(p[j])); s != 0 {
+			if s := statusLess(int(a), int(b)); s != 0 {
 				return s < 0
 			}
 		}
-		return p[i] < p[j]
+		return a < b
 	})
 	return p
 }
