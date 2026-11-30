@@ -91,3 +91,4 @@ New codes are added here in the pull request that introduces them.
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
 | `CMP-W-NAME-COLLISION` | warning | Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010). |
 | `CMP-E-UNSUPPORTED` | error | Comparison option value not available in this version (`hierarchy = per_subckt` until M6). |
+| `FLT-E-QUERY` | error | A scope filter query (`exclude`, `--scope`) does not parse or check; the comparison does not run. |

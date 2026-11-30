@@ -48,6 +48,13 @@ language** used everywhere, and UI controls that are views on that language.
 - **REQ-FLT-003** Facet counts MUST reflect the current query with the facet's
   own clause removed (standard faceted search), and update with every change.
 - Filters are evaluated on the server ([performance](../architecture/performance.md)).
+- When the Devices query has no `status` clause, the view lists unwaived
+  differences (`conn`, `mismatch`, `a-only`, `b-only`), the default
+  selection of the Status facet; ticking *Identical* writes an explicit
+  `status:` clause. The response says when this default applies.
+- A facet owns the top-level clauses on its field: ticking a value
+  replaces them with one `field:v1,v2` clause; when the query has a
+  top-level `OR`, it is wrapped in parentheses first.
 
 ## Facets per view
 
@@ -97,3 +104,14 @@ Exports use the current view filter by default ("Export filtered rows" /
 Before comparing, each side card offers *Browse devices*: a Devices view over
 that side alone, with the same query language (side-specific fields only).
 This supports investigation without a second netlist.
+
+## Implementation notes (M5)
+
+Devices view facets: Status, Device type, Model, Hierarchy (first path
+component of A or B, one level) and Pairing method; *Changed parameter*,
+hierarchy expansion, saved filters, URL state (REQ-FLT-004) and *Browse
+devices* come with M6 and M7. Scope filters remove devices of either side
+after normalisation (stage 4); the run summary lists, per rule, the
+number of devices excluded on each side and the first 20 paths. They are
+set with `--scope` (repeatable), the `exclude` option (`--set
+exclude=Q1;Q2`) and the Load screen's *Advanced* section.

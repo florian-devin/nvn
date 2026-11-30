@@ -113,6 +113,9 @@ export const strings = {
     },
     topCell: "Top cell",
     topAuto: (top: string) => `Automatic (${top || "top level"})`,
+    parasitics: (r: string, c: string) => `${r} parasitic R folded · ${c} caps below the minimum`,
+    parasiticRules: (section: string, naming: string, network: string) =>
+      `Parasitic endpoints by rule: ${section} DSPF section, ${naming} naming, ${network} network`,
     browseDevices: "Browse devices",
     browseDevicesLater: "Browsing one side comes with a later version",
     dialect: "Dialect",

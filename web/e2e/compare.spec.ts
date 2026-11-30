@@ -4,7 +4,7 @@ import { expect, startNvn, test } from "./nvn";
 
 const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "../../testdata/compare");
 
-// Covers: REQ-CLI-002, REQ-CMP-002, REQ-FLT-002, REQ-FLT-003, REQ-UI-002, REQ-UI-003, REQ-UI-004
+// Covers: REQ-GEN-024, REQ-CLI-002, REQ-CMP-002, REQ-FLT-002, REQ-FLT-003, REQ-UI-002, REQ-UI-003, REQ-UI-004
 test("load, compare, filter, reclassify and inspect a device pair", async ({ page, outside }) => {
   const nvn = await startNvn([
     `${fixtures}/param-tolerance/a/top.cir`,
@@ -32,6 +32,7 @@ test("load, compare, filter, reclassify and inspect a device pair", async ({ pag
     const rows = page.locator("tbody tr");
     const before = await rows.count();
     expect(before).toBeGreaterThan(0);
+    expect(before).toBeLessThanOrEqual(100); // one page of rows at most
 
     // Facets and the query box stay in sync both ways.
     await page.getByRole("checkbox", { name: /Identical/ }).check();

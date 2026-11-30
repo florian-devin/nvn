@@ -321,6 +321,18 @@ function Loaded({
           </span>
         </LinkButton>
       </div>
+      {(s.parasitics.folded_resistors > 0 || s.parasitics.dropped_caps > 0) && (
+        <span
+          className={styles.hint}
+          title={t.parasiticRules(
+            count(s.parasitics.by_section),
+            count(s.parasitics.by_naming),
+            count(s.parasitics.by_network),
+          )}
+        >
+          {t.parasitics(count(s.parasitics.folded_resistors), count(s.parasitics.dropped_caps))}
+        </span>
+      )}
       {s.memory && (
         <Callout variant="warning">
           <strong>{t.memory}</strong> {s.memory}

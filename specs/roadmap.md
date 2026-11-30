@@ -54,6 +54,19 @@ criteria pass in CI.
   and capacitance rows run in parallel over fixed shards; the remaining
   sequential parts of those stages are linear passes (counting, per-net
   totals, the B-pair lookup).
+- **M5**: delivered on one branch. `internal/query` implements the query
+  language; scope filters run as stage 4 (REQ-FLT-001); `internal/session`
+  holds sides, jobs with progress events and cancellation, runs and the
+  device store behind the HTTP API; `nvn` loads its inputs at once and
+  `--run` compares them. The UI implements the Load & configure screen,
+  the results shell and the Devices tab with facets, reclassification and
+  the detail panel. A 1 M-row device result is filtered, sorted and paged
+  with five facets in 70–170 ms on 4 workers (`go test ./internal/session
+  -run StoreMillionRows -v`). Moved: *Browse devices* (one side), source
+  links, net links and the hierarchy facet expansion to M6 with the other
+  views; *Save as preset*, the dedicated Advanced controls, HTML and CSV
+  export and *Mark as expected* to M7; cancellation inside matching and
+  elaboration (a comparison stops at the next stage boundary) to M8.
 
 ## After 1.0 (candidates)
 

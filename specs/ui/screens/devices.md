@@ -76,3 +76,12 @@ For the selected pair, top to bottom:
 
 Keyboard: `↑`/`↓` move the selection, `Enter` focuses the panel, `Esc` closes
 it, `n`/`p` jump to the next/previous difference.
+
+## Implementation notes (M5)
+
+- The `file:line` of a source line is plain text until the Side-by-side
+  source tab exists (M6); *Mark as expected* is disabled until waivers
+  (M7). Nets are not yet links to *Net mapping* (M6).
+- The Hierarchy facet lists first-level instance paths only.
+- The Difference column shows the signed relative change of the
+  parameter that differs most.

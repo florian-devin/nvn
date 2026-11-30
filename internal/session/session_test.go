@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -50,7 +53,7 @@ func runCompare(t *testing.T, s *Session, o api.CompareOptions) string {
 	return started.Run
 }
 
-// Covers: REQ-CMP-002, REQ-FLT-002, REQ-FLT-003
+// Covers: REQ-CMP-002, REQ-FLT-002, REQ-FLT-003, REQ-IN-012
 func TestLoadCompareListReclassify(t *testing.T) {
 	for _, workers := range []int{1, 4} {
 		s := newTestSession(t, workers)
@@ -315,5 +318,71 @@ func TestFsListAndComplete(t *testing.T) {
 	}
 	if c := s.CompletePath(filepath.Join(dir, "s")); len(c.Completions) != 1 || !strings.HasSuffix(c.Completions[0], "sub/") {
 		t.Errorf("dir completion = %v", c.Completions)
+	}
+}
+
+// Covers: REQ-GEN-025
+func TestLoadProgressAndCancel(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("* big\n")
+	for i := 0; b.Len() < 4<<20; i++ {
+		b.WriteString("R" + strconv.Itoa(i) + " n" + strconv.Itoa(i) + " n" + strconv.Itoa(i+1) + " 1k\n")
+	}
+	path := filepath.Join(dir, "big.sp")
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o := compare.Defaults()
+	s := New(Config{Version: "test", Pool: parallel.New(2), TmpDir: dir, Options: o, ProgressEvery: time.Millisecond,
+		BaseParse: func(side ir.Side) parse.Options {
+			po := parse.DefaultOptions()
+			po.ChunkSize = 4096
+			return po
+		}})
+	defer s.Close()
+	events, stop := s.Subscribe()
+	defer stop()
+	job, err := s.Load("a", api.LoadRequest{Paths: []string{path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if err := s.Cancel(job); err != nil {
+		t.Fatal(err)
+	}
+	j := s.Wait(job)
+	if j.State != "cancelled" {
+		t.Fatalf("job = %+v", j)
+	}
+	if el := time.Since(start); el > time.Second {
+		t.Errorf("cancelled after %v", el)
+	}
+	if st, _ := s.Side("a"); st.State != api.SidePending || st.Summary != nil {
+		t.Errorf("side after cancel = %+v", st)
+	}
+	// A full load reports progress with bytes read.
+	job, _ = s.Load("a", api.LoadRequest{Paths: []string{path}})
+	if j := s.Wait(job); j.State != "done" || j.BytesDone != j.Bytes || j.Files != 1 {
+		t.Fatalf("job = %+v", j)
+	}
+	progress := false
+	for len(events) > 0 {
+		if ev := <-events; ev.Name == "job.progress" {
+			progress = true
+		}
+	}
+	if !progress {
+		t.Error("no job.progress event")
+	}
+}
+
+// Covers: REQ-PAR-035
+func TestSideSummaryCountsParasitics(t *testing.T) {
+	s := newTestSession(t, 2)
+	st := load(t, s, "b", filepath.Join(fixtures, "schematic-vs-dspf/b"))
+	p := st.Summary.Parasitics
+	if st.Summary.Dialect != "dspf" || p.FoldedResistors == 0 || p.BySection+p.ByNaming+p.ByNetwork == 0 {
+		t.Errorf("summary = %+v, parasitics %+v", st.Summary, p)
 	}
 }

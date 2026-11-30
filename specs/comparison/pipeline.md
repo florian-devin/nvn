@@ -77,7 +77,10 @@ Cancelling leaves the previous result untouched.
 ## Implementation notes (M4)
 
 `internal/compare` runs stages 1–8 (`Run` for 1–6, `Classify` for 7–8
-and the result). Scope filters (stage 4) come with the query language in
-M5, waivers (stage 9) in M7; the result store (stage 10) is the result
-document until the results screen (M5). `Env.Progress` is called at the
-start of every stage.
+and the result). Scope filters (stage 4) run after normalisation since
+M5, waivers (stage 9) come in M7. The result store (stage 10) is
+`internal/session`: device rows in columns, the row order of every sort
+key computed when a result is classified, and filtering and facet counts
+over fixed shards in parallel. `Env.Progress` is called at the start of
+every stage; an interactive comparison is cancelled at the next stage
+boundary.

@@ -11,6 +11,7 @@
 | Unit | Go `testing` | Lexers, value parsing, expression evaluation, classification, each reduction, refinement steps, query parser. |
 | Parser golden | Go, `testdata/parse/<dialect>/<case>/` | Input files → expected IR JSON (`expected.json`) and diagnostics. |
 | Compare golden | Go, `testdata/compare/<case>/` | `a/`, `b/`, `options.toml` → expected result JSON. |
+| Query golden | Go, `testdata/query/` | `parse.txt` (query → AST), `errors.txt` (query → error ranges and messages), `eval.txt` (query → matching rows of `rows.json`). |
 | Metamorphic | Go | Properties that must hold for generated circuits (below). |
 | Fuzz | Go native fuzzing | Lexers, parsers, expression and query parsers must never panic or hang. |
 | Resource detection | Go | CPU and memory allocation from fake LSF variables, host files, cgroup v1/v2 trees and affinity masks ([parallelism](../architecture/parallelism-and-resources.md)). |
@@ -46,6 +47,13 @@ case folder written as `.`. Every case also runs with 4 workers and must
 give the same output. Options are given as arguments until option files
 arrive with the TOML configuration (M7). Regenerate with
 `go test ./internal/cli -run TestCompareGolden -update`.
+
+Query golden files are regenerated with `go test ./internal/query -update`.
+The device store test `TestStoreMillionRows` builds 1 M synthetic rows and
+checks the listing time (REQ-GEN-023) against `NVN_STORE_BUDGET_MS`
+(default 1,500 ms, so that shared CI runners pass; the 300 ms target is
+measured on the reference host); it is skipped with `-short` and the race
+detector.
 
 ## Fixtures
 

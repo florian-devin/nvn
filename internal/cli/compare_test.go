@@ -92,3 +92,43 @@ func TestCompareGolden(t *testing.T) {
 		})
 	}
 }
+
+// Covers: REQ-FLT-001
+func TestScopeExclusionsCounted(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "scope-exclude"))
+	out, code, stderr := runCase(t, dir, 2)
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	var r struct {
+		Summary struct {
+			Topology string `json:"topology"`
+			Scope    []struct {
+				Query     string   `json:"query"`
+				ExcludedA int      `json:"excluded_a"`
+				ExcludedB int      `json:"excluded_b"`
+				Examples  []string `json:"examples"`
+			} `json:"scope"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Summary.Topology != "matches" || len(r.Summary.Scope) != 3 {
+		t.Fatalf("summary = %+v", r.Summary)
+	}
+	for _, s := range r.Summary.Scope {
+		if s.ExcludedA != 1 || s.ExcludedB != 0 || len(s.Examples) != 1 {
+			t.Errorf("rule %q: %+v", s.Query, s)
+		}
+	}
+	// Without the rules the extra devices are differences.
+	e, _, _ := env([]string{"compare", "--no-summary", filepath.Join(dir, "a"), filepath.Join(dir, "b")}, nil)
+	if c := Main(e); c != ExitDifferences {
+		t.Errorf("without scope: exit %d", c)
+	}
+	e, _, errb := env([]string{"compare", "--scope", "modle:x", filepath.Join(dir, "a"), filepath.Join(dir, "b")}, nil)
+	if c := Main(e); c != ExitUsage || !strings.Contains(errb.String(), "Did you mean `model`") {
+		t.Errorf("bad scope: exit %d: %s", c, errb.String())
+	}
+}
