@@ -120,7 +120,7 @@ func newStore(rows []compare.DeviceRow, pool *parallel.Pool, caseSensitive bool,
 		for k := shards[si][0]; k < shards[si][1]; k++ {
 			r := &rows[k]
 			sr := srow{status: statusRank[r.Status], typ: query.DeviceType(string(r.Kind)), method: string(r.Method),
-				delta: r.DeltaMax, changed: r.Changed}
+				delta: r.DeltaMax, changed: r.Changed, waived: r.Waived}
 			if sr.method == "" {
 				sr.method = "unmatched"
 			}

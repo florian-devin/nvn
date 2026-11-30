@@ -55,6 +55,60 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, a.Presets())
 		return nil
 	})))
+	mux.HandleFunc(p+"/waivers", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.WaiverList
+		var err error
+		switch r.Method {
+		case http.MethodGet:
+			res, err = a.Waivers(r.URL.Query().Get("run"))
+		case http.MethodPost:
+			var req api.MarkExpectedRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.MarkExpected(req)
+		default:
+			return methodErr(r, "GET, POST")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
+	mux.HandleFunc(p+"/waivers/file", method(http.MethodPut, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.WaiverFileRequest
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		res, err := a.SetWaiversFile(req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
+	mux.HandleFunc(p+"/waivers/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.WaiverList
+		var err error
+		switch r.Method {
+		case http.MethodPatch:
+			var req api.WaiverPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.SetWaiverReason(r.PathValue("id"), req)
+		case http.MethodDelete:
+			res, err = a.DeleteWaiver(r.PathValue("id"))
+		default:
+			return methodErr(r, "PATCH, DELETE")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
 	mux.HandleFunc(p+"/presets/{name}", method(http.MethodPut, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.SavePresetRequest
 		if err := readJSON(r, &req); err != nil {

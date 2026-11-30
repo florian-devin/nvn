@@ -132,10 +132,12 @@ type RunSummary struct {
 	Matched  int            `json:"matched"`
 	Total    int            `json:"total"`
 	// Cap* summarise the capacitance comparison.
-	CapPairs   int `json:"cap_pairs"`
-	CapOutside int `json:"cap_outside"`
-	CapsA      int `json:"caps_a"`
-	CapsB      int `json:"caps_b"`
+	// Waivers counts the waivers of the run's waiver file by state.
+	Waivers    map[string]int `json:"waivers"`
+	CapPairs   int            `json:"cap_pairs"`
+	CapOutside int            `json:"cap_outside"`
+	CapsA      int            `json:"caps_a"`
+	CapsB      int            `json:"caps_b"`
 	// Net counts.
 	NetsPaired    int `json:"nets_paired"`
 	NetsUnpairedA int `json:"nets_unpaired_a"`
@@ -263,15 +265,18 @@ type Origin struct {
 
 // DeviceDetail is the answer of GET /runs/{run}/devices/{id}.
 type DeviceDetail struct {
-	Row         DeviceRow  `json:"row"`
-	Explanation string     `json:"explanation"`
-	Closest     string     `json:"closest"`
-	ClosestID   int        `json:"closest_id"`
-	Terminals   []Terminal `json:"terminals"`
-	Params      []Param    `json:"params"`
-	OriginsA    []Origin   `json:"origins_a"`
-	OriginsB    []Origin   `json:"origins_b"`
-	Score       float64    `json:"score"`
+	Row         DeviceRow `json:"row"`
+	Explanation string    `json:"explanation"`
+	Closest     string    `json:"closest"`
+	ClosestID   int       `json:"closest_id"`
+	// WaivedBy are the waivers that cover the row or one of its
+	// parameters.
+	WaivedBy  []string   `json:"waived_by"`
+	Terminals []Terminal `json:"terminals"`
+	Params    []Param    `json:"params"`
+	OriginsA  []Origin   `json:"origins_a"`
+	OriginsB  []Origin   `json:"origins_b"`
+	Score     float64    `json:"score"`
 }
 
 // QueryRequest is the body of POST /query/validate.

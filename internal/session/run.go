@@ -298,6 +298,8 @@ type run struct {
 	res     *compare.Result
 	st      *store
 	vw      *views
+	// waivers is the waiver file the run applies (stage 9).
+	waivers runWaivers
 	// po are the reading options of each side (capacitance re-scan);
 	// scans the re-scans of the current classification.
 	po    [2]parse.Options
@@ -352,6 +354,7 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 	}
 	s.nextRun++
 	r := &run{id: "r" + strconv.Itoa(s.nextRun), created: s.cfg.Now(), opts: ao, cmpOptions: co, state: "running"}
+	r.waivers.path, r.waivers.isDefault = s.waiversPathLocked()
 	j := s.newJob("compare")
 	j.pub.Run = r.id
 	r.job = j
@@ -426,6 +429,7 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			}
 			r.mu.Lock()
 			r.cmp, r.res, r.nls = cmp, res, [2]*ir.Netlist{in[0].nl, in[1].nl}
+			s.applyWaivers(r)
 			r.st = s.buildStore(r)
 			r.vw = &views{}
 			r.elapsed = s.cfg.Now().Sub(start)
@@ -568,7 +572,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	defer r.mu.RUnlock()
 	out := api.RunSummary{ID: r.id, Version: r.version, State: r.state, Error: r.err, Created: r.created.UTC().Format(time.RFC3339),
 		ElapsedMillis: r.elapsed.Milliseconds(), Workers: s.Workers(), Options: r.opts, A: r.inputs[0], B: r.inputs[1],
-		ByStatus: map[string]int{}, Params: []string{}, Scope: []api.ScopeRule{}, Diagnostics: []string{}}
+		ByStatus: map[string]int{}, Params: []string{}, Scope: []api.ScopeRule{}, Diagnostics: []string{}, Waivers: map[string]int{}}
 	if r.res == nil {
 		return out, nil
 	}
@@ -580,6 +584,9 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	}
 	out.Matched, out.Total = sum.Devices.Matched, sum.Devices.Total
 	out.CapPairs, out.CapOutside = sum.Capacitance.Pairs, sum.Capacitance.Outside
+	for _, w := range r.res.Waivers {
+		out.Waivers[w.Status]++
+	}
 	out.CapsA, out.CapsB = int(sum.Capacitance.CapsA), int(sum.Capacitance.CapsB)
 	out.NetsPaired, out.NetsUnpairedA, out.NetsUnpairedB = sum.Nets.Paired, sum.Nets.UnpairedA, sum.Nets.UnpairedB
 	out.Params = append(out.Params, r.st.params...)
@@ -663,6 +670,7 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 	r.cmp.Options = o
 	r.cmpOptions.Tolerance, r.cmpOptions.IgnoreParams, r.cmpOptions.IgnoreParamsFor = o.Tolerance, o.IgnoreParams, o.IgnoreParamsFor
 	r.res = r.cmp.Classify(s.cfg.Version)
+	s.applyWaivers(r)
 	r.st = s.buildStore(r)
 	r.vw = &views{}
 	r.version++
@@ -806,6 +814,7 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	}
 	src := &r.res.Devices[row]
 	d := api.DeviceDetail{Row: r.st.apiRow(row), Explanation: src.Explanation, Closest: src.Closest, ClosestID: -1,
+		WaivedBy:  append([]string{}, src.WaivedBy...),
 		Terminals: []api.Terminal{}, Params: []api.Param{}, OriginsA: []api.Origin{}, OriginsB: []api.Origin{}, Score: src.Score}
 	ia, ib := devIndex(r.cmp, r.st, row)
 	a, b := r.cmp.A.Design, r.cmp.B.Design

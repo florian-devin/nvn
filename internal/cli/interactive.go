@@ -199,8 +199,20 @@ func runInteractive(env Env, o options) int {
 		}
 		base[i] = po
 	}
+	waiversFile := ""
+	if o.waivers != "" {
+		if _, code := loadWaivers(env, o.waivers, false); code != ExitOK {
+			return code
+		}
+		waiversFile, _ = filepath.Abs(o.waivers)
+	}
+	waiversDir := ""
+	if h := env.Getenv("HOME"); h != "" {
+		waiversDir = filepath.Join(h, ".local", "nvn", "waivers")
+	}
 	app := session.New(session.Config{
 		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
+		WaiversFile: waiversFile, WaiversDir: waiversDir,
 		BaseParse: func(side ir.Side) parse.Options {
 			if side == ir.SideB {
 				return base[1]

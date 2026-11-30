@@ -292,3 +292,49 @@ func TestSavePresetErrors(t *testing.T) {
 		t.Errorf("POST: %d", code)
 	}
 }
+
+// Covers: the waiver routes of specs/api/http-api.md
+func TestWaiversOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance")
+	for _, side := range []string{"a", "b"} {
+		var js api.JobStarted
+		call(t, s, "PUT", "/api/v1/sides/"+side, `{"paths":["`+filepath.Join(fx, side, "top.cir")+`"]}`, &js)
+		app.Wait(js.Job)
+	}
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	opts, _ := json.Marshal(api.RunRequest{Options: presets[0].Options})
+	var rs api.RunStarted
+	call(t, s, "POST", "/api/v1/runs", string(opts), &rs)
+	app.Wait(rs.Job)
+
+	var e api.Error
+	if code := call(t, s, "POST", "/api/v1/waivers", `{"run":"`+rs.Run+`","row":0}`, &e); code != 409 || e.Error.Code != "CMP-E-WAIVER-FILE" {
+		t.Errorf("no waiver file: %d %+v", code, e)
+	}
+	path := filepath.Join(t.TempDir(), "w.toml")
+	var list api.WaiverList
+	if code := call(t, s, "PUT", "/api/v1/waivers/file", `{"path":"`+path+`"}`, &list); code != 200 || list.File != path || list.Exists {
+		t.Fatalf("PUT file: %d %+v", code, list)
+	}
+	if code := call(t, s, "POST", "/api/v1/waivers", `{"run":"`+rs.Run+`","row":0,"reason":"r"}`, &list); code != 200 || len(list.Waivers) != 1 {
+		t.Fatalf("POST: %d %+v", code, list)
+	}
+	id := list.Waivers[0].ID
+	if code := call(t, s, "PATCH", "/api/v1/waivers/"+id, `{"reason":"new"}`, &list); code != 200 || list.Waivers[0].Reason != "new" {
+		t.Errorf("PATCH: %d %+v", code, list)
+	}
+	if code := call(t, s, "GET", "/api/v1/waivers?run="+rs.Run, "", &list); code != 200 || list.Run != rs.Run || list.Waivers[0].Status != "applied" {
+		t.Errorf("GET: %d %+v", code, list)
+	}
+	if code := call(t, s, "DELETE", "/api/v1/waivers/"+id, "", &list); code != 200 || len(list.Waivers) != 0 {
+		t.Errorf("DELETE: %d %+v", code, list)
+	}
+	if code := call(t, s, "DELETE", "/api/v1/waivers/"+id, "", &e); code != 404 {
+		t.Errorf("DELETE again: %d", code)
+	}
+	if code := call(t, s, "PUT", "/api/v1/waivers", "{}", nil); code != 405 {
+		t.Errorf("PUT /waivers: %d", code)
+	}
+}

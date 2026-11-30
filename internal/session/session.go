@@ -33,6 +33,12 @@ type Config struct {
 	// Options are the initial comparison options (all configuration
 	// layers and the command line, REQ-CFG-001).
 	Options compare.Options
+	// WaiversFile is the waiver file given with --waivers ("" = the
+	// default file of the sides in WaiversDir, REQ-CMP-071).
+	WaiversFile string
+	// WaiversDir is the folder of the default waiver files
+	// (~/.local/nvn/waivers); "" disables them.
+	WaiversDir string
 	// Presets are the presets offered in the UI; nil is the built-in
 	// presets, which cannot be extended.
 	Presets PresetStore
@@ -66,8 +72,12 @@ func errorf(status int, code, format string, a ...any) *Error {
 type Session struct {
 	cfg Config
 
-	// presetMu serialises preset saves.
+	// presetMu serialises preset saves, waiverMu waiver file edits.
 	presetMu sync.Mutex
+	waiverMu sync.Mutex
+	// waiversFile is the waiver file chosen with --waivers or in the UI
+	// ("" = default); guarded by mu.
+	waiversFile string
 
 	mu      sync.Mutex
 	sides   [2]*side
@@ -120,7 +130,7 @@ func New(cfg Config) *Session {
 			return o
 		}
 	}
-	s := &Session{cfg: cfg, jobs: map[string]*job{}, subs: map[chan Event]struct{}{}}
+	s := &Session{cfg: cfg, jobs: map[string]*job{}, subs: map[chan Event]struct{}{}, waiversFile: cfg.WaiversFile}
 	for i, id := range []ir.Side{ir.SideA, ir.SideB} {
 		s.sides[i] = &side{id: id, letter: string("ab"[i]), ignored: map[string]bool{},
 			st: api.Side{State: api.SideEmpty, Paths: []string{}, IncludePaths: []string{}}}

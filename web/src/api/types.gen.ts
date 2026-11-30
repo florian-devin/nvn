@@ -507,6 +507,102 @@ export interface Preset {
 }
 
 /**
+ * Waiver is one waiver of the waiver file with its state for a run
+ * (specs/comparison/waivers.md).
+ */
+export interface Waiver {
+  id: string;
+  target: WaiverTarget | null;
+  query: string;
+  param: string;
+  expect: WaiverExpect | null;
+  reason: string;
+  created: string;
+  line: number;
+  /**
+   * Status is applied, unused, stale or invalid; "" without a result.
+   */
+  status: string;
+  message: string;
+  /**
+   * Rows is the number of rows the waiver covers.
+   */
+  rows: number;
+}
+
+/**
+ * WaiverTarget is the target of a waiver: one device pair (by A and/or B
+ * path), one capacitance pair or one net pair (by net names).
+ */
+export interface WaiverTarget {
+  kind: string;
+  a: string[];
+  b: string[];
+}
+
+/**
+ * WaiverExpect are the expected values of a value-locked waiver.
+ */
+export interface WaiverExpect {
+  a: string;
+  b: string;
+}
+
+/**
+ * WaiverList answers GET /waivers: the waiver file in use and its
+ * waivers, with their state for the run.
+ */
+export interface WaiverList {
+  file: string;
+  /**
+   * Default is set when the file is the default one of the sides
+   * (~/.local/nvn/waivers/<A>-vs-<B>.toml, REQ-CMP-071).
+   */
+  default: boolean;
+  /**
+   * Exists is false until the first waiver is saved.
+   */
+  exists: boolean;
+  /**
+   * Error is set when the file cannot be read; its waivers are then
+   * not applied.
+   */
+  error: string;
+  warnings: string[];
+  /**
+   * Run is the run the states are for ("" when there is none).
+   */
+  run: string;
+  waivers: Waiver[];
+  counts: Record<string, number>;
+}
+
+/**
+ * MarkExpectedRequest is the body of POST /waivers: Mark as expected on
+ * a device row of a run.
+ */
+export interface MarkExpectedRequest {
+  run: string;
+  row: number;
+  reason: string;
+}
+
+/**
+ * WaiverPatch is the body of PATCH /waivers/{id}.
+ */
+export interface WaiverPatch {
+  reason: string;
+}
+
+/**
+ * WaiverFileRequest is the body of PUT /waivers/file: the waiver file
+ * to use ("" returns to the default file).
+ */
+export interface WaiverFileRequest {
+  path: string;
+}
+
+/**
  * SavePresetRequest is the body of PUT /presets/{name}: the options of
  * the Load screen, saved as a user preset.
  */
@@ -581,7 +677,9 @@ export interface RunSummary {
   total: number;
   /**
    * Cap* summarise the capacitance comparison.
+   * Waivers counts the waivers of the run's waiver file by state.
    */
+  waivers: Record<string, number>;
   cap_pairs: number;
   cap_outside: number;
   caps_a: number;
@@ -766,6 +864,11 @@ export interface DeviceDetail {
   explanation: string;
   closest: string;
   closest_id: number;
+  /**
+   * WaivedBy are the waivers that cover the row or one of its
+   * parameters.
+   */
+  waived_by: string[];
   terminals: Terminal[];
   params: Param[];
   origins_a: Origin[];
