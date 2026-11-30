@@ -1,0 +1,133 @@
+package session
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/server/api"
+)
+
+func names(fs []api.SavedFilter) string {
+	var out []string
+	for _, f := range fs {
+		s := f.View + "/" + f.Name
+		if f.Builtin {
+			s += "*"
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, ",")
+}
+
+func TestSettingsAndSavedFilters(t *testing.T) {
+	s := newTestSession(t, 1)
+	if st := s.Settings(); st.Editable || st.PageSize != 100 || len(st.Filters) != 5 {
+		t.Errorf("no config: %+v", st)
+	}
+	if _, err := s.SaveFilter("devices", "x", api.SavedFilterRequest{Query: "status:mismatch"}); err == nil {
+		t.Error("saved without a config file")
+	}
+	s.cfg.ConfigFile = filepath.Join(t.TempDir(), "nvn", "config.toml")
+	ps, size, idle := "Cross-simulator", 250, "30m"
+	st, err := s.UpdateSettings(api.SettingsPatch{DefaultPreset: &ps, PageSize: &size, IdleTimeout: &idle})
+	if err != nil || st.DefaultPreset != "Cross-simulator" || st.PageSize != 250 || st.IdleTimeout != "30m0s" || !st.Editable {
+		t.Fatalf("update: %+v %v", st, err)
+	}
+	bad := "Nope"
+	if _, err := s.UpdateSettings(api.SettingsPatch{DefaultPreset: &bad}); err == nil {
+		t.Error("unknown preset accepted")
+	}
+	st, err = s.SaveFilter("devices", "Big W", api.SavedFilterRequest{Query: "changed:w delta.w>10%"})
+	if err != nil || !strings.HasSuffix(names(st.Filters), "devices/Big W") {
+		t.Fatalf("save: %v %v", names(st.Filters), err)
+	}
+	if _, err := s.SaveFilter("devices", "big w", api.SavedFilterRequest{Query: "status:a-only"}); err == nil || err.(*Error).Code != "FLT-E-FILTER-EXISTS" {
+		t.Errorf("duplicate: %v", err)
+	}
+	for _, tc := range []struct{ view, name, q, code string }{
+		{"devices", "x", "modle:x", "FLT-E-QUERY"},
+		{"devices", "x", " ", "FLT-E-QUERY"},
+		{"source", "x", "a", "API-E-BAD-REQUEST"},
+		{"nets", "", "method:unmatched", "FLT-E-FILTER-NAME"},
+	} {
+		if _, err := s.SaveFilter(tc.view, tc.name, api.SavedFilterRequest{Query: tc.q}); err == nil || err.(*Error).Code != tc.code {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+	// Renaming a built-in filter hides it; deleting one hides it too.
+	st, err = s.SaveFilter("devices", "Extra in B", api.SavedFilterRequest{Query: "status:b-only", Rename: "Extra devices in B"})
+	if err != nil || strings.Contains(names(st.Filters), "Extra devices in B") {
+		t.Errorf("rename built-in: %v %v", names(st.Filters), err)
+	}
+	if st, err = s.DeleteFilter("devices", "W-only changes"); err != nil || strings.Contains(names(st.Filters), "W-only") {
+		t.Errorf("delete built-in: %v %v", names(st.Filters), err)
+	}
+	if st, err = s.DeleteFilter("devices", "big w"); err != nil || strings.Contains(names(st.Filters), "Big W") {
+		t.Errorf("delete: %v %v", names(st.Filters), err)
+	}
+	if _, err := s.DeleteFilter("devices", "big w"); err == nil {
+		t.Error("deleted twice")
+	}
+	if st, err = s.RestoreFilters(); err != nil || names(st.Filters) != "devices/Size changes > 5 %*,devices/Missing transistors*,devices/Extra devices in B*,devices/W-only changes*,devices/Gate on word lines*,devices/Extra in B" {
+		t.Errorf("restore: %v %v", names(st.Filters), err)
+	}
+	data, _ := os.ReadFile(s.cfg.ConfigFile)
+	if !strings.Contains(string(data), "page_size = 250") || strings.Contains(string(data), "hidden_builtin_filters") {
+		t.Errorf("config file:\n%s", data)
+	}
+}
+
+// memPresets is a preset store in memory.
+type memPresets struct{ list []Preset }
+
+func (m *memPresets) List() []Preset { return m.list }
+func (m *memPresets) Save(name, _, _ string, o compare.Options, _ bool) (string, error) {
+	m.list = append(m.list, Preset{Name: name, User: true, Options: o})
+	return "/p/" + name + ".toml", nil
+}
+func (m *memPresets) Delete(name string) error {
+	for i, p := range m.list {
+		if p.Name == name {
+			m.list = append(m.list[:i], m.list[i+1:]...)
+		}
+	}
+	return nil
+}
+func (m *memPresets) Rename(name, to string) error {
+	for i := range m.list {
+		if m.list[i].Name == name {
+			m.list[i].Name = to
+		}
+	}
+	return nil
+}
+
+func TestRenameAndDeletePreset(t *testing.T) {
+	s := newTestSession(t, 1)
+	store := &memPresets{list: append(BuiltinPresets(), Preset{Name: "Mine", User: true}, Preset{Name: "Other", User: true})}
+	s.cfg.Presets = store
+	s.cfg.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+	mine := "Mine"
+	if _, err := s.UpdateSettings(api.SettingsPatch{DefaultPreset: &mine}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RenamePreset("Cross-simulator", api.PresetPatch{Name: "x"}); err == nil {
+		t.Error("renamed a built-in preset")
+	}
+	if _, err := s.RenamePreset("mine", api.PresetPatch{Name: "other"}); err == nil || err.(*Error).Code != "CFG-E-PRESET-EXISTS" {
+		t.Errorf("rename onto another: %v", err)
+	}
+	ps, err := s.RenamePreset("Mine", api.PresetPatch{Name: "SRAM"})
+	if err != nil || ps[4].Name != "SRAM" || s.Settings().DefaultPreset != "SRAM" {
+		t.Errorf("rename: %+v %v %s", ps, err, s.Settings().DefaultPreset)
+	}
+	if ps, err = s.DeletePreset("sram"); err != nil || len(ps) != 5 || s.Settings().DefaultPreset != compare.DefaultPreset {
+		t.Errorf("delete: %+v %v", ps, err)
+	}
+	if _, err := s.DeletePreset("sram"); err == nil {
+		t.Error("deleted twice")
+	}
+}

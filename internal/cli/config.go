@@ -191,6 +191,43 @@ func (p *presetStore) Save(name, description, from string, o compare.Options, ov
 	return path, nil
 }
 
+func (p *presetStore) reload() {
+	dir := filepath.Join(p.l.configDir, "presets")
+	p.l.presets = config.LoadPresets(dir)
+	for _, err := range p.l.presets.Errors {
+		fmt.Fprintf(p.env.Stderr, "nvn: warning: %v (preset ignored)\n", err)
+	}
+	p.list = p.compute()
+}
+
+func (p *presetStore) Delete(name string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f := p.l.presets.Get(name)
+	if f == nil {
+		return fmt.Errorf("no user preset %q", name)
+	}
+	if err := os.Remove(f.Path); err != nil {
+		return err
+	}
+	p.reload()
+	return nil
+}
+
+func (p *presetStore) Rename(name, to string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f := p.l.presets.Get(name)
+	if f == nil {
+		return fmt.Errorf("no user preset %q", name)
+	}
+	if err := config.EditFile(f.Path, config.KindPreset, map[string]string{"name": toml.Quote(to)}, nil); err != nil {
+		return err
+	}
+	p.reload()
+	return nil
+}
+
 // runPresets implements nvn presets [list | show NAME].
 func runPresets(env Env, o options) int {
 	l, err := loadLayers(env, o)

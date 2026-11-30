@@ -102,6 +102,9 @@ type File struct {
 	DefaultPreset string
 	IdleTimeout   *time.Duration
 	PageSize      int
+	// HiddenFilters are the built-in saved filters the user deleted
+	// (hidden_builtin_filters, "view/name").
+	HiddenFilters []string
 
 	// Preset files: name (default: the file stem), description and base
 	// preset (default: the default built-in preset).
@@ -259,7 +262,7 @@ func (d *decoder) str(k string, v *toml.Value, line int) (string, error) {
 
 func isGeneral(k string) bool {
 	switch k {
-	case "jobs", "memory_limit", "default_preset", "idle_timeout", "page_size":
+	case "jobs", "memory_limit", "default_preset", "idle_timeout", "page_size", "hidden_builtin_filters":
 		return true
 	}
 	return false
@@ -300,6 +303,16 @@ func (d *decoder) general(k string, v *toml.Value, line int) error {
 			return d.errorf(line, "idle_timeout: expected a duration such as \"15m\" (\"0\" disables)")
 		}
 		d.f.IdleTimeout = &t
+	case "hidden_builtin_filters":
+		if v.Kind != toml.Array {
+			return d.errorf(line, "hidden_builtin_filters: expected a list of \"view/name\" strings")
+		}
+		for _, e := range v.Array {
+			if e.Kind != toml.String {
+				return d.errorf(line, "hidden_builtin_filters: expected a list of \"view/name\" strings")
+			}
+			d.f.HiddenFilters = append(d.f.HiddenFilters, e.Str)
+		}
 	case "page_size":
 		if v.Kind != toml.Integer || v.Int < 1 || v.Int > 10000 {
 			return d.errorf(line, "page_size: expected an integer between 1 and 10000")

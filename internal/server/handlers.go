@@ -108,18 +108,92 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, res)
 		return nil
 	}))
-	mux.HandleFunc(p+"/presets/{name}", method(http.MethodPut, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
-		var req api.SavePresetRequest
-		if err := readJSON(r, &req); err != nil {
-			return err
+	mux.HandleFunc(p+"/config", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(w, http.StatusOK, a.Settings())
+			return nil
+		case http.MethodPut:
+			var req api.SettingsPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.UpdateSettings(req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+			return nil
 		}
-		res, err := a.SavePreset(r.PathValue("name"), req)
+		return methodErr(r, "GET, PUT")
+	}))
+	mux.HandleFunc(p+"/saved-filters", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		writeJSON(w, http.StatusOK, a.Settings().Filters)
+		return nil
+	})))
+	mux.HandleFunc(p+"/saved-filters/restore", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		res, err := a.RestoreFilters()
 		if err != nil {
 			return err
 		}
 		writeJSON(w, http.StatusOK, res)
 		return nil
 	})))
+	mux.HandleFunc(p+"/saved-filters/{view}/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.Settings
+		var err error
+		switch r.Method {
+		case http.MethodPut:
+			var req api.SavedFilterRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.SaveFilter(r.PathValue("view"), r.PathValue("name"), req)
+		case http.MethodDelete:
+			res, err = a.DeleteFilter(r.PathValue("view"), r.PathValue("name"))
+		default:
+			return methodErr(r, "PUT, DELETE")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
+	mux.HandleFunc(p+"/presets/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		name := r.PathValue("name")
+		switch r.Method {
+		case http.MethodPut:
+			var req api.SavePresetRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.SavePreset(name, req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		case http.MethodPatch:
+			var req api.PresetPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.RenamePreset(name, req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		case http.MethodDelete:
+			res, err := a.DeletePreset(name)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		default:
+			return methodErr(r, "PUT, PATCH, DELETE")
+		}
+		return nil
+	}))
 	mux.HandleFunc(p+"/runs", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.RunRequest
 		if err := readJSON(r, &req); err != nil {

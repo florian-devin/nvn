@@ -222,6 +222,19 @@ func TestPresetStoreSave(t *testing.T) {
 	if f := config.LoadPresets(filepath.Join(cfgHome, "nvn", "presets")).Get("mine"); f == nil || f.Base != "Cross-simulator" {
 		t.Errorf("overwritten preset %+v", f)
 	}
+	if err := store.Rename("Mine", "SRAM review"); err != nil {
+		t.Fatal(err)
+	}
+	p := config.LoadPresets(filepath.Join(cfgHome, "nvn", "presets"))
+	if f := p.Get("sram review"); f == nil || f.Path != path || p.Get("mine") != nil || store.List()[4].Name != "SRAM review" {
+		t.Errorf("renamed: %+v %v", f, p.Names())
+	}
+	if err := store.Delete("SRAM review"); err != nil || len(store.List()) != 4 {
+		t.Errorf("delete: %v %d", err, len(store.List()))
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("preset file kept: %v", err)
+	}
 }
 
 // Covers: REQ-CMP-070, REQ-CLI-007

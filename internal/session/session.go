@@ -38,6 +38,9 @@ type Config struct {
 	WorkersSource string
 	MemoryLimit   uint64
 	MemorySource  string
+	// ConfigFile is the user config file the Settings dialog saves to
+	// (--config, else ~/.config/nvn/config.toml); "" when unknown.
+	ConfigFile string
 	// WaiversFile is the waiver file given with --waivers ("" = the
 	// default file of the sides in WaiversDir, REQ-CMP-071).
 	WaiversFile string
@@ -80,6 +83,8 @@ type Session struct {
 	// presetMu serialises preset saves, waiverMu waiver file edits.
 	presetMu sync.Mutex
 	waiverMu sync.Mutex
+	// settingsMu serialises edits of the user config.
+	settingsMu sync.Mutex
 	// waiversFile is the waiver file chosen with --waivers or in the UI
 	// ("" = default); guarded by mu.
 	waiversFile string

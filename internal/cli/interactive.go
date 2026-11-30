@@ -25,6 +25,18 @@ import (
 	"github.com/florian-devin/nvn/web"
 )
 
+// userConfigFile is the config file the Settings dialog saves to.
+func userConfigFile(o options, l *layers) string {
+	if o.configFile != "" {
+		p, _ := filepath.Abs(o.configFile)
+		return p
+	}
+	if l.configDir == "" {
+		return ""
+	}
+	return filepath.Join(l.configDir, "config.toml")
+}
+
 func memLimit(a resources.Allocation) uint64 {
 	if a.Memory.Limit > 0 && a.Memory.Limit < 1<<62 {
 		return a.Memory.Limit
@@ -219,6 +231,7 @@ func runInteractive(env Env, o options) int {
 	}
 	app := session.New(session.Config{
 		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
+		ConfigFile:  userConfigFile(o, lay),
 		WaiversFile: waiversFile, WaiversDir: waiversDir, WorkersSource: alloc.CPU.Source,
 		MemoryLimit: memLimit(alloc), MemorySource: alloc.Memory.Source,
 		BaseParse: func(side ir.Side) parse.Options {

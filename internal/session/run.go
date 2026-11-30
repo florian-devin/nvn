@@ -84,6 +84,9 @@ type PresetStore interface {
 	// from) is based on, and returns its path. It returns
 	// config.ErrExists when the preset exists and overwrite is false.
 	Save(name, description, from string, o compare.Options, overwrite bool) (string, error)
+	// Delete removes a user preset; Rename changes its name.
+	Delete(name string) error
+	Rename(name, to string) error
 }
 
 // StaticPresets is a store of fixed presets that cannot be saved to.
@@ -95,6 +98,16 @@ func (p StaticPresets) List() []Preset { return p }
 // Save refuses to save.
 func (p StaticPresets) Save(string, string, string, compare.Options, bool) (string, error) {
 	return "", errors.New("presets cannot be saved in this session (no config directory)")
+}
+
+// Delete refuses to delete.
+func (p StaticPresets) Delete(string) error {
+	return errors.New("presets cannot be changed in this session")
+}
+
+// Rename refuses to rename.
+func (p StaticPresets) Rename(string, string) error {
+	return errors.New("presets cannot be changed in this session")
 }
 
 func (s *Session) presetList() []Preset {

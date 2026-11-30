@@ -507,6 +507,75 @@ export interface Preset {
 }
 
 /**
+ * SavedFilter is a named query of a view (specs/filtering/overview.md).
+ */
+export interface SavedFilter {
+  /**
+   * View is devices, capacitance, nets or subcircuits.
+   */
+  view: string;
+  name: string;
+  query: string;
+  /**
+   * Builtin marks the filters shipped with nvn.
+   */
+  builtin: boolean;
+}
+
+/**
+ * Settings are the settings of the user config edited in the Settings
+ * dialog (GET /config, specs/ui/screens/settings.md).
+ */
+export interface Settings {
+  /**
+   * ConfigFile is the user config file the settings are saved to; ""
+   * when there is no config directory (Editable is then false).
+   */
+  config_file: string;
+  editable: boolean;
+  default_preset: string;
+  page_size: number;
+  idle_timeout: string;
+  filters: SavedFilter[];
+  /**
+   * Error is set when the config file could not be read.
+   */
+  error: string;
+}
+
+/**
+ * SettingsPatch is the body of PUT /config: the settings to change.
+ */
+export interface SettingsPatch {
+  default_preset?: string | null;
+  page_size?: number | null;
+  idle_timeout?: string | null;
+}
+
+/**
+ * SavedFilterRequest is the body of PUT /saved-filters/{view}/{name}.
+ */
+export interface SavedFilterRequest {
+  query: string;
+  /**
+   * Rename, when set, is the name the filter had: it is replaced.
+   */
+  rename: string;
+  /**
+   * Overwrite replaces a filter of that name; without it the request
+   * answers 409 FLT-E-FILTER-EXISTS.
+   */
+  overwrite: boolean;
+}
+
+/**
+ * PresetPatch is the body of PATCH /presets/{name}: rename a user preset.
+ */
+export interface PresetPatch {
+  name: string;
+}
+
+/**
  * Waiver is one waiver of the waiver file with its state for a run
  * (specs/comparison/waivers.md).
  */
