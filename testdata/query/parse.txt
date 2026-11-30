@@ -1,0 +1,21 @@
+# Query parsing: each "q:" line is followed by the expected AST.
+q: type:nmos path:XI3 delta.w>5%
+ast: (and (and (type : nmos) (path : XI3)) (delta.w > 5%))
+q: status:a-only type:mos
+ast: (and (status : a-only) (type : mos))
+q: model:nch_* l<50n
+ast: (and (model : nch_*) (l < 50n))
+q: changed:w -changed:l,nf,m
+ast: (and (changed : w) (not (changed : l,nf,m)))
+q: name~/^XI3\.M[0-9]+$/
+ast: (name ~ /^XI3\.M[0-9]+$/)
+q: (type:res OR type:cap) b.file:*pex*
+ast: (and (or (type : res) (type : cap)) (b.file : *pex*))
+q: status:mismatch delta>10% -waived:true
+ast: (and (and (status : mismatch) (delta > 10%)) (not (waived : true)))
+q: b.w:1u..2u
+ast: (b.w : 1u..2u)
+q: MN12 OR "net 14" | NOT x
+ast: (or (or (text MN12) (text "net 14")) (not (text x)))
+q: a & b AND c not d
+ast: (and (and (and (text a) (text b)) (text c)) (not (text d)))

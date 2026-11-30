@@ -1,0 +1,49 @@
+# Evaluation on rows.json: "q:" then the matching row IDs.
+q: type:nmos path:XI3 delta.w>5%
+rows: d1
+q: status:a-only type:mos
+rows: 
+q: model:NCH_* l<50n
+rows: d1 d5
+q: pin.g:WL*
+rows: d1
+q: changed:w -changed:l,nf,m
+rows: d1 d5
+q: name~/^M[0-9]+$/
+rows: d1
+q: (type:res OR type:cap) b.file:*pex*
+rows: d4
+q: b.w:1u..2u
+rows: d2
+q: path:XI3
+rows: d1 d2
+q: path:xi3.*
+rows: d1 d2
+q: net:bl
+rows: d1 d4
+q: bl
+rows: d1 d4
+q: status:missing,extra
+rows: d3 d4
+q: merged>1
+rows: d2 d4
+q: a.merged>1
+rows: d2
+q: has:nf
+rows: d1 d5
+q: method:partial
+rows: d5
+q: pin.sd:vss
+rows: d5
+q: absdelta.w>=2.5e-8
+rows: d1
+q: kind:resistor
+rows: d3
+q: w=1u
+rows: d2
+q: line<15
+rows: d1 d4
+q: cell:test*
+rows: d3
+q: status!=identical -status:conn
+rows: d1 d3 d4

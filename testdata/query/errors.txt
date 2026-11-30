@@ -1,0 +1,27 @@
+# Parse and type errors (REQ-FLT-011): "q:" then "error: start-end message".
+q: modle:nch
+error: 0-5 Unknown field `modle`. Did you mean `model`? [suggest model]
+q: w~foo
+error: 0-5 `w` is numeric: use <, >, = or a range.
+q: type:nmso
+error: 5-9 Unknown type `nmso`. Did you mean `nmos`? [suggest nmos]
+q: (type:res
+error: 0-1 Missing closing parenthesis.
+q: name:
+error: 0-5 Expected a value after name:.
+q: delta:abc
+error: 6-9 `abc` is not a number (examples: 420n, 1.6u, 5%).
+q: status>1
+error: 0-8 `status` is an enumeration: use :, =, != or ~.
+q: pin:x
+error: 0-3 `pin` needs an argument: pin.<name>.
+q: name:a..b
+error: 0-9 Ranges are only for numeric fields.
+q: name~/[/
+error: 5-8 Invalid regular expression: error parsing regexp: missing closing ]: `[`
+q: waived:maybe
+error: 7-12 `waived` is boolean: use true or false.
+q: "unterminated
+error: 0-13 Missing closing quote.
+q: a.delta>1
+error: 0-7 `delta` cannot be restricted to one side.
