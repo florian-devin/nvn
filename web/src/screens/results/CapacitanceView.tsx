@@ -1,9 +1,16 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
-import type { CapElements, CapPage, CapRow, QueryError } from "../../api/types.gen";
+import type { CapElements, CapPage, CapRow, Job, QueryError } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
-import { DeltaBadge, EmptyState, LinkButton, OutlineBadge, StatCard } from "../../components/Display";
+import {
+  DeltaBadge,
+  EmptyState,
+  JobProgress,
+  LinkButton,
+  OutlineBadge,
+  StatCard,
+} from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
 import { count, percent, signedPercent } from "../../lib/format";
@@ -452,7 +459,11 @@ function ElementItem({
   );
 }
 
-/** Every kept capacitor of one side of a pair, sortable. */
+/**
+ * Every capacitor of one side of a pair, paged and sortable. When the pair
+ * has more capacitors than are kept in memory, a re-scan job reads the side
+ * again first, with progress and Cancel (REQ-CMP-061).
+ */
 function AllElements({
   runId,
   row,
@@ -473,32 +484,105 @@ function AllElements({
   onError: (m: string) => void;
 }) {
   const t = strings.capacitance;
+  const pageSize = 200;
   const [x, setX] = useState<CapElements | null>(null);
   const [byName, setByName] = useState(false);
-  useEffect(() => {
-    api.capElements(runId, row.id, side, ground).then(setX, (e: unknown) => onError(errorMessage(e)));
-  }, [runId, row.id, side, ground, onError]);
+  const [offset, setOffset] = useState(0);
+  const [job, setJob] = useState<Job | null>(null);
+  const [scan, setScan] = useState<"idle" | "running" | "cancelled">("idle");
   const [n0, n1] = pairOf(row);
-  const els = x ? [...x.elements] : [];
-  if (byName) els.sort((p, q) => p.name.localeCompare(q.name));
+  const pairText = `${n0} ↔ ${n1}`;
+  const letter = side.toUpperCase();
+
+  const fetchPage = useCallback(
+    () =>
+      api
+        .capElements(runId, row.id, side, ground, {
+          offset,
+          limit: pageSize,
+          sort: byName ? "name" : "value",
+        })
+        .then(setX, (e: unknown) => onError(errorMessage(e))),
+    [runId, row.id, side, ground, offset, byName, onError],
+  );
+  useEffect(() => {
+    void fetchPage();
+  }, [fetchPage]);
+
+  const startScan = useCallback(async () => {
+    try {
+      const started = await api.rescan(runId, row.id, side, ground);
+      setScan("running");
+      for (;;) {
+        const j = await api.job(started.job);
+        setJob(j);
+        if (j.state !== "running") {
+          setScan(j.state === "cancelled" ? "cancelled" : "idle");
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      setOffset(0);
+      void fetchPage();
+    } catch (e) {
+      setScan("idle");
+      onError(errorMessage(e));
+    }
+  }, [runId, row.id, side, ground, fetchPage, onError]);
+
+  // An incomplete list starts the scan once, when the dialog opens.
+  const [autoStarted, setAutoStarted] = useState(false);
+  if (x && !autoStarted && !x.complete && !x.rescanned && !x.rescan_error) {
+    setAutoStarted(true);
+    void startScan();
+  }
+
+  const total = x?.total ?? 0;
   return (
     <Dialog
-      title={t.showAllTitle(`${n0} ↔ ${n1} (${side.toUpperCase()})`)}
+      title={t.showAllTitle(`${pairText} (${letter})`)}
       closeLabel={strings.common.close}
       onClose={onClose}
       wide
     >
-      {x && !x.complete && <p className={styles.sub}>{t.keptOnly(x.elements.length, count(x.count))}</p>}
+      {scan === "running" && job && (
+        <>
+          <p className={styles.sub}>{t.scanning(letter, count(x?.count ?? 0), pairText)}</p>
+          <JobProgress job={job} compact onCancel={() => void api.cancel(job.id)} />
+        </>
+      )}
+      {scan === "cancelled" && <p className={styles.sub}>{t.scanCancelled}</p>}
+      {x?.rescan_error && <p className={styles.sub}>{t.scanFailed(x.rescan_error)}</p>}
+      {x && !x.complete && scan !== "running" && (
+        <p className={styles.sub}>
+          {x.rescanned ? t.scanIncomplete(count(total), count(x.count)) : t.keptOnly(total, count(x.count))}{" "}
+          {!x.rescanned && <LinkButton onClick={() => void startScan()}>{t.scanAll}</LinkButton>}
+        </p>
+      )}
       <table className={devStyles.grid}>
         <thead>
           <tr>
-            <th scope="col">
-              <button type="button" className={devStyles.sortButton} onClick={() => setByName(true)}>
+            <th scope="col" aria-sort={byName ? "ascending" : "none"}>
+              <button
+                type="button"
+                className={devStyles.sortButton}
+                onClick={() => {
+                  setByName(true);
+                  setOffset(0);
+                }}
+              >
                 {t.cols.pair}
               </button>
             </th>
-            <th scope="col">
-              <button type="button" className={devStyles.sortButton} onClick={() => setByName(false)}>
+            <th scope="col" aria-sort={byName ? "none" : "descending"}>
+              <button
+                type="button"
+                className={devStyles.sortButton}
+                onClick={() => {
+                  setByName(false);
+                  setOffset(0);
+                }}
+              >
                 C
               </button>
             </th>
@@ -506,8 +590,8 @@ function AllElements({
           </tr>
         </thead>
         <tbody>
-          {els.map((e, i) => (
-            <tr key={i}>
+          {(x?.elements ?? []).map((e, i) => (
+            <tr key={offset + i}>
               <td>
                 {e.device_id >= 0 || e.file ? (
                   <LinkButton
@@ -528,6 +612,23 @@ function AllElements({
           ))}
         </tbody>
       </table>
+      {total > pageSize && (
+        <div className={styles.toolbar}>
+          <span className={styles.sub}>
+            {t.pageOf(count(offset + 1), count(Math.min(offset + pageSize, total)), count(total))}
+          </span>
+          <Button size={32} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
+            {strings.devices.previous}
+          </Button>
+          <Button
+            size={32}
+            disabled={offset + pageSize >= total}
+            onClick={() => setOffset(offset + pageSize)}
+          >
+            {strings.devices.next}
+          </Button>
+        </div>
+      )}
     </Dialog>
   );
 }

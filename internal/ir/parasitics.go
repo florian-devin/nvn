@@ -142,6 +142,11 @@ type Parasitics struct {
 	// folding (CMP-I-FOLD-NETWORK).
 	NetworkNodes int64     `json:"network_nodes,omitempty"`
 	CapPairs     []CapPair `json:"cap_pairs"`
+	// Members and Collected are the results of the two passes of a
+	// capacitance re-scan (para.Rules.Probe and Collect): candidate keys
+	// of the probed nets, and every kept capacitor per net pair.
+	Members   []string  `json:"-"`
+	Collected []CapPair `json:"-"`
 }
 
 // DSPFNode is a port (*|P) or instance pin (*|I) of a DSPF net.

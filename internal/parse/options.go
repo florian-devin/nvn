@@ -73,6 +73,10 @@ type Options struct {
 	// TopContributors is the number of largest capacitors kept per net
 	// pair (default 16).
 	TopContributors int
+	// CapProbe and CapCollect are the two passes of a capacitance
+	// re-scan (para.Rules.Probe, para.Rules.Collect).
+	CapProbe   map[string]map[string]bool
+	CapCollect map[string]bool
 	// SubnodePattern is the sub-node regular expression; "" is the
 	// default (para.DefaultSubnodePattern).
 	SubnodePattern string
@@ -185,6 +189,7 @@ func (o *Options) fill() {
 	o.rules.Fold = o.ParasiticResistors != "keep"
 	o.rules.MinCap = o.MinCap
 	o.rules.Top = o.TopContributors
+	o.rules.Probe, o.rules.Collect = o.CapProbe, o.CapCollect
 	if m, err := para.SubnodeMatcher(o.SubnodePattern); err == nil {
 		o.rules.Subnode = m
 	}

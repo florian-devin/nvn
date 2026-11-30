@@ -360,7 +360,17 @@ type CapElements struct {
 	Count int64     `json:"count"`
 	// Complete is false when the pair has more capacitors than the
 	// top_contributors kept (REQ-CMP-061).
-	Complete bool         `json:"complete"`
+	Complete bool `json:"complete"`
+	// Rescanned is set when the list comes from a finished re-scan; Job is
+	// the re-scan job of the pair ("" when none was started) and
+	// RescanError its error.
+	Rescanned   bool   `json:"rescanned"`
+	Job         string `json:"job"`
+	RescanError string `json:"rescan_error"`
+	// Total is the number of capacitors listed; Elements is the page
+	// from Offset.
+	Total    int          `json:"total"`
+	Offset   int          `json:"offset"`
 	Elements []CapElement `json:"elements"`
 }
 

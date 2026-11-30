@@ -934,6 +934,20 @@ export interface CapElements {
    * top_contributors kept (REQ-CMP-061).
    */
   complete: boolean;
+  /**
+   * Rescanned is set when the list comes from a finished re-scan; Job is
+   * the re-scan job of the pair ("" when none was started) and
+   * RescanError its error.
+   */
+  rescanned: boolean;
+  job: string;
+  rescan_error: string;
+  /**
+   * Total is the number of capacitors listed; Elements is the page
+   * from Offset.
+   */
+  total: number;
+  offset: number;
   elements: CapElement[];
 }
 

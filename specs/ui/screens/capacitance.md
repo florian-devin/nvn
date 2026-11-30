@@ -57,9 +57,11 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   differences in farads, so that new pairs and relative changes order
   together.
 - An expanded row lists the four largest kept contributors per side; *show
-  all* opens a dialog with every kept contributor. When the pair has more
-  capacitors than `top_contributors`, the dialog says so: the re-scan job
-  (REQ-CMP-061) is not implemented yet.
+  all* opens a dialog with the capacitors 200 per page, sorted by value or
+  name. When the pair has more capacitors than `top_contributors`, the
+  dialog starts the re-scan job at once and shows its progress with
+  *Cancel*; a cancelled scan can be started again with *Scan for all of
+  them*. The re-scan result is kept with the run until it is reclassified.
 - The note on folded sub-nodes is not shown: sub-node names are not kept
   ([DSPF](../../parsing/dialects/dspf.md)). *Export CSV* is disabled
   until M7.

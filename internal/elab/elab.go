@@ -142,6 +142,11 @@ type Options struct {
 	// Leaves keeps the subcircuit instances of the top cell as black-box
 	// devices whose model is the instantiated cell (per-subcircuit mode).
 	Leaves bool
+	// CapHook, when set, is called for every parasitic capacitance pair of
+	// a cell body as it is placed: the cell, the instance path ("" at the
+	// top), the pair's local net names and the keys of the flat nets they
+	// land on. It is called from several workers (capacitance re-scan).
+	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
 }
 
 // DefaultOptions returns the defaults of the spec.
@@ -784,6 +789,9 @@ func (sh *shard) parasitics(f *frame) {
 	for _, cp := range p.CapPairs {
 		a := sh.net(f, cp.Nets[0], f.cell.Spectre)
 		b := sh.net(f, cp.Nets[1], f.cell.Spectre)
+		if h := sh.e.o.CapHook; h != nil {
+			h(f.cell, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key})
+		}
 		top := make([]ir.Contributor, len(cp.Top))
 		for i, c := range cp.Top {
 			if f.prefix != "" {

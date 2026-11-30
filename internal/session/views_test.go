@@ -75,12 +75,12 @@ func TestCapsListingAndGroundMerge(t *testing.T) {
 		if g.Summary.TotalB != page.Summary.TotalB {
 			t.Errorf("merging changed the total: %v != %v", g.Summary.TotalB, page.Summary.TotalB)
 		}
-		el, err := s.CapElements(id, mid.Rows[0].ID, "b", false)
+		el, err := s.CapElements(id, mid.Rows[0].ID, "b", false, ElementQuery{})
 		if err != nil || len(el.Elements) != 1 || el.Elements[0].Name == "" || el.Elements[0].Line == 0 || !el.Complete {
 			t.Errorf("elements = %+v, %v", el, err)
 		}
 		cl, _ := s.Caps(id, CapQuery{Q: "pair:out,vss"})
-		el, _ = s.CapElements(id, cl.Rows[0].ID, "a", false)
+		el, _ = s.CapElements(id, cl.Rows[0].ID, "a", false, ElementQuery{})
 		if len(el.Elements) != 1 || el.Elements[0].DeviceID < 0 {
 			t.Errorf("designed capacitor not linked to its device row: %+v", el)
 		}

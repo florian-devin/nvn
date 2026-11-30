@@ -111,6 +111,13 @@ func TestLoadCompareOverHTTP(t *testing.T) {
 	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/caps?ground_merge=true&outside_only=false&sort=pair:asc&facets=outside,net", "", &caps); code != 200 || caps.Error != nil {
 		t.Errorf("caps: %d %+v", code, caps)
 	}
+	var started api.JobStarted
+	if code := call(t, s, "POST", "/api/v1/runs/"+rs.Run+"/caps/0/rescan?side=b&ground_merge=true", "", &started); code != 202 || started.Job == "" {
+		t.Errorf("rescan: %d %+v", code, started)
+	}
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/caps/0/rescan?side=b", "", nil); code != 405 {
+		t.Errorf("GET rescan: %d", code)
+	}
 	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/caps/999999/elements?side=a", "", nil); code != 404 {
 		t.Errorf("unknown cap pair: %d", code)
 	}

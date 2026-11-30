@@ -117,11 +117,27 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no capacitance pair " + r.PathValue("pair")}
 		}
 		q := r.URL.Query()
-		el, err := a.CapElements(r.PathValue("run"), pair, q.Get("side"), flag(q.Get("ground_merge")))
+		eq := session.ElementQuery{Sort: q.Get("sort")}
+		eq.Offset, _ = strconv.Atoi(q.Get("offset"))
+		eq.Limit, _ = strconv.Atoi(q.Get("limit"))
+		el, err := a.CapElements(r.PathValue("run"), pair, q.Get("side"), flag(q.Get("ground_merge")), eq)
 		if err != nil {
 			return err
 		}
 		writeJSON(w, http.StatusOK, el)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/caps/{pair}/rescan", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		pair, err := strconv.Atoi(r.PathValue("pair"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no capacitance pair " + r.PathValue("pair")}
+		}
+		q := r.URL.Query()
+		started, err := a.Rescan(r.PathValue("run"), pair, q.Get("side"), flag(q.Get("ground_merge")))
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusAccepted, started)
 		return nil
 	})))
 	mux.HandleFunc(p+"/runs/{run}/nets", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {

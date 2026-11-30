@@ -319,8 +319,16 @@ export const strings = {
     orientation: "Orientation is ignored (A–B ≡ B–A).",
     groundNote: "Pairs to 0, VSS and gnd! are summed into one pair to GND.",
     showAllTitle: (pair: string) => `Capacitors of ${pair}`,
+    scanning: (side: string, n: string, pair: string) =>
+      `Scanning ${side} for the ${n} capacitors of ${pair}…`,
     keptOnly: (kept: number, total: string) =>
-      `Only the ${kept} largest of ${total} capacitors are kept in memory; listing them all needs a re-scan of the side's parasitic files, which comes with a later version.`,
+      `Showing the ${kept} largest of ${total} capacitors kept in memory.`,
+    scanAll: "Scan for all of them",
+    scanCancelled: "The scan was cancelled.",
+    scanFailed: (m: string) => `The scan failed: ${m}`,
+    scanIncomplete: (found: string, total: string) =>
+      `The scan found ${found} of the ${total} capacitors aggregated by the comparison.`,
+    pageOf: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
     noneOnSide: "No capacitor on this side.",
     showing: (shown: string, total: string, outside: boolean, sort: string) =>
       `Showing ${shown} of ${total} pairs${outside ? " outside tolerance" : ""} · sorted by ${sort}`,
@@ -475,6 +483,9 @@ export const strings = {
       reducing: "Reducing",
       matching: "Matching",
       diffing: "Diffing",
+      locating: "Locating the capacitors",
+      probing: "Reading the side (1 of 2)",
+      scanning: "Reading the side (2 of 2)",
     },
     loadStages: [
       { id: "loading", label: "Reading" },
@@ -486,6 +497,11 @@ export const strings = {
       { id: "reducing", label: "Reducing" },
       { id: "matching", label: "Matching" },
       { id: "diffing", label: "Diffing" },
+    ],
+    rescanStages: [
+      { id: "locating", label: "Locating" },
+      { id: "probing", label: "Pass 1" },
+      { id: "scanning", label: "Pass 2" },
     ],
     files: (done: string, total: string) => `${done} of ${total} files`,
     progressLabel: "Bytes read",

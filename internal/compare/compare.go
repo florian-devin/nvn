@@ -103,6 +103,12 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	return c
 }
 
+// ElabOptions are the elaboration options of a side, as a comparison
+// uses them (capacitance re-scan).
+func ElabOptions(o Options, pool *parallel.Pool, top string, po *parse.Options) elab.Options {
+	return elabOptions(o, Env{Pool: pool}, top, po)
+}
+
 // elabOptions are the elaboration options of a side.
 func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options {
 	x := elab.DefaultOptions()

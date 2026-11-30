@@ -33,6 +33,22 @@ type Rules struct {
 	Subnode func(string) (string, bool)
 	// Name matches parasitic element names (parasitic_name_patterns).
 	Name func(string) bool
+
+	// Probe and Collect drive the capacitance re-scan
+	// (specs/comparison/capacitance.md#aggregation-per-side), which reads a
+	// side twice. Probe maps a scope name ("" for the top level) to the
+	// keys of nets: Fold lists in Parasitics.Members every candidate key
+	// that resolves to one of them. Collect holds candidate keys: every
+	// capacitor whose two candidates are in it is kept, and Fold lists it
+	// in Parasitics.Collected, per resolved net pair, with no limit.
+	Probe   map[string]map[string]bool
+	Collect map[string]bool
+}
+
+// Collected is a capacitor kept for the re-scan, by candidate names.
+type Collected struct {
+	A, B string
+	C    ir.Contributor
 }
 
 // DefaultTop is the default number of contributors kept per pair.
@@ -281,6 +297,8 @@ type Run struct {
 	Pairs                       map[[2]string]*Pair
 	Edges                       []Edge
 	Deferred                    []Deferred
+	// Collected are the capacitors kept for a re-scan (Rules.Collect).
+	Collected []Collected
 }
 
 // Empty reports whether the run holds no parasitic element.
@@ -299,6 +317,9 @@ func (r *Run) Shift(fix func(*ir.Loc)) {
 	}
 	for i := range r.Edges {
 		fix(&r.Edges[i].Loc)
+	}
+	for i := range r.Collected {
+		fix(&r.Collected[i].C.Loc)
 	}
 	for i := range r.Deferred {
 		fix(&r.Deferred[i].Loc)
@@ -430,6 +451,10 @@ func (rd *Reducer) addCap(r *Run, a, b, name string, c float64, loc ir.Loc) {
 	p.Sum.Add(c)
 	p.Count++
 	keepTop(&p.Top, ir.Contributor{Name: name, Value: c, Loc: loc}, rd.Rules.Top, true)
+	if col := rd.Rules.Collect; col != nil && col[rd.File.key(a)] && col[rd.File.key(b)] {
+		r.Collected = append(r.Collected, Collected{A: strings.Clone(a), B: strings.Clone(b),
+			C: ir.Contributor{Name: strings.Clone(name), Value: c, Loc: loc}})
+	}
 }
 
 func abs(x float64) float64 {

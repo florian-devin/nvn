@@ -32,8 +32,11 @@ const GroundNet = "GND"
 // capView is the Capacitance view over a list of rows.
 type capView struct {
 	rows []compare.CapRow
-	t    *table
-	sum  api.CapSummary
+	// parts are the rows of the result that each row sums (several for a
+	// pair to the merged ground).
+	parts [][]int
+	t     *table
+	sum   api.CapSummary
 }
 
 // capViewOf returns the capacitance view of a run, r.mu held for reading.
@@ -46,10 +49,17 @@ func (s *Session) capViewOf(r *run, ground bool) *capView {
 	}
 	if r.vw.caps[k] == nil {
 		rows := r.res.Capacitance
+		var parts [][]int
 		if ground {
-			rows = mergeGround(rows, r.cmpOptions)
+			rows, parts = mergeGround(rows, r.cmpOptions)
+		} else {
+			parts = make([][]int, len(rows))
+			for i := range parts {
+				parts[i] = []int{i}
+			}
 		}
 		r.vw.caps[k] = s.newCapView(rows, r.cmpOptions)
+		r.vw.caps[k].parts = parts
 	}
 	return r.vw.caps[k]
 }
@@ -72,7 +82,7 @@ func groundSet(o compare.Options) func(string) bool {
 
 // mergeGround sums the pairs of every net with any ground-like net into
 // one {net, GND} pair (the *Treat 0 / VSS / gnd! as one* setting).
-func mergeGround(rows []compare.CapRow, o compare.Options) []compare.CapRow {
+func mergeGround(rows []compare.CapRow, o compare.Options) ([]compare.CapRow, [][]int) {
 	isGround := groundSet(o)
 	rel, abs := o.EffectiveCapTolerance(), o.CapAbsTolerance
 	other := func(s *compare.CapSide) (string, bool) {
@@ -105,14 +115,16 @@ func mergeGround(rows []compare.CapRow, o compare.Options) []compare.CapRow {
 		d.Top = append(d.Top, src.Top...)
 	}
 	out := make([]compare.CapRow, 0, len(rows))
+	var parts [][]int
 	index := map[string]int{}
 	var accs []*acc
-	for _, row := range rows {
+	for ri, row := range rows {
 		na, okA := other(row.A)
 		nb, okB := other(row.B)
 		if !okA && !okB || row.A != nil && !okA || row.B != nil && !okB {
 			out = append(out, row)
 			accs = append(accs, nil)
+			parts = append(parts, []int{ri})
 			continue
 		}
 		key := "a:" + na
@@ -125,7 +137,9 @@ func mergeGround(rows []compare.CapRow, o compare.Options) []compare.CapRow {
 			index[key] = i
 			out = append(out, compare.CapRow{})
 			accs = append(accs, &acc{})
+			parts = append(parts, nil)
 		}
+		parts[i] = append(parts[i], ri)
 		x := accs[i]
 		merge(&x.a, row.A, na)
 		merge(&x.b, row.B, nb)
@@ -147,7 +161,7 @@ func mergeGround(rows []compare.CapRow, o compare.Options) []compare.CapRow {
 		}
 		out[i] = compare.CapRowOf(x.a, x.b, x.unmatched, true, rel, abs)
 	}
-	return out
+	return out, parts
 }
 
 // capSortKeys are the sortable columns of the Capacitance view.
@@ -357,7 +371,7 @@ func apiCapRow(i int, x *compare.CapRow) api.CapRow {
 
 // CapElements lists the kept contributors of one side of a pair
 // (GET /runs/{run}/caps/{pair}/elements).
-func (s *Session) CapElements(id string, pair int, side string, ground bool) (api.CapElements, error) {
+func (s *Session) CapElements(id string, pair int, side string, ground bool, page ElementQuery) (api.CapElements, error) {
 	r, err := s.doneRun(id)
 	if err != nil {
 		return api.CapElements{}, err
@@ -383,6 +397,20 @@ func (s *Session) CapElements(id string, pair int, side string, ground bool) (ap
 	}
 	out.Nets, out.Sum, out.Count = cs.Nets, cs.Sum.Float64(), cs.Count
 	out.Complete = int64(len(cs.Top)) >= cs.Count
+	// A finished re-scan lists every capacitor (REQ-CMP-061).
+	if x := r.rescanOf(rescanKey(k, ground, pair)); x != nil {
+		r.scans.mu.Lock()
+		done, err, els, complete := x.done, x.err, x.elements, x.complete
+		out.Job = x.job.pub.ID
+		r.scans.mu.Unlock()
+		switch {
+		case done && err == nil:
+			out.Rescanned, out.Complete = true, complete
+			return pageElements(out, els, page), nil
+		case done:
+			out.RescanError = err.Error()
+		}
+	}
 	lk := r.st.lookups(r.cmp)
 	byPath := lk.rowOfA
 	if k == 1 {
@@ -398,7 +426,29 @@ func (s *Session) CapElements(id string, pair int, side string, ground bool) (ap
 		}
 		out.Elements = append(out.Elements, e)
 	}
-	return out, nil
+	return pageElements(out, out.Elements, page), nil
+}
+
+// ElementQuery pages and sorts the capacitors of a pair.
+type ElementQuery struct {
+	Offset, Limit int
+	// Sort is value (largest first, the default) or name.
+	Sort string
+}
+
+func pageElements(out api.CapElements, els []api.CapElement, q ElementQuery) api.CapElements {
+	if q.Sort == "name" {
+		els = append([]api.CapElement{}, els...)
+		sort.SliceStable(els, func(i, j int) bool { return els[i].Name < els[j].Name })
+	}
+	if q.Limit <= 0 {
+		q.Limit = 1000
+	}
+	q.Offset, q.Limit = pageLimits(q.Offset, q.Limit)
+	out.Total, out.Offset = len(els), q.Offset
+	lo, hi := min(q.Offset, len(els)), min(q.Offset+q.Limit, len(els))
+	out.Elements = append([]api.CapElement{}, els[lo:hi]...)
+	return out
 }
 
 // fileLine resolves a "file:line:col" location to its file and line.

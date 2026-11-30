@@ -182,8 +182,14 @@ waivers (M7).
   default `delta:desc`), `offset`, `limit`, `facets=outside,ground,net`,
   `ground_merge`, `outside_only`. The page carries the summary cards for
   the ground-merge setting. Pair IDs are row indexes of that setting;
-  `elements` takes the same `ground_merge`. `complete: false` reports that
-  only the kept contributors are listed; no re-scan job is started yet.
+  `elements` takes the same `ground_merge`, plus `offset`, `limit` (≤ 1,000)
+  and `sort` (`value`, the default, or `name`); it answers `total`,
+  `complete`, and `job`, `rescanned` and `rescan_error` for the pair's
+  re-scan. `POST /runs/{run}/caps/{pair}/rescan?side=&ground_merge=`
+  starts the re-scan job (REQ-CMP-061) and answers `202` with the job ID;
+  it returns the running or finished job of the pair when there is one.
+  Re-scan jobs have the kind `rescan` and the stages `locating`, `probing`,
+  `scanning`.
 - `GET /runs/{run}/nets`: sort keys `a`, `b`, `method`, `pins`, `ctotal`,
   `delta`; `facets=method,kind` (`port`, `global`, `internal`);
   `ports_only`. `GET /runs/{run}/nets/{id}`: explanation, aliases (first

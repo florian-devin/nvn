@@ -211,3 +211,60 @@ describe("Side-by-side source tab", () => {
     expect(container.querySelectorAll("[style*='top']").length).toBeLessThan(400);
   });
 });
+
+// Covers: REQ-CMP-061
+describe("Capacitance re-scan", () => {
+  it("scans the side when only the largest capacitors are kept", async () => {
+    const els = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        name: `C${i + 1}`,
+        value: 1e-15,
+        file: "/x/b.dspf",
+        line: i + 1,
+        location: `b.dspf:${i + 1}`,
+        device_id: -1,
+      }));
+    const base = {
+      side: "b",
+      nets: ["out", "GND"],
+      sum: 2.2e-15,
+      count: 6,
+      job: "",
+      rescan_error: "",
+      offset: 0,
+    };
+    let scanned = false;
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url.split("?")[0]}`);
+      if (url.includes("/caps?")) return respond(capPage);
+      if (url.includes("/rescan")) return respond({ job: "j9" });
+      if (url.includes("/jobs/j9")) {
+        scanned = true;
+        return respond({
+          id: "j9",
+          kind: "rescan",
+          state: "done",
+          stage: "scanning",
+          files: 1,
+          files_done: 1,
+          bytes: 10,
+          bytes_done: 10,
+          elapsed_ms: 5,
+        });
+      }
+      if (url.includes("/elements"))
+        return respond(
+          scanned
+            ? { ...base, complete: true, rescanned: true, total: 6, elements: els(6) }
+            : { ...base, complete: false, rescanned: false, total: 2, elements: els(2) },
+        );
+      return respond({});
+    });
+    render(<CapacitanceView run={run} view={{ sel: "7" }} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />);
+    fireEvent.click((await screen.findAllByText(/4 more · show all/))[1]!);
+    await waitFor(() => expect(screen.getAllByText("C6").length).toBeGreaterThan(0));
+    expect(calls).toContain("POST /api/v1/runs/r1/caps/7/rescan");
+  });
+});

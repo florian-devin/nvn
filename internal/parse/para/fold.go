@@ -265,8 +265,13 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			p := &Pair{Count: 1, Top: []ir.Contributor{{Name: d.Name, Value: c, Loc: d.Loc}}}
 			p.Sum.Add(c)
 			add(d.A, d.B, p)
+			if col := rules.Collect; col != nil && col[f.key(d.A)] && col[f.key(d.B)] {
+				r.Collected = append(r.Collected, Collected{A: d.A, B: d.B, C: p.Top[0]})
+			}
 		}
 	}
+	f.probe(rules)
+	f.collect(rules)
 	ids := make([][2]int32, 0, len(pairs))
 	for ab := range pairs {
 		ids = append(ids, ab)
@@ -405,4 +410,54 @@ func (f *Folding) Net(node string, file *File) (string, bool) {
 		return node, false
 	}
 	return f.names[r], true
+}
+
+// probe lists the candidate keys that resolve to the nets of
+// Rules.Probe for this scope (first pass of a re-scan).
+func (f *Folding) probe(rules *Rules) {
+	nets := rules.Probe[f.sc.Name]
+	if len(nets) == 0 {
+		return
+	}
+	for i, k := range f.keys {
+		if nets[f.keys[f.rep[f.find(f.resolve(k))]]] {
+			f.P.Members = append(f.P.Members, f.keys[i])
+		}
+	}
+	sort.Strings(f.P.Members)
+}
+
+// collect resolves the capacitors kept by Rules.Collect to net pairs
+// (second pass of a re-scan): every contributor is listed.
+func (f *Folding) collect(rules *Rules) {
+	if rules.Collect == nil {
+		return
+	}
+	pairs := map[[2]int32]int{}
+	for _, r := range f.sc.Runs {
+		for _, c := range r.Collected {
+			x, y := f.rep[f.find(f.resolve(f.key(c.A)))], f.rep[f.find(f.resolve(f.key(c.B)))]
+			if x == y {
+				continue
+			}
+			if f.keys[y] < f.keys[x] {
+				x, y = y, x
+			}
+			i, ok := pairs[[2]int32{x, y}]
+			if !ok {
+				i = len(f.P.Collected)
+				pairs[[2]int32{x, y}] = i
+				f.P.Collected = append(f.P.Collected, ir.CapPair{Nets: [2]string{f.names[x], f.names[y]}})
+			}
+			p := &f.P.Collected[i]
+			p.Sum.Add(c.C.Value)
+			p.Count++
+			p.Top = append(p.Top, c.C)
+		}
+	}
+	for i := range f.P.Collected {
+		sort.SliceStable(f.P.Collected[i].Top, func(a, b int) bool {
+			return before(f.P.Collected[i].Top[a], f.P.Collected[i].Top[b])
+		})
+	}
 }

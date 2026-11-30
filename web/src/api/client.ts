@@ -162,10 +162,22 @@ export const api = {
   device: (run: string, id: number) => request<DeviceDetail>("GET", `/runs/${enc(run)}/devices/${id}`),
   caps: (run: string, l: Listing, signal?: AbortSignal) =>
     request<CapPage>("GET", `/runs/${enc(run)}/caps?${listingQuery(l)}`, undefined, signal),
-  capElements: (run: string, pair: number, side: SideLetter, groundMerge: boolean) =>
+  capElements: (
+    run: string,
+    pair: number,
+    side: SideLetter,
+    groundMerge: boolean,
+    page: { offset?: number; limit?: number; sort?: "value" | "name" } = {},
+  ) =>
     request<CapElements>(
       "GET",
-      `/runs/${enc(run)}/caps/${pair}/elements?side=${side}&ground_merge=${groundMerge ? "true" : "false"}`,
+      `/runs/${enc(run)}/caps/${pair}/elements?side=${side}&ground_merge=${groundMerge ? "true" : "false"}` +
+        `&offset=${page.offset ?? 0}&limit=${page.limit ?? 1000}&sort=${page.sort ?? "value"}`,
+    ),
+  rescan: (run: string, pair: number, side: SideLetter, groundMerge: boolean) =>
+    request<JobStarted>(
+      "POST",
+      `/runs/${enc(run)}/caps/${pair}/rescan?side=${side}&ground_merge=${groundMerge ? "true" : "false"}`,
     ),
   nets: (run: string, l: Listing, signal?: AbortSignal) =>
     request<NetPage>("GET", `/runs/${enc(run)}/nets?${listingQuery(l)}`, undefined, signal),

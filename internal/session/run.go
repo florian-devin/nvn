@@ -152,7 +152,11 @@ type run struct {
 	res     *compare.Result
 	st      *store
 	vw      *views
-	nls     [2]*ir.Netlist
+	// po are the reading options of each side (capacitance re-scan);
+	// scans the re-scans of the current classification.
+	po    [2]parse.Options
+	scans rescans
+	nls   [2]*ir.Netlist
 }
 
 // Run starts a comparison of the loaded sides.
@@ -207,6 +211,7 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 	r.job = j
 	for i := range in {
 		r.inputs[i] = api.RunInput{Generation: in[i].gen}
+		r.po[i] = in[i].po
 	}
 	s.pendingRun(r)
 	go func() {
