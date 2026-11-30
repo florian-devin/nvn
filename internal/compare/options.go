@@ -58,6 +58,10 @@ type Options struct {
 	CapAbsTolerance float64  `json:"cap_abs_tolerance"`
 	CapGroundNames  []string `json:"cap_ground_names"`
 	TopContributors int      `json:"top_contributors"`
+
+	// Exclude are the scope filter queries (stage 4,
+	// specs/filtering/overview.md#scope-filters).
+	Exclude []string `json:"exclude"`
 }
 
 // DefaultPreset is the preset applied when none is chosen
@@ -104,6 +108,7 @@ func Defaults() Options {
 		CapAbsTolerance:       0.01e-15,
 		CapGroundNames:        []string{"0", "gnd", "gnd!", "vss", "vss!"},
 		TopContributors:       16,
+		Exclude:               []string{},
 	}
 }
 
@@ -377,6 +382,16 @@ var setters = map[string]func(o *Options, v string) error{
 	"cap_tolerance":     func(o *Options, v string) (err error) { o.CapTolerance, err = parsePercent(v); return },
 	"cap_abs_tolerance": func(o *Options, v string) (err error) { o.CapAbsTolerance, err = parseValue(v); return },
 	"cap_ground_names":  func(o *Options, v string) error { o.CapGroundNames = parseList(v); return nil },
+	// exclude takes queries separated by ";" (queries contain commas).
+	"exclude": func(o *Options, v string) error {
+		o.Exclude = []string{}
+		for _, q := range strings.Split(v, ";") {
+			if q = strings.TrimSpace(q); q != "" {
+				o.Exclude = append(o.Exclude, q)
+			}
+		}
+		return CheckScope(o.Exclude, nil)
+	},
 	"top_contributors": func(o *Options, v string) error {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {

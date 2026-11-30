@@ -61,6 +61,9 @@ type Schema struct {
 	Params map[string]bool
 	// ParamSided makes parameter fields accept a. and b.
 	ParamSided bool
+	// AnyParam accepts any name that is not close to a field name as a
+	// parameter (scope filters checked before the netlists are read).
+	AnyParam bool
 
 	byName map[string]*Field
 }
@@ -149,6 +152,9 @@ func (s *Schema) Resolve(name string) (Ref, *Error) {
 var paramField = &Field{Name: ParamField, Type: Number, Sided: true, Arg: true}
 
 func (s *Schema) param(name string) *Field {
+	if s.AnyParam && name != "" && !strings.Contains(name, ".") && s.suggest(name) == "" {
+		return paramField
+	}
 	if s.Params == nil {
 		return nil
 	}

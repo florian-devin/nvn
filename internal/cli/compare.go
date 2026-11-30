@@ -70,6 +70,10 @@ func compareOptionsFrom(o options) (compare.Options, []string, error) {
 			return co, nil, usageError{err.Error()}
 		}
 	}
+	co.Exclude = append(co.Exclude, o.scope...)
+	if err := compare.CheckScope(co.Exclude, nil); err != nil {
+		return co, nil, usageError{"--scope: " + err.Error()}
+	}
 	if co.Hierarchy == "per_subckt" {
 		return co, nil, usagef("hierarchy = per_subckt is not available in this version (see specs/roadmap.md); use flatten")
 	}
@@ -320,6 +324,9 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	cs := sum.Capacitance
 	t.line(fmt.Sprintf("Capacitance  %d net pairs, %d outside ±%s; total %sF → %sF", cs.Pairs, cs.Outside,
 		pct(r.Options.CapTolerance), units.Format(cs.TotalA), units.Format(cs.TotalB)))
+	for _, sr := range sum.Scope {
+		t.line(fmt.Sprintf("Excluded     %d in A, %d in B by %s", sr.ExcludedA, sr.ExcludedB, sr.Query))
+	}
 	shown := 0
 	for _, row := range r.Devices {
 		if row.Status == diff.Identical {

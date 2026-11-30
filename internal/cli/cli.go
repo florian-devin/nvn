@@ -168,7 +168,7 @@ Options:
 	}
 	b.WriteString("\nInteractive options:\n")
 	for _, opt := range optionTable {
-		if opt.command == "interactive" {
+		if opt.validIn("interactive") && opt.command != "" {
 			b.WriteString(formatOption(opt))
 		}
 	}

@@ -61,6 +61,8 @@ type options struct {
 	// nvn compare
 	topA, topB string
 	preset     string
+	scope      []string
+	run        bool
 	noSummary  bool
 	failOn     string
 }
@@ -108,6 +110,8 @@ var optionTable = []option{
 		set: func(o *options, _ string) error { o.noBrowser = true; return nil }},
 	{long: "browser", arg: "CMD", command: "interactive", help: "Browser command; %u is replaced by the URL.",
 		set: func(o *options, v string) error { o.browser, o.browserSet = v, true; return nil }},
+	{long: "run", command: "interactive", help: "Compare as soon as both sides are loaded and open the results.",
+		set: func(o *options, _ string) error { o.run = true; return nil }},
 	{long: "port", arg: "N", command: "interactive", help: "Listen on port N (default: chosen by the system).",
 		set: func(o *options, v string) error {
 			n, err := strconv.Atoi(v)
@@ -141,29 +145,31 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
 	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf.",
 		set: func(o *options, v string) error { o.dialect = v; return nil }},
-	{long: "dialect-a", arg: "D", command: "parse,compare", help: "Force the dialect of side A (nvn parse: same as --dialect).",
+	{long: "dialect-a", arg: "D", command: "parse,compare,interactive", help: "Force the dialect of side A (nvn parse: same as --dialect).",
 		set: func(o *options, v string) error { o.dialectA = v; return nil }},
-	{long: "dialect-b", arg: "D", command: "compare", help: "Force the dialect of side B.",
+	{long: "dialect-b", arg: "D", command: "compare,interactive", help: "Force the dialect of side B.",
 		set: func(o *options, v string) error { o.dialectB = v; return nil }},
-	{long: "top-a", arg: "CELL", command: "compare", help: "Top cell of side A (default: automatic).",
+	{long: "top-a", arg: "CELL", command: "compare,interactive", help: "Top cell of side A (default: automatic).",
 		set: func(o *options, v string) error { o.topA = v; return nil }},
-	{long: "top-b", arg: "CELL", command: "compare", help: "Top cell of side B (default: automatic).",
+	{long: "top-b", arg: "CELL", command: "compare,interactive", help: "Top cell of side B (default: automatic).",
 		set: func(o *options, v string) error { o.topB = v; return nil }},
-	{long: "include-path", short: 'I', arg: "DIR", command: "parse,compare", help: "Extra include search directory, for both sides (repeatable).",
+	{long: "include-path", short: 'I', arg: "DIR", command: "parse,compare,interactive", help: "Extra include search directory, for both sides (repeatable).",
 		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
-	{long: "include-path-a", arg: "DIR", command: "parse,compare", help: "Extra include search directory for side A.",
+	{long: "include-path-a", arg: "DIR", command: "parse,compare,interactive", help: "Extra include search directory for side A.",
 		set: func(o *options, v string) error { o.includePathsA = append(o.includePathsA, v); return nil }},
-	{long: "include-path-b", arg: "DIR", command: "compare", help: "Extra include search directory for side B.",
+	{long: "include-path-b", arg: "DIR", command: "compare,interactive", help: "Extra include search directory for side B.",
 		set: func(o *options, v string) error { o.includePathsB = append(o.includePathsB, v); return nil }},
-	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse,compare", help: "Override a top-level parameter, on both sides (repeatable).",
+	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse,compare,interactive", help: "Override a top-level parameter, on both sides (repeatable).",
 		set: func(o *options, v string) error { return addDefine(&o.defines, v) }},
-	{long: "define-a", arg: "NAME=VALUE", command: "parse,compare", help: "Override a top-level parameter of side A.",
+	{long: "define-a", arg: "NAME=VALUE", command: "parse,compare,interactive", help: "Override a top-level parameter of side A.",
 		set: func(o *options, v string) error { return addDefine(&o.definesA, v) }},
-	{long: "define-b", arg: "NAME=VALUE", command: "compare", help: "Override a top-level parameter of side B.",
+	{long: "define-b", arg: "NAME=VALUE", command: "compare,interactive", help: "Override a top-level parameter of side B.",
 		set: func(o *options, v string) error { return addDefine(&o.definesB, v) }},
-	{long: "set", arg: "KEY=VALUE", command: "parse,compare", help: "Override an option, e.g. --set netlist.scale=1e-6 or --set tolerance=1% (repeatable).",
+	{long: "set", arg: "KEY=VALUE", command: "parse,compare,interactive", help: "Override an option, e.g. --set netlist.scale=1e-6 or --set tolerance=1% (repeatable).",
 		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
-	{long: "preset", short: 'p', arg: "NAME", command: "compare", help: "Start from a built-in preset (default: Schematic vs post-layout).",
+	{long: "scope", arg: "QUERY", command: "compare,interactive", help: "Exclude what QUERY matches from the comparison (repeatable).",
+		set: func(o *options, v string) error { o.scope = append(o.scope, v); return nil }},
+	{long: "preset", short: 'p', arg: "NAME", command: "compare,interactive", help: "Start from a built-in preset (default: Schematic vs post-layout).",
 		set: func(o *options, v string) error { o.preset = v; return nil }},
 	{long: "summary", command: "compare", help: "Print a text summary (default).",
 		set: func(o *options, _ string) error { o.noSummary = false; return nil }},
@@ -177,7 +183,7 @@ var parseOptions = []option{
 			o.failOn = v
 			return nil
 		}},
-	{long: "recursive", short: 'r', command: "parse,compare", help: "Scan folder paths recursively.",
+	{long: "recursive", short: 'r', command: "parse,compare,interactive", help: "Scan folder paths recursively.",
 		set: func(o *options, _ string) error { o.recursive = true; return nil }},
 	{long: "strict", command: "parse,compare", help: "Treat warnings as input errors (exit code 3).",
 		set: func(o *options, _ string) error { o.strict = true; return nil }},

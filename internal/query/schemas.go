@@ -63,3 +63,20 @@ func ScopeSchema(params map[string]bool) *Schema {
 	}
 	return &Schema{Name: "scope", Fields: fields, FieldAliases: map[string]string{"kind": "type"}, Params: params}
 }
+
+// DeviceType maps a device kind to the value of the type field.
+func DeviceType(kind string) string {
+	switch kind {
+	case "nmos", "pmos", "res", "cap", "ind", "diode", "bjt", "jfet", "blackbox":
+		return kind
+	case "instance":
+		return "blackbox"
+	}
+	return "other"
+}
+
+// PinMatches reports whether a pin role is selected by the argument of
+// pin.<arg> (pin.sd selects d and s).
+func PinMatches(arg, role string) bool {
+	return arg == role || arg == "sd" && (role == "s" || role == "d")
+}

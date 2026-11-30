@@ -1,0 +1,12 @@
+* a: a dummy device and a decap cell only in A
+.model nch nmos level=1
+.subckt decap p n
+C1 p n 1p
+.ends
+.subckt top a b c
+M1 a b c 0 nch w=420n l=100n
+M2 b a c 0 nch w=1u l=100n
+Mdummy1 c c c 0 nch w=1u l=100n
+XD1 a c decap
+R1 a c 0.05
+.ends
