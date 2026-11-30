@@ -74,35 +74,75 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
     [detail],
   );
 
+  // Previous / Next difference follow the Devices tab's query and sort.
+  // The server lists differences only (an explicit status clause gets
+  // -status:identical); pages are read until the selected row and its
+  // neighbour are found, wrapping at both ends.
   const step = async (d: number) => {
     const sort = parseSort(devices.sort, ["status", "type", "instance", "delta"] as const, {
       key: "status",
       desc: false,
     });
+    const q0 = (devices.q ?? "").trim();
+    const q = /(^|[\s(!-])status\s*[:=]/i.test(q0) ? `(${q0}) -status:identical` : q0;
+    const limit = 1000;
     try {
-      const page = await api.devices(run.id, {
-        q: devices.q ?? "",
-        sort: sort.key,
-        desc: sort.desc,
-        offset: 0,
-        limit: 1000,
-        facets: [],
-      });
-      const ids = page.rows.filter((r) => r.status !== "identical").map((r) => r.id);
-      if (ids.length === 0) return;
-      const i = sel === null ? -1 : ids.indexOf(sel);
-      const next = ids[i < 0 ? (d > 0 ? 0 : ids.length - 1) : (i + d + ids.length) % ids.length];
+      let first: number | undefined;
+      let prev: number | undefined;
+      let found = false;
+      for (let offset = 0; ; offset += limit) {
+        const page = await api.devices(run.id, {
+          q,
+          sort: sort.key,
+          desc: sort.desc,
+          offset,
+          limit,
+          facets: [],
+        });
+        for (const r of page.rows) {
+          if (first === undefined) first = r.id;
+          if (found && d > 0) {
+            onView({ sel: String(r.id) });
+            return;
+          }
+          if (r.id === sel) {
+            found = true;
+            if (d < 0 && prev !== undefined) {
+              onView({ sel: String(prev) });
+              return;
+            }
+          }
+          prev = r.id;
+        }
+        if (page.rows.length === 0 || offset + limit >= page.total) break;
+      }
+      // Wrap around: past the end to the first, before the start to the last.
+      const next = d > 0 ? first : prev;
       if (next !== undefined) onView({ sel: String(next) });
     } catch (e) {
       onError(errorMessage(e));
     }
   };
 
+  // Sync scroll moves the other pane by the same amount. The scroll event
+  // that this causes in the other pane is not passed back (it would bounce
+  // between the panes until both reach the end); the mark is cleared on
+  // the next frame in case no event comes (the pane was at its end).
+  const syncing = useRef<HTMLDivElement | null>(null);
   const onScroll = useCallback(
     (from: RefObject<HTMLDivElement>, delta: number) => {
-      if (!sync) return;
+      if (!sync || delta === 0) return;
+      if (syncing.current && syncing.current === from.current) {
+        syncing.current = null;
+        return;
+      }
       const other = from === paneA ? paneB.current : paneA.current;
-      if (other) other.scrollTop += delta;
+      if (!other) return;
+      syncing.current = other;
+      other.scrollTop += delta;
+      requestAnimationFrame(() => {
+        if (syncing.current === other) syncing.current = null;
+      });
     },
     [sync],
   );
@@ -287,9 +327,10 @@ function CodePane({
       hl.add(n);
     }
   }
-  const markRe = marks.length
-    ? new RegExp(`\\b(${marks.filter((m) => /^[a-z0-9_]+$/i.test(m)).join("|")})\\s*=\\s*[^\\s)]+`, "gi")
-    : null;
+  // Only plain parameter names make a pattern; with none, nothing is
+  // marked (an empty alternation would mark every assignment).
+  const markNames = marks.filter((m) => /^[a-z0-9_]+$/i.test(m));
+  const markRe = markNames.length ? new RegExp(`\\b(${markNames.join("|")})\\s*=\\s*[^\\s)]+`, "gi") : null;
 
   const find = async () => {
     if (!findText || !path) return;

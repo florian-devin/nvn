@@ -268,3 +268,93 @@ describe("Capacitance re-scan", () => {
     expect(calls).toContain("POST /api/v1/runs/r1/caps/7/rescan");
   });
 });
+
+describe("Side-by-side source tab, navigation", () => {
+  const file = { path: "/x/a.sp", name: "a.sp", dialect: "spice", lines: 5000, entry: true };
+  const r = { ...run, a: { files: [file] }, b: { files: [file] } } as unknown as RunSummary;
+  const lines = (input: string) => {
+    const u = new URLSearchParams(input.split("?")[1]);
+    const from = Number(u.get("from"));
+    const to = Number(u.get("to"));
+    return {
+      file: file.path,
+      from,
+      lines: Array.from({ length: to - from + 1 }, () => "R1 a b 1"),
+      total: 5000,
+    };
+  };
+
+  it("sync scroll moves the other pane once, without bouncing", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => respond(lines(String(input))));
+    const { container } = render(
+      <SourceView run={r} view={{}} devices={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sync scroll" }));
+    const panes = [...container.querySelectorAll<HTMLDivElement>("[tabindex='0']")].filter((el) =>
+      el.className.includes("code"),
+    );
+    expect(panes).toHaveLength(2);
+    const [a, b] = panes as [HTMLDivElement, HTMLDivElement];
+    for (const el of [a, b]) {
+      let top = 0;
+      Object.defineProperty(el, "scrollTop", {
+        get: () => top,
+        set: (v: number) => (top = v),
+        configurable: true,
+      });
+    }
+    a.scrollTop = 180;
+    fireEvent.scroll(a);
+    expect(b.scrollTop).toBe(180);
+    // The browser fires a scroll event on B for that move: A stays put.
+    fireEvent.scroll(b);
+    expect(a.scrollTop).toBe(180);
+    // A scroll of B by the user moves A.
+    b.scrollTop = 360;
+    fireEvent.scroll(b);
+    expect(a.scrollTop).toBe(360);
+  });
+
+  it("next difference reaches rows past the first page", async () => {
+    const page = (offset: number) => ({
+      version: 0,
+      total: 1500,
+      offset,
+      facets: {},
+      default_status: true,
+      error: null,
+      elapsed_us: 1,
+      rows: Array.from({ length: Math.min(1000, 1500 - offset) }, (_, i) => ({
+        id: offset + i,
+        status: "mismatch",
+      })),
+    });
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes("/devices?")) {
+        const u = new URLSearchParams(url.split("?")[1]);
+        return respond(page(Number(u.get("offset"))));
+      }
+      if (url.includes("/devices/"))
+        return respond({ row: { a: null, b: null }, origins_a: [], origins_b: [], params: [] });
+      return respond(lines(url));
+    });
+    const onView = vi.fn();
+    render(
+      <SourceView
+        run={r}
+        view={{ sel: "999" }}
+        devices={{ q: "status:mismatch" }}
+        onView={onView}
+        go={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next difference" }));
+    await waitFor(() => expect(onView).toHaveBeenCalledWith({ sel: "1000" }));
+    const q = new URLSearchParams(urls.find((u) => u.includes("/devices?"))!.split("?")[1]).get("q");
+    expect(q).toBe("(status:mismatch) -status:identical");
+  });
+});
