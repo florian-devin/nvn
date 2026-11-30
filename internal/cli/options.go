@@ -42,6 +42,11 @@ type options struct {
 	configFile  string
 	optionsFile string
 	waivers     string
+	csvDir      string
+	csvParams   []string
+	view        string
+	timestamps  bool
+	report      string
 	help        bool
 	version     bool
 
@@ -181,6 +186,23 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.waivers = v; return nil }},
 	{long: "preset", short: 'p', arg: "NAME|FILE", command: "compare,interactive", help: "Start from a built-in or user preset, or a preset file (default: Schematic vs post-layout).",
 		set: func(o *options, v string) error { o.preset = v; return nil }},
+	{long: "report", arg: "FILE", command: "compare", help: "Write a self-contained HTML report to FILE.",
+		set: func(o *options, v string) error { o.report = v; return nil }},
+	{long: "csv", arg: "DIR", command: "compare", help: "Write devices.csv, capacitance.csv, nets.csv and subcircuits.csv into DIR.",
+		set: func(o *options, v string) error { o.csvDir = v; return nil }},
+	{long: "csv-params", arg: "LIST", command: "compare", help: "Add <param>_a and <param>_b columns to devices.csv, e.g. w,l,nf.",
+		set: func(o *options, v string) error {
+			for _, p := range strings.Split(v, ",") {
+				if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+					o.csvParams = append(o.csvParams, p)
+				}
+			}
+			return nil
+		}},
+	{long: "view", arg: "QUERY", command: "compare", help: "Export only the device rows QUERY matches (CSV and HTML report).",
+		set: func(o *options, v string) error { o.view = v; return nil }},
+	{long: "timestamps", command: "compare", help: "Record the date, file times and resources in the exports (not reproducible).",
+		set: func(o *options, _ string) error { o.timestamps = true; return nil }},
 	{long: "summary", command: "compare", help: "Print a text summary (default).",
 		set: func(o *options, _ string) error { o.noSummary = false; return nil }},
 	{long: "no-summary", command: "compare", help: "Do not print the text summary.",

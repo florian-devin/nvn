@@ -27,6 +27,7 @@ func writeFile(t *testing.T, path, content string) string {
 func TestOptionsFileLayers(t *testing.T) {
 	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
 	want, wantCode, _ := runCase(t, dir, 1)
+	want = withoutRun(t, want)
 	tmp := t.TempDir()
 	options := `version = 1
 [options]
@@ -40,7 +41,7 @@ ignore_params = ["ad", "as"]
 		e, out, errb := env(args, vars)
 		e.Cwd = cwd
 		code := Main(e)
-		got := normalizeJSON(t, out.String(), dir)
+		got := withoutRun(t, normalizeJSON(t, out.String(), dir))
 		if code != wantCode || !bytes.Equal(got, want) {
 			t.Errorf("%s: exit %d (want %d), result differs: %v; stderr: %s", name, code, wantCode, !bytes.Equal(got, want), errb.String())
 		}
@@ -61,10 +62,23 @@ ignore_params = ["ad", "as"]
 	if code := Main(e); code != wantCode {
 		t.Fatalf("--preset loose: exit %d; stderr %s", code, errb.String())
 	}
-	got := normalizeJSON(t, out.String(), dir)
+	got := withoutRun(t, normalizeJSON(t, out.String(), dir))
 	if !bytes.Equal(bytes.Replace(got, []byte(`"preset": "Loose"`), []byte(`"preset": "Schematic vs post-layout"`), 1), want) {
 		t.Error("--preset loose: result differs")
 	}
+}
+
+// withoutRun drops the run information (the option origins differ
+// between layers) from an indented result.
+func withoutRun(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	delete(m, "run")
+	out, _ := json.MarshalIndent(m, "", "  ")
+	return out
 }
 
 func normalizeJSON(t *testing.T, s, dir string) []byte {
@@ -267,5 +281,48 @@ reason = "coupling"
 	e, _, eb := env([]string{"compare", "--waivers", filepath.Join(tmp, "none.toml"), filepath.Join(dir, "a"), filepath.Join(dir, "b")}, nil)
 	if code := Main(e); code != ExitInput || !strings.Contains(eb.String(), "none.toml: cannot read") {
 		t.Errorf("missing file: exit %d %s", code, eb.String())
+	}
+}
+
+// Covers: REQ-EXP-001 (CSV), REQ-CLI-006
+func TestCompareCSVAndView(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
+	out := t.TempDir()
+	args := append([]string{"compare", "-j", "2", "--no-summary", "--csv", out, "--csv-params", "w,l", "--view", "type:nmos,pmos"},
+		caseArgs(t, dir)...)
+	e, _, errb := env(append(args, filepath.Join(dir, "a"), filepath.Join(dir, "b")), nil)
+	if code := Main(e); code != ExitDifferences {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	dev := strings.Split(strings.TrimSpace(read("devices.csv")), "\n")
+	if len(dev) != 3 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,w_a,w_b,l_a,l_b" {
+		t.Fatalf("devices.csv:\n%s", strings.Join(dev, "\n"))
+	}
+	m1 := dev[1]
+	for _, s := range []string{"mismatch,mismatch,nmos,nch,nch,M1,M1,d=a;g=b;s=c;b=0,d=a;g=b;s=c;b=0,w,", ",4.2e-07,4.5e-07,1e-07,1e-07", dir + "/a/top.cir:4,"} {
+		if !strings.Contains(m1, s) {
+			t.Errorf("M1 row lacks %q: %s", s, m1)
+		}
+	}
+	caps := read("capacitance.csv")
+	if !strings.HasPrefix(caps, "net_a1,net_a2,net_b1,net_b2,c_a,c_b,count_a,count_b,delta,outside,unmatched,waived\n") || !strings.Contains(caps, ",1e-14,1.2e-14,1,1,") {
+		t.Errorf("capacitance.csv:\n%s", caps)
+	}
+	if lines := strings.Count(read("nets.csv"), "\n"); lines != 5 {
+		t.Errorf("nets.csv has %d lines", lines)
+	}
+	if s := read("subcircuits.csv"); s != "cell_a,cell_b,path,status,devices_a,devices_b,differences\n" {
+		t.Errorf("subcircuits.csv of a flat design: %q", s)
+	}
+	e, _, errb = env(append(args[:len(args):len(args)], "--view", "modle:x", filepath.Join(dir, "a"), filepath.Join(dir, "b")), nil)
+	if code := Main(e); code != ExitUsage || !strings.Contains(errb.String(), "--view:") {
+		t.Errorf("bad view: exit %d %s", code, errb.String())
 	}
 }

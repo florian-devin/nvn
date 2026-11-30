@@ -194,6 +194,10 @@ type FileInfo struct {
 	Size    int64       `json:"size"`
 	Entry   bool        `json:"entry,omitempty"`
 	Mode    ir.ReadMode `json:"mode"`
+	// SHA256 is the digest of the file and Modified its modification
+	// time (RFC 3339), filled for exports (specs/reports/exports.md).
+	SHA256   string `json:"sha256,omitempty"`
+	Modified string `json:"modified,omitempty"`
 }
 
 // DeviceSide is one side of a device row.
@@ -298,22 +302,45 @@ type SideSummary struct {
 
 // Result is the document written by nvn compare --json.
 type Result struct {
-	Schema      string              `json:"schema"`
-	Version     string              `json:"version"`
-	Inputs      map[string]SideInfo `json:"inputs"`
-	Options     Options             `json:"options"`
-	Summary     Summary             `json:"summary"`
-	Diagnostics []ir.Diagnostic     `json:"diagnostics"`
-	Devices     []DeviceRow         `json:"devices"`
-	Nets        []NetRow            `json:"nets"`
-	Capacitance []CapRow            `json:"capacitance"`
-	Subcircuits []SubcktRow         `json:"subcircuits"`
+	Schema  string              `json:"schema"`
+	Version string              `json:"version"`
+	Inputs  map[string]SideInfo `json:"inputs"`
+	Options Options             `json:"options"`
+	// Run records how the result was made, for exports.
+	Run         *RunInfo        `json:"run,omitempty"`
+	Summary     Summary         `json:"summary"`
+	Diagnostics []ir.Diagnostic `json:"diagnostics"`
+	Devices     []DeviceRow     `json:"devices"`
+	Nets        []NetRow        `json:"nets"`
+	Capacitance []CapRow        `json:"capacitance"`
+	Subcircuits []SubcktRow     `json:"subcircuits"`
 	// Cells are the cell pairs of the per-subcircuit mode.
 	Cells []CellRow `json:"cells,omitempty"`
 	// WaiversFile and Waivers are the waiver file and the state of each
 	// of its waivers (stage 9); empty without a waiver file.
 	WaiversFile string        `json:"waivers_file,omitempty"`
 	Waivers     []WaiverState `json:"waivers,omitempty"`
+}
+
+// RunInfo records how a result was made (specs/reports/exports.md).
+// Date and Resources change from one run to the next: nvn compare writes
+// them only with --timestamps (REQ-CLI-006).
+type RunInfo struct {
+	Date      string        `json:"date,omitempty"`
+	Resources *RunResources `json:"resources,omitempty"`
+	// OptionOrigins names the layer that set each option set by a layer
+	// (REQ-CFG-001), e.g. "preset \"Schematic vs post-layout\"".
+	OptionOrigins map[string]string `json:"option_origins,omitempty"`
+	// View is the view query applied to the exported rows.
+	View string `json:"view,omitempty"`
+}
+
+// RunResources are the workers and memory limit used, with their source.
+type RunResources struct {
+	Workers       int    `json:"workers"`
+	WorkersSource string `json:"workers_source"`
+	MemoryLimit   uint64 `json:"memory_limit,omitempty"`
+	MemorySource  string `json:"memory_source,omitempty"`
 }
 
 // WaiverState is the state of one waiver for a result

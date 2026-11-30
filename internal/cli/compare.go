@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/config"
+	"github.com/florian-devin/nvn/internal/export"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -151,7 +153,7 @@ func runCompare(env Env, o options) int {
 	if err != nil {
 		return usageFail(env, err)
 	}
-	co, netlist, _, err := compareOptionsFrom(&o, l)
+	co, netlist, origins, err := compareOptionsFrom(&o, l)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -206,6 +208,9 @@ func runCompare(env Env, o options) int {
 	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
 	res := cmp.Classify(env.Version)
 	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
+	if code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool); code != ExitOK {
+		return code
+	}
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
@@ -242,6 +247,43 @@ func runCompare(env Env, o options) int {
 		}
 	}
 	return exitFor(o.failOn, res)
+}
+
+// exportResult records how the result was made and writes the CSV
+// files and HTML report (specs/reports/exports.md); the JSON document is
+// written by the caller.
+func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, res *compare.Result,
+	origins map[string]config.Origin, alloc resources.Allocation, pool *parallel.Pool) int {
+	info := &compare.RunInfo{OptionOrigins: map[string]string{}, View: o.view}
+	for k, v := range origins {
+		info.OptionOrigins[k] = v.String()
+	}
+	if o.timestamps {
+		info.Date = time.Now().UTC().Format(time.RFC3339)
+		info.Resources = &compare.RunResources{Workers: alloc.CPU.Workers, WorkersSource: alloc.CPU.Source}
+		if alloc.Memory.Limit > 0 && alloc.Memory.Limit < 1<<62 {
+			info.Resources.MemoryLimit, info.Resources.MemorySource = alloc.Memory.Limit, alloc.Memory.Source
+		}
+	}
+	res.Run = info
+	if cmp.Fatal || o.jsonOut == "" && o.csvDir == "" && o.report == "" {
+		return ExitOK
+	}
+	export.HashInputs(res, pool, o.timestamps)
+	var keep func(int) bool
+	if o.view != "" {
+		var err error
+		if keep, err = session.DeviceMatcher(cmp, nls, res, pool)(o.view); err != nil {
+			return usageFail(env, usagef("--view: %v", err))
+		}
+	}
+	if o.csvDir != "" {
+		if err := export.WriteCSVDir(o.csvDir, res, keep, o.csvParams); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write the CSV files: %v\n", err)
+			return ExitInput
+		}
+	}
+	return ExitOK
 }
 
 // loadWaivers reads the --waivers file. In batch mode (mustExist) a
