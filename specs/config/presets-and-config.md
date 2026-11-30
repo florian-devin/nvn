@@ -23,6 +23,41 @@
   invalid values produce an error with `file:line` and the expected type.
 - Every file has `version = 1`.
 
+### File structure
+
+| Part | User config | Preset | Options file |
+| --- | --- | --- | --- |
+| [General settings](#general-settings) | top level | — | — |
+| `name`, `description`, `base` | — | top level | — |
+| `preset` (the preset to start from) | — | — | top level |
+| [Comparison options](#comparison-options) | `[options]` | `[options]` | `[options]` |
+| [Netlist reading options](#netlist-reading-options) | `[netlist]`, `[netlist.a]`, `[netlist.b]` | same | same |
+| Saved filters | `[[saved_filter]]` (`view`, default `devices`; `name`; `query`) | — | — |
+
+- Values are written with their TOML type or as the text of
+  `--set KEY=VALUE`: `tolerance = "1%"` and `tolerance = 0.01` are
+  equivalent, as are `min_cap = "0.01f"` and `min_cap = 1e-17`. Lists are
+  arrays, maps are tables (`net_map = { VDDA = "VDD" }`; per kind:
+  `param_aliases = { mos = { wf = "w" } }`), `shorts` is an array of pairs
+  and `ignore_params_for` an array of `{ model, params }` tables.
+  `[netlist]` also takes `top`, `dialect`, `include_paths`, `defines` (a
+  table) and `recursive`.
+- The preset is chosen by `--preset`, else the options file's `preset`,
+  else `default_preset`. A preset without `base` starts from the default
+  built-in preset. `--preset` also takes a preset file path (a value with
+  `/` or ending in `.toml`). User presets are found by `name`
+  (case-insensitive), which defaults to the file stem; a user preset
+  cannot take the name of a built-in preset, and a broken preset file is
+  reported and skipped.
+- The settings of the user config come **before** the built-in preset:
+  the preset overrides the options it sets (see the table below), and the
+  user config's other options stay.
+- `include_paths` and `defines` of every layer add up: include
+  directories of the files come after those of the command line and
+  `NVN_INCLUDE_PATH` ([REQ-INC-004](../input/includes-and-libraries.md#resolution-order));
+  defines of the command line override those of the files.
+- An invalid file is a usage error (exit code 2) naming `file:line`.
+
 ## General settings
 
 | Key | Type | Default | Spec |
@@ -145,3 +180,16 @@ view = "devices"
 name = "Big W changes"
 query = "changed:w delta.w>10%"
 ```
+
+## Implementation notes (M7)
+
+- `internal/toml` decodes TOML 1.0 with line numbers (no dependency);
+  `internal/config` reads the three file kinds and applies the layers.
+- `nvn presets list` lists the built-in and user presets, marking the
+  default; `nvn presets show NAME` prints a preset with every comparison
+  option it results in, as a preset file.
+- The UI's *Preset* select lists the user presets (each applied on top of
+  the user config). The preset chosen on the command line keeps the
+  options of the options file and of `--set` in the UI.
+- `page_size`, saved filters, the state file, *Save as preset* and the
+  origin tooltip of the UI are read or written by later M7 steps.

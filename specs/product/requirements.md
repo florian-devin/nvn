@@ -102,7 +102,7 @@ The initial request, and where each point is addressed:
 | REQ-INC-001 | All include/library statements, also inside subcircuits. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-002 | Exact library section selection. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-003 | Environment variable and `~` expansion. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
-| REQ-INC-004 | Relative include resolution order. | [includes](../input/includes-and-libraries.md) | M2 | Implemented (paths, -I and NVN_INCLUDE_PATH; config file in M7) |
+| REQ-INC-004 | Relative include resolution order. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-005 | Ambiguous resolution reported. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-006 | Missing include does not stop loading. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-007 | Model library read modes. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
@@ -182,6 +182,6 @@ The initial request, and where each point is addressed:
 | REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
 | REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
-| REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Draft |
-| REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Draft |
+| REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented (origin tooltip in the UI pending) |
+| REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Draft |

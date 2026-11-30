@@ -89,7 +89,8 @@ func TestExitCodes(t *testing.T) {
 		{[]string{"compare", "--set", "tolerance=lots", "a", "b"}, ExitUsage},
 		{[]string{"compare", "--tree", "a", "b"}, ExitUsage},
 		{[]string{"parse", "--top-a", "x", "a"}, ExitUsage},
-		{[]string{"presets"}, ExitUsage},
+		{[]string{"presets", "show"}, ExitUsage},
+		{[]string{"presets", "show", "nope"}, ExitUsage},
 		{[]string{"version", "--no-browser"}, ExitUsage},
 		{[]string{"help", "nothing"}, ExitUsage},
 		{[]string{"/does/not/exist.cir"}, ExitInput},
@@ -227,18 +228,18 @@ func TestChooseBrowser(t *testing.T) {
 
 func TestResolveResources(t *testing.T) {
 	e, _, _ := env(nil, map[string]string{"NVN_JOBS": "6", "NVN_MEMORY_LIMIT": "64G"})
-	ro, err := resolveResources(e, defaultOptions())
+	ro, err := resolveResources(e, defaultOptions(), nil)
 	if err != nil || ro.Jobs.Value != 6 || ro.Jobs.Label != "NVN_JOBS=6" || ro.MemoryLimit.Value != 64<<30 {
 		t.Fatalf("%+v %v", ro, err)
 	}
 	o := defaultOptions()
 	o.jobs, o.jobsSet, o.memoryLimit = 3, true, "auto"
-	ro, err = resolveResources(e, o)
+	ro, err = resolveResources(e, o, nil)
 	if err != nil || ro.Jobs.Label != "-j 3" || ro.MemoryLimit.Value != 0 {
 		t.Fatalf("%+v %v", ro, err)
 	}
 	e, _, _ = env(nil, map[string]string{"NVN_JOBS": "many"})
-	if _, err := resolveResources(e, defaultOptions()); err == nil {
+	if _, err := resolveResources(e, defaultOptions(), nil); err == nil {
 		t.Fatal("NVN_JOBS=many accepted")
 	}
 }

@@ -25,9 +25,11 @@ import (
 	"github.com/florian-devin/nvn/web"
 )
 
-// resolveResources applies -j/--memory-limit and their environment defaults.
-func resolveResources(env Env, o options) (resources.Options, error) {
+// resolveResources applies -j/--memory-limit, their environment
+// defaults, then the jobs and memory_limit of the user config.
+func resolveResources(env Env, o options, l *layers) (resources.Options, error) {
 	var ro resources.Options
+	cfg := l.general()
 	switch {
 	case o.jobsSet:
 		ro.Jobs = resources.Override[int]{Value: o.jobs, Label: "-j " + strconv.Itoa(o.jobs)}
@@ -38,10 +40,15 @@ func resolveResources(env Env, o options) (resources.Options, error) {
 			return ro, usagef("invalid NVN_JOBS %q", v)
 		}
 		ro.Jobs = resources.Override[int]{Value: n, Label: "NVN_JOBS=" + v}
+	case cfg.Jobs != nil && *cfg.Jobs > 0:
+		ro.Jobs = resources.Override[int]{Value: *cfg.Jobs, Label: "jobs = " + strconv.Itoa(*cfg.Jobs) + " in " + cfg.Path}
 	}
 	label, v := "--memory-limit", o.memoryLimit
 	if v == "" {
 		label, v = "NVN_MEMORY_LIMIT", strings.TrimSpace(env.Getenv("NVN_MEMORY_LIMIT"))
+	}
+	if v == "" && cfg.MemoryLimit != "" {
+		label, v = "memory_limit in "+cfg.Path+":", cfg.MemoryLimit
 	}
 	if v != "" && v != "auto" {
 		n, err := resources.ParseSize(v)
@@ -100,20 +107,17 @@ func newLogger(env Env, o options) (*slog.Logger, io.Closer, error) {
 	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level})), closer, nil
 }
 
-func configDir(getenv func(string) string) string {
-	if d := getenv("XDG_CONFIG_HOME"); d != "" && filepath.IsAbs(d) {
-		return filepath.Join(d, "nvn")
-	}
-	if h := getenv("HOME"); h != "" {
-		return filepath.Join(h, ".config", "nvn")
-	}
-	return ""
-}
-
 // runInteractive implements REQ-CLI-001: start the server, print the session
 // URL, open it in Firefox and run until stopped.
 func runInteractive(env Env, o options) int {
-	ro, err := resolveResources(env, o)
+	lay, err := loadLayers(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	if c := lay.general(); !o.idleSet && c.IdleTimeout != nil {
+		o.idleTimeout = *c.IdleTimeout
+	}
+	ro, err := resolveResources(env, o, lay)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -179,7 +183,7 @@ func runInteractive(env Env, o options) int {
 		}
 	}()
 
-	co, netlist, err := compareOptionsFrom(o)
+	co, netlist, _, err := compareOptionsFrom(&o, lay)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -196,7 +200,7 @@ func runInteractive(env Env, o options) int {
 		base[i] = po
 	}
 	app := session.New(session.Config{
-		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co,
+		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: lay.uiPresets(env),
 		BaseParse: func(side ir.Side) parse.Options {
 			if side == ir.SideB {
 				return base[1]
@@ -213,7 +217,7 @@ func runInteractive(env Env, o options) int {
 	}
 
 	res := apiResources(alloc)
-	cfgDir := configDir(env.Getenv)
+	cfgDir := lay.configDir
 	srv := server.New(server.Config{
 		Token:       token,
 		SessionID:   sessionID,

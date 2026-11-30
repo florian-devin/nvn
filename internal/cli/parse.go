@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -41,50 +42,38 @@ readable, or any warning or error with --strict), 4 internal error.
 	return b.String()
 }
 
-// parseOptionsFrom builds the reading options of nvn parse.
-func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
-	po := parse.DefaultOptions()
-	po.Side = ir.SideA
-	po.Entries = append(append([]string{}, o.a...), o.args...)
-	if len(po.Entries) == 0 {
-		return po, usagef("nvn parse needs at least one netlist path")
+// parseOptionsFrom builds the reading options of nvn parse: the
+// [netlist] settings of the user config and the options file, then the
+// command line (side A only).
+func parseOptionsFrom(env Env, o options, workers int, l *layers) (parse.Options, error) {
+	o.a = append(append([]string{}, o.a...), o.args...)
+	if len(o.a) == 0 {
+		return parse.Options{}, usagef("nvn parse needs at least one netlist path")
 	}
 	if len(o.b) > 0 {
-		return po, usagef("nvn parse reads one side: use PATH or -a PATH, not -b")
+		return parse.Options{}, usagef("nvn parse reads one side: use PATH or -a PATH, not -b")
 	}
-	dialect := o.dialect
-	if o.dialectA != "" {
-		dialect = o.dialectA
+	if o.dialectA == "" {
+		o.dialectA = o.dialect
 	}
-	if err := setDialect(&po, dialect); err != nil {
-		return po, err
-	}
-	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), o.includePathsA...)
-	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
-		for _, d := range filepath.SplitList(p) {
-			if d != "" {
-				po.IncludePaths = append(po.IncludePaths, d)
+	var netlist []string
+	for _, f := range []*config.File{l.cfg, l.opts} {
+		if f == nil {
+			continue
+		}
+		for _, s := range f.Settings {
+			if strings.HasPrefix(s.Key, "netlist.") {
+				netlist = append(netlist, s.Key+"="+s.Value)
 			}
 		}
 	}
-	addDefines(&po, o.defines, o.definesA)
 	for _, s := range o.sets {
 		if strings.HasPrefix(s, "netlist.b.") {
-			return po, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s)
+			return parse.Options{}, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s)
 		}
-		if err := applySet(&po, s, false); err != nil {
-			return po, usageError{err.Error()}
-		}
+		netlist = append(netlist, s)
 	}
-	if o.chunkSize > 0 {
-		po.ChunkSize = o.chunkSize
-	}
-	po.Pool = parallel.New(workers)
-	po.Recursive = o.recursive
-	if err := po.Validate(); err != nil {
-		return po, usageError{err.Error()}
-	}
-	return po, nil
+	return sideOptions(env, o, nil, netlist, ir.SideA, parallel.New(workers))
 }
 
 func setDialect(po *parse.Options, dialect string) error {
@@ -153,7 +142,11 @@ func netlistKey(k string, sideB bool) (key string, ok bool) {
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 func runParse(env Env, o options) int {
-	ro, err := resolveResources(env, o)
+	l, err := loadLayers(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	ro, err := resolveResources(env, o, l)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -165,7 +158,7 @@ func runParse(env Env, o options) int {
 	if !env.NoApply {
 		alloc.Apply()
 	}
-	po, err := parseOptionsFrom(env, o, alloc.CPU.Workers)
+	po, err := parseOptionsFrom(env, o, alloc.CPU.Workers, l)
 	if err != nil {
 		return usageFail(env, err)
 	}

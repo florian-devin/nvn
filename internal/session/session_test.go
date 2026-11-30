@@ -488,3 +488,27 @@ func TestSourceEOFAndReclassifyNormalises(t *testing.T) {
 		t.Errorf("options = %+v", sum.Options)
 	}
 }
+
+// A user preset applies all its options, also those the Load screen has
+// no control for (REQ-CFG-001).
+func TestUserPresetOptions(t *testing.T) {
+	mine := compare.Defaults()
+	_ = mine.ApplyPreset("Cross-simulator")
+	mine.Preset, mine.NetMap = "Mine", map[string]string{"VDDA": "VDD"}
+	s := &Session{cfg: Config{Presets: append(BuiltinPresets(), Preset{Name: "Mine", User: true, Options: mine})}}
+	ps := s.Presets()
+	if len(ps) != 5 || !ps[4].User || ps[4].Name != "Mine" {
+		t.Fatalf("presets %+v", ps)
+	}
+	co, err := compareOptions(ps[4].Options, s.presetBase)
+	if err != nil || co.NetMap["VDDA"] != "VDD" || co.Preset != "Mine" {
+		t.Errorf("user preset: %+v %v", co, err)
+	}
+	co.NetMap["X"] = "Y"
+	if _, ok := mine.NetMap["X"]; ok {
+		t.Error("the preset's options are shared with a run")
+	}
+	if _, err := compareOptions(api.CompareOptions{Preset: "Nope"}, s.presetBase); err == nil {
+		t.Error("unknown preset accepted")
+	}
+}

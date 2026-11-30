@@ -1,0 +1,166 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/config"
+)
+
+func writeFile(t *testing.T, path, content string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The options of a golden case given in an options file, ./nvn.toml or
+// a user preset give the same result as with --set (REQ-CFG-001).
+func TestOptionsFileLayers(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
+	want, wantCode, _ := runCase(t, dir, 1)
+	tmp := t.TempDir()
+	options := `version = 1
+[options]
+tolerance = "1%"
+tolerance_per_param = { r = "10%" }
+ignore_params = ["ad", "as"]
+`
+	run := func(name string, args []string, vars map[string]string, cwd string) {
+		t.Helper()
+		args = append(append([]string{"compare", "--json", "-", "--no-summary", "-j", "1"}, args...), filepath.Join(dir, "a"), filepath.Join(dir, "b"))
+		e, out, errb := env(args, vars)
+		e.Cwd = cwd
+		code := Main(e)
+		got := normalizeJSON(t, out.String(), dir)
+		if code != wantCode || !bytes.Equal(got, want) {
+			t.Errorf("%s: exit %d (want %d), result differs: %v; stderr: %s", name, code, wantCode, !bytes.Equal(got, want), errb.String())
+		}
+	}
+	optPath := writeFile(t, filepath.Join(tmp, "opts.toml"), options)
+	run("--options", []string{"--options", optPath}, nil, tmp)
+
+	proj := filepath.Join(tmp, "proj")
+	writeFile(t, filepath.Join(proj, "nvn.toml"), options)
+	run("./nvn.toml", nil, nil, proj)
+
+	cfgHome := filepath.Join(tmp, "cfg")
+	writeFile(t, filepath.Join(cfgHome, "nvn", "presets", "p.toml"), strings.Replace(options, "version = 1\n", "version = 1\nname = \"Loose\"\n", 1))
+	// The preset name is recorded in the result: compare it apart.
+	args := []string{"compare", "--json", "-", "--no-summary", "-j", "1", "--preset", "loose", filepath.Join(dir, "a"), filepath.Join(dir, "b")}
+	e, out, errb := env(args, map[string]string{"XDG_CONFIG_HOME": cfgHome})
+	e.Cwd = tmp
+	if code := Main(e); code != wantCode {
+		t.Fatalf("--preset loose: exit %d; stderr %s", code, errb.String())
+	}
+	got := normalizeJSON(t, out.String(), dir)
+	if !bytes.Equal(bytes.Replace(got, []byte(`"preset": "Loose"`), []byte(`"preset": "Schematic vs post-layout"`), 1), want) {
+		t.Error("--preset loose: result differs")
+	}
+}
+
+func normalizeJSON(t *testing.T, s, dir string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := jsonIndent(&buf, s); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	return []byte(strings.ReplaceAll(buf.String(), dir, "."))
+}
+
+// Covers: REQ-CFG-002
+func TestConfigErrors(t *testing.T) {
+	tmp := t.TempDir()
+	bad := writeFile(t, filepath.Join(tmp, "bad.toml"), "version = 1\n[options]\ntolerance = \"much\"\n")
+	warn := writeFile(t, filepath.Join(tmp, "warn.toml"), "version = 1\nfuture_key = 1\n")
+	for _, tc := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{[]string{"compare", "--options", bad, "a", "b"}, ExitUsage, bad + ":3: options.tolerance: expected a percentage"},
+		{[]string{"compare", "--config", filepath.Join(tmp, "none.toml"), "a", "b"}, ExitUsage, "none.toml: cannot read"},
+		{[]string{"presets", "--config", warn}, ExitOK, warn + ":2: unknown key future_key"},
+	} {
+		e, _, errb := env(tc.args, nil)
+		e.Cwd = tmp
+		if code := Main(e); code != tc.code || !strings.Contains(errb.String(), tc.msg) {
+			t.Errorf("%v: exit %d, stderr %q; want %d and %q", tc.args, code, errb.String(), tc.code, tc.msg)
+		}
+	}
+}
+
+func TestPresetsCommand(t *testing.T) {
+	cfgHome := t.TempDir()
+	writeFile(t, filepath.Join(cfgHome, "nvn", "config.toml"), "version = 1\ndefault_preset = \"SRAM\"\n")
+	writeFile(t, filepath.Join(cfgHome, "nvn", "presets", "sram.toml"), `version = 1
+name = "SRAM"
+description = "SRAM PEX review"
+base = "Post-layout vs post-layout"
+[options]
+tolerance = "2%"
+net_map = { VDDA = "VDD" }
+ignore_params_for = [{ model = "nch*", params = ["sa", "sb"] }]
+shorts = [["a", "b"]]
+[netlist.b]
+top = "TOP"
+`)
+	vars := map[string]string{"XDG_CONFIG_HOME": cfgHome}
+	e, out, errb := env([]string{"presets"}, vars)
+	if code := Main(e); code != ExitOK {
+		t.Fatalf("presets: %d %s", code, errb.String())
+	}
+	for _, s := range []string{"  Schematic vs post-layout\n", "User presets (" + filepath.Join(cfgHome, "nvn", "presets") + "):\n", "  SRAM (default) — SRAM PEX review\n"} {
+		if !strings.Contains(out.String(), s) {
+			t.Errorf("presets list lacks %q:\n%s", s, out.String())
+		}
+	}
+	// show prints a preset file that reads back to the same options.
+	for _, name := range []string{"sram", "Cross-simulator"} {
+		e, out, errb = env([]string{"presets", "show", name}, vars)
+		if code := Main(e); code != ExitOK {
+			t.Fatalf("presets show: %d %s", code, errb.String())
+		}
+		f, err := config.Decode("show.toml", []byte(out.String()), config.KindPreset)
+		if err != nil || len(f.Warnings) > 0 {
+			t.Fatalf("show output does not read back: %v %v\n%s", err, f, out.String())
+		}
+		p := config.LoadPresets(filepath.Join(cfgHome, "nvn", "presets"))
+		orig, _ := p.Resolve(name)
+		effOrig := &config.Effective{Preset: orig}
+		for _, f := range orig.Files {
+			effOrig.After = append(effOrig.After, f.Settings...)
+		}
+		want, _, _ := effOrig.Apply()
+		effShow := &config.Effective{Preset: &config.Chain{Name: f.Name, Builtin: orDefault(f.Base)}, After: f.Settings}
+		got, _, err := effShow.Apply()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if jsonOf(got) != jsonOf(want) {
+			t.Errorf("%s: show output gives\n%s\nwant\n%s", name, jsonOf(got), jsonOf(want))
+		}
+	}
+}
+
+func orDefault(s string) string {
+	if s == "" {
+		return "Schematic vs post-layout"
+	}
+	return s
+}
+
+func jsonOf(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func jsonIndent(buf *bytes.Buffer, s string) error { return json.Indent(buf, []byte(s), "", "  ") }

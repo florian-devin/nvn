@@ -30,8 +30,12 @@ type Config struct {
 	// command line (defines, netlist options, memory limit); the session
 	// sets the entries, dialect, include paths and pool.
 	BaseParse func(side ir.Side) parse.Options
-	// Options are the initial comparison options (preset, --set).
+	// Options are the initial comparison options (all configuration
+	// layers and the command line, REQ-CFG-001).
 	Options compare.Options
+	// Presets are the presets offered in the UI; nil is the built-in
+	// presets.
+	Presets []Preset
 	// ProgressEvery is the interval of job.progress events (default
 	// 250 ms, REQ-GEN-025).
 	ProgressEvery time.Duration

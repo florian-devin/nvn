@@ -12,6 +12,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -44,39 +45,46 @@ Exit codes: 0 no difference selected by --fail-on, 1 differences found,
 	return b.String()
 }
 
-// compareOptionsFrom builds the comparison options: built-in defaults, the
-// preset, then --set.
-func compareOptionsFrom(o options) (compare.Options, []string, error) {
-	co := compare.Defaults()
-	preset := o.preset
-	if preset == "" {
-		preset = compare.DefaultPreset
+// compareOptionsFrom builds the comparison options from the layers of
+// REQ-CFG-001: built-in defaults, user config, preset, options file and
+// --set, then --scope. It returns the netlist settings (netlist.KEY=VALUE,
+// in order) for sideOptions, and fills o.topA/o.topB from netlist.top
+// when --top-a/--top-b are not given.
+func compareOptionsFrom(o *options, l *layers) (compare.Options, []string, map[string]config.Origin, error) {
+	eff, err := l.resolve(*o)
+	if err != nil {
+		return compare.Options{}, nil, nil, err
 	}
-	if err := co.ApplyPreset(preset); err != nil {
-		return co, nil, usageError{err.Error()}
+	co, origins, err := eff.Apply()
+	if err != nil {
+		return co, nil, nil, configError(err)
 	}
 	var netlist []string
-	for _, s := range o.sets {
-		k, v, ok := strings.Cut(s, "=")
-		if !ok {
-			return co, nil, usagef("invalid --set %q (expected KEY=VALUE)", s)
-		}
-		k = strings.TrimSpace(k)
-		if strings.HasPrefix(k, "netlist.") {
-			netlist = append(netlist, s)
-			continue
-		}
-		if err := co.Set(k, v); err != nil {
-			return co, nil, usageError{err.Error()}
-		}
+	for _, s := range eff.Netlist() {
+		netlist = append(netlist, s.Key+"="+s.Value)
+	}
+	ta, tb := eff.TopCells()
+	if o.topA == "" {
+		o.topA = ta
+	}
+	if o.topB == "" {
+		o.topB = tb
 	}
 	co.Exclude = append(co.Exclude, o.scope...)
-	if err := compare.CheckScope(co.Exclude, nil); err != nil {
-		return co, nil, usageError{"--scope: " + err.Error()}
+	if len(o.scope) > 0 {
+		origins["exclude"] = config.Origin{Layer: config.LayerFlags}
 	}
-	return co, netlist, nil
+	if err := compare.CheckScope(co.Exclude, nil); err != nil {
+		return co, nil, nil, usageError{"--scope: " + err.Error()}
+	}
+	return co, netlist, origins, nil
 }
 
+// sideOptions builds the reading options of one side: the netlist
+// settings of every layer in order, then the command-line dialect,
+// include paths and defines. Include search directories come in the
+// order of REQ-INC-004: side-specific, common, NVN_INCLUDE_PATH, then
+// the configuration files.
 func sideOptions(env Env, o options, co *compare.Options, netlist []string, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
 	po := parse.DefaultOptions()
 	po.Side = side
@@ -86,10 +94,23 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []string, side
 		dialect, inc, defs = o.dialectB, o.includePathsB, o.definesB
 		po.Entries = append([]string{}, o.b...)
 	}
+	if co != nil {
+		co.ApplyToParse(&po)
+	}
+	po.Recursive = o.recursive
+	for _, s := range netlist {
+		if err := applySet(&po, s, side == ir.SideB); err != nil {
+			return po, usageError{err.Error()}
+		}
+	}
 	if err := setDialect(&po, dialect); err != nil {
 		return po, err
 	}
-	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), inc...)
+	if o.recursive {
+		po.Recursive = true
+	}
+	fromFiles := po.IncludePaths
+	po.IncludePaths = append(append([]string{}, inc...), o.includePaths...)
 	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
 		for _, d := range filepath.SplitList(p) {
 			if d != "" {
@@ -97,18 +118,12 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []string, side
 			}
 		}
 	}
+	po.IncludePaths = append(po.IncludePaths, fromFiles...)
 	addDefines(&po, o.defines, defs)
-	co.ApplyToParse(&po)
-	for _, s := range netlist {
-		if err := applySet(&po, s, side == ir.SideB); err != nil {
-			return po, usageError{err.Error()}
-		}
-	}
 	if o.chunkSize > 0 {
 		po.ChunkSize = o.chunkSize
 	}
 	po.Pool = pool
-	po.Recursive = o.recursive
 	if err := po.Validate(); err != nil {
 		return po, usageError{err.Error()}
 	}
@@ -130,11 +145,15 @@ func runCompare(env Env, o options) int {
 	if len(o.a) == 0 || len(o.b) == 0 {
 		return usageFail(env, usagef("nvn compare needs a netlist for each side: nvn compare A B"))
 	}
-	co, netlist, err := compareOptionsFrom(o)
+	l, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)
 	}
-	ro, err := resolveResources(env, o)
+	co, netlist, _, err := compareOptionsFrom(&o, l)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	ro, err := resolveResources(env, o, l)
 	if err != nil {
 		return usageFail(env, err)
 	}

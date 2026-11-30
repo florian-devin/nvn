@@ -497,10 +497,12 @@ export interface RunEvent {
 }
 
 /**
- * Preset is a built-in preset and its options.
+ * Preset is a built-in or user preset and its options.
  */
 export interface Preset {
   name: string;
+  description?: string;
+  user: boolean;
   options: CompareOptions;
 }
 

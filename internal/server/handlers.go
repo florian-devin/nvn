@@ -51,9 +51,10 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		}
 		return nil
 	}))
-	mux.HandleFunc(p+"/presets", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, session.Presets())
-	}))
+	mux.HandleFunc(p+"/presets", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		writeJSON(w, http.StatusOK, a.Presets())
+		return nil
+	})))
 	mux.HandleFunc(p+"/runs", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.RunRequest
 		if err := readJSON(r, &req); err != nil {

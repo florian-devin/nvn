@@ -32,10 +32,12 @@ type ModelIgnore struct {
 	Params []string `json:"params"`
 }
 
-// Preset is a built-in preset and its options.
+// Preset is a built-in or user preset and its options.
 type Preset struct {
-	Name    string         `json:"name"`
-	Options CompareOptions `json:"options"`
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	User        bool           `json:"user"`
+	Options     CompareOptions `json:"options"`
 }
 
 // RunRequest is the body of POST /runs.

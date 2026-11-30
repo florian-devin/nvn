@@ -331,7 +331,7 @@ func (d *decoder) options(v *toml.Value, line int) error {
 			}
 			continue
 		}
-		if err := d.setting(k, k, v, line, func(val string) error {
+		if err := d.setting("options."+k, k, v, line, func(val string) error {
 			o := compare.Defaults()
 			if err := o.Set(k, val); err != nil {
 				return errors.New(strings.TrimPrefix(err.Error(), k+": "))
@@ -392,7 +392,10 @@ func (d *decoder) setting(full, k string, v *toml.Value, line int, check func(st
 	if err != nil {
 		return d.errorf(line, "%s: %v", full, err)
 	}
-	d.f.Settings = append(d.f.Settings, Setting{Key: full, Value: val, Origin: Origin{Layer: d.layer(), File: d.f.Path, Line: line}})
+	// Comparison options are stored under their own key, netlist options
+	// with their netlist. prefix.
+	key := strings.TrimPrefix(full, "options.")
+	d.f.Settings = append(d.f.Settings, Setting{Key: key, Value: val, Origin: Origin{Layer: d.layer(), File: d.f.Path, Line: line}})
 	return nil
 }
 

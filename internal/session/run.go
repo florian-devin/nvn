@@ -40,26 +40,80 @@ func APIOptions(o compare.Options) api.CompareOptions {
 	return out
 }
 
-// Presets returns the built-in presets with their options.
-func Presets() []api.Preset {
-	var out []api.Preset
+// Preset is a preset offered in the UI with the options it results in
+// (on top of the user config).
+type Preset struct {
+	Name        string
+	Description string
+	User        bool
+	Options     compare.Options
+}
+
+// BuiltinPresets returns the built-in presets with their options.
+func BuiltinPresets() []Preset {
+	var out []Preset
 	for _, name := range compare.Presets {
 		o := compare.Defaults()
 		_ = o.ApplyPreset(name)
-		out = append(out, api.Preset{Name: name, Options: APIOptions(o)})
+		out = append(out, Preset{Name: name, Options: o})
 	}
 	return out
 }
 
-// CompareOptions converts API options: the preset first, then every
-// field, then the extra KEY=VALUE lines.
+// Presets returns the built-in presets with their options.
+func Presets() []api.Preset {
+	return apiPresets(BuiltinPresets())
+}
+
+func apiPresets(ps []Preset) []api.Preset {
+	out := []api.Preset{}
+	for _, p := range ps {
+		out = append(out, api.Preset{Name: p.Name, Description: p.Description, User: p.User, Options: APIOptions(p.Options)})
+	}
+	return out
+}
+
+// Presets returns the presets of the session (built-in and user).
+func (s *Session) Presets() []api.Preset {
+	if s.cfg.Presets == nil {
+		return Presets()
+	}
+	return apiPresets(s.cfg.Presets)
+}
+
+// CompareOptions converts API options with the built-in presets.
 func CompareOptions(a api.CompareOptions) (compare.Options, error) {
+	return compareOptions(a, nil)
+}
+
+// presetBase returns the options a preset starts from: the session's
+// initial options when it is the preset they were computed with (they
+// include the options file and command line), else the preset of the
+// list, else a built-in preset.
+func (s *Session) presetBase(name string) (compare.Options, bool) {
+	if strings.EqualFold(name, s.cfg.Options.Preset) && s.cfg.Options.Preset != "" {
+		return s.cfg.Options, true
+	}
+	for _, p := range s.cfg.Presets {
+		if strings.EqualFold(p.Name, name) {
+			return p.Options, true
+		}
+	}
+	return compare.Options{}, false
+}
+
+// compareOptions converts API options: the preset first, then every
+// field, then the extra KEY=VALUE lines. base returns the options of a
+// preset by name; nil or a miss falls back to the built-in presets.
+func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bool)) (compare.Options, error) {
 	o := compare.Defaults()
 	preset := a.Preset
 	if preset == "" {
 		preset = compare.DefaultPreset
 	}
-	if err := o.ApplyPreset(preset); err != nil {
+	if b, ok := lookup(base, preset); ok {
+		o = cloneOptions(b)
+	} else if err := o.ApplyPreset(preset); err != nil {
 		return o, errorf(400, "CFG-E-OPTION", "%v", err)
 	}
 	o.IgnoreInstanceNames = a.IgnoreInstanceNames
@@ -120,6 +174,27 @@ func CompareOptions(a api.CompareOptions) (compare.Options, error) {
 	return o, nil
 }
 
+func lookup(base func(string) (compare.Options, bool), name string) (compare.Options, bool) {
+	if base == nil {
+		return compare.Options{}, false
+	}
+	return base(name)
+}
+
+// cloneOptions copies options deeply (maps and slices are shared
+// otherwise).
+func cloneOptions(o compare.Options) compare.Options {
+	data, err := json.Marshal(o)
+	if err != nil {
+		panic(err)
+	}
+	var c compare.Options
+	if err := json.Unmarshal(data, &c); err != nil {
+		panic(err)
+	}
+	return c
+}
+
 // normaliseParams lower-cases and trims parameter names, and drops empty
 // and repeated ones.
 func normaliseParams(ps []string) []string {
@@ -161,7 +236,7 @@ type run struct {
 
 // Run starts a comparison of the loaded sides.
 func (s *Session) Run(req api.RunRequest) (api.RunStarted, error) {
-	co, err := CompareOptions(req.Options)
+	co, err := compareOptions(req.Options, s.presetBase)
 	if err != nil {
 		return api.RunStarted{}, err
 	}

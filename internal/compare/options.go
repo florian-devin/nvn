@@ -209,7 +209,7 @@ func parseList(v string) []string {
 
 // parsePairs reads "a=b,c=d".
 func parsePairs(v string) ([][2]string, error) {
-	var out [][2]string
+	out := [][2]string{}
 	for _, x := range parseList(v) {
 		k, w, ok := strings.Cut(x, "=")
 		if !ok || k == "" || w == "" {
