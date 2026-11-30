@@ -253,9 +253,6 @@ reason = "coupling"
 		t.Errorf("stale waiver: exit %d", code)
 	}
 	var res struct {
-		Devices []struct {
-			Status, UnderlyingStatus string `json:"underlying_status"`
-		} `json:"devices"`
 		Waivers []struct{ ID, Status, Message string } `json:"waivers"`
 	}
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
