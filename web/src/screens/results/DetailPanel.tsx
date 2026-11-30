@@ -7,6 +7,7 @@ import { DeltaBadge, LinkButton, OutlineBadge } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { eng, signedPercent } from "../../lib/format";
 import { strings } from "../../strings";
+import { MarkExpectedDialog } from "./Waivers";
 import styles from "./DevicesView.module.css";
 
 interface DetailPanelProps {
@@ -29,6 +30,7 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
   const t = strings.detail;
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [marking, setMarking] = useState(false);
   useEffect(() => {
     api.device(run.id, id).then(
       (x) => {
@@ -204,10 +206,28 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                 {t.ignoreFor(differing[0].name, model)}
               </Button>
             )}
-            <Button size={32} disabled title={t.markExpectedLater}>
-              {t.markExpected}
-            </Button>
+            {row && row.status !== "identical" && row.status !== "waived" && (
+              <Button size={32} onClick={() => setMarking(true)}>
+                {t.markExpected}
+              </Button>
+            )}
           </div>
+          {d.waived_by.length > 0 && (
+            <p className={styles.faint} role="status">
+              {row?.status === "waived"
+                ? t.markedBy(d.waived_by.join(", "))
+                : t.partlyWaived(d.waived_by.join(", "))}
+            </p>
+          )}
+          {marking && (
+            <MarkExpectedDialog
+              run={run.id}
+              detail={d}
+              params={d.row.changed}
+              onClose={() => setMarking(false)}
+              onDone={() => setMarking(false)}
+            />
+          )}
         </>
       )}
     </aside>

@@ -16,6 +16,7 @@ import type {
   NetDetail,
   NetPage,
   PasteRequest,
+  MarkExpectedRequest,
   Preset,
   QueryCompletion,
   QueryValidation,
@@ -31,6 +32,7 @@ import type {
   SourceFind,
   SourceLines,
   SubcktPage,
+  WaiverList,
 } from "./types.gen";
 
 /** Base path of the local API (specs/api/http-api.md). */
@@ -147,6 +149,13 @@ export const api = {
   cancel: (id: string) => request<void>("DELETE", `/jobs/${enc(id)}`),
 
   presets: () => request<Preset[]>("GET", "/presets"),
+  waivers: (run?: string) =>
+    request<WaiverList>("GET", "/waivers" + (run ? `?run=${encodeURIComponent(run)}` : "")),
+  markExpected: (body: MarkExpectedRequest) => request<WaiverList>("POST", "/waivers", body),
+  setWaiverReason: (id: string, reason: string) =>
+    request<WaiverList>("PATCH", "/waivers/" + encodeURIComponent(id), { reason }),
+  deleteWaiver: (id: string) => request<WaiverList>("DELETE", "/waivers/" + encodeURIComponent(id)),
+  setWaiversFile: (path: string) => request<WaiverList>("PUT", "/waivers/file", { path }),
   savePreset: (name: string, body: SavePresetRequest) =>
     request<SavePresetResponse>("PUT", "/presets/" + encodeURIComponent(name), body),
   run: (options: CompareOptions) => request<RunStarted>("POST", "/runs", { options }),

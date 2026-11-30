@@ -156,8 +156,19 @@ config directory); runs with
 and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
+Waivers (M7): `GET /waivers?run=ID` (the waiver file of the run, else
+of the latest run, else the file in use: `file`, `default`, `exists`,
+`error`, `warnings`, and every waiver with `status`, `message` and
+`rows`); `POST /waivers` (*Mark as expected*: `run`, `row`, `reason`;
+`409 CMP-E-WAIVED` for an identical or already waived row,
+`409 CMP-E-WAIVER-FILE` without a usable file); `PATCH /waivers/{id}`
+(`reason`) and `DELETE /waivers/{id}` on the file in use; `PUT
+/waivers/file` (`path`: an absolute path, `""` for the default file).
+Each answers the new list; the kept runs are re-classified and
+announced with `run.updated`. Run summaries count the waivers by state
+(`waivers`) and device details list `waived_by`.
 Not yet: `/sides/{a|b}/devices`, `GET`/`DELETE /presets/{name}`,
-configuration, saved filters and waivers (later M7 steps).
+configuration and saved filters (later M7 steps).
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory

@@ -67,6 +67,7 @@ counts), `diagnostics`, `devices`, `nets`, `capacitance`,
 the text as written otherwise; locations are `file:line:col` where `file`
 indexes the side's `inputs` files, as in `nvn parse --json`; terminals are
 listed only for rows that are not identical. Device rows are ordered by
-side-A device, then side-B-only devices; `id` is the row index. SHA-256
-digests, modification times, the JSON Schema file and the HTML and CSV
-exports come with M7.
+side-A device, then side-B-only devices; `id` is the row index. Since M7 the
+document also has the waiver file and states and the `waived` and
+`waived_by` fields of rows. SHA-256 digests, modification times, the
+JSON Schema file and the HTML and CSV exports come with later M7 steps.

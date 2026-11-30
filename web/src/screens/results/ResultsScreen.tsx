@@ -3,7 +3,7 @@ import type { RunSummary } from "../../api/types.gen";
 import { optionsDiffer, type AppState } from "../../app/App";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
-import { JobProgress, StatCard, StatusMarker, SummaryPill, Tabs } from "../../components/Display";
+import { JobProgress, LinkButton, StatCard, StatusMarker, SummaryPill, Tabs } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { SideBadge } from "../../components/SideBadge";
 import { count, duration, percent } from "../../lib/format";
@@ -14,6 +14,7 @@ import { DevicesView } from "./DevicesView";
 import { NetsView } from "./NetsView";
 import { SourceView } from "./SourceView";
 import { SubcktsView } from "./SubcktsView";
+import { WaiversDrawer } from "./Waivers";
 import styles from "./ResultsScreen.module.css";
 
 interface ResultsScreenProps {
@@ -54,6 +55,7 @@ export function ResultsScreen({
   const t = strings.results;
   const { run, runJob } = state;
   const job = runJob ? state.jobs[runJob] : undefined;
+  const [waiversOpen, setWaiversOpen] = useState(false);
   const [nav, setNav] = useState(initialNav);
   const { tab, views } = nav;
 
@@ -142,8 +144,14 @@ export function ResultsScreen({
           <span className={styles.meta} title={reductionText(done)}>
             {t.meta(duration(done.elapsed_ms), done.workers, tol, done.options.preset, modified)}
           </span>
+          <LinkButton onClick={() => setWaiversOpen(true)}>
+            {Object.keys(done.waivers).length > 0
+              ? strings.waivers.counts(done.waivers["applied"] ?? 0, done.waivers["stale"] ?? 0)
+              : strings.waivers.open}
+          </LinkButton>
         </div>
       )}
+      {waiversOpen && done && <WaiversDrawer run={done.id} onClose={() => setWaiversOpen(false)} />}
       {done && done.scope.length > 0 && (
         <ul className={styles.scope}>
           {done.scope.map((s) => (

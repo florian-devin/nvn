@@ -481,10 +481,45 @@ export const strings = {
     ignoreFor: (p: string, model: string) => `Ignore "${p}" for ${model}`,
     ignoreForOther: "Ignore another parameter for this model",
     markExpected: "Mark as expected",
-    markExpectedLater: "Waivers come with a later version",
+    markTitle: "Mark as expected",
+    markParams: (params: string) =>
+      `Creates a waiver for each differing parameter (${params}), locked to the current values: it becomes stale if they change.`,
+    markPair: "Creates a waiver for this pair: it no longer counts as a difference.",
+    markReason: "Reason (optional)",
+    markConfirm: "Mark as expected",
+    markedBy: (ids: string) => `Marked as expected (${ids}).`,
+    partlyWaived: (ids: string) => `Some parameters are waived (${ids}); the others still differ.`,
     notFoundIn: (side: string) => `Not found in ${side}.`,
     score: (s: string) => `match score ${s}`,
     noSourceText: "(source not available)",
+  },
+  waivers: {
+    open: "Waivers",
+    counts: (applied: number, stale: number) =>
+      `Waivers: ${applied} applied${stale ? ` · ${stale} stale` : ""}`,
+    title: "Waivers",
+    file: "Waiver file",
+    defaultFile: "default for these netlists",
+    notCreated: "created by the first Mark as expected",
+    noFile: "No waiver file: choose one below.",
+    otherFile: "Use another file",
+    otherFileLabel: "Absolute path of a waiver file (.toml)",
+    use: "Use",
+    useDefault: "Use the default file",
+    empty: "No waivers yet. Use Mark as expected in the details of a difference.",
+    status: { applied: "Applied", unused: "Unused", stale: "Stale", invalid: "Invalid" } as Record<
+      string,
+      string
+    >,
+    rows: (n: number) => `${n} row${n === 1 ? "" : "s"}`,
+    reason: "Reason",
+    save: "Save",
+    remove: "Delete",
+    confirmRemove: (id: string) => `Delete waiver ${id}?`,
+    target: (kind: string, a: string, b: string) =>
+      `${kind} ${[a && `A ${a}`, b && `B ${b}`].filter(Boolean).join(" ↔ ")}`,
+    expect: (p: string, a: string, b: string) => `${p}: ${a || "—"} → ${b || "—"}`,
+    onlyParam: (p: string) => `${p} only`,
   },
   job: {
     stage: {

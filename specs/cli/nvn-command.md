@@ -220,9 +220,14 @@ capacitance pairs outside tolerance also count as differences.
 `hierarchy = per_subckt` with a flat side is refused with a usage error
 (`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
 `--preset`, `--scope`) are also accepted by `nvn` without a command.
-`--scope QUERY` (repeatable) adds a scope filter (M5); `--options` and
-`--config` (M7); `--report`, `--csv`, `--view`, `--waivers` and
-`--timestamps` come with later M7 steps. The summary lists the
+`--scope QUERY` (repeatable) adds a scope filter (M5); `--options`,
+`--config` and `--waivers` (M7); `--report`, `--csv`, `--view` and
+`--timestamps` come with later M7 steps. With `--waivers`, a missing
+file is an input error (3) and an invalid one a usage error (2) naming
+`file:line`; waived differences do not set the exit code; the summary
+counts waived rows and lists stale and invalid waivers. `nvn --waivers
+FILE` uses that file in the UI (it is created by the first *Mark as
+expected*); without it, the default file of REQ-CMP-071 is used. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
 differences and the first 20 warnings and errors.

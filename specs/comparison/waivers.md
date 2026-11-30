@@ -1,6 +1,6 @@
 # Waivers ("Mark as expected")
 
-> Status: Draft
+> Status: Implemented
 > Related: [parameter diff](parameter-diff.md), [CLI batch mode](../cli/nvn-command.md#batch-mode-nvn-compare),
 > [config](../config/presets-and-config.md)
 
@@ -65,3 +65,51 @@ reason = "Bitline coupling checked in signoff"
   shows the file in use and allows choosing another one.
 - A waivers panel lists waivers with their status (applied / stale /
   unused), and allows editing the reason or deleting.
+
+## Implementation notes (M7)
+
+- `internal/waiver` reads, edits and applies waiver files; stage 9 runs
+  after classification, in `nvn compare` (`--waivers FILE`) and in every
+  run and reclassification of a session.
+- Every waiver needs an `id` (unique in the file) and either `target` or
+  `query`. `param` and `expect` apply to device targets only, and
+  `expect` needs `param`. Values may be written as text (`"420n"`) or
+  numbers. Unknown keys are warnings, invalid values errors with
+  `file:line`.
+- A device target matches the rows whose A path and/or B path are the
+  given ones (case-insensitive unless `name_case = sensitive`). A cap
+  target names the two nets of a pair on A and/or B, in any order.
+  **Net targets are read but not applied yet** (state `invalid`).
+- A waiver without `param` covers the whole row, whatever its status.
+  A `param` waiver covers that parameter of a `mismatch` or `conn` row;
+  a row becomes `waived` only when every differing parameter of a
+  `mismatch` is covered (connectivity is never waived by a parameter
+  waiver). `expect` holds when both values are within the parameter's
+  tolerance (`tolerance_per_param`, else `tolerance`, or
+  `abs_tolerance_per_param`); an empty value means "absent".
+- A `query` is a query of the Devices view, evaluated on the underlying
+  statuses, and waives every matching row that is not identical.
+- Waiver states: `applied` (covers at least one difference), `unused`
+  (target found, nothing to cover), `stale` (target not found, or
+  values no longer the expected ones; the message says which) and
+  `invalid` (query that does not check, net target). A waived
+  capacitance pair is no longer outside tolerance. The summary is
+  recounted: waived rows are counted as `waived`, not as differences,
+  and no longer make the topology differ.
+- *Mark as expected* on a `mismatch` creates one value-locked waiver per
+  differing parameter that has none yet (expected values written with a
+  SPICE suffix when that reads back exactly); on other statuses, one
+  waiver for the pair. Ids are `w-0001`, `w-0002`, … and `created` is
+  the date. New waivers are appended to the file; editing a reason
+  rewrites only that waiver's block and deleting removes it, so comments
+  elsewhere in the file are kept.
+- The waivers panel is a drawer opened from the run line of the results
+  screen ("Waivers: N applied · M stale"); it shows the file in use
+  (default or chosen), lets you use another file by absolute path or
+  return to the default, and lists every waiver with its state, rows,
+  message, an editable reason and *Delete* (confirmed inline). Edits
+  re-apply the waivers to the kept results at once. An unreadable or
+  invalid file is shown in the panel and not applied.
+- The JSON result has `waivers_file`, `waivers` (id, status, rows,
+  message, line) and, per device and capacitance row, `waived` and
+  `waived_by`.

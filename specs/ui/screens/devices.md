@@ -77,6 +77,14 @@ For the selected pair, top to bottom:
 Keyboard: `↑`/`↓` move the selection, `Enter` focuses the panel, `Esc` closes
 it, `n`/`p` jump to the next/previous difference.
 
+## Implementation notes (M7)
+
+*Mark as expected* is shown for rows that are neither identical nor
+waived; it asks for an optional reason in a dialog that says which
+waivers it creates ([waivers](../../comparison/waivers.md#implementation-notes-m7)).
+The panel then says "Marked as expected (w-0001)", or which waivers
+cover some parameters of a row that still differs.
+
 ## Implementation notes (M6)
 
 `file:line` links open the Side-by-side source tab at that line with the
@@ -87,8 +95,7 @@ are in the URL fragment.
 ## Implementation notes (M5)
 
 - The `file:line` of a source line is plain text until the Side-by-side
-  source tab exists (M6); *Mark as expected* is disabled until waivers
-  (M7). Nets are not yet links to *Net mapping* (M6).
+  source tab exists (M6); *Mark as expected* comes with waivers (M7). Nets are not yet links to *Net mapping* (M6).
 - The Hierarchy facet lists first-level instance paths only.
 - The Difference column shows the signed relative change of the
   parameter that differs most.
