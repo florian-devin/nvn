@@ -288,7 +288,8 @@ reason = "coupling"
 func TestCompareCSVAndView(t *testing.T) {
 	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
 	out := t.TempDir()
-	args := append([]string{"compare", "-j", "2", "--no-summary", "--csv", out, "--csv-params", "w,l", "--view", "type:nmos,pmos"},
+	args := append([]string{"compare", "-j", "2", "--no-summary", "--csv", out, "--csv-params", "w,l", "--view", "type:nmos,pmos",
+		"--report", filepath.Join(out, "sub", "report.html")},
 		caseArgs(t, dir)...)
 	e, _, errb := env(append(args, filepath.Join(dir, "a"), filepath.Join(dir, "b")), nil)
 	if code := Main(e); code != ExitDifferences {
@@ -304,6 +305,9 @@ func TestCompareCSVAndView(t *testing.T) {
 	dev := strings.Split(strings.TrimSpace(read("devices.csv")), "\n")
 	if len(dev) != 3 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,w_a,w_b,l_a,l_b" {
 		t.Fatalf("devices.csv:\n%s", strings.Join(dev, "\n"))
+	}
+	if html := read("sub/report.html"); !strings.Contains(html, "<title>top vs top — nvn report</title>") || !strings.Contains(html, "type:nmos,pmos") {
+		t.Error("report not written or without the view query")
 	}
 	m1 := dev[1]
 	for _, s := range []string{"mismatch,mismatch,nmos,nch,nch,M1,M1,d=a;g=b;s=c;b=0,d=a;g=b;s=c;b=0,w,", ",4.2e-07,4.5e-07,1e-07,1e-07", dir + "/a/top.cir:4,"} {

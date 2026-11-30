@@ -283,7 +283,35 @@ func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, 
 			return ExitInput
 		}
 	}
+	if o.report != "" {
+		if err := writeReport(o.report, res, export.ReportOptions{Keep: keep, Netlists: nls}); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write the report: %v\n", err)
+			return ExitInput
+		}
+	}
 	return ExitOK
+}
+
+func writeReport(path string, res *compare.Result, o export.ReportOptions) error {
+	if dir := filepath.Dir(path); dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	bw := bufio.NewWriterSize(f, 1<<20)
+	if err := export.WriteHTML(bw, res, o); err != nil {
+		f.Close()
+		return err
+	}
+	if err := bw.Flush(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // loadWaivers reads the --waivers file. In batch mode (mustExist) a
