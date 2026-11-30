@@ -1,0 +1,1454 @@
+{
+  "$defs": {
+    "compare.CapContributor": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "value"
+      ],
+      "type": "object"
+    },
+    "compare.CapRow": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.CapSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.CapSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "c_a": {
+          "type": "number"
+        },
+        "c_b": {
+          "type": "number"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "ground": {
+          "type": "boolean"
+        },
+        "new": {
+          "type": "boolean"
+        },
+        "outside": {
+          "type": "boolean"
+        },
+        "removed": {
+          "type": "boolean"
+        },
+        "unmatched": {
+          "type": "boolean"
+        },
+        "waived": {
+          "type": "boolean"
+        },
+        "waived_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "c_a",
+        "c_b",
+        "delta",
+        "outside"
+      ],
+      "type": "object"
+    },
+    "compare.CapSide": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "nets": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "sum": {
+          "additionalProperties": false,
+          "properties": {
+            "f": {
+              "type": "number"
+            },
+            "units_1e-24": {
+              "description": "exact sum as an integer number of 1e-24 F",
+              "type": "string"
+            }
+          },
+          "required": [
+            "f",
+            "units_1e-24"
+          ],
+          "type": "object"
+        },
+        "top": {
+          "items": {
+            "$ref": "#/$defs/compare.CapContributor"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "nets",
+        "sum",
+        "top"
+      ],
+      "type": "object"
+    },
+    "compare.CapSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "caps_a": {
+          "type": "integer"
+        },
+        "caps_b": {
+          "type": "integer"
+        },
+        "outside": {
+          "type": "integer"
+        },
+        "pairs": {
+          "type": "integer"
+        },
+        "total_a": {
+          "type": "number"
+        },
+        "total_b": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "caps_a",
+        "caps_b",
+        "outside",
+        "pairs",
+        "total_a",
+        "total_b"
+      ],
+      "type": "object"
+    },
+    "compare.CellRow": {
+      "additionalProperties": false,
+      "properties": {
+        "cell_a": {
+          "type": "string"
+        },
+        "cell_b": {
+          "type": "string"
+        },
+        "devices_a": {
+          "type": "integer"
+        },
+        "devices_b": {
+          "type": "integer"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "instances_a": {
+          "type": "integer"
+        },
+        "instances_b": {
+          "type": "integer"
+        },
+        "mapped": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "devices_a",
+        "devices_b",
+        "differences",
+        "instances_a",
+        "instances_b",
+        "status"
+      ],
+      "type": "object"
+    },
+    "compare.DeviceCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "by_method": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "by_status": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "devices_a": {
+          "type": "integer"
+        },
+        "devices_b": {
+          "type": "integer"
+        },
+        "matched": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_method",
+        "by_status",
+        "devices_a",
+        "devices_b",
+        "matched",
+        "total"
+      ],
+      "type": "object"
+    },
+    "compare.DeviceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.DeviceSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.DeviceSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "class_size": {
+          "type": "integer"
+        },
+        "closest_candidate": {
+          "type": "string"
+        },
+        "delta_max": {
+          "type": "number"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "#/$defs/diff.Param"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "terminals": {
+          "items": {
+            "$ref": "#/$defs/diff.Terminal"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "underlying_status": {
+          "type": "string"
+        },
+        "waived": {
+          "type": "boolean"
+        },
+        "waived_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "delta_max",
+        "explanation",
+        "id",
+        "kind",
+        "params",
+        "status",
+        "summary",
+        "underlying_status"
+      ],
+      "type": "object"
+    },
+    "compare.DeviceSide": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "merged": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "nets": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "origin": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parasitic": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "nets",
+        "path",
+        "source"
+      ],
+      "type": "object"
+    },
+    "compare.FileInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "dialect": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "modified": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dialect",
+        "mode",
+        "path",
+        "size"
+      ],
+      "type": "object"
+    },
+    "compare.NetCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "by_method": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "nets_a": {
+          "type": "integer"
+        },
+        "nets_b": {
+          "type": "integer"
+        },
+        "paired": {
+          "type": "integer"
+        },
+        "unpaired_a": {
+          "type": "integer"
+        },
+        "unpaired_b": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_method",
+        "nets_a",
+        "nets_b",
+        "paired",
+        "unpaired_a",
+        "unpaired_b"
+      ],
+      "type": "object"
+    },
+    "compare.NetRow": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases_a": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ctotal_a": {
+          "type": "number"
+        },
+        "ctotal_b": {
+          "type": "number"
+        },
+        "global": {
+          "type": "boolean"
+        },
+        "ground": {
+          "type": "boolean"
+        },
+        "method": {
+          "type": "string"
+        },
+        "net_a": {
+          "type": "string"
+        },
+        "net_b": {
+          "type": "string"
+        },
+        "pins_a": {
+          "type": "integer"
+        },
+        "pins_b": {
+          "type": "integer"
+        },
+        "port": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ctotal_a",
+        "ctotal_b",
+        "pins_a",
+        "pins_b"
+      ],
+      "type": "object"
+    },
+    "compare.Options": {
+      "additionalProperties": false,
+      "properties": {
+        "abs_tolerance_per_param": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "apply_scale": {
+          "type": "boolean"
+        },
+        "cap_abs_tolerance": {
+          "type": "number"
+        },
+        "cap_ground_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cap_tolerance": {
+          "type": "number"
+        },
+        "cell_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "compare_params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "drop_shorted_devices": {
+          "type": "boolean"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "exclude_sources": {
+          "type": "boolean"
+        },
+        "ground_aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "hierarchy": {
+          "type": "string"
+        },
+        "ignore_instance_names": {
+          "type": "boolean"
+        },
+        "ignore_params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ignore_params_for": {
+          "items": {
+            "$ref": "#/$defs/diff.ModelIgnore"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "match_model": {
+          "type": "boolean"
+        },
+        "merge_caps": {
+          "type": "boolean"
+        },
+        "merge_ground_aliases": {
+          "type": "boolean"
+        },
+        "merge_parallel_mos": {
+          "type": "boolean"
+        },
+        "merge_parallel_r": {
+          "type": "boolean"
+        },
+        "merge_series_r": {
+          "type": "boolean"
+        },
+        "min_cap": {
+          "type": "number"
+        },
+        "model_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "mos_width_convention": {
+          "type": "string"
+        },
+        "name_case": {
+          "type": "string"
+        },
+        "net_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "net_names": {
+          "type": "string"
+        },
+        "normalize_busbits": {
+          "type": "boolean"
+        },
+        "param_aliases": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "param_defaults": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "parasitic_resistors": {
+          "type": "string"
+        },
+        "partial_match_threshold": {
+          "type": "number"
+        },
+        "path_separators": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "per_finger_models": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "preset": {
+          "type": "string"
+        },
+        "shorts": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "strip_bang": {
+          "type": "boolean"
+        },
+        "tolerance": {
+          "type": "number"
+        },
+        "tolerance_per_param": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "top_contributors": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "abs_tolerance_per_param",
+        "apply_scale",
+        "cap_abs_tolerance",
+        "cap_ground_names",
+        "cap_tolerance",
+        "cell_map",
+        "compare_params",
+        "drop_shorted_devices",
+        "exclude",
+        "exclude_sources",
+        "ground_aliases",
+        "hierarchy",
+        "ignore_instance_names",
+        "ignore_params",
+        "ignore_params_for",
+        "match_model",
+        "merge_caps",
+        "merge_ground_aliases",
+        "merge_parallel_mos",
+        "merge_parallel_r",
+        "merge_series_r",
+        "min_cap",
+        "model_map",
+        "mos_width_convention",
+        "name_case",
+        "net_map",
+        "net_names",
+        "normalize_busbits",
+        "param_aliases",
+        "param_defaults",
+        "parasitic_resistors",
+        "partial_match_threshold",
+        "path_separators",
+        "preset",
+        "shorts",
+        "strip_bang",
+        "tolerance",
+        "tolerance_per_param",
+        "top_contributors"
+      ],
+      "type": "object"
+    },
+    "compare.RunInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "option_origins": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "resources": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.RunResources"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "view": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "compare.RunResources": {
+      "additionalProperties": false,
+      "properties": {
+        "memory_limit": {
+          "type": "integer"
+        },
+        "memory_source": {
+          "type": "string"
+        },
+        "workers": {
+          "type": "integer"
+        },
+        "workers_source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workers",
+        "workers_source"
+      ],
+      "type": "object"
+    },
+    "compare.ScopeRule": {
+      "additionalProperties": false,
+      "properties": {
+        "examples": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "excluded_a": {
+          "type": "integer"
+        },
+        "excluded_b": {
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "excluded_a",
+        "excluded_b",
+        "query"
+      ],
+      "type": "object"
+    },
+    "compare.SideInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/compare.FileInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "top": {
+          "type": "string"
+        },
+        "top_reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "files",
+        "top",
+        "top_reason"
+      ],
+      "type": "object"
+    },
+    "compare.SideSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "caps_below_min_cap": {
+          "type": "integer"
+        },
+        "elaboration": {
+          "$ref": "#/$defs/elab.Stats"
+        },
+        "normalization": {
+          "$ref": "#/$defs/normalize.NetStats"
+        },
+        "parasitic_endpoints": {
+          "$ref": "#/$defs/ir.FoldCounts"
+        },
+        "parasitic_resistors": {
+          "type": "integer"
+        },
+        "reduction": {
+          "$ref": "#/$defs/reduce.Stats"
+        }
+      },
+      "required": [
+        "caps_below_min_cap",
+        "elaboration",
+        "normalization",
+        "parasitic_endpoints",
+        "parasitic_resistors",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "compare.SubcktRow": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "devices_a": {
+          "type": "integer"
+        },
+        "devices_b": {
+          "type": "integer"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cell",
+        "devices_a",
+        "devices_b",
+        "differences",
+        "path"
+      ],
+      "type": "object"
+    },
+    "compare.Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/compare.SideSummary"
+        },
+        "b": {
+          "$ref": "#/$defs/compare.SideSummary"
+        },
+        "capacitance": {
+          "$ref": "#/$defs/compare.CapSummary"
+        },
+        "devices": {
+          "$ref": "#/$defs/compare.DeviceCounts"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "matching": {
+          "$ref": "#/$defs/match.Stats"
+        },
+        "nets": {
+          "$ref": "#/$defs/compare.NetCounts"
+        },
+        "scope": {
+          "items": {
+            "$ref": "#/$defs/compare.ScopeRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "topology": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "capacitance",
+        "devices",
+        "differences",
+        "matching",
+        "nets",
+        "scope",
+        "topology"
+      ],
+      "type": "object"
+    },
+    "compare.WaiverState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "line",
+        "rows",
+        "status"
+      ],
+      "type": "object"
+    },
+    "diff.ModelIgnore": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "params"
+      ],
+      "type": "object"
+    },
+    "diff.Param": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {},
+        "b": {},
+        "default": {
+          "type": "boolean"
+        },
+        "delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "equal": {
+          "type": "boolean"
+        },
+        "ignored": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "new": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "equal",
+        "name"
+      ],
+      "type": "object"
+    },
+    "diff.Terminal": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "paired": {
+          "type": "boolean"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "paired",
+        "role"
+      ],
+      "type": "object"
+    },
+    "elab.Stats": {
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "type": "integer"
+        },
+        "excluded_sources": {
+          "type": "integer"
+        },
+        "instances": {
+          "type": "integer"
+        },
+        "mutual_inductors": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "devices",
+        "instances"
+      ],
+      "type": "object"
+    },
+    "ir.Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "loc": {
+          "description": "file:line:col (file indexes the side's input files), or -",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "related": {
+          "items": {
+            "description": "file:line:col (file indexes the side's input files), or -",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "side": {
+          "description": "a, b, or empty for both sides",
+          "enum": [
+            "",
+            "a",
+            "b"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "severity",
+        "side"
+      ],
+      "type": "object"
+    },
+    "ir.FoldCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "naming": {
+          "type": "integer"
+        },
+        "network": {
+          "type": "integer"
+        },
+        "section": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "naming",
+        "network",
+        "section"
+      ],
+      "type": "object"
+    },
+    "match.Stats": {
+      "additionalProperties": false,
+      "properties": {
+        "edge_visits": {
+          "type": "integer"
+        },
+        "heuristic_pairs": {
+          "type": "integer"
+        },
+        "partial": {
+          "type": "integer"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "tie_breaks": {
+          "type": "integer"
+        },
+        "votes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "edge_visits",
+        "heuristic_pairs",
+        "partial",
+        "rounds",
+        "tie_breaks",
+        "votes"
+      ],
+      "type": "object"
+    },
+    "normalize.NetStats": {
+      "additionalProperties": false,
+      "properties": {
+        "ground_aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "intra_net_caps": {
+          "type": "integer"
+        },
+        "name_collisions": {
+          "type": "integer"
+        },
+        "shorts": {
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "reduce.Stats": {
+      "additionalProperties": false,
+      "properties": {
+        "merged_caps": {
+          "type": "integer"
+        },
+        "merged_mos": {
+          "type": "integer"
+        },
+        "merged_parallel_r": {
+          "type": "integer"
+        },
+        "merged_series_r": {
+          "type": "integer"
+        },
+        "shorted_devices": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "merged_caps",
+        "merged_mos",
+        "merged_parallel_r",
+        "merged_series_r",
+        "shorted_devices"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "nvn.result-1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Written by nvn compare --json and the JSON export of the UI (specs/reports/exports.md).",
+  "properties": {
+    "capacitance": {
+      "items": {
+        "$ref": "#/$defs/compare.CapRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "cells": {
+      "items": {
+        "$ref": "#/$defs/compare.CellRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "devices": {
+      "items": {
+        "$ref": "#/$defs/compare.DeviceRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/ir.Diagnostic"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "inputs": {
+      "additionalProperties": {
+        "$ref": "#/$defs/compare.SideInfo"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "nets": {
+      "items": {
+        "$ref": "#/$defs/compare.NetRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "options": {
+      "$ref": "#/$defs/compare.Options"
+    },
+    "run": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/compare.RunInfo"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "const": "nvn.result/1"
+    },
+    "subcircuits": {
+      "items": {
+        "$ref": "#/$defs/compare.SubcktRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "summary": {
+      "$ref": "#/$defs/compare.Summary"
+    },
+    "version": {
+      "type": "string"
+    },
+    "waivers": {
+      "items": {
+        "$ref": "#/$defs/compare.WaiverState"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "waivers_file": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "capacitance",
+    "devices",
+    "diagnostics",
+    "inputs",
+    "nets",
+    "options",
+    "schema",
+    "subcircuits",
+    "summary",
+    "version"
+  ],
+  "title": "nvn comparison result (nvn.result/1)",
+  "type": "object"
+}

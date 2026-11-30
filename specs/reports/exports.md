@@ -112,6 +112,11 @@ are described in the M7 notes below.
   `nvn-<A stem>-vs-<B stem>-<YYYYMMDD-HHMM>.<ext>`, CSV with
   `-<table>.csv`. The Capacitance footer's *Export CSV* downloads
   `capacitance.csv` (pairs without ground merging).
-- Not yet: the JSON Schema file `docs/schema/nvn.result-1.json`, and
-  filtering the Capacitance, Net mapping and Subcircuits CSV by their
-  view query.
+- The JSON Schema `docs/schema/nvn.result-1.json` (draft 2020-12) is
+  generated from the Go types by `go run ./tools/genschema` (checked by
+  `make lint`); it is in the release archive as `schema/`. Every field
+  without `omitempty` is required, arrays, maps and pointers may be
+  `null`, and no other property is allowed. The golden results of the
+  compare tests are validated against it.
+- Not yet: filtering the Capacitance, Net mapping and Subcircuits CSV by
+  their view query.

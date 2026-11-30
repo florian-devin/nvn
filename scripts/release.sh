@@ -40,6 +40,8 @@ for arch in amd64 arm64; do
   cp docs/release/README.md "$dir/README.md"
   cp web/dist/THIRD_PARTY_NOTICES.md "$dir/THIRD_PARTY_NOTICES.md"
   if [ -f LICENSE ]; then cp LICENSE "$dir/LICENSE"; fi
+  mkdir -p "$dir/schema"
+  cp docs/schema/nvn.result-1.json "$dir/schema/nvn.result-1.json"
   tarc "$out/$name.tar.gz" "$work" "$name"
   echo "release: $out/$name.tar.gz"
 done

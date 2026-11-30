@@ -40,9 +40,11 @@ web/node_modules: web/package-lock.json
 
 gentypes:
 	$(GO) run ./tools/gentypes
+	$(GO) run ./tools/genschema
 
 check-gentypes:
 	$(GO) run ./tools/gentypes -check
+	$(GO) run ./tools/genschema -check
 
 test: go-test web-test
 
