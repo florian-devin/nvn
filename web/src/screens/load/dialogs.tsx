@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import type { Diagnostic, FsList, IncludeNode, IncludeTree, Side } from "../../api/types.gen";
 import { Button } from "../../components/Button";
@@ -26,14 +26,24 @@ export function FileBrowserDialog({
   const [list, setList] = useState<FsList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
+  // Only the latest listing request may update the dialog: an earlier
+  // answer arriving late must not replace the folder the user opened.
+  // The folder field is not rewritten while the user is typing in it.
+  const latest = useRef(0);
+  const editing = useRef(false);
   const open = useCallback((p: string) => {
+    const n = ++latest.current;
+    editing.current = false;
     api.fsList(p).then(
       (l) => {
+        if (n !== latest.current) return;
         setList(l);
-        setTyped(l.path);
+        if (!editing.current) setTyped(l.path);
         setError(null);
       },
-      (e: unknown) => setError(errorMessage(e)),
+      (e: unknown) => {
+        if (n === latest.current) setError(errorMessage(e));
+      },
     );
   }, []);
   useEffect(() => {
@@ -61,7 +71,10 @@ export function FileBrowserDialog({
             aria-label={t.pathLabel}
             value={typed}
             spellCheck={false}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => {
+              editing.current = true;
+              setTyped(e.target.value);
+            }}
             onKeyDown={(e) => e.key === "Enter" && open(typed)}
           />
         </div>
