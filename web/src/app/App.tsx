@@ -148,14 +148,15 @@ export function App() {
   }, [loadRun]);
 
   // The Load screen has its own fragment; back and forward switch screens.
-  // The first render keeps the fragment the page was opened with, so that
-  // a results fragment can be restored once the latest run is loaded.
+  // The first render keeps the URL the page was opened with: no fragment
+  // is the Load screen, and a results fragment is restored once the latest
+  // run is loaded. "#/load" is written when coming back from the results.
   const opened = useRef(false);
   useEffect(() => {
     if (screen !== "load" || load.state !== "ready") return;
     if (!opened.current) {
       opened.current = true;
-      if (parseHash(window.location.hash)?.screen === "results") return;
+      return;
     }
     writeHash({ screen: "load", tab: "devices", view: {} }, true);
   }, [screen, load.state]);
