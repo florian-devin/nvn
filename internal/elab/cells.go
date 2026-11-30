@@ -1,0 +1,99 @@
+package elab
+
+import (
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+)
+
+// CellUse is a cell reachable from the top cell, with the number of times
+// it is instantiated in the flattened hierarchy (1 for the top cell).
+type CellUse struct {
+	Cell      *ir.Subckt
+	Instances int64
+	// Children is the number of instance elements in the cell body.
+	Children int
+}
+
+// Hierarchy is the cell hierarchy of a side, for the per-subcircuit mode
+// (specs/comparison/hierarchy.md#mode-2-per-subcircuit).
+type Hierarchy struct {
+	Top       string
+	TopReason string
+	// Used are the cells reachable from the top cell: the top cell first,
+	// then depth first in element order. Only top-level definitions are
+	// listed; nested definitions stay inside their parent's comparison.
+	Used []CellUse
+	// Unused are the other top-level definitions that are not black boxes.
+	Unused []*ir.Subckt
+	Diags  ir.Diags
+	Fatal  bool
+}
+
+// Flat reports whether the top cell instantiates no cell.
+func (h *Hierarchy) Flat() bool { return len(h.Used) <= 1 }
+
+// Cells chooses the top cell like Elaborate and lists the cells below it.
+func Cells(nl *ir.Netlist, o Options) *Hierarchy {
+	if o.Pool == nil {
+		o.Pool = parallel.New(1)
+	}
+	d := &Design{Side: nl.Side, Netlist: nl}
+	e := &elaborator{nl: nl, o: o, d: d}
+	e.index()
+	h := &Hierarchy{}
+	top := e.chooseTop()
+	h.Diags.Append(&d.Diags)
+	if top == nil {
+		h.Fatal = true
+		return h
+	}
+	h.Top, h.TopReason = d.Top, d.TopReason
+	// Edges with multiplicity, and the depth-first order of first visits.
+	edges := map[*ir.Subckt]map[*ir.Subckt]int64{}
+	children := map[*ir.Subckt]int{}
+	var order []*ir.Subckt
+	var post []*ir.Subckt
+	state := map[*ir.Subckt]int{} // 1 on the stack, 2 done
+	var walk func(s *ir.Subckt, depth int)
+	walk = func(s *ir.Subckt, depth int) {
+		state[s] = 1
+		order = append(order, s)
+		for i := range s.Elements {
+			el := &s.Elements[i]
+			if el.Kind != ir.KindInstance {
+				continue
+			}
+			children[s]++
+			c := e.child(s, el)
+			if c == nil || c.Parent != nil || state[c] == 1 || depth >= MaxDepth {
+				continue
+			}
+			if edges[s] == nil {
+				edges[s] = map[*ir.Subckt]int64{}
+			}
+			edges[s][c]++
+			if state[c] == 0 {
+				walk(c, depth+1)
+			}
+		}
+		state[s] = 2
+		post = append(post, s)
+	}
+	walk(top, 0)
+	count := map[*ir.Subckt]int64{top: 1}
+	for i := len(post) - 1; i >= 0; i-- {
+		p := post[i]
+		for c, k := range edges[p] {
+			count[c] += count[p] * k
+		}
+	}
+	for _, s := range order {
+		h.Used = append(h.Used, CellUse{Cell: s, Instances: count[s], Children: children[s]})
+	}
+	for _, s := range e.allSubckts() {
+		if s.Parent == nil && state[s] == 0 && !e.blackbox(s) {
+			h.Unused = append(h.Unused, s)
+		}
+	}
+	return h
+}

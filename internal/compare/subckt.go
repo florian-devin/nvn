@@ -1,0 +1,525 @@
+package compare
+
+import (
+	"maps"
+	"sort"
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/compare/match"
+	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parse"
+)
+
+// Per-subcircuit mode (specs/comparison/hierarchy.md#mode-2-per-subcircuit):
+// cell definitions are compared pairwise, each one with its subcircuit
+// instances kept as black-box devices. The comparisons are then joined
+// into one Compare whose designs are the disjoint union of the cells'
+// designs, with device paths and net names prefixed by the cell name
+// ("inv.MN1", "inv.a"), so that classification, the result and every view
+// work as in flatten mode.
+
+// Cell statuses before classification.
+const (
+	CellCompared = "compared"
+	CellAOnly    = "a-only"
+	CellBOnly    = "b-only"
+	CellUnused   = "unused"
+)
+
+// CellPair is a pair of cell definitions.
+type CellPair struct {
+	A, B string // cell names; "" when the side has none
+	// State is compared, a-only, b-only or unused.
+	State                  string
+	InstancesA, InstancesB int64
+	// Mapped is set when the pair comes from cell_map or pairs the top
+	// cells under different names.
+	Mapped bool
+	// First and last+1 merged devices of each side.
+	devA, devB [2]int
+}
+
+// cellPrefix is the prefix of the paths and nets of a cell.
+func cellPrefix(name string) string {
+	if name == "" {
+		return ""
+	}
+	return name + "."
+}
+
+// sideFold reports whether a netlist has SPICE family files.
+func spiceFamily(nl *ir.Netlist) bool {
+	for _, f := range nl.Files {
+		if f.Dialect.SpiceFamily() {
+			return true
+		}
+	}
+	return false
+}
+
+// emptyDesign is the design of a cell missing on one side.
+func emptyDesign(nl *ir.Netlist) *elab.Design {
+	return &elab.Design{Side: nl.Side, Netlist: nl, SpiceFamily: spiceFamily(nl)}
+}
+
+func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string)) {
+	o := c.Options
+	progress("elaborate")
+	ha := elab.Cells(a, elabOptions(o, env, env.TopA, env.ParseA))
+	hb := elab.Cells(b, elabOptions(o, env, env.TopB, env.ParseB))
+	c.Diags.Append(&ha.Diags)
+	c.Diags.Append(&hb.Diags)
+	if ha.Fatal || hb.Fatal {
+		c.Fatal = true
+		return
+	}
+	for i, h := range []*elab.Hierarchy{ha, hb} {
+		if h.Flat() {
+			c.Diags.Addf("CMP-E-FLAT", nil, "%s is flat: only Flatten both is available (hierarchy = per_subckt needs subcircuits on both sides)", "AB"[i:i+1])
+			c.Fatal = true
+		}
+	}
+	if c.Fatal {
+		return
+	}
+	fold := o.NameCase == "insensitive" || o.NameCase == "auto" && (spiceFamily(a) || spiceFamily(b))
+	key := func(n string) string {
+		if fold {
+			return strings.ToLower(n)
+		}
+		return n
+	}
+	cellMap := map[string]string{}
+	for k, v := range o.CellMap {
+		cellMap[key(k)] = key(v)
+	}
+	// B definitions by key; used ones remember their instance count.
+	type bdef struct {
+		s     *ir.Subckt
+		uses  int64
+		used  bool
+		taken bool
+	}
+	bs := map[string]*bdef{}
+	var bOrder []*bdef
+	for _, u := range hb.Used {
+		d := &bdef{s: u.Cell, uses: u.Instances, used: true}
+		bs[key(u.Cell.Name)] = d
+		bOrder = append(bOrder, d)
+	}
+	for _, s := range hb.Unused {
+		d := &bdef{s: s}
+		bs[key(s.Name)] = d
+		bOrder = append(bOrder, d)
+	}
+	type pair struct {
+		CellPair
+		a, b *ir.Subckt
+	}
+	var pairs []pair
+	find := func(name string) (*bdef, bool) {
+		k := key(name)
+		if m, ok := cellMap[k]; ok {
+			d := bs[m]
+			return d, true
+		}
+		return bs[k], false
+	}
+	for i, u := range ha.Used {
+		var d *bdef
+		mapped := false
+		if i == 0 {
+			// The top cells are paired whatever their names.
+			d = bs[key(hb.Used[0].Cell.Name)]
+			mapped = key(u.Cell.Name) != key(d.s.Name)
+		} else {
+			d, mapped = find(u.Cell.Name)
+		}
+		p := pair{CellPair: CellPair{A: u.Cell.Name, InstancesA: u.Instances, State: CellAOnly}, a: u.Cell}
+		if d != nil && !d.taken {
+			d.taken = true
+			p.B, p.InstancesB, p.State, p.Mapped, p.b = d.s.Name, d.uses, CellCompared, mapped, d.s
+		}
+		pairs = append(pairs, p)
+	}
+	for _, d := range bOrder {
+		if d.used && !d.taken {
+			d.taken = true
+			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Name, InstancesB: d.uses, State: CellBOnly}, b: d.s})
+		}
+	}
+	for _, s := range ha.Unused {
+		p := pair{CellPair: CellPair{A: s.Name, State: CellUnused}}
+		if d, mapped := find(s.Name); d != nil && !d.taken {
+			d.taken = true
+			p.B, p.Mapped = d.s.Name, mapped
+		}
+		pairs = append(pairs, p)
+	}
+	for _, d := range bOrder {
+		if !d.taken {
+			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Name, State: CellUnused}})
+		}
+	}
+	// Model map: a child instance is a black box whose model is its cell;
+	// paired cells with other names map like models.
+	modelMap := maps.Clone(o.ModelMap)
+	if modelMap == nil {
+		modelMap = map[string]string{}
+	}
+	for _, p := range pairs {
+		if p.A != "" && p.B != "" && key(p.A) != key(p.B) {
+			modelMap[p.A] = p.B
+		}
+	}
+	// Black-box pins are named after the ports of their cell; when a pair
+	// anchors its ports by position, B pins take the A port names.
+	portRoles := map[string]map[string]string{}
+	for _, p := range pairs {
+		if p.a == nil || p.b == nil {
+			continue
+		}
+		pm := portMap(nil, p.a, p.b, key)
+		if len(pm) == 0 {
+			continue
+		}
+		roles := map[string]string{}
+		for i, port := range p.b.Ports {
+			roles[port] = p.a.Ports[i]
+		}
+		portRoles[key(p.b.Name)] = roles
+	}
+	var subs []*Compare
+	for i := range pairs {
+		p := &pairs[i]
+		if p.State == CellUnused {
+			continue
+		}
+		sub := &Compare{Options: o, pool: c.pool}
+		sub.Options.ModelMap = modelMap
+		sub.Options.NetMap = portMap(o.NetMap, p.a, p.b, key)
+		elabCell := func(nl *ir.Netlist, s *ir.Subckt, po *parse.Options) *elab.Design {
+			if s == nil {
+				return emptyDesign(nl)
+			}
+			x := elabOptions(o, env, "", po)
+			x.Cell, x.Leaves = s, true
+			return elab.Elaborate(nl, x)
+		}
+		sub.A.Design = elabCell(a, p.a, env.ParseA)
+		sub.B.Design = elabCell(b, p.b, env.ParseB)
+		renamePins(sub.B.Design, portRoles, key)
+		if fold {
+			// Black-box pins are named after ports: compare them without case.
+			for _, d := range []*elab.Design{sub.A.Design, sub.B.Design} {
+				foldPins(d)
+			}
+		}
+		if !sub.stages(fold, env, progress) {
+			c.Diags.Append(&sub.Diags)
+			c.Fatal = true
+			return
+		}
+		c.Diags.Append(&sub.Diags)
+		subs = append(subs, sub)
+	}
+	var names [][2]string
+	for _, p := range pairs {
+		if p.State != CellUnused {
+			names = append(names, [2]string{p.A, p.B})
+		}
+	}
+	c.join(subs, names, a, b, ha, hb)
+	if h := c.Match.Stats.Heuristic; h > 0 {
+		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
+	}
+	cells := make([]CellPair, len(pairs))
+	for i := range pairs {
+		cells[i] = pairs[i].CellPair
+	}
+	k := 0
+	for i := range cells {
+		if cells[i].State == CellUnused {
+			continue
+		}
+		cells[i].devA = c.cellDevs[k][0]
+		cells[i].devB = c.cellDevs[k][1]
+		k++
+	}
+	c.Cells = cells
+}
+
+// portMap adds the port pairs of two cells whose port names differ but
+// whose port counts are equal (anchoring by position) to the net map.
+func portMap(netMap map[string]string, a, b *ir.Subckt, key func(string) string) map[string]string {
+	out := maps.Clone(netMap)
+	if out == nil {
+		out = map[string]string{}
+	}
+	if a == nil || b == nil || len(a.Ports) != len(b.Ports) {
+		return out
+	}
+	names := map[string]bool{}
+	for _, p := range b.Ports {
+		names[key(p)] = true
+	}
+	same := true
+	for _, p := range a.Ports {
+		same = same && names[key(p)]
+	}
+	if same {
+		return out
+	}
+	for i, p := range a.Ports {
+		if key(p) != key(b.Ports[i]) {
+			out[p] = b.Ports[i]
+		}
+	}
+	return out
+}
+
+// join builds the union of the cell comparisons: designs, matching and
+// per-side statistics. names are the cell names of each comparison.
+func (c *Compare) join(subs []*Compare, names [][2]string, nla, nlb *ir.Netlist, ha, hb *elab.Hierarchy) {
+	da := emptyDesign(nla)
+	db := emptyDesign(nlb)
+	da.Top, da.TopReason = ha.Top, ha.TopReason
+	db.Top, db.TopReason = hb.Top, hb.TopReason
+	m := &match.Result{}
+	shift := func(xs []int32, off int) []int32 {
+		out := make([]int32, len(xs))
+		for i, x := range xs {
+			out[i] = x
+			if x >= 0 {
+				out[i] = x + int32(off)
+			}
+		}
+		return out
+	}
+	for k, sub := range subs {
+		offDA, offDB := len(da.Devices), len(db.Devices)
+		offNA, offNB := len(da.Nets), len(db.Nets)
+		appendDesign(da, sub.A.Design, names[k][0])
+		appendDesign(db, sub.B.Design, names[k][1])
+		c.cellDevs = append(c.cellDevs, [2][2]int{{offDA, len(da.Devices)}, {offDB, len(db.Devices)}})
+		sm := sub.Match
+		m.DevA = append(m.DevA, shift(sm.DevA, offDB)...)
+		m.DevB = append(m.DevB, shift(sm.DevB, offDA)...)
+		m.DevMethod = append(m.DevMethod, sm.DevMethod...)
+		m.DevClass = append(m.DevClass, sm.DevClass...)
+		m.DevScore = append(m.DevScore, sm.DevScore...)
+		m.NetA = append(m.NetA, shift(sm.NetA, offNB)...)
+		m.NetB = append(m.NetB, shift(sm.NetB, offNA)...)
+		m.NetMethod = append(m.NetMethod, sm.NetMethod...)
+		m.NetClass = append(m.NetClass, sm.NetClass...)
+		m.ActiveA = append(m.ActiveA, sm.ActiveA...)
+		m.ActiveB = append(m.ActiveB, sm.ActiveB...)
+		m.ClosestA = append(m.ClosestA, shift(sm.ClosestA, offDB)...)
+		m.ClosestB = append(m.ClosestB, shift(sm.ClosestB, offDA)...)
+		m.Stats.Rounds += sm.Stats.Rounds
+		m.Stats.TieBreaks += sm.Stats.TieBreaks
+		m.Stats.Partial += sm.Stats.Partial
+		m.Stats.Votes += sm.Stats.Votes
+		m.Stats.Heuristic += sm.Stats.Heuristic
+		m.Stats.EdgeVisits += sm.Stats.EdgeVisits
+		addSide(&c.A, &sub.A)
+		addSide(&c.B, &sub.B)
+		for i, r := range sub.Scope {
+			if i >= len(c.Scope) {
+				c.Scope = append(c.Scope, ScopeRule{Query: r.Query})
+			}
+			x := &c.Scope[i]
+			x.ExcludedA += r.ExcludedA
+			x.ExcludedB += r.ExcludedB
+			for _, e := range r.Examples {
+				if len(x.Examples) < maxScopeExamples {
+					x.Examples = append(x.Examples, e)
+				}
+			}
+		}
+	}
+	c.A.Design, c.B.Design, c.Match = da, db, m
+}
+
+func addSide(dst, src *Side) {
+	ns := &dst.NetStats
+	for _, g := range src.NetStats.Ground {
+		dup := false
+		for _, x := range ns.Ground {
+			dup = dup || x == g
+		}
+		if !dup {
+			ns.Ground = append(ns.Ground, g)
+		}
+	}
+	ns.Shorts += src.NetStats.Shorts
+	ns.Collisions += src.NetStats.Collisions
+	ns.IntraCaps += src.NetStats.IntraCaps
+	r := &dst.Reduction
+	r.Shorted += src.Reduction.Shorted
+	r.MergedCaps += src.Reduction.MergedCaps
+	r.MergedSeriesR += src.Reduction.MergedSeriesR
+	r.MergedParallel += src.Reduction.MergedParallel
+	r.MergedMOS += src.Reduction.MergedMOS
+}
+
+// appendDesign appends the nets, devices and capacitance of a cell's
+// design to d, prefixed with the cell name.
+func appendDesign(d, x *elab.Design, cell string) {
+	pre := cellPrefix(cell)
+	offN := elab.NetID(len(d.Nets))
+	for _, n := range x.Nets {
+		n.Name, n.Norm = pre+n.Name, pre+n.Norm
+		if len(n.Aliases) > 0 {
+			al := make([]string, len(n.Aliases))
+			for i, a := range n.Aliases {
+				al[i] = pre + a
+			}
+			n.Aliases = al
+		}
+		d.Nets = append(d.Nets, n)
+	}
+	for _, dev := range x.Devices {
+		dev.Path, dev.NormPath = pre+dev.Path, pre+dev.NormPath
+		pins := make([]elab.Pin, len(dev.Pins))
+		for i, p := range dev.Pins {
+			pins[i] = p
+			if p.Net >= 0 {
+				pins[i].Net = p.Net + offN
+			}
+		}
+		dev.Pins = pins
+		orig := make([]elab.Origin, len(dev.Origin))
+		for i, o := range dev.Origin {
+			orig[i] = elab.Origin{Path: pre + o.Path, Loc: o.Loc}
+		}
+		dev.Origin = orig
+		d.Devices = append(d.Devices, dev)
+	}
+	for _, cp := range x.Caps {
+		cp.Nets = [2]elab.NetID{cp.Nets[0] + offN, cp.Nets[1] + offN}
+		top := make([]ir.Contributor, len(cp.Top))
+		for i, t := range cp.Top {
+			t.Name = pre + t.Name
+			top[i] = t
+		}
+		cp.Top = top
+		d.Caps = append(d.Caps, cp)
+	}
+	if cell != "" {
+		d.Instances = append(d.Instances, elab.Instance{Path: cell, Cell: cell})
+	}
+	d.Stats.Instances += x.Stats.Instances
+	d.Stats.Devices += x.Stats.Devices
+	d.Stats.ExcludedSources += x.Stats.ExcludedSources
+	d.Stats.Mutuals += x.Stats.Mutuals
+	d.Diags.Append(&x.Diags)
+}
+
+// CellRow is a row of the Subcircuits view in per-subcircuit mode: one
+// cell pair (specs/comparison/hierarchy.md#subcircuit-statuses).
+type CellRow struct {
+	CellA string `json:"cell_a,omitempty"`
+	CellB string `json:"cell_b,omitempty"`
+	// Status is identical, differs, a-only, b-only or unused.
+	Status      string `json:"status"`
+	Differences int    `json:"differences"`
+	DevicesA    int    `json:"devices_a"`
+	DevicesB    int    `json:"devices_b"`
+	InstancesA  int64  `json:"instances_a"`
+	InstancesB  int64  `json:"instances_b"`
+	Mapped      bool   `json:"mapped,omitempty"`
+}
+
+// cellRows counts the devices and differences of every cell pair.
+func (c *Compare) cellRows(r *Result) []CellRow {
+	out := make([]CellRow, len(c.Cells))
+	// The compared pairs in device order, for a binary search.
+	type span struct{ lo, hi, cell int }
+	var spans [2][]span
+	for i, p := range c.Cells {
+		out[i] = CellRow{CellA: p.A, CellB: p.B, Status: p.State, InstancesA: p.InstancesA, InstancesB: p.InstancesB,
+			Mapped: p.Mapped}
+		if p.State == CellUnused {
+			continue
+		}
+		for k, rg := range [2][2]int{p.devA, p.devB} {
+			spans[k] = append(spans[k], span{rg[0], rg[1], i})
+		}
+		out[i].DevicesA, out[i].DevicesB = p.devA[1]-p.devA[0], p.devB[1]-p.devB[0]
+	}
+	cellOf := func(k, dev int) int {
+		ss := spans[k]
+		j := sort.Search(len(ss), func(x int) bool { return ss[x].hi > dev })
+		if j < len(ss) && ss[j].lo <= dev {
+			return ss[j].cell
+		}
+		return -1
+	}
+	nA := len(c.A.Design.Devices)
+	bOnly := 0
+	for k := range r.Devices {
+		row := &r.Devices[k]
+		var cell int
+		if k < nA {
+			cell = cellOf(0, k)
+		} else {
+			// Unpaired B devices follow in order.
+			for bOnly < len(c.Match.DevB) && c.Match.DevB[bOnly] >= 0 {
+				bOnly++
+			}
+			cell = cellOf(1, bOnly)
+			bOnly++
+		}
+		if cell >= 0 && row.Status != diff.Identical {
+			out[cell].Differences++
+		}
+	}
+	for i := range out {
+		if out[i].Status == CellCompared {
+			out[i].Status = "identical"
+			if out[i].Differences > 0 {
+				out[i].Status = "differs"
+			}
+		}
+	}
+	return out
+}
+
+// renamePins renames the pins of the black-box instances of cells whose
+// ports are anchored by position.
+func renamePins(d *elab.Design, roles map[string]map[string]string, key func(string) string) {
+	if len(roles) == 0 {
+		return
+	}
+	for i := range d.Devices {
+		dev := &d.Devices[i]
+		if dev.Kind != ir.KindBlackBox {
+			continue
+		}
+		m := roles[key(dev.Model)]
+		if m == nil {
+			continue
+		}
+		for j := range dev.Pins {
+			if r, ok := m[dev.Pins[j].Role]; ok {
+				dev.Pins[j].Role = r
+			}
+		}
+	}
+}
+
+// foldPins lower-cases the pin roles of black-box devices.
+func foldPins(d *elab.Design) {
+	for i := range d.Devices {
+		dev := &d.Devices[i]
+		if dev.Kind != ir.KindBlackBox {
+			continue
+		}
+		for j := range dev.Pins {
+			dev.Pins[j].Role = strings.ToLower(dev.Pins[j].Role)
+		}
+	}
+}

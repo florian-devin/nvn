@@ -1,0 +1,2 @@
+--set hierarchy=per_subckt
+--set cell_map=inv=inverter

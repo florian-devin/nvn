@@ -58,7 +58,12 @@ type Compare struct {
 	Fatal   bool
 	// Scope lists what each exclusion rule removed (REQ-FLT-001).
 	Scope []ScopeRule
-	pool  *parallel.Pool
+	// Cells are the cell pairs of the per-subcircuit mode (nil in
+	// flatten mode); cellDevs the merged device ranges of each compared
+	// pair.
+	Cells    []CellPair
+	cellDevs [][2][2]int
+	pool     *parallel.Pool
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -77,37 +82,57 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	}
 	c := &Compare{Options: o, pool: env.Pool}
 	if o.Hierarchy == "per_subckt" {
-		c.Diags.Addf("CMP-E-UNSUPPORTED", nil, "hierarchy = per_subckt is not available in this version; use flatten")
-		c.Fatal = true
+		c.runPerSubckt(a, b, env, progress)
 		return c
 	}
 	progress("elaborate")
-	eo := func(top string, po *parse.Options) elab.Options {
-		x := elab.DefaultOptions()
-		x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, env.Pool
-		x.TopContrib = o.TopContributors
-		if po != nil {
-			x.BlackboxCells = po.BlackboxCells
-			if po.DeviceTypeRules != nil {
-				x.Rules = po.DeviceTypeRules
-			}
-		}
-		return x
-	}
-	c.A.Design = elab.Elaborate(a, eo(env.TopA, env.ParseA))
-	c.B.Design = elab.Elaborate(b, eo(env.TopB, env.ParseB))
+	c.A.Design = elab.Elaborate(a, elabOptions(o, env, env.TopA, env.ParseA))
+	c.B.Design = elab.Elaborate(b, elabOptions(o, env, env.TopB, env.ParseB))
 	if c.A.Design.Fatal || c.B.Design.Fatal {
 		c.Fatal = true
 		return c
 	}
-	progress("normalize")
 	fold := o.NameCase == "insensitive" || o.NameCase == "auto" && (c.A.Design.SpiceFamily || c.B.Design.SpiceFamily)
-	no := normalize.Options{
+	if !c.stages(fold, env, progress) {
+		c.Fatal = true
+		return c
+	}
+	if h := c.Match.Stats.Heuristic; h > 0 {
+		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
+	}
+	return c
+}
+
+// elabOptions are the elaboration options of a side.
+func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options {
+	x := elab.DefaultOptions()
+	x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, env.Pool
+	x.TopContrib = o.TopContributors
+	if po != nil {
+		x.BlackboxCells = po.BlackboxCells
+		if po.DeviceTypeRules != nil {
+			x.Rules = po.DeviceTypeRules
+		}
+	}
+	return x
+}
+
+// normalizeOptions are the normalisation options.
+func (o *Options) normalizeOptions(fold bool, pool *parallel.Pool) normalize.Options {
+	return normalize.Options{
 		Fold: fold, PathSeparators: o.PathSeparators, BusBits: o.NormalizeBusbits, StripBang: o.StripBang,
 		MergeGround: o.MergeGroundAliases, GroundAliases: o.GroundAliases, Shorts: o.Shorts,
 		ParamAliases: o.ParamAliases, PerFinger: o.MOSWidthConvention == "per_finger", PerFingerModels: o.PerFingerModels,
-		MOSTotals: o.MergeParallelMOS, ModelMap: o.ModelMap, TopContributors: o.TopContributors, Pool: env.Pool,
+		MOSTotals: o.MergeParallelMOS, ModelMap: o.ModelMap, TopContributors: o.TopContributors, Pool: pool,
 	}
+}
+
+// stages runs stages 4 to 6 (normalisation, scope, reduction, matching)
+// on the elaborated designs; false when a scope rule is invalid.
+func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
+	o := &c.Options
+	progress("normalize")
+	no := o.normalizeOptions(fold, env.Pool)
 	for _, s := range []*Side{&c.A, &c.B} {
 		s.NetStats = normalize.Nets(s.Design, &no)
 		normalize.Devices(s.Design, &no)
@@ -117,8 +142,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		rules, ok := applyScope(o.Exclude, fold, c.A.Design, c.B.Design, &c.Diags, env.Pool)
 		c.Scope = rules
 		if !ok {
-			c.Fatal = true
-			return c
+			return false
 		}
 	}
 	progress("reduce")
@@ -138,10 +162,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		NetNames: o.NetNames, IgnoreInstanceNames: o.IgnoreInstanceNames, MatchModel: o.MatchModel,
 		NetMap: netMap, PartialThreshold: o.PartialMatchThreshold,
 	})
-	if h := c.Match.Stats.Heuristic; h > 0 {
-		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
-	}
-	return c
+	return true
 }
 
 // diffOptions returns the classification options.
@@ -276,6 +297,8 @@ type Result struct {
 	Nets        []NetRow            `json:"nets"`
 	Capacitance []CapRow            `json:"capacitance"`
 	Subcircuits []SubcktRow         `json:"subcircuits"`
+	// Cells are the cell pairs of the per-subcircuit mode.
+	Cells []CellRow `json:"cells,omitempty"`
 }
 
 func sideInfo(d *elab.Design) SideInfo {
@@ -398,7 +421,11 @@ func (c *Compare) Classify(version string) *Result {
 	}
 	caps := c.capacitance(r)
 	c.nets(r, caps)
-	c.subcircuits(r)
+	if c.Cells != nil {
+		r.Cells = c.cellRows(r)
+	} else {
+		c.subcircuits(r)
+	}
 	topo := "matches"
 	if counts.ByStatus[diff.AOnly]+counts.ByStatus[diff.BOnly]+counts.ByStatus[diff.Conn] > 0 ||
 		r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {

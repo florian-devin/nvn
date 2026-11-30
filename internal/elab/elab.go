@@ -137,6 +137,11 @@ type Options struct {
 	Rules          []classify.Rule
 	TopContrib     int
 	Pool           *parallel.Pool
+	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
+	Cell *ir.Subckt
+	// Leaves keeps the subcircuit instances of the top cell as black-box
+	// devices whose model is the instantiated cell (per-subcircuit mode).
+	Leaves bool
 }
 
 // DefaultOptions returns the defaults of the spec.
@@ -165,7 +170,13 @@ func Elaborate(nl *ir.Netlist, o Options) *Design {
 	}
 	e := &elaborator{nl: nl, o: o, d: d}
 	e.index()
-	top := e.chooseTop()
+	var top *ir.Subckt
+	if o.Cell != nil {
+		top = o.Cell
+		d.Top, d.TopReason = o.Cell.Name, "cell"
+	} else {
+		top = e.chooseTop()
+	}
 	if top == nil {
 		d.Fatal = true
 		return d
@@ -683,6 +694,13 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 	if f.prefix != "" {
 		path = f.prefix + "." + el.Name
 		pkey = f.pkey + "." + pkey
+	}
+	if c != nil && sh.e.o.Leaves {
+		bb := *el
+		bb.Kind = ir.KindBlackBox
+		bb.Master = c.Name
+		sh.element(f, &bb, depth)
+		return
 	}
 	if c == nil || depth >= MaxDepth || onStack(f, c) {
 		l := el.Loc

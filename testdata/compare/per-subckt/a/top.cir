@@ -1,0 +1,21 @@
+* a: hierarchical schematic
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt inv a y vdd vss
+MP y a vdd vdd pch w=1u l=0.1u
+MN y a vss vss nch w=0.5u l=0.1u
+.ends
+.subckt nand2 a b y vdd vss
+MP1 y a vdd vdd pch w=1u l=0.1u
+MP2 y b vdd vdd pch w=1u l=0.1u
+MN1 y a mid vss nch w=2u l=0.1u
+MN2 mid b vss vss nch w=2u l=0.1u
+.ends
+.subckt spare a y vdd vss
+MN y a vss vss nch w=1u l=0.1u
+.ends
+.subckt top a b y vdd vss
+X1 a b n1 vdd vss nand2
+X2 n1 y vdd vss inv
+X3 n1 n2 vdd vss inv
+.ends

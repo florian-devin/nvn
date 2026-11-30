@@ -74,9 +74,6 @@ func compareOptionsFrom(o options) (compare.Options, []string, error) {
 	if err := compare.CheckScope(co.Exclude, nil); err != nil {
 		return co, nil, usageError{"--scope: " + err.Error()}
 	}
-	if co.Hierarchy == "per_subckt" {
-		return co, nil, usagef("hierarchy = per_subckt is not available in this version (see specs/roadmap.md); use flatten")
-	}
 	return co, netlist, nil
 }
 
@@ -195,10 +192,16 @@ func runCompare(env Env, o options) int {
 		t.w = env.Stderr
 	}
 	if cmp.Fatal {
+		usage := false
 		for _, d := range res.Diagnostics {
 			if d.Severity == ir.SevError {
 				fmt.Fprintf(env.Stderr, "nvn: %s [%s]\n", d.Message, d.Code)
+				// A flat side refuses the per-subcircuit mode (REQ-CMP-021).
+				usage = usage || d.Code == "CMP-E-FLAT"
 			}
+		}
+		if usage {
+			return ExitUsage
 		}
 		return ExitInput
 	}
