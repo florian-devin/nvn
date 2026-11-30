@@ -224,8 +224,8 @@ type SubcktQuery struct {
 	Offset int
 	Limit  int
 	Facets []string
-	// ShowAll expands every row; otherwise rows with differences are
-	// expanded. Toggled paths invert that default.
+	// ShowAll expands every row; otherwise the top row and the rows with
+	// differences are expanded. Toggled paths invert that default.
 	ShowAll bool
 	Toggled []string
 }
@@ -269,7 +269,7 @@ func (s *Session) Subckts(id string, sq SubcktQuery) (api.SubcktPage, error) {
 		toggled[p] = true
 	}
 	expanded := func(i int32) bool {
-		def := sq.ShowAll || sv.nodes[i].diffs > 0
+		def := sq.ShowAll || sv.nodes[i].diffs > 0 || i == 0
 		return def != toggled[sv.nodes[i].path]
 	}
 	var base query.Predicate

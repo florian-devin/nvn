@@ -135,6 +135,9 @@ func TestSubcktsTree(t *testing.T) {
 	if top.DevicesA != 8 || top.Children != 2 || !top.Expanded {
 		t.Errorf("top = %+v", top)
 	}
+	if page.Rows[0].Expanded != true || page.Total != 3 {
+		t.Errorf("the top row is not expanded by default: %+v", page.Rows)
+	}
 	collapsed, _ := s.Subckts(id, SubcktQuery{ShowAll: true, Toggled: []string{""}})
 	if collapsed.Total != 1 {
 		t.Errorf("collapsing the top left %d rows", collapsed.Total)

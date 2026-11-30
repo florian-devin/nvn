@@ -15,11 +15,15 @@ interface DetailPanelProps {
   onClose: () => void;
   onSelect: (id: number) => void;
   onReclassify: (p: Partial<ClassificationPatch>) => void;
+  /** Opens the Side-by-side source tab at a file:line of a side. */
+  onSource: (side: "a" | "b", file: string, line: number) => void;
+  /** Opens a net of a side in the Net mapping tab. */
+  onNet: (side: "a" | "b", net: string) => void;
 }
 
 /** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
 export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function DetailPanel(
-  { run, id, onClose, onSelect, onReclassify },
+  { run, id, onClose, onSelect, onReclassify, onSource, onNet },
   ref,
 ) {
   const t = strings.detail;
@@ -105,8 +109,20 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
 
           <section className={styles.panelSection}>
             <h3 className={styles.overline}>{t.source}</h3>
-            <SourceLines side="A" origins={d.origins_a.slice(0, 4)} params={differing} which="a" />
-            <SourceLines side="B" origins={d.origins_b.slice(0, 4)} params={differing} which="b" />
+            <SourceLines
+              side="A"
+              origins={d.origins_a.slice(0, 4)}
+              params={differing}
+              which="a"
+              onOpen={(f, l) => onSource("a", f, l)}
+            />
+            <SourceLines
+              side="B"
+              origins={d.origins_b.slice(0, 4)}
+              params={differing}
+              which="b"
+              onOpen={(f, l) => onSource("b", f, l)}
+            />
           </section>
 
           {d.terminals.length > 0 && (
@@ -124,9 +140,11 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                   {d.terminals.map((x) => (
                     <tr key={x.role} className={x.paired ? undefined : styles.badRow}>
                       <td>{x.role}</td>
-                      <td className={styles.pathA}>{x.a || "—"}</td>
+                      <td className={styles.pathA}>
+                        {x.a ? <NetLink name={x.a} onClick={() => onNet("a", x.a)} /> : "—"}
+                      </td>
                       <td className={styles.pathB}>
-                        {x.b || "—"}{" "}
+                        {x.b ? <NetLink name={x.b} onClick={() => onNet("b", x.b)} /> : "—"}{" "}
                         {x.auto_mapped && (
                           <OutlineBadge title={t.autoMappedHint}>{t.autoMapped}</OutlineBadge>
                         )}
@@ -196,6 +214,14 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
   );
 });
 
+function NetLink({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <LinkButton onClick={onClick} title={strings.results.netLink(name)}>
+      <span className={styles.mono}>{name}</span>
+    </LinkButton>
+  );
+}
+
 function ParamRow({ p }: { p: Param }) {
   const t = strings.detail;
   const differs = !p.equal && !p.ignored;
@@ -226,11 +252,13 @@ function SourceLines({
   origins,
   params,
   which,
+  onOpen,
 }: {
   side: string;
   origins: Origin[];
   params: Param[];
   which: "a" | "b";
+  onOpen: (file: string, line: number) => void;
 }) {
   if (origins.length === 0) return null;
   const names = params.map((p) => p.name).filter((n) => /^[a-z0-9_]+$/i.test(n));
@@ -241,9 +269,13 @@ function SourceLines({
         <div key={i} className={styles.sourceLine}>
           <span className={`${styles.sideLabel} ${which === "a" ? styles.pathA : styles.pathB}`}>{side}</span>
           <code className={styles.code}>{highlight(o.text || strings.detail.noSourceText, re)}</code>
-          <span className={styles.loc} title={o.file}>
-            {o.location}
-          </span>
+          {o.file ? (
+            <LinkButton onClick={() => onOpen(o.file, o.line)} title={strings.results.sourceLink}>
+              <span className={styles.loc}>{o.location}</span>
+            </LinkButton>
+          ) : (
+            <span className={styles.loc}>{o.location}</span>
+          )}
         </div>
       ))}
     </div>

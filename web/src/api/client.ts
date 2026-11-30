@@ -1,4 +1,6 @@
 import type {
+  CapElements,
+  CapPage,
   ClassificationPatch,
   CompareOptions,
   DeviceDetail,
@@ -11,6 +13,8 @@ import type {
   Job,
   JobStarted,
   LoadRequest,
+  NetDetail,
+  NetPage,
   PasteRequest,
   Preset,
   QueryCompletion,
@@ -22,7 +26,9 @@ import type {
   Side,
   SidePatch,
   Sides,
+  SourceFind,
   SourceLines,
+  SubcktPage,
 } from "./types.gen";
 
 /** Base path of the local API (specs/api/http-api.md). */
@@ -86,6 +92,28 @@ export interface DeviceListing {
   facets: string[];
 }
 
+/** Parameters of a Capacitance, Net mapping or Subcircuits listing. */
+export interface Listing {
+  q: string;
+  sort?: string;
+  offset: number;
+  limit: number;
+  facets: string[];
+  /** View settings: ground_merge, outside_only, ports_only, show_all. */
+  flags?: Record<string, boolean>;
+  /** Repeated parameters (toggle=path). */
+  repeated?: Record<string, string[]>;
+}
+
+function listingQuery(l: Listing): string {
+  const p = new URLSearchParams({ q: l.q, offset: String(l.offset), limit: String(l.limit) });
+  if (l.sort) p.set("sort", l.sort);
+  if (l.facets.length) p.set("facets", l.facets.join(","));
+  for (const [k, v] of Object.entries(l.flags ?? {})) p.set(k, v ? "true" : "false");
+  for (const [k, vs] of Object.entries(l.repeated ?? {})) for (const v of vs) p.append(k, v);
+  return p.toString();
+}
+
 export const api = {
   session: () => request<Session>("GET", "/session"),
   quit: () => request<QuitResponse>("POST", "/quit"),
@@ -132,6 +160,18 @@ export const api = {
     return request<DevicePage>("GET", `/runs/${enc(run)}/devices?${qs}`, undefined, signal);
   },
   device: (run: string, id: number) => request<DeviceDetail>("GET", `/runs/${enc(run)}/devices/${id}`),
+  caps: (run: string, l: Listing, signal?: AbortSignal) =>
+    request<CapPage>("GET", `/runs/${enc(run)}/caps?${listingQuery(l)}`, undefined, signal),
+  capElements: (run: string, pair: number, side: SideLetter, groundMerge: boolean) =>
+    request<CapElements>(
+      "GET",
+      `/runs/${enc(run)}/caps/${pair}/elements?side=${side}&ground_merge=${groundMerge ? "true" : "false"}`,
+    ),
+  nets: (run: string, l: Listing, signal?: AbortSignal) =>
+    request<NetPage>("GET", `/runs/${enc(run)}/nets?${listingQuery(l)}`, undefined, signal),
+  net: (run: string, id: number) => request<NetDetail>("GET", `/runs/${enc(run)}/nets/${id}`),
+  subckts: (run: string, l: Listing, signal?: AbortSignal) =>
+    request<SubcktPage>("GET", `/runs/${enc(run)}/subckts?${listingQuery(l)}`, undefined, signal),
   exportUrl: (run: string) => `${apiBase}/runs/${enc(run)}/export?format=json`,
 
   validate: (view: string, q: string, run: string) =>
@@ -146,6 +186,8 @@ export const api = {
   fsComplete: (prefix: string) => request<FsComplete>("GET", `/fs/complete?prefix=${enc(prefix)}`),
   source: (s: SideLetter, file: string, from: number, to: number) =>
     request<SourceLines>("GET", `/source/${s}/${enc(file)}?from=${from}&to=${to}`),
+  find: (s: SideLetter, file: string, text: string, from: number) =>
+    request<SourceFind>("GET", `/source/${s}/${enc(file)}/find?text=${enc(text)}&from=${from}`),
 };
 
 /** The message of an error, for display. */

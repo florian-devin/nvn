@@ -13,43 +13,45 @@ import {
 } from "../../components/Display";
 import { QueryBox } from "../../components/QueryBox";
 import { count, percent } from "../../lib/format";
+import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
 import { strings } from "../../strings";
 import { DetailPanel } from "./DetailPanel";
 import styles from "./DevicesView.module.css";
+import type { ViewProps } from "./viewProps";
 
 const facetNames = ["status", "type", "model", "hierarchy", "method"];
 const statusOrder = ["mismatch", "conn", "a-only", "b-only", "identical", "waived"];
 const defaultStatuses = ["mismatch", "conn", "a-only", "b-only"];
 const pageSize = 100;
 
-type SortKey = "status" | "type" | "instance" | "delta";
+const sortKeys = ["status", "type", "instance", "delta"] as const;
+type SortKey = (typeof sortKeys)[number];
 
-interface DevicesViewProps {
-  run: RunSummary;
-  /** A query set from outside (stat cards); applied when n changes. */
-  external: { q: string; n: number } | null;
+interface DevicesViewProps extends ViewProps {
   onRun: (r: RunSummary) => void;
-  onError: (m: string) => void;
 }
 
 /** Devices tab (specs/ui/screens/devices.md). */
-export function DevicesView({ run, external, onRun, onError }: DevicesViewProps) {
+export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesViewProps) {
   const t = strings.devices;
-  const [q, setQ] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "status", desc: false });
+  const q = view.q ?? "";
+  const sort = parseSort<SortKey>(view.sort, sortKeys, { key: "status", desc: false });
+  const selected = view.sel ? Number(view.sel) : null;
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<DevicePage | null>(null);
   const [error, setError] = useState<QueryError | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const setSort = (s: { key: SortKey; desc: boolean }) => onView({ ...view, sort: formatSort(s) });
+  const setSelected = (id: number | null) => onView({ ...view, sel: id === null ? "" : String(id) });
 
-  const [seen, setSeen] = useState(0);
-  if (external && external.n !== seen) {
-    setSeen(external.n);
-    setQ(external.q);
+  // A new query or sort starts at the first page.
+  const key = `${q}|${view.sort ?? ""}`;
+  const [seen, setSeen] = useState(key);
+  if (seen !== key) {
+    setSeen(key);
     setOffset(0);
   }
 
@@ -75,12 +77,11 @@ export function DevicesView({ run, external, onRun, onError }: DevicesViewProps)
         },
       );
     return () => ctl.abort();
-  }, [run.id, run.version, q, sort, offset, onError]);
+    // sort is derived from view.sort
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.id, run.version, q, view.sort, offset, onError]);
 
-  const applyQuery = useCallback((next: string) => {
-    setQ(next);
-    setOffset(0);
-  }, []);
+  const applyQuery = useCallback((next: string) => onView({ ...view, q: next }), [view, onView]);
 
   const reclassify = async (p: Parameters<typeof api.reclassify>[1]) => {
     setBusy(true);
@@ -219,7 +220,6 @@ export function DevicesView({ run, external, onRun, onError }: DevicesViewProps)
           title={t.sortBy(label)}
           onClick={() => {
             setSort(active ? { key, desc: !sort.desc } : { key, desc: key === "delta" });
-            setOffset(0);
           }}
         >
           {label}
@@ -369,9 +369,14 @@ export function DevicesView({ run, external, onRun, onError }: DevicesViewProps)
             tableRef.current?.focus();
           }}
           onSelect={(id) => {
-            setSelected(id);
-            if (!rows.some((r) => r.id === id)) applyQuery(`status:identical,mismatch,conn,a-only,b-only`);
+            if (!rows.some((r) => r.id === id))
+              onView({ ...view, sel: String(id), q: `status:identical,mismatch,conn,a-only,b-only` });
+            else setSelected(id);
           }}
+          onSource={(side, file, line) =>
+            go("source", { sel: String(selected), [`f${side}`]: file, [`l${side}`]: String(line) })
+          }
+          onNet={(side, net) => go("nets", { q: `${side}.net=${quote(net)}` })}
           onReclassify={(p) => void reclassify(p)}
         />
       )}

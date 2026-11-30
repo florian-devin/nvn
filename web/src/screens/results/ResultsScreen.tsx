@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { RunSummary } from "../../api/types.gen";
 import { optionsDiffer, type AppState } from "../../app/App";
 import { Button } from "../../components/Button";
@@ -7,8 +7,13 @@ import { JobProgress, StatCard, StatusMarker, SummaryPill, Tabs } from "../../co
 import { Icon } from "../../components/Icon";
 import { SideBadge } from "../../components/SideBadge";
 import { count, duration, percent } from "../../lib/format";
+import { isTab, parseHash, tabIds, writeHash, type TabId, type ViewState } from "../../lib/nav";
 import { strings } from "../../strings";
+import { CapacitanceView } from "./CapacitanceView";
 import { DevicesView } from "./DevicesView";
+import { NetsView } from "./NetsView";
+import { SourceView } from "./SourceView";
+import { SubcktsView } from "./SubcktsView";
 import styles from "./ResultsScreen.module.css";
 
 interface ResultsScreenProps {
@@ -21,7 +26,20 @@ interface ResultsScreenProps {
   onError: (m: string) => void;
 }
 
-const tabIds = ["devices", "capacitance", "nets", "subckts", "source"] as const;
+type Views = Record<TabId, ViewState>;
+
+const emptyViews = (): Views => ({ devices: {}, capacitance: {}, nets: {}, subckts: {}, source: {} });
+
+/** The tab and view state in the URL fragment when the screen opens. */
+function initialNav(): { tab: TabId; views: Views } {
+  const nav = parseHash(window.location.hash);
+  const views = emptyViews();
+  if (nav && nav.screen === "results") {
+    views[nav.tab] = nav.view;
+    return { tab: nav.tab, views };
+  }
+  return { tab: "devices", views };
+}
 
 /** Results shell (specs/ui/screens/results-shell.md). */
 export function ResultsScreen({
@@ -36,14 +54,56 @@ export function ResultsScreen({
   const t = strings.results;
   const { run, runJob } = state;
   const job = runJob ? state.jobs[runJob] : undefined;
-  const [query, setQueryState] = useState<{ q: string; n: number } | null>(null);
-  const setQuery = (q: string) => setQueryState((cur) => ({ q, n: (cur?.n ?? 0) + 1 }));
+  const [nav, setNav] = useState(initialNav);
+  const { tab, views } = nav;
+
+  // Navigation state lives in the URL fragment (REQ-FLT-004): tab changes
+  // and cross-links add a history entry, view changes replace it.
+  const navigate = useCallback((next: TabId, view: ViewState, push: boolean) => {
+    setNav((cur) => ({ tab: next, views: { ...cur.views, [next]: view } }));
+    writeHash({ screen: "results", tab: next, view }, push);
+  }, []);
+  const setView = useCallback((v: ViewState) => navigate(tab, v, false), [navigate, tab]);
+  const go = useCallback((next: TabId, v: ViewState) => navigate(next, v, true), [navigate]);
+  const selectTab = (next: string) => {
+    if (isTab(next) && next !== tab) navigate(next, views[next], true);
+  };
+  const setQuery = (q: string) => go("devices", { q });
+
+  useEffect(() => {
+    writeHash(
+      { screen: "results", tab, view: views[tab] },
+      parseHash(window.location.hash)?.screen !== "results",
+    );
+    const onPop = () => {
+      const n = parseHash(window.location.hash);
+      if (n && n.screen === "results")
+        setNav((cur) => ({ tab: n.tab, views: { ...cur.views, [n.tab]: n.view } }));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // Only on mount: later states are written by navigate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !runJob) {
         e.preventDefault();
         onRerun();
+        return;
+      }
+      const el = e.target as HTMLElement | null;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key >= "1" && e.key <= "5") {
+        const next = tabIds[Number(e.key) - 1];
+        if (next) {
+          e.preventDefault();
+          setNav((cur) => {
+            writeHash({ screen: "results", tab: next, view: cur.views[next] }, true);
+            return { ...cur, tab: next };
+          });
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -122,56 +182,59 @@ export function ResultsScreen({
       {!done && runJob && !job && <p className={styles.faint}>{t.running}…</p>}
       {done && (
         <>
-          <div className={styles.cards}>
-            <StatCard
-              label={t.cards.matched}
-              marker={<StatusMarker status="identical" />}
-              value={count(done.matched)}
-              total={count(done.total)}
-              progress={done.total ? done.matched / done.total : 0}
-              onClick={() => setQuery("status:identical,mismatch")}
-            />
-            <StatCard
-              label={t.cards.mismatches}
-              marker={<StatusMarker status="mismatch" />}
-              value={count(done.by_status["mismatch"] ?? 0)}
-              sub={t.cards.outside(tol)}
-              onClick={() => setQuery("status:mismatch")}
-            />
-            {(done.by_status["conn"] ?? 0) > 0 && (
+          {tab === "devices" && (
+            <div className={styles.cards}>
               <StatCard
-                label={t.cards.conn}
-                marker={<StatusMarker status="conn" />}
-                value={count(done.by_status["conn"] ?? 0)}
-                sub={t.cards.connSub}
-                onClick={() => setQuery("status:conn")}
+                label={t.cards.matched}
+                marker={<StatusMarker status="identical" />}
+                value={count(done.matched)}
+                total={count(done.total)}
+                progress={done.total ? done.matched / done.total : 0}
+                onClick={() => setQuery("status:identical,mismatch")}
               />
-            )}
-            <StatCard
-              label={t.cards.aOnly}
-              marker={<StatusMarker status="a-only" />}
-              value={count(done.by_status["a-only"] ?? 0)}
-              sub={t.cards.aOnlySub}
-              onClick={() => setQuery("status:a-only")}
-            />
-            <StatCard
-              label={t.cards.bOnly}
-              marker={<StatusMarker status="b-only" />}
-              value={count(done.by_status["b-only"] ?? 0)}
-              sub={t.cards.bOnlySub}
-              onClick={() => setQuery("status:b-only")}
-            />
-            <StatCard
-              label={t.cards.caps}
-              marker={<Icon name="capacitor" size={14} />}
-              value={count(done.cap_outside)}
-              total={count(done.cap_pairs)}
-              sub={t.cards.capsSub(count(done.caps_b))}
-            />
-          </div>
+              <StatCard
+                label={t.cards.mismatches}
+                marker={<StatusMarker status="mismatch" />}
+                value={count(done.by_status["mismatch"] ?? 0)}
+                sub={t.cards.outside(tol)}
+                onClick={() => setQuery("status:mismatch")}
+              />
+              {(done.by_status["conn"] ?? 0) > 0 && (
+                <StatCard
+                  label={t.cards.conn}
+                  marker={<StatusMarker status="conn" />}
+                  value={count(done.by_status["conn"] ?? 0)}
+                  sub={t.cards.connSub}
+                  onClick={() => setQuery("status:conn")}
+                />
+              )}
+              <StatCard
+                label={t.cards.aOnly}
+                marker={<StatusMarker status="a-only" />}
+                value={count(done.by_status["a-only"] ?? 0)}
+                sub={t.cards.aOnlySub}
+                onClick={() => setQuery("status:a-only")}
+              />
+              <StatCard
+                label={t.cards.bOnly}
+                marker={<StatusMarker status="b-only" />}
+                value={count(done.by_status["b-only"] ?? 0)}
+                sub={t.cards.bOnlySub}
+                onClick={() => setQuery("status:b-only")}
+              />
+              <StatCard
+                label={t.cards.caps}
+                marker={<Icon name="capacitor" size={14} />}
+                value={count(done.cap_outside)}
+                total={count(done.cap_pairs)}
+                sub={t.cards.capsSub(count(done.caps_b))}
+                onClick={() => go("capacitance", views.capacitance)}
+              />
+            </div>
+          )}
           <Tabs
-            active="devices"
-            onSelect={() => {}}
+            active={tab}
+            onSelect={selectTab}
             tabs={tabIds.map((id) => ({
               id,
               label: t.tabs[id],
@@ -183,12 +246,61 @@ export function ResultsScreen({
                     : id === "nets"
                       ? count(done.nets_paired + done.nets_unpaired_a)
                       : undefined,
-              disabled: id !== "devices",
-              reason: t.tabs.later,
             }))}
           />
-          <div role="tabpanel" id="panel-devices" aria-labelledby="tab-devices">
-            <DevicesView key={done.id} run={done} external={query} onRun={onRun} onError={onError} />
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+            {tab === "devices" && (
+              <DevicesView
+                key={done.id}
+                run={done}
+                view={views.devices}
+                onView={setView}
+                go={go}
+                onRun={onRun}
+                onError={onError}
+              />
+            )}
+            {tab === "capacitance" && (
+              <CapacitanceView
+                key={done.id}
+                run={done}
+                view={views.capacitance}
+                onView={setView}
+                go={go}
+                onError={onError}
+              />
+            )}
+            {tab === "nets" && (
+              <NetsView
+                key={done.id}
+                run={done}
+                view={views.nets}
+                onView={setView}
+                go={go}
+                onError={onError}
+              />
+            )}
+            {tab === "subckts" && (
+              <SubcktsView
+                key={done.id}
+                run={done}
+                view={views.subckts}
+                onView={setView}
+                go={go}
+                onError={onError}
+              />
+            )}
+            {tab === "source" && (
+              <SourceView
+                key={done.id}
+                run={done}
+                view={views.source}
+                devices={views.devices}
+                onView={setView}
+                go={go}
+                onError={onError}
+              />
+            )}
           </div>
         </>
       )}
