@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatHash, parseHash, parseSort, quote } from "./nav";
 
+// Covers: REQ-FLT-004
 describe("nav", () => {
   it("round-trips a results state", () => {
     const nav = {

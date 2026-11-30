@@ -48,3 +48,21 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   *Export CSV*.
 - Clicking a capacitor name in an expanded row opens the Devices tab filtered
   on it when it is a designed capacitor, or the Source tab otherwise.
+
+## Implementation notes (M6)
+
+- The view settings live in the URL fragment (`outside=0`, `ground=0`,
+  `unit=pF`, `sort=ca:desc`, `sel=<expanded pair>`); the summary cards
+  follow the ground-merge setting. Sorting by `|Δ|` compares absolute
+  differences in farads, so that new pairs and relative changes order
+  together.
+- An expanded row lists the four largest kept contributors per side; *show
+  all* opens a dialog with every kept contributor. When the pair has more
+  capacitors than `top_contributors`, the dialog says so: the re-scan job
+  (REQ-CMP-061) is not implemented yet.
+- The note on folded sub-nodes is not shown: sub-node names are not kept
+  ([DSPF](../../parsing/dialects/dspf.md)). *Export CSV* is disabled
+  until M7.
+- A designed capacitor opens the Devices tab with `a.path="<name>"` (or
+  `b.path`) and the row selected; a parasitic one opens the source tab at
+  its line.

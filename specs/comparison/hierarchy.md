@@ -78,7 +78,9 @@ it, so users can locate where differences concentrate.
   joined by `.`; globals and node `0` are the same net everywhere. An
   instance with fewer nodes than ports gets internal nets for the missing
   ports.
-- Only mode 1 is implemented; `hierarchy = per_subckt` is refused until
-  M6, as is the virtual hierarchy of flat sides. The `subcircuits` table
+- Only mode 1 is implemented; `hierarchy = per_subckt` is still refused
+  (REQ-CMP-021 is open). The virtual hierarchy of a flat side A is built
+  for the Subcircuits view since M6 ([Subcircuits](../ui/screens/subcircuits.md#implementation-notes-m6));
+  the `path:` filter matches its prefixes with globs. The `subcircuits` table
   of the result lists every instance path of side A with its cell, its
   devices on both sides and the differences below it.

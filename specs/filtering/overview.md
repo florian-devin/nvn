@@ -109,8 +109,11 @@ This supports investigation without a second netlist.
 
 Devices view facets: Status, Device type, Model, Hierarchy (first path
 component of A or B, one level) and Pairing method; *Changed parameter*,
-hierarchy expansion, saved filters, URL state (REQ-FLT-004) and *Browse
-devices* come with M6 and M7. Scope filters remove devices of either side
+hierarchy expansion, saved filters and *Browse devices* come with M7. URL
+state (REQ-FLT-004) is implemented since M6. Capacitance facets are
+counted by the API (`outside`, `ground`, `net`) but the tab shows the
+*Only outside tolerance* checkbox instead of a facet list; Net mapping
+shows the method facet as a segmented control. Scope filters remove devices of either side
 after normalisation (stage 4), evaluated in parallel over fixed shards of
 devices (the result does not depend on the number of workers); the run summary lists, per rule, the
 number of devices excluded on each side and the first 20 paths. They are

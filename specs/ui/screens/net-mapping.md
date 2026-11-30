@@ -44,3 +44,17 @@ Nets paired `1,031 / 1,036` · Anchored by name or port `48` · Auto-mapped
   the Devices tab.
 - Largest capacitance pairs involving this net; link to the Capacitance tab
   filtered with `net:"<name>"`.
+
+## Implementation notes (M6)
+
+- The method segments write a `method:` clause (By name =
+  `anchor-name,anchor-port,anchor-user`, Auto-mapped =
+  `topology,tie-break,partial,vote`); the query stays the single source of
+  truth. *Ports and globals only* is a view setting (`ports=1`).
+- The *Sub-nodes* column counts the names merged into the net on both
+  sides (aliases and folded sub-nodes); the aliases badge of Net B counts
+  those of side B.
+- The detail panel lists the first 50 connected device pairs; the Devices
+  link uses `a.net="<name>"` (`b.net` for a B-only net). The largest
+  capacitance pairs are the ten largest pairs of the net without ground
+  merging; the Capacitance link opens `net="<name>"` with every pair shown.

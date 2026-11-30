@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { CapPage, RunSummary, SubcktPage } from "../../api/types.gen";
 import { CapacitanceView, capText } from "./CapacitanceView";
+import { SourceView } from "./SourceView";
 import { SubcktsView } from "./SubcktsView";
 
 const run = { id: "r1", version: 0, options: { tolerance: 0.005 } } as unknown as RunSummary;
@@ -132,5 +133,30 @@ describe("Subcircuits tab", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Collapse (top level)" })).toBeInTheDocument(),
     );
+  });
+});
+
+// Covers: REQ-UI-010, REQ-GEN-024
+describe("Side-by-side source tab", () => {
+  it("fetches line ranges only and renders a bounded number of lines", async () => {
+    const big = { path: "/x/big.sp", name: "big.sp", dialect: "spice", lines: 1000000, entry: true };
+    const r = { ...run, a: { files: [big] }, b: { files: [big] } } as unknown as RunSummary;
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const u = new URL(String(input), "http://localhost");
+      const from = Number(u.searchParams.get("from"));
+      const to = Number(u.searchParams.get("to"));
+      const lines = Array.from({ length: to - from + 1 }, (_, i) => `R${from + i} a b 1`);
+      return respond({ file: big.path, from, lines, total: big.lines });
+    });
+    const { container } = render(
+      <SourceView run={r} view={{}} devices={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    expect(await screen.findAllByText("R1")).toHaveLength(2);
+    for (const [input] of fetch.mock.calls) {
+      const u = new URL(String(input), "http://localhost");
+      expect(Number(u.searchParams.get("to")) - Number(u.searchParams.get("from"))).toBeLessThan(2000);
+    }
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);
+    expect(container.querySelectorAll("[style*='top']").length).toBeLessThan(400);
   });
 });

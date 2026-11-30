@@ -163,3 +163,13 @@ that is not close to a field name as a parameter. `delta` compares the
 absolute relative difference; `absdelta` the absolute difference. The
 glob matcher folds ASCII case only. The front end tokenises the query for
 highlighting and facet sync (`web/src/lib/queryText.ts`).
+
+Implemented in M6: the Capacitance, Net mapping and Subcircuits schemas.
+Per-side numeric fields accept both `a.c` and `c.a` (`count`, `pins`,
+`ctotal` likewise; other arguments are refused). `pair:X,Y` takes exactly
+two values, each glob matching a different net of the pair; `pair=X,Y`
+compares exactly. Capacitance `delta` is the absolute relative change and
+is infinite for new pairs. Net mapping `method` accepts the aliases
+`name`, `port`, `user`, `auto` and `auto-mapped` (every automatic
+method); `subnodes` counts the names merged into the net on both sides.
+Subcircuits rows also have a `path` field.

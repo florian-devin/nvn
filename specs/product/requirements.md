@@ -56,7 +56,7 @@ The initial request, and where each point is addressed:
 | REQ-GEN-021 | End-to-end time per size class, up to ≤ 30 min for XL. | [performance](../architecture/performance.md) | M4 | Draft (class M measured in M4: 500 k devices against a 200 MB DSPF in 27 s with 4 workers, 36 s with the JSON result; reference-host checks of classes L and XL in M8) |
 | REQ-GEN-022 | Memory model: parasitic elements not stored. | [performance](../architecture/performance.md) | M4 | Draft (flat parasitic memory tested since M3; the design-growth check moves to M8 with the scaling job) |
 | REQ-GEN-023 | Filter/sort/page 1 M rows in ≤ 300 ms. | [performance](../architecture/performance.md) | M5 | Implemented (device store: 1 M rows filtered, sorted and paged with five facets in 70–170 ms on 4 workers; sort orders precomputed when a result is classified) |
-| REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Implemented (tables: one page of at most 250 rows, 100 by default; source view in M6) |
+| REQ-GEN-024 | Bounded DOM size in tables and source view. | [performance](../architecture/performance.md) | M5 | Implemented (tables: one page of at most 250 rows, 100 by default; source view: only the visible lines and 40 more on each side are in the DOM, since M6) |
 | REQ-GEN-025 | Progress every 500 ms; cancel within 1 s. | [performance](../architecture/performance.md) | M5 | Draft (job.progress every 250 ms with files and bytes; loading stops within a chunk; a comparison stops only at the next stage boundary: cancellation within matching and elaboration in M8) |
 | REQ-GEN-026 | Class XL (100 GB) supported, never part of a test suite. | [performance](../architecture/performance.md) | M8 | Draft |
 | REQ-GEN-027 | Parallel efficiency ≥ 70 % up to 16 workers, ≥ 50 % at 64. | [performance](../architecture/performance.md) | M8 | Draft (measured with the class L benchmark) |
@@ -156,7 +156,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Implemented (partition refinement processing the smaller halves) |
 | REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Implemented |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
-| REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Draft (top contributors kept since M3; re-scan in M6) |
+| REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Draft (top contributors kept since M3 and listed in the Capacitance view since M6; the re-scan job is not yet implemented) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Draft |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Draft |
@@ -168,7 +168,7 @@ The initial request, and where each point is addressed:
 | REQ-FLT-001 | Scope exclusions counted and listed. | [filtering](../filtering/overview.md) | M5 | Implemented (devices; scope rules on nets and cells as such come with the per-subcircuit mode in M6) |
 | REQ-FLT-002 | Facets and query box in two-way sync. | [filtering](../filtering/overview.md) | M5 | Implemented |
 | REQ-FLT-003 | Facet counts exclude their own clause. | [filtering](../filtering/overview.md) | M5 | Implemented |
-| REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Draft |
+| REQ-FLT-004 | View state in the URL fragment. | [filtering](../filtering/overview.md) | M6 | Implemented |
 | REQ-FLT-010 | Text matching follows the name-case rule. | [query language](../filtering/query-language.md) | M5 | Implemented |
 | REQ-FLT-011 | Query errors with ranges and suggestions. | [query language](../filtering/query-language.md) | M5 | Implemented |
 
@@ -180,7 +180,7 @@ The initial request, and where each point is addressed:
 | REQ-UI-002 | Semantic, labelled controls. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
 | REQ-UI-003 | Colour never the only signal. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
 | REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
-| REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Draft |
+| REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Draft |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Draft |

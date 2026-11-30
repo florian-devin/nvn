@@ -87,5 +87,8 @@ computed for both sides and shown in the *Net mapping* view.
   `ground` marks a pair with a ground net. With `--fail-on any`, pairs
   outside tolerance make the exit code 1; a schematic compared with an
   extraction therefore fails on capacitance unless `--fail-on topology`
-  is used. The view-level settings, `cap_ground_names` included, come with
-  the Capacitance view (M6).
+  is used. The view-level settings come with the Capacitance view (M6):
+  ground merging sums, per side, every pair whose one net is in
+  `cap_ground_names` (case-insensitive) into `{net, GND}`, with exact
+  sums, the counts added and the largest contributors kept; a pair between
+  two ground-like nets is left as it is.
