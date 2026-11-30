@@ -317,6 +317,7 @@ export function App() {
           state={state}
           disabled={connection === "lost"}
           onOptions={setOptions}
+          onPresets={setPresets}
           onCompare={() => void compare()}
           onViewResults={() => setScreen("results")}
           upToDate={hasResult && !stale}

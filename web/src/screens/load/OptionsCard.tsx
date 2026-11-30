@@ -72,12 +72,21 @@ export function OptionsCard({
               if (p) onChange({ ...p.options, exclude: options.exclude, extra: options.extra });
             }}
           >
-            {presets.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-                {p.name === options.preset && modified ? ` ${t.modified}` : ""}
-              </option>
-            ))}
+            {[
+              { label: t.builtinPresets, list: presets.filter((p) => !p.user) },
+              { label: t.userPresets, list: presets.filter((p) => p.user) },
+            ]
+              .filter((g) => g.list.length > 0)
+              .map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.list.map((p) => (
+                    <option key={p.name} value={p.name} title={p.description}>
+                      {p.name}
+                      {p.name === options.preset && modified ? ` ${t.modified}` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
           </select>
         </label>
       </header>

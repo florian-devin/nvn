@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type DragEvent } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
-import type { CompareOptions } from "../../api/types.gen";
+import type { CompareOptions, Preset } from "../../api/types.gen";
 import type { AppState } from "../../app/App";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
@@ -9,7 +9,7 @@ import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
 import { OptionsCard } from "./OptionsCard";
 import { SideCard } from "./SideCard";
-import { PasteDialog } from "./dialogs";
+import { PasteDialog, SavePresetDialog } from "./dialogs";
 import styles from "./LoadScreen.module.css";
 
 interface LoadScreenProps {
@@ -17,6 +17,7 @@ interface LoadScreenProps {
   disabled: boolean;
   upToDate: boolean;
   onOptions: (o: CompareOptions) => void;
+  onPresets: (ps: Preset[]) => void;
   onCompare: () => void;
   onViewResults: () => void;
   onError: (m: string) => void;
@@ -28,6 +29,7 @@ export function LoadScreen({
   disabled,
   upToDate,
   onOptions,
+  onPresets,
   onCompare,
   onViewResults,
   onError,
@@ -36,6 +38,13 @@ export function LoadScreen({
   const [dragging, setDragging] = useState(false);
   const [askDrop, setAskDrop] = useState<{ file: File; path: string }[] | null>(null);
   const [paste, setPaste] = useState<SideLetter | null>(null);
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!savedNote) return;
+    const id = window.setTimeout(() => setSavedNote(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [savedNote]);
   const { a, b } = state.sides;
 
   const upload = useCallback(
@@ -168,9 +177,9 @@ export function LoadScreen({
       <OptionsCard options={state.options} presets={state.presets} sides={state.sides} onChange={onOptions} />
       <footer className={styles.footer}>
         <span className={`${styles.footerStatus} ${status.warn ? styles.warn : ""}`} role="status">
-          {status.text}
+          {savedNote ?? status.text}
         </span>
-        <Button disabled title={t.footer.savePresetLater}>
+        <Button disabled={disabled} onClick={() => setSavingPreset(true)}>
           {t.footer.savePreset}
         </Button>
         <Button variant="primary" size={46} disabled={!status.ready || disabled} onClick={primary}>
@@ -194,6 +203,21 @@ export function LoadScreen({
             ))}
           </div>
         </Dialog>
+      )}
+      {savingPreset && (
+        <SavePresetDialog
+          options={state.options}
+          presets={state.presets}
+          onClose={() => setSavingPreset(false)}
+          onSaved={(res) => {
+            setSavingPreset(false);
+            onPresets(res.presets);
+            // The preset now holds every option, also the Other options
+            // lines: start from it, so that it is not shown as modified.
+            onOptions(res.preset.options);
+            setSavedNote(t.savePreset.saved(res.preset.name, res.path));
+          }}
+        />
       )}
       {paste && <PasteDialog side={paste} onClose={() => setPaste(null)} onError={onError} />}
     </main>

@@ -145,13 +145,19 @@ endpoints onto it. Implemented in M5: sessions and events (`side.changed`,
 `run.updated` after a run ends and after every reclassification); file
 system listing and completion; every side endpoint (`ignore_includes` in
 the `PATCH` body marks missing includes as ignored without re-reading);
-jobs; `GET /presets` (the built-in presets); runs with
+jobs; `GET /presets` (built-in, then user presets with `user` and
+`description`) and `PUT /presets/{name}` (M7: body `description`,
+`options` as for `POST /runs`, `overwrite`; answers the saved preset, its
+`path` and the new list; `400 CFG-E-PRESET-NAME` for an empty or
+built-in name, `409 CFG-E-PRESET-EXISTS` when the preset exists and
+`overwrite` is false, `409 CFG-E-PRESET-SAVE` when the session has no
+config directory); runs with
 `classification`, `devices` (`facets=status,type,model,hierarchy,method`)
 and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
-Not yet: `/sides/{a|b}/devices`, configuration, saved filters and
-waivers (M7).
+Not yet: `/sides/{a|b}/devices`, `GET`/`DELETE /presets/{name}`,
+configuration, saved filters and waivers (later M7 steps).
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory

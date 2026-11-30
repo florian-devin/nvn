@@ -191,5 +191,13 @@ query = "changed:w delta.w>10%"
 - The UI's *Preset* select lists the user presets (each applied on top of
   the user config). The preset chosen on the command line keeps the
   options of the options file and of `--set` in the UI.
-- `page_size`, saved filters, the state file, *Save as preset* and the
-  origin tooltip of the UI are read or written by later M7 steps.
+- *Save as preset* (UI, `PUT /api/v1/presets/{name}`) writes
+  `presets/<name>.toml` (lower case, other characters than letters,
+  digits, `-` and `_` become `-`) with `base` set to the built-in preset
+  the current preset is based on, and under `[options]` every comparison
+  option that differs from that base, with its TOML type. The options
+  then include the user config and the options file as seen in the UI;
+  netlist options are not saved. An existing preset keeps its file when
+  it is replaced.
+- `page_size`, saved filters, the state file and the origin tooltip of
+  the UI are read or written by later M7 steps.

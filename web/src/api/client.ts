@@ -21,6 +21,8 @@ import type {
   QueryValidation,
   QuitResponse,
   RunStarted,
+  SavePresetRequest,
+  SavePresetResponse,
   RunSummary,
   Session,
   Side,
@@ -145,6 +147,8 @@ export const api = {
   cancel: (id: string) => request<void>("DELETE", `/jobs/${enc(id)}`),
 
   presets: () => request<Preset[]>("GET", "/presets"),
+  savePreset: (name: string, body: SavePresetRequest) =>
+    request<SavePresetResponse>("PUT", "/presets/" + encodeURIComponent(name), body),
   run: (options: CompareOptions) => request<RunStarted>("POST", "/runs", { options }),
   runSummary: (run: string) => request<RunSummary>("GET", `/runs/${enc(run)}`),
   reclassify: (run: string, p: Partial<ClassificationPatch>) =>

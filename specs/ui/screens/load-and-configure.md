@@ -85,12 +85,20 @@ type), per-side include search paths.
 | Result up to date | "Results are up to date" | *View results →* |
 
 - *Save as preset* opens a dialog (name, overwrite confirmation).
+  The dialog also asks for an optional description and starts from the
+  current preset's name and description when it is a user preset. A
+  built-in preset name is refused as you type. Replacing an existing
+  preset asks first (*Replace*). Once saved, the preset is selected and
+  the footer shows where it was written. The file holds the options that
+  differ from the built-in preset the current one is based on
+  ([presets](../../config/presets-and-config.md#implementation-notes-m7)).
+  The *Preset* select groups *Built-in* and *User presets*.
 - `Ctrl+Enter` triggers the primary action.
 
 ## Implementation notes (M5)
 
-- *Save as preset* and user presets come with M7; *Browse devices* with
-  M7. *Per subcircuit* is enabled since M6 unless a side is flat (its top
+- *Save as preset* and user presets: M7. *Browse devices* comes with
+  a later M7 step. *Per subcircuit* is enabled since M6 unless a side is flat (its top
   cell instantiates no subcircuit); the reason names the flat side and is
   also shown under the control when the option is set.
 - The *Advanced* section has *Exclude from comparison* (one query per
