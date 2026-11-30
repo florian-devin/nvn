@@ -67,6 +67,7 @@
 | `default_preset` | string | `Schematic vs post-layout` | below |
 | `idle_timeout` | duration | `15m` | [CLI](../cli/nvn-command.md#lifecycle) |
 | `page_size` | integer | `100` | [Devices view](../ui/screens/devices.md#table) |
+| `hidden_builtin_filters` | list of `"view/name"` | `[]` | [saved filters](../filtering/overview.md#saved-filters) |
 
 ## Comparison options
 
@@ -199,5 +200,8 @@ query = "changed:w delta.w>10%"
   then include the user config and the options file as seen in the UI;
   netlist options are not saved. An existing preset keeps its file when
   it is replaced.
-- `page_size`, saved filters, the state file and the origin tooltip of
-  the UI are read or written by later M7 steps.
+- The Settings dialog edits `default_preset`, `page_size`,
+  `idle_timeout`, saved filters and user presets
+  ([settings](../ui/screens/settings.md#implementation-notes-m7)).
+- The state file and the origin tooltip of the UI come with a later M7
+  step.

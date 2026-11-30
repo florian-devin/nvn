@@ -84,6 +84,20 @@ the design.
   | W-only changes | `changed:w -changed:l,nf,m` |
   | Gate on word lines | `pin.g:WL*` |
 
+### Implementation notes (M7)
+
+- A *Saved filters* button next to the query box of Devices, Capacitance,
+  Net mapping and Subcircuits lists the filters of the view (a click
+  applies the query) and *Save current filter…* (a name; replacing a
+  filter of that name asks first). Filters are `[[saved_filter]]` of the
+  user config with `view` = `devices`, `capacitance`, `nets` or
+  `subcircuits`; queries are checked against the view's fields (any
+  parameter name is accepted for Devices).
+- The built-in filters are listed unless hidden: deleting or renaming
+  one adds `"view/name"` to `hidden_builtin_filters` in the user config;
+  a user filter of the same name replaces it. *Restore built-in filters*
+  (Settings) removes the key.
+
 ## Navigation state
 
 - **REQ-FLT-004** The active tab, its query, sort and selected row MUST be

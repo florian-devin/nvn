@@ -22,10 +22,13 @@ import type {
   QueryValidation,
   QuitResponse,
   RunStarted,
+  SavedFilterRequest,
   SavePresetRequest,
   SavePresetResponse,
   RunSummary,
   Session,
+  Settings,
+  SettingsPatch,
   Side,
   SidePatch,
   Sides,
@@ -149,6 +152,16 @@ export const api = {
   cancel: (id: string) => request<void>("DELETE", `/jobs/${enc(id)}`),
 
   presets: () => request<Preset[]>("GET", "/presets"),
+  config: () => request<Settings>("GET", "/config"),
+  updateConfig: (p: SettingsPatch) => request<Settings>("PUT", "/config", p),
+  saveFilter: (view: string, name: string, body: SavedFilterRequest) =>
+    request<Settings>("PUT", `/saved-filters/${enc(view)}/${enc(name)}`, body),
+  deleteFilter: (view: string, name: string) =>
+    request<Settings>("DELETE", `/saved-filters/${enc(view)}/${enc(name)}`),
+  restoreFilters: () => request<Settings>("POST", "/saved-filters/restore"),
+  renamePreset: (name: string, to: string) =>
+    request<Preset[]>("PATCH", `/presets/${enc(name)}`, { name: to }),
+  deletePreset: (name: string) => request<Preset[]>("DELETE", `/presets/${enc(name)}`),
   waivers: (run?: string) =>
     request<WaiverList>("GET", "/waivers" + (run ? `?run=${encodeURIComponent(run)}` : "")),
   markExpected: (body: MarkExpectedRequest) => request<WaiverList>("POST", "/waivers", body),

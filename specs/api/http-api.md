@@ -168,8 +168,16 @@ of the latest run, else the file in use: `file`, `default`, `exists`,
 Each answers the new list; the kept runs are re-classified and
 announced with `run.updated`. Run summaries count the waivers by state
 (`waivers`) and device details list `waived_by`.
-Not yet: `/sides/{a|b}/devices`, `GET`/`DELETE /presets/{name}`,
-configuration and saved filters (later M7 steps).
+Settings (M7): `GET /config` (`config_file`, `editable`,
+`default_preset`, `page_size`, `idle_timeout`, `filters`, `error`) and
+`PUT /config` with the fields to change; `GET /saved-filters`, `PUT
+/saved-filters/{view}/{name}` (`query`, `rename` to replace another
+filter, `overwrite`; `409 FLT-E-FILTER-EXISTS`, `400 FLT-E-QUERY`),
+`DELETE /saved-filters/{view}/{name}` and `POST /saved-filters/restore`,
+each answering the settings; `PATCH /presets/{name}` (`name`: rename)
+and `DELETE /presets/{name}` for user presets, answering the presets;
+`409 CFG-E-NO-CONFIG` without a config directory.
+Not yet: `/sides/{a|b}/devices` and `GET /presets/{name}`.
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory

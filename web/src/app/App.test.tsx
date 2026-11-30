@@ -111,6 +111,7 @@ describe("App", () => {
     const settings = await screen.findByRole("button", { name: "Settings" });
     await waitFor(() => expect(settings).toBeEnabled());
     fireEvent.click(settings);
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
     expect(screen.getByTestId("about-cpu")).toHaveTextContent(
       "16 workers (LSF job 812345: 16 slots on cmp042)",
     );

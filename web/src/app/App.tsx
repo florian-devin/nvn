@@ -7,6 +7,7 @@ import type {
   RunEvent,
   RunSummary,
   Session,
+  Settings,
   Side,
   SideEvent,
 } from "../api/types.gen";
@@ -20,6 +21,7 @@ import { ResultsScreen } from "../screens/results/ResultsScreen";
 import { SettingsDialog } from "../screens/settings/SettingsDialog";
 import { ShortcutsDialog } from "../screens/settings/ShortcutsDialog";
 import { strings } from "../strings";
+import { defaultSettings, SettingsContext } from "../lib/settings";
 import { ExportMenu } from "./ExportMenu";
 import { useConnection, type EventName } from "./useConnection";
 import styles from "./App.module.css";
@@ -61,6 +63,7 @@ export function App() {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [options, setOptions] = useState<CompareOptions | null>(null);
   const [presets, setPresets] = useState<Preset[]>([]);
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [run, setRun] = useState<RunSummary | null>(null);
   const [runJob, setRunJob] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -122,6 +125,8 @@ export function App() {
   const connection = useConnection(!stopped, onEvent);
 
   useEffect(() => {
+    // The settings are optional: without them the defaults apply.
+    api.config().then(setSettings, () => {});
     Promise.all([api.session(), api.presets()]).then(
       ([session, ps]) => {
         setLoad({ state: "ready", session });
@@ -250,92 +255,101 @@ export function App() {
     : null;
 
   return (
-    <div className={styles.app}>
-      <AppHeader
-        steps={steps}
-        actions={
-          <>
-            {screen === "results" && hasResult && (
-              <>
-                <Button
-                  variant={stale ? "primary" : "secondary"}
-                  className={stale ? styles.pulse : undefined}
-                  disabled={!!runJob}
-                  onClick={() => void compare()}
-                >
-                  {strings.header.rerun}
-                </Button>
-                <ExportMenu run={run.id} />
-              </>
-            )}
-            <Button
-              variant="icon"
-              aria-label={strings.header.settings}
-              title={strings.header.settings}
-              disabled={load.state !== "ready"}
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Icon name="gear" size={18} />
-            </Button>
-          </>
-        }
-      />
-      {connection === "lost" && (
-        <div className={styles.banner}>
-          <Callout variant="danger" role="alert">
-            <strong>{strings.connection.lost}</strong> {strings.connection.lostHint}
-          </Callout>
-        </div>
-      )}
-      {banner && (
-        <div className={styles.banner}>
-          <Callout variant="danger" role="alert">
-            <span className={styles.bannerText}>{banner}</span>
-            <Button variant="ghost" size={32} onClick={() => setBanner(null)}>
-              {strings.common.close}
-            </Button>
-          </Callout>
-        </div>
-      )}
-      {load.state === "loading" && <p className={styles.loading}>{strings.loading}</p>}
-      {load.state === "error" && (
-        <div className={styles.banner}>
-          <Callout variant="danger" role="alert">
-            {strings.connection.loadError}: {load.message}
-          </Callout>
-        </div>
-      )}
-      {state && screen === "load" && (
-        <LoadScreen
-          state={state}
-          disabled={connection === "lost"}
-          onOptions={setOptions}
-          onPresets={setPresets}
-          onCompare={() => void compare()}
-          onViewResults={() => setScreen("results")}
-          upToDate={hasResult && !stale}
-          onError={setBanner}
+    <SettingsContext.Provider value={{ settings, setSettings }}>
+      <div className={styles.app}>
+        <AppHeader
+          steps={steps}
+          actions={
+            <>
+              {screen === "results" && hasResult && (
+                <>
+                  <Button
+                    variant={stale ? "primary" : "secondary"}
+                    className={stale ? styles.pulse : undefined}
+                    disabled={!!runJob}
+                    onClick={() => void compare()}
+                  >
+                    {strings.header.rerun}
+                  </Button>
+                  <ExportMenu run={run.id} />
+                </>
+              )}
+              <Button
+                variant="icon"
+                aria-label={strings.header.settings}
+                title={strings.header.settings}
+                disabled={load.state !== "ready"}
+                onClick={() => setSettingsOpen(true)}
+              >
+                <Icon name="gear" size={18} />
+              </Button>
+            </>
+          }
         />
-      )}
-      {state && screen === "results" && (
-        <ResultsScreen
-          state={state}
-          stale={stale}
-          onRerun={() => void compare()}
-          onCancel={cancelRun}
-          onBack={() => setScreen("load")}
-          onRun={(r) => {
-            setRun(r);
-            setOptions((o) => (o ? { ...o, ...classification(r.options) } : o));
-          }}
-          onError={setBanner}
-        />
-      )}
-      {settingsOpen && load.state === "ready" && (
-        <SettingsDialog session={load.session} onClose={() => setSettingsOpen(false)} onQuit={quit} />
-      )}
-      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
-    </div>
+        {connection === "lost" && (
+          <div className={styles.banner}>
+            <Callout variant="danger" role="alert">
+              <strong>{strings.connection.lost}</strong> {strings.connection.lostHint}
+            </Callout>
+          </div>
+        )}
+        {banner && (
+          <div className={styles.banner}>
+            <Callout variant="danger" role="alert">
+              <span className={styles.bannerText}>{banner}</span>
+              <Button variant="ghost" size={32} onClick={() => setBanner(null)}>
+                {strings.common.close}
+              </Button>
+            </Callout>
+          </div>
+        )}
+        {load.state === "loading" && <p className={styles.loading}>{strings.loading}</p>}
+        {load.state === "error" && (
+          <div className={styles.banner}>
+            <Callout variant="danger" role="alert">
+              {strings.connection.loadError}: {load.message}
+            </Callout>
+          </div>
+        )}
+        {state && screen === "load" && (
+          <LoadScreen
+            state={state}
+            disabled={connection === "lost"}
+            onOptions={setOptions}
+            onPresets={setPresets}
+            onCompare={() => void compare()}
+            onViewResults={() => setScreen("results")}
+            upToDate={hasResult && !stale}
+            onError={setBanner}
+          />
+        )}
+        {state && screen === "results" && (
+          <ResultsScreen
+            state={state}
+            stale={stale}
+            onRerun={() => void compare()}
+            onCancel={cancelRun}
+            onBack={() => setScreen("load")}
+            onRun={(r) => {
+              setRun(r);
+              setOptions((o) => (o ? { ...o, ...classification(r.options) } : o));
+            }}
+            onError={setBanner}
+          />
+        )}
+        {settingsOpen && load.state === "ready" && (
+          <SettingsDialog
+            session={load.session}
+            presets={presets}
+            run={run?.state === "done" ? run.id : ""}
+            onPresets={setPresets}
+            onClose={() => setSettingsOpen(false)}
+            onQuit={quit}
+          />
+        )}
+        {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      </div>
+    </SettingsContext.Provider>
   );
 }
 

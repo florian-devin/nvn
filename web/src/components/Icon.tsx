@@ -57,6 +57,7 @@ const paths = {
   chevronRight: <path d="M9 6l6 6-6 6" />,
   folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bookmark: <path d="M7 4h10v16l-5-3.5L7 20z" />,
 } as const;
 
 export type IconName = keyof typeof paths;

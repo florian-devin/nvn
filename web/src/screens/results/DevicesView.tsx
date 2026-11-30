@@ -12,9 +12,11 @@ import {
   type FacetOption,
 } from "../../components/Display";
 import { QueryBox } from "../../components/QueryBox";
+import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
 import { count, percent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
+import { useSettings } from "../../lib/settings";
 import { strings } from "../../strings";
 import { DetailPanel } from "./DetailPanel";
 import styles from "./DevicesView.module.css";
@@ -23,7 +25,6 @@ import type { ViewProps } from "./viewProps";
 const facetNames = ["status", "type", "model", "hierarchy", "method"];
 const statusOrder = ["mismatch", "conn", "a-only", "b-only", "identical", "waived"];
 const defaultStatuses = ["mismatch", "conn", "a-only", "b-only"];
-const pageSize = 100;
 
 const sortKeys = ["status", "type", "instance", "delta"] as const;
 type SortKey = (typeof sortKeys)[number];
@@ -34,6 +35,7 @@ interface DevicesViewProps extends ViewProps {
 
 /** Devices tab (specs/ui/screens/devices.md). */
 export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesViewProps) {
+  const pageSize = useSettings().settings.page_size;
   const t = strings.devices;
   const q = view.q ?? "";
   const sort = parseSort<SortKey>(view.sort, sortKeys, { key: "status", desc: false });
@@ -79,7 +81,7 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
     return () => ctl.abort();
     // sort is derived from view.sort
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id, run.version, q, view.sort, offset, onError]);
+  }, [run.id, run.version, q, view.sort, offset, pageSize, onError]);
 
   const applyQuery = useCallback((next: string) => onView({ ...view, q: next }), [view, onView]);
 
@@ -246,6 +248,7 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
           onChange={applyQuery}
           complete={(text, cursor) => api.complete("devices", text, cursor, run.id)}
         />
+        <SavedFiltersMenu tab="devices" query={q} onApply={applyQuery} />
         <FacetGroup title={t.statusFacet} options={status.opts} onToggle={status.toggle} limit={10} />
         {type.opts.length > 0 && (
           <FacetGroup title={t.typeFacet} options={type.opts} onToggle={type.toggle} />
