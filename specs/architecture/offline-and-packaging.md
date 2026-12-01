@@ -104,6 +104,12 @@ cp share/completions/_nvn ~/.zfunc/                         # zsh (in fpath)
 echo "source $PWD/share/completions/nvn.tcsh" >> ~/.tcshrc   # tcsh
 ```
 
+Pushing a version tag (`v1.2.3`) runs CI on the tagged commit; once every
+job passed, the `publish` job creates the GitHub release of the tag (or
+replaces the assets of an existing one) with the archives and
+`SHA256SUMS`. The version of the archives comes from the tag
+(`git describe --match 'v[0-9]*'`), so tags MUST start with `v`.
+
 Installation is copying `nvn` to a directory in `PATH`. RPM/DEB packages MAY
 be added later; they must not add runtime dependencies.
 
