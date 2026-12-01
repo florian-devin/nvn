@@ -146,6 +146,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-011 | Parameter aliases per device kind. | [normalisation](../comparison/normalization.md) | M4 | Implemented |
 | REQ-CMP-020 | Top-cell selection order. | [hierarchy](../comparison/hierarchy.md) | M4 | Implemented |
 | REQ-CMP-021 | Per-subcircuit mode preconditions. | [hierarchy](../comparison/hierarchy.md) | M6 | Implemented |
+| REQ-CMP-022 | No top cell: every subcircuit compared with the one of the same name. | [hierarchy](../comparison/hierarchy.md#all-cells-no-top-cell) | 1.1 | Implemented |
 | REQ-CMP-030 | Parasitic folding: section, naming, then network strategy. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-031 | Folding never merges two named nets. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Implemented |

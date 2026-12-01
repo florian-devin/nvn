@@ -45,7 +45,17 @@ export function OptionsCard({
   const preset = presets.find((p) => p.name === options.preset);
   const modified = preset ? optionsDiffer({ ...preset.options, preset: options.preset }, options) : false;
   // Per subcircuit needs subcircuits on both sides (REQ-CMP-021).
-  const flatSides = (["a", "b"] as const).filter((s) => sides[s].summary?.flat).map((s) => s.toUpperCase());
+  // Without a top cell, every cell is compared by name, flat cells
+  // included (REQ-CMP-022).
+  const noTopSides = (["a", "b"] as const)
+    .filter((s) => sides[s].summary?.no_top)
+    .map((s) => s.toUpperCase());
+  const allCellsNote = noTopSides.length
+    ? t.allCells(noTopSides.length === 2 ? "A and B have" : `${noTopSides[0]} has`)
+    : undefined;
+  const flatSides = noTopSides.length
+    ? []
+    : (["a", "b"] as const).filter((s) => sides[s].summary?.flat).map((s) => s.toUpperCase());
   const flatReason = flatSides.length
     ? t.perSubcktFlat(flatSides.length === 2 ? "A and B are" : `${flatSides[0]} is`)
     : undefined;
@@ -143,6 +153,7 @@ export function OptionsCard({
             {options.hierarchy === "per_subckt" && flatReason && (
               <span className={styles.hint}>{flatReason}</span>
             )}
+            {allCellsNote && <span className={styles.hint}>{allCellsNote}</span>}
           </div>
         </div>
         <div className={styles.column}>

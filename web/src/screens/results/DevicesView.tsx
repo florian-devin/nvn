@@ -258,7 +258,9 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
         )}
         {hier.opts.length > 0 && (
           <FacetGroup
-            title={run.options.hierarchy === "per_subckt" ? t.cellFacet : t.hierarchyFacet}
+            title={
+              run.options.hierarchy === "per_subckt" || run.options.all_cells ? t.cellFacet : t.hierarchyFacet
+            }
             options={hier.opts}
             onToggle={hier.toggle}
           />

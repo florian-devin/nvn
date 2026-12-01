@@ -117,6 +117,7 @@ export const strings = {
     },
     topCell: "Top cell",
     topAuto: (top: string) => `Automatic (${top || "top level"})`,
+    topAllCells: (n: number) => `None: every cell compared by name (${n} not instantiated)`,
     parasitics: (r: string, c: string) => `${r} parasitic R folded · ${c} caps below the minimum`,
     parasiticRules: (section: string, naming: string, network: string) =>
       `Parasitic endpoints by rule: ${section} DSPF section, ${naming} naming, ${network} network`,
@@ -220,6 +221,8 @@ export const strings = {
       hierarchy: "Hierarchy",
       hierarchyChoices: { flatten: "Flatten both", per_subckt: "Per subcircuit" },
       perSubcktFlat: (sides: string) => `${sides} flat: only Flatten both is available`,
+      allCells: (sides: string) =>
+        `${sides} no top cell: every subcircuit is compared with the subcircuit of the same name. Choose a top cell to compare one cell.`,
       fold: "Fold parasitic sub-nodes",
       foldHint: "Short parasitic R networks into their nets",
       mergeCaps: "Merge capacitors per net pair",

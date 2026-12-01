@@ -173,6 +173,13 @@ export interface SideSummary {
   subckts: number;
   flat: boolean;
   /**
+   * NoTop is set when the side has no top cell; RootCells are then its
+   * subcircuits that nothing instantiates, and a comparison compares
+   * every cell with the one of the same name (REQ-CMP-022).
+   */
+  no_top: boolean;
+  root_cells: string[];
+  /**
    * Top is the elaborated top cell ("" for the top level), TopReason the
    * rule that chose it, TopCandidates the subcircuits that can be chosen.
    */
@@ -238,6 +245,12 @@ export interface CompareOptions {
    * Hierarchy is flatten or per_subckt.
    */
   hierarchy: string;
+  /**
+   * AllCells is set in the options of a run that compared every cell
+   * because a side has no top cell (REQ-CMP-022); it is ignored in a
+   * request.
+   */
+  all_cells?: boolean;
   /**
    * FoldParasitics is parasitic_resistors = fold.
    */

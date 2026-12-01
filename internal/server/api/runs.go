@@ -10,6 +10,10 @@ type CompareOptions struct {
 	NetNames string `json:"net_names"`
 	// Hierarchy is flatten or per_subckt.
 	Hierarchy string `json:"hierarchy"`
+	// AllCells is set in the options of a run that compared every cell
+	// because a side has no top cell (REQ-CMP-022); it is ignored in a
+	// request.
+	AllCells bool `json:"all_cells,omitempty"`
 	// FoldParasitics is parasitic_resistors = fold.
 	FoldParasitics   bool    `json:"fold_parasitics"`
 	MergeCaps        bool    `json:"merge_caps"`

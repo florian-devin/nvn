@@ -554,6 +554,9 @@
             "null"
           ]
         },
+        "all_cells": {
+          "type": "boolean"
+        },
         "apply_scale": {
           "type": "boolean"
         },

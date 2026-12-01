@@ -5,6 +5,7 @@
 package compare
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -87,7 +88,21 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 			env.Progress(s)
 		}
 	}
+	// A side without a top cell: compare every subcircuit with the one of
+	// the same name (REQ-CMP-022).
+	var noTop [2][]string
+	noTop[0] = elab.NoTop(a, elabOptions(o, env, env.TopA, env.ParseA))
+	noTop[1] = elab.NoTop(b, elabOptions(o, env, env.TopB, env.ParseB))
+	if noTop[0] != nil || noTop[1] != nil {
+		o.Hierarchy, o.AllCells = "per_subckt", true
+	}
 	c := &Compare{Options: o, pool: env.Pool}
+	for i, roots := range noTop {
+		if roots != nil {
+			c.Diags.Addf("CMP-I-ALL-CELLS", nil, "%s has no top cell (%d subcircuits are not instantiated: %s): every subcircuit is compared with the subcircuit of the same name; choose a top cell to compare one cell",
+				"AB"[i:i+1], len(roots), clipList(roots, 8))
+		}
+	}
 	if o.Hierarchy == "per_subckt" {
 		c.runPerSubckt(a, b, env, progress)
 		return c
@@ -118,6 +133,14 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
 	}
 	return c
+}
+
+// clipList joins names, at most n of them.
+func clipList(names []string, n int) string {
+	if len(names) <= n {
+		return strings.Join(names, ", ")
+	}
+	return strings.Join(names[:n], ", ") + fmt.Sprintf(" and %d more", len(names)-n)
 }
 
 // cancelled records and reports a cancellation requested by env.

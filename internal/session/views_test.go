@@ -292,3 +292,39 @@ func TestViewsSameWithAnyWorkers(t *testing.T) {
 		t.Error("views differ between 1 and 4 workers")
 	}
 }
+
+// Two cell libraries without a top cell: the default options compare
+// every cell with the one of the same name, flat cells included.
+//
+// Covers: REQ-CMP-022
+func TestAllCellsRun(t *testing.T) {
+	s := newTestSession(t, 2)
+	a := load(t, s, "a", filepath.Join(fixtures, "all-cells/a/cells.sp"))
+	load(t, s, "b", filepath.Join(fixtures, "all-cells/b/cells.sp"))
+	if !a.Summary.NoTop || strings.Join(a.Summary.RootCells, ",") != "buf,nand2,old" {
+		t.Fatalf("side A: no_top=%v roots=%v", a.Summary.NoTop, a.Summary.RootCells)
+	}
+	id := runCompare(t, s, s.InitialOptions())
+	rs, err := s.RunSummary(id)
+	if err != nil || !rs.Options.AllCells || rs.Options.Hierarchy != "flatten" {
+		t.Fatalf("run options: %+v, %v", rs.Options, err)
+	}
+	page, err := s.Subckts(id, SubcktQuery{})
+	if err != nil || page.Mode != "per_subckt" || page.Total != 5 {
+		t.Fatalf("page = %+v, %v", page, err)
+	}
+	status := map[string]string{}
+	for _, r := range page.Rows {
+		status[r.CellA+"/"+r.CellB] = r.Status
+	}
+	want := map[string]string{"buf/buf": "identical", "inv/inv": "identical", "nand2/nand2": "differs", "old/": "a-only", "/tie": "b-only"}
+	for k, v := range want {
+		if status[k] != v {
+			t.Errorf("%s: %q, want %q (rows %v)", k, status[k], v, status)
+		}
+	}
+	// Per subcircuit chosen explicitly: flat cells are accepted too.
+	o := s.InitialOptions()
+	o.Hierarchy = "per_subckt"
+	runCompare(t, s, o)
+}

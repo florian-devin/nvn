@@ -15,9 +15,13 @@ import (
 type Options struct {
 	Preset string `json:"preset"`
 
-	IgnoreInstanceNames   bool              `json:"ignore_instance_names"`
-	NetNames              string            `json:"net_names"`
-	Hierarchy             string            `json:"hierarchy"`
+	IgnoreInstanceNames bool   `json:"ignore_instance_names"`
+	NetNames            string `json:"net_names"`
+	Hierarchy           string `json:"hierarchy"`
+	// AllCells is set by Run when a side has no top cell: every
+	// subcircuit is compared with the one of the same name (REQ-CMP-022).
+	// It is not an option of the configuration.
+	AllCells              bool              `json:"all_cells,omitempty"`
 	MatchModel            bool              `json:"match_model"`
 	NetMap                map[string]string `json:"net_map"`
 	ModelMap              map[string]string `json:"model_map"`
