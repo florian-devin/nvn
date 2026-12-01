@@ -19,7 +19,9 @@ import { count } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
 import { useSettings } from "../../lib/settings";
+import { useResizable } from "../../components/Resize";
 import { strings } from "../../strings";
+import { panelBounds } from "./DetailPanel";
 import { capText } from "./CapacitanceView";
 import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
@@ -406,11 +408,13 @@ const NetPanel = forwardRef<
   const row = d?.row;
   const netQuery = row ? (row.a ? `a.net=${quote(row.a)}` : `b.net=${quote(row.b)}`) : "";
   const names = d ? (allNames ? d.aliases : d.aliases.slice(0, 8)) : [];
+  const sized = useResizable("net-panel", panelBounds, "--panel-width", "left", strings.common.resize);
   return (
     <aside
       ref={ref}
       tabIndex={-1}
-      className={devStyles.panel}
+      className={`${devStyles.panel} ${devStyles.sized}`}
+      style={sized.style}
       aria-label={t.overline}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -419,6 +423,7 @@ const NetPanel = forwardRef<
         }
       }}
     >
+      {sized.handle}
       <div className={devStyles.panelHead}>
         <div className={devStyles.panelTitle}>
           <span className={devStyles.overline}>{t.overline}</span>

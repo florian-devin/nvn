@@ -16,7 +16,8 @@ its states.
 | `Tabs` | `role="tablist"`; each tab has label + count; active tab bold with 2 px accent underline; arrow-key navigation. | Results |
 | `RunLine` | A badge + file + dialect ⇄ B badge + file + dialect, summary pill, meta text. | Results |
 | `StaleBanner` | "Options or files changed since this run" + *Re-run*. | Results |
-| `Drawer` | Right-side overlay panel (diagnostics, waivers, include tree details). | All |
+| `Drawer` | Right-side overlay panel (diagnostics, waivers, include tree details), resizable from its left edge (REQ-UI-011). | All |
+| `ResizeHandle` | Vertical separator on the edge of a resizable element (`role="separator"`, value in px): drag to resize, arrow keys (Shift: larger steps), Home/End, double-click resets. The width is remembered in the browser (`localStorage`, `nvn.size.<key>`). | Drawers, detail panel, filter rail, source splitter |
 | `Dialog` | Modal with title, body, actions; focus trapped; Esc closes. | File browser, save preset, waiver reason, show all caps |
 
 ## Inputs

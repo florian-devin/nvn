@@ -5,6 +5,7 @@ import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { DeltaBadge, LinkButton, OutlineBadge } from "../../components/Display";
 import { Icon } from "../../components/Icon";
+import { useResizable } from "../../components/Resize";
 import { eng, signedPercent } from "../../lib/format";
 import { strings } from "../../strings";
 import { MarkExpectedDialog } from "./Waivers";
@@ -23,6 +24,9 @@ interface DetailPanelProps {
 }
 
 /** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
+/** Width bounds of the detail panel (px). */
+export const panelBounds = { min: 300, max: 900, initial: 380 };
+
 export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function DetailPanel(
   { run, id, onClose, onSelect, onReclassify, onSource, onNet },
   ref,
@@ -55,11 +59,13 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
       ],
     });
 
+  const sized = useResizable("detail-panel", panelBounds, "--panel-width", "left", strings.common.resize);
   return (
     <aside
       ref={ref}
       tabIndex={-1}
-      className={styles.panel}
+      className={`${styles.panel} ${styles.sized}`}
+      style={sized.style}
       aria-label={t.overline}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -68,6 +74,7 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
         }
       }}
     >
+      {sized.handle}
       <div className={styles.panelHead}>
         <div className={styles.panelTitle}>
           <span className={styles.overline}>{t.overline}</span>

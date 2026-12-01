@@ -1,0 +1,42 @@
+/* A thin grab strip on one edge of a resizable element; it shows on
+   hover, focus and while dragging. */
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+  outline: none;
+}
+
+.left {
+  left: -4px;
+}
+
+.right {
+  right: -4px;
+}
+
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 120ms;
+}
+
+.handle:hover::after,
+.active::after {
+  background: var(--accent);
+}
+
+.handle:focus-visible::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}

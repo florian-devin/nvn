@@ -363,7 +363,7 @@ export function IncludeDrawer({
   };
 
   return (
-    <Drawer title={t.title(letter.toUpperCase())} onClose={onClose}>
+    <Drawer title={t.title(letter.toUpperCase())} onClose={onClose} sizeKey="includes">
       {ask && (
         <div className={styles.askRow}>
           <label className={styles.selectField}>
@@ -423,7 +423,11 @@ export function DiagnosticsDrawer({ letter, onClose }: { letter: SideLetter; onC
     );
   }, [letter]);
   return (
-    <Drawer title={strings.load.diagnosticsTitle(letter.toUpperCase())} onClose={onClose}>
+    <Drawer
+      title={strings.load.diagnosticsTitle(letter.toUpperCase())}
+      onClose={onClose}
+      sizeKey="diagnostics"
+    >
       {!rows && <p className={styles.hint}>{strings.common.loading}</p>}
       {rows && rows.length === 0 && <p className={styles.hint}>{strings.load.noDiagnostics}</p>}
       {rows && rows.length > 0 && (

@@ -70,7 +70,7 @@ export function SideDevicesDrawer({
     </th>
   );
   return (
-    <Drawer title={t.title(letter.toUpperCase())} onClose={onClose} wide>
+    <Drawer title={t.title(letter.toUpperCase())} onClose={onClose} wide sizeKey="side-devices">
       <div className={styles.body}>
         <p className={styles.lead}>{t.lead}</p>
         <QueryBox
