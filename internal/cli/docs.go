@@ -14,9 +14,9 @@ import (
 
 // subcommands are the sub-subcommands, and the help topics.
 var (
-	subcommands   = []string{"compare", "parse", "presets", "version", "help"}
-	helpTopics = []string{"compare", "parse", "presets", "version", "resources"}
-	dialects   = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf"}
+	subcommands = []string{"compare", "parse", "presets", "version", "help"}
+	helpTopics  = []string{"compare", "parse", "presets", "version", "resources"}
+	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf"}
 )
 
 // argValues returns the fixed values of an option argument, nil when the
