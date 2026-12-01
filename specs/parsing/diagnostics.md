@@ -72,7 +72,8 @@ New codes are added here in the pull request that introduces them.
 | `VAL-I-SCALM` | info | `scalm` option ignored. |
 | `VAL-W-SUSPICIOUS-GEOMETRY` | warning | MOS geometry implausible after scaling; a `scale` option is probably missing. |
 | `PAR-I-EMPTY-SUBCKT` | info | Empty subcircuit definition treated as a black box. |
-| `EXPR-E-UNDEFINED` | error | Expression uses an undefined name or function (raised by parsing, and per instance by elaboration). |
+| `EXPR-W-UNDEFINED` | warning | Expression uses an undefined name or function (raised by parsing, and per instance by elaboration): the value is kept as written and compared as text. A warning, not an error: netlists are often given without the parameter values of their test bench (`m=number`). Before 1.1 the code was `EXPR-E-UNDEFINED`, an error. With `--strict` it is an input error like any warning. A parasitic capacitor whose value cannot be evaluated is ignored with this warning. |
+| `EXPR-E-DEFINE` | error | A `-D NAME=VALUE` value is not a number or an expression (before 1.1: `EXPR-E-UNDEFINED`). |
 | `EXPR-E-CYCLE` | error | Parameters reference each other in a cycle. |
 | `EXPR-E-LIMIT` | error | Expression exceeds a size or depth limit. |
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |

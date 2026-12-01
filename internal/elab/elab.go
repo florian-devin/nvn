@@ -671,7 +671,7 @@ func (sh *shard) eval(v ir.Value, env expr.Env, l ir.Loc, what string) ir.Value 
 	if v.Expr.Op == expr.OpIdent && expr.IsUndefined(err) {
 		return v // a bare name: a string value
 	}
-	sh.diags.Addf("EXPR-E-UNDEFINED", &l, "%s: %v", what, err)
+	sh.diags.Addf("EXPR-W-UNDEFINED", &l, "%s: %v", what, err)
 	return v
 }
 

@@ -120,7 +120,7 @@ Evaluation rules:
 - Lazy, memoised per scope; cycles raise `EXPR-E-CYCLE`.
 - **REQ-PAR-023** An expression that cannot be evaluated (undefined name,
   unsupported function) MUST NOT stop loading: the value keeps its raw text,
-  diagnostic `EXPR-E-UNDEFINED` is raised, and comparison falls back to
+  warning `EXPR-W-UNDEFINED` is raised (not an error), and comparison falls back to
   comparing the normalised expression text.
 - Limits: expression length 64 KiB, nesting depth 256, parameter reference
   chain depth 1,000.

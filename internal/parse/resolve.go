@@ -239,7 +239,7 @@ func addExprDiag(ds *ir.Diags, err error, l ir.Loc, what string) {
 	case errors.Is(err, expr.ErrLimit):
 		ds.Addf("EXPR-E-LIMIT", &l, "%s: %v", what, err)
 	default:
-		ds.Addf("EXPR-E-UNDEFINED", &l, "%s: %v; the expression is kept as written", what, err)
+		ds.Addf("EXPR-W-UNDEFINED", &l, "%s: %v; the expression is kept as written", what, err)
 	}
 }
 
