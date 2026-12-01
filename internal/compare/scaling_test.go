@@ -23,11 +23,17 @@ import (
 // Scaling tests when the design grows (specs/quality/testing.md#scaling-tests):
 // the tools/gennetlist schematic is compared with its DSPF extraction at
 // four sizes, doubling the number of cells (3 parasitic sub-nodes per net),
-// up to NVN_SCALING_MAX_MB of DSPF (the test runs only when it is set:
-// 400 in the CI scaling job, 2048 nightly and at most: REQ-GEN-029). They check that time grows
-// linearly, that peak memory follows the memory model, the parallel
-// efficiency and the memory pre-check, and extrapolate class XL. With
+// up to NVN_SCALING_MAX_MB of input, schematic and DSPF together (the test
+// runs only when it is set: 64 in the pull-request job, 400 nightly, at
+// most 2047 so that no test input reaches 2 GB: REQ-GEN-029). They check
+// that peak memory follows the memory model and the memory pre-check; with
+// NVN_SCALING_TIMING=1 (nightly), that time grows linearly. They report
+// the parallel efficiency and extrapolate class XL. With
 // NVN_SCALING_REPORT set, the measurements are written there as JSON.
+
+// maxInput is the largest input a test may write or read, both sides
+// together (REQ-GEN-029).
+const maxInput = 2 << 30
 
 // envInt reads an integer environment variable.
 func envInt(t *testing.T, name string, def, lo, hi int64) int64 {
@@ -55,10 +61,13 @@ func envFloat(t *testing.T, name string) float64 {
 	return v
 }
 
-// bytesPerCell is the DSPF size of one cell of the family with three
-// sub-nodes per net, measured once.
+// bytesPerCell is the size of one cell of the family, schematic and DSPF
+// with three sub-nodes per net together, measured at 200 k cells (names
+// get longer with the cell count) with a 5 % margin.
 func bytesPerCell() int64 {
-	return gen.Size(gen.Spec{Format: gen.DSPF, Cells: 2000, SubNodes: 3}) / 2000
+	const cells = 200000
+	n := gen.Size(gen.Spec{Format: gen.DSPF, Cells: cells, SubNodes: 3}) + gen.Size(gen.Spec{Format: gen.Schematic, Cells: cells})
+	return n * 105 / 100 / cells
 }
 
 // point is one measurement of the design-growth series.
@@ -190,7 +199,7 @@ func TestScalingDesignGrowth(t *testing.T) {
 	if testing.Short() || raceEnabled || os.Getenv("NVN_SCALING_MAX_MB") == "" {
 		t.Skip("scaling test: set NVN_SCALING_MAX_MB (not with -short or the race detector)")
 	}
-	maxMB := envInt(t, "NVN_SCALING_MAX_MB", 16, 8, 2048)
+	maxMB := envInt(t, "NVN_SCALING_MAX_MB", 16, 8, 2047)
 	workers := min(runtime.GOMAXPROCS(0), 16)
 	per := bytesPerCell()
 	maxCells := int(maxMB << 20 / per)
@@ -202,6 +211,9 @@ func TestScalingDesignGrowth(t *testing.T) {
 	var last [2]string
 	for cells := maxCells / 8; cells <= maxCells; cells *= 2 {
 		pa, pb := filepath.Join(dir, "sch.cir"), filepath.Join(dir, "ext.dspf")
+		if n := gen.Size(gen.Spec{Format: gen.Schematic, Cells: cells}) + gen.Size(gen.Spec{Format: gen.DSPF, Cells: cells, SubNodes: 3}); n >= maxInput {
+			t.Fatalf("%d cells would write %d bytes of input; tests stay below 2 GB (REQ-GEN-029)", cells, n)
+		}
 		for _, f := range []struct {
 			path string
 			spec gen.Spec
@@ -253,10 +265,13 @@ func TestScalingDesignGrowth(t *testing.T) {
 	growth := perByte(pts[n-1]) / perByte(pts[1])
 	t.Logf("linear fit: %.1f MB/s end to end with %d workers, R² %.4f; time per byte ×%.2f from the second to the largest input",
 		1/slope/(1<<20), workers, r2, growth)
-	if r2 < 0.95 {
+	// Timings vary on shared runners: the time checks run where
+	// NVN_SCALING_TIMING=1 (the nightly job and the reference host).
+	timing := os.Getenv("NVN_SCALING_TIMING") == "1"
+	if timing && r2 < 0.95 {
 		t.Errorf("time is not linear in the input size: R² = %.4f", r2)
 	}
-	if growth > 1.5 {
+	if timing && growth > 1.5 {
 		t.Errorf("time per byte grew ×%.2f between %d and %d cells (super-linear stage)", growth, pts[1].Cells, pts[n-1].Cells)
 	}
 	// REQ-GEN-020: throughput target, checked on the reference host

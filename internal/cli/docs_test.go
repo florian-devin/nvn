@@ -41,6 +41,14 @@ func TestManPageAndCompletionsListEveryOption(t *testing.T) {
 			t.Errorf("hidden option --%s is in the man page", o.long)
 		}
 	}
+	// A netlist path is completed as the first argument (no list of
+	// sub-commands only).
+	if strings.Contains(tcsh, "'p/1/") || !strings.Contains(tcsh, "'n/*/f/'") {
+		t.Error("tcsh: the first argument must complete paths")
+	}
+	if !strings.Contains(man, "XDG_STATE_HOME") {
+		t.Error("man page: XDG_STATE_HOME is missing")
+	}
 	if _, err := Completion("fish"); err == nil {
 		t.Error("unknown shell accepted")
 	}

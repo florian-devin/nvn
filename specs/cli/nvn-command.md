@@ -272,6 +272,9 @@ Netlist include paths may also reference environment variables
   The bash script completes commands, options per command, help topics,
   the values of `--dialect-*`, `--log-level` and `--fail-on`, and paths;
   the zsh script loads the same function through `bashcompinit`. The
+  tcsh script completes paths as the first argument (tcsh offers one list
+  per position, and a netlist path is the common case), options, their
+  values, help topics and `presets` actions. The
   user guide is served at `/docs` (`docs/user-guide`, rendered by
   `internal/guide`) and linked from the interface header and the man
   page.

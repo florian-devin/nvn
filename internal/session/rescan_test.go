@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -203,4 +204,27 @@ func lineOf(t *testing.T, path, prefix string) int {
 		}
 	}
 	return 0
+}
+
+// A side with another file than the DSPF one (a wrapper defining
+// parameters) is never re-scanned from an excerpt: the excerpt would lose
+// that context.
+//
+// Covers: REQ-CMP-061
+func TestDSPFExcerptOnlyForASingleFile(t *testing.T) {
+	_, b, _ := rescanFixture(t, 4)
+	nl := &ir.Netlist{
+		Files: []*ir.File{{ID: 0, Path: b}, {ID: 1, Path: filepath.Join(filepath.Dir(b), "wrapper.sp")}},
+		DSPF:  &ir.DSPFInfo{Nets: []ir.DSPFNet{{Name: "BL", Loc: ir.Loc{File: 0, Line: 7}}}},
+	}
+	keys := []map[string]bool{{"bl": true}}
+	if x, err := dspfExcerpt(nl, keys); err != nil || x != nil {
+		t.Fatalf("two files: excerpt %v, %v", x, err)
+	}
+	nl.Files = nl.Files[:1]
+	x, err := dspfExcerpt(nl, keys)
+	if err != nil || x == nil {
+		t.Fatalf("one file: excerpt %v, %v", x, err)
+	}
+	x.remove()
 }

@@ -150,6 +150,7 @@ func ManPage(version, date string) string {
 		{"NVN_MEMORY_LIMIT", "Default for --memory-limit."},
 		{"LSB_JOBID, LSB_MCPU_HOSTS, LSB_DJOB_HOSTFILE, LSB_HOSTS", "Read to find the cores LSF allocated on this host."},
 		{"XDG_CONFIG_HOME", "Base of the config directory (default ~/.config)."},
+		{"XDG_STATE_HOME", "Base of the state directory (default ~/.local/state)."},
 		{"NO_COLOR", "Disable coloured terminal output."},
 	} {
 		p(".TP")
@@ -158,10 +159,10 @@ func ManPage(version, date string) string {
 	}
 	p(".SH FILES")
 	for _, f := range [][2]string{
-		{"~/.config/nvn/config.toml", "User configuration: defaults, include paths, saved filters."},
-		{"~/.config/nvn/presets/*.toml", "User presets."},
+		{"$XDG_CONFIG_HOME/nvn/config.toml", "User configuration: defaults, include paths, saved filters (default ~/.config/nvn/config.toml)."},
+		{"$XDG_CONFIG_HOME/nvn/presets/*.toml", "User presets."},
 		{"./nvn.toml", "Project options, read when present (or --options FILE)."},
-		{"~/.local/state/nvn/state.toml", "Recent paths and the last preset."},
+		{"$XDG_STATE_HOME/nvn/state.toml", "Recent paths and the last preset (default ~/.local/state/nvn/state.toml)."},
 		{"~/.local/nvn/waivers/", "Default waiver files of the interface."},
 	} {
 		p(".TP")
@@ -312,8 +313,11 @@ func tcshScript() string {
 		}
 	}
 	sort.Strings(longs)
-	fmt.Fprintf(&b, "complete nvn \\\n    'p/1/(%s)/' \\\n    'n/help/(%s)/' \\\n    'n/presets/(list show)/' \\\n",
-		strings.Join(subcommands, " "), strings.Join(helpTopics, " "))
+	// The first argument is a netlist path or a sub-command, and tcsh
+	// offers one list per position: paths are completed there, like every
+	// operand (sub-commands are short to type).
+	fmt.Fprintf(&b, "complete nvn \\\n    'n/help/(%s)/' \\\n    'n/presets/(list show)/' \\\n",
+		strings.Join(helpTopics, " "))
 	for _, r := range rules {
 		fmt.Fprintf(&b, "    %s \\\n", r)
 	}

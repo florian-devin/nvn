@@ -55,7 +55,10 @@ func (x *excerpt) origin(l ir.Loc) ir.Loc {
 // are in keys. It returns nil when the side is not a single plain DSPF
 // file or none of the nets has a section.
 func dspfExcerpt(nl *ir.Netlist, keys []map[string]bool) (*excerpt, error) {
-	if nl.DSPF == nil || len(nl.DSPF.Nets) == 0 {
+	// Only a side made of the DSPF file alone: another file (a wrapper
+	// defining parameters, an include) would be missing from the excerpt
+	// and could change how its values read.
+	if nl.DSPF == nil || len(nl.DSPF.Nets) == 0 || len(nl.Files) != 1 {
 		return nil, nil
 	}
 	file := nl.DSPF.Nets[0].Loc.File

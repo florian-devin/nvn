@@ -56,13 +56,13 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Flat parasitic memory up to 2 GB (REQ-CMP-033, REQ-GEN-022, REQ-GEN-029)
-        run: NVN_SCALING_MAX_MB=2048 go test ./internal/parse -run TestScaling -count=1 -v -timeout 60m
-      # The design-growth series stops at 400 MB of DSPF on hosted runners:
+        run: NVN_SCALING_MAX_MB=2047 go test ./internal/parse -run TestScaling -count=1 -v -timeout 60m
+      # The design-growth series stops at 400 MB of input on hosted runners:
       # its peak heap (about 2.7 KB per designed device) would not fit in
-      # their 16 GB at 2 GB. The reference host runs it up to 2048.
+      # their 16 GB near 2 GB. The reference host runs it up to 2047.
       - name: Design growth, efficiency, pre-check and XL extrapolation
         run: |
-          NVN_SCALING_MAX_MB=400 NVN_SCALING_REPORT=$PWD/scaling.json \
+          NVN_SCALING_MAX_MB=400 NVN_SCALING_TIMING=1 NVN_SCALING_REPORT=$PWD/scaling.json \
             go test ./internal/compare -run TestScalingDesignGrowth -count=1 -v -timeout 60m
       - name: Class L benchmark (REQ-GEN-021)
         run: NVN_BENCH_CELLS=500000 go test ./internal/compare -run '^$' -bench Compare -benchtime 1x -count=1 -timeout 60m

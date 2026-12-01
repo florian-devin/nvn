@@ -129,7 +129,7 @@ by measuring how cost grows on smaller inputs and checking it against the
 - Implementation notes (M3): `TestScalingFlatParasiticMemory` parses the
   `tools/gennetlist` family (DSPF and HSPICE-style extraction, 300
   inverters) at four parasitic densities up to `NVN_SCALING_MAX_MB`
-  (16 MB by default, 400 MB in the CI scaling job, at most 2048), with
+  (16 MB by default, 400 MB in the CI scaling job, at most 2047, below 2 GB), with
   1 MiB chunks on 2 workers. It measures the heap retained by the result,
   without the line checkpoints, which grow with the file size (must not
   grow by more than 5 %) and the peak live heap marked by the garbage
@@ -143,13 +143,17 @@ by measuring how cost grows on smaller inputs and checking it against the
 - Implementation notes (M8): `TestScalingDesignGrowth` (in
   `internal/compare`) compares the `tools/gennetlist` schematic with its
   DSPF extraction (3 sub-nodes per net) at four design sizes doubling up
-  to `NVN_SCALING_MAX_MB` of DSPF; it runs only when that variable is set
-  (64 in the pull-request scaling job, 400 nightly on hosted runners,
-  whose 16 GB do not hold the 2 GB point; 2048 on the reference host). Each
+  to `NVN_SCALING_MAX_MB` of input, both files together; it runs only when
+  that variable is set (64 in the pull-request scaling job, 400 nightly on
+  hosted runners, whose 16 GB do not hold the 2 GB point; at most 2047, and
+  every point is sized before it is written so that the two inputs stay
+  below 2 GB, REQ-GEN-029). Each
   point is timed (best of two, page cache warm) with the peak live heap
-  sampled every millisecond at a 10 % GC target. It asserts: linear fit
-  R² ≥ 0.95 and time per byte growing at most ×1.5 between the second and
-  the largest point (REQ-GEN-028); peak heap ≤ 1.2 × the memory model
+  sampled every millisecond at a 10 % GC target. It asserts, with
+  `NVN_SCALING_TIMING=1` only (nightly and the reference host, since
+  timings on shared runners vary), a linear fit R² ≥ 0.95 and time per
+  byte growing at most ×1.5 between the second and the largest point
+  (REQ-GEN-028); always, peak heap ≤ 1.2 × the memory model
   (devices, nets, pairs) + 64 MB (REQ-GEN-022); from 100 MB, the pre-check
   estimate without its fixed part within ±25 % of the peak (REQ-GEN-035);
   and, when set, `NVN_SCALING_MIN_MBPS` (per worker, end to end) and

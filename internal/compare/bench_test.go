@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,10 +97,11 @@ func TestCancelInsideElaborationAndMatching(t *testing.T) {
 	_ = o.ApplyPreset(compare.DefaultPreset)
 
 	// Cancelled while elaborating side A: side B is never elaborated.
-	polls := 0
-	c := compare.Run(a, bn, o, compare.Env{Pool: pool, Cancelled: func() bool { polls++; return true }})
-	if !c.Cancelled || c.A.Design == nil || !c.A.Design.Cancelled || c.B.Design != nil || polls == 0 {
-		t.Fatalf("elaboration: cancelled=%v polls=%d", c.Cancelled, polls)
+	// Elaboration polls from several workers at once.
+	var polls atomic.Int64
+	c := compare.Run(a, bn, o, compare.Env{Pool: pool, Cancelled: func() bool { polls.Add(1); return true }})
+	if !c.Cancelled || c.A.Design == nil || !c.A.Design.Cancelled || c.B.Design != nil || polls.Load() == 0 {
+		t.Fatalf("elaboration: cancelled=%v polls=%d", c.Cancelled, polls.Load())
 	}
 
 	// Cancelled once matching started: refinement stops.
