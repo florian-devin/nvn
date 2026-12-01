@@ -20,14 +20,14 @@ import (
 )
 
 // scalingMaxMB is the size of the largest scaling input: 16 MB by default,
-// NVN_SCALING_MAX_MB for the CI job and the nightly run (up to 2048,
+// NVN_SCALING_MAX_MB for the CI job and the nightly run (up to 2047, so that no input reaches 2 GB,
 // REQ-GEN-029).
 func scalingMaxMB(t *testing.T) int64 {
 	n := int64(16)
 	if s := os.Getenv("NVN_SCALING_MAX_MB"); s != "" {
 		v, err := strconv.ParseInt(s, 10, 64)
-		if err != nil || v < 8 || v > 2048 {
-			t.Fatalf("NVN_SCALING_MAX_MB=%s: expected 8 to 2048", s)
+		if err != nil || v < 8 || v > 2047 {
+			t.Fatalf("NVN_SCALING_MAX_MB=%s: expected 8 to 2047", s)
 		}
 		n = v
 	}

@@ -24,6 +24,15 @@ type Token struct {
 	End  int
 }
 
+// wordStop marks the bytes that end a word: blanks, delimiters, quotes,
+// braces and '='.
+var wordStop = func() (t [256]bool) {
+	for _, c := range " \t\r\f\v(),'\"{=" {
+		t[c] = true
+	}
+	return t
+}()
+
 // Tokenize splits a statement into tokens. Separators are white space;
 // '(', ')', ',' and '=' are tokens of their own (but "==", "!=", "<=" and
 // ">=" are not split); quotes and braces form single tokens. ok is false
@@ -89,10 +98,11 @@ func TokenizeInto(dst []Token, s string) (toks []Token, ok bool) {
 			j := i
 			for j < len(s) {
 				d := s[j]
-				if isBlank(d) || d == '(' || d == ')' || d == ',' || d == '\'' || d == '"' || d == '{' {
-					break
+				if !wordStop[d] {
+					j++
+					continue
 				}
-				if d == '=' {
+				if d == '=' { // the only stop byte that may continue a word
 					// Keep "==", "!=", "<=", ">=" inside the word.
 					if j+1 < len(s) && s[j+1] == '=' {
 						j += 2
@@ -102,9 +112,8 @@ func TokenizeInto(dst []Token, s string) (toks []Token, ok bool) {
 						j++
 						continue
 					}
-					break
 				}
-				j++
+				break
 			}
 			toks = append(toks, Token{Kind: Word, Text: s[i:j], Off: i, End: j})
 			i = j

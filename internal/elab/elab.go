@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/expr"
@@ -126,6 +127,8 @@ type Design struct {
 	Diags       ir.Diags
 	// Fatal is set when the side cannot be compared (ELAB-E-NO-TOP).
 	Fatal bool
+	// Cancelled is set when Options.Cancelled stopped the elaboration.
+	Cancelled bool
 }
 
 // Options control elaboration.
@@ -147,6 +150,10 @@ type Options struct {
 	// top), the pair's local net names and the keys of the flat nets they
 	// land on. It is called from several workers (capacitance re-scan).
 	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
+	// Cancelled, when set, is polled while flattening: once it returns
+	// true, Elaborate stops and returns an incomplete design with
+	// Cancelled set, which the caller discards (REQ-GEN-025).
+	Cancelled func() bool
 }
 
 // DefaultOptions returns the defaults of the spec.
@@ -187,6 +194,9 @@ func Elaborate(nl *ir.Netlist, o Options) *Design {
 		return d
 	}
 	e.flatten(top)
+	if e.stop.Load() {
+		d.Cancelled = true
+	}
 	return d
 }
 
@@ -200,7 +210,12 @@ type elaborator struct {
 	// counts memoises the flattened device count of a cell for top
 	// selection; -1 while being counted (recursion).
 	counts map[*ir.Subckt]int
+	stop   atomic.Bool // cancelled
 }
+
+// cancelCheck is the number of elements a shard expands between two
+// cancellation polls; a shard also polls at its first element.
+const cancelCheck = 4096
 
 func (e *elaborator) index() {
 	e.globals = map[string]bool{"0": true}
@@ -502,6 +517,21 @@ type shard struct {
 	instances []Instance
 	stats     Stats
 	diags     ir.Diags
+	work      int // elements expanded, for cancellation polls
+}
+
+// stopped reports whether elaboration was cancelled, polling the
+// cancellation function every cancelCheck elements.
+func (sh *shard) stopped() bool {
+	e := sh.e
+	if e.stop.Load() {
+		return true
+	}
+	sh.work++
+	if sh.work%cancelCheck == 1 && e.o.Cancelled != nil && e.o.Cancelled() {
+		e.stop.Store(true)
+	}
+	return e.stop.Load()
 }
 
 func newShard(e *elaborator) *shard {
@@ -599,6 +629,9 @@ func isMult(name string) bool {
 }
 
 func (sh *shard) element(f *frame, el *ir.Element, depth int) {
+	if sh.stopped() {
+		return
+	}
 	switch el.Kind {
 	case ir.KindInstance:
 		sh.instance(f, el, depth)

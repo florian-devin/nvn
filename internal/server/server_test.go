@@ -226,6 +226,10 @@ func TestStaticAssets(t *testing.T) {
 		{"/missing.js", 404, "", ""},
 		{"/../../etc/passwd", 301, "", ""}, // cleaned by the mux, never read from disk
 		{"/assets", 200, "text/html; charset=utf-8", "<title>nvn</title>"},
+		// The embedded user guide (REQ-GEN-003).
+		{"/docs", 200, "text/html; charset=utf-8", "nvn user guide"},
+		{"/docs/batch", 200, "text/html; charset=utf-8", "Exit codes"},
+		{"/docs/missing", 404, "", ""},
 	}
 	for _, c := range cases {
 		w := do(s, req{target: c.target, cookie: testToken})
@@ -429,5 +433,13 @@ func TestStaleTokenWithCookie(t *testing.T) {
 	}
 	if w := do(s, req{target: "/?t=" + stale, cookie: "wrong"}); w.Code != http.StatusUnauthorized {
 		t.Fatalf("with a wrong cookie: %d", w.Code)
+	}
+}
+
+// Covers: REQ-GEN-011
+func TestDocsNeedTheToken(t *testing.T) {
+	s := newTestServer(t, nil)
+	if w := do(s, req{target: "/docs"}); w.Code == http.StatusOK {
+		t.Fatalf("/docs without the session token: %d", w.Code)
 	}
 }

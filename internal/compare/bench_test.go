@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,5 +80,41 @@ func BenchmarkCompare(b *testing.B) {
 		for _, s := range []string{"parse", "elaborate", "normalize", "reduce", "match", "classify"} {
 			b.ReportMetric(stages[s].Seconds(), s+"-s")
 		}
+	}
+}
+
+// Covers: REQ-GEN-025
+func TestCancelInsideElaborationAndMatching(t *testing.T) {
+	pa, pb := benchFiles(t, 5000)
+	pool := parallel.New(2)
+	load := func(p string, side ir.Side) *ir.Netlist {
+		po := parse.DefaultOptions()
+		po.Side, po.Entries, po.Pool = side, []string{p}, pool
+		return parse.Load(po)
+	}
+	a, bn := load(pa, ir.SideA), load(pb, ir.SideB)
+	o := compare.Defaults()
+	_ = o.ApplyPreset(compare.DefaultPreset)
+
+	// Cancelled while elaborating side A: side B is never elaborated.
+	// Elaboration polls from several workers at once.
+	var polls atomic.Int64
+	c := compare.Run(a, bn, o, compare.Env{Pool: pool, Cancelled: func() bool { polls.Add(1); return true }})
+	if !c.Cancelled || c.A.Design == nil || !c.A.Design.Cancelled || c.B.Design != nil || polls.Load() == 0 {
+		t.Fatalf("elaboration: cancelled=%v polls=%d", c.Cancelled, polls.Load())
+	}
+
+	// Cancelled once matching started: refinement stops.
+	stage := ""
+	c = compare.Run(a, bn, o, compare.Env{Pool: pool, Progress: func(s string) { stage = s },
+		Cancelled: func() bool { return stage == "match" }})
+	if !c.Cancelled || c.Match == nil || !c.Match.Cancelled || c.Match.Stats.Rounds != 0 {
+		t.Fatalf("matching: cancelled=%v match=%+v", c.Cancelled, c.Match)
+	}
+
+	// Not cancelled: the same inputs compare as identical.
+	c = compare.Run(a, bn, o, compare.Env{Pool: pool, Cancelled: func() bool { return false }})
+	if c.Cancelled || c.Classify("test").Summary.Differences != 0 {
+		t.Fatal("a run that is not cancelled must complete")
 	}
 }

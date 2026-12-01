@@ -1,0 +1,63 @@
+# Input netlists
+
+## Files and folders
+
+Each side takes files, folders, or both:
+
+```bash
+nvn top.cir pex_out/                         # a file and a folder
+nvn -a top.cir -a models.inc -b pex_out/     # several paths for side A
+```
+
+A **folder** is searched for netlist files (`-r` searches sub-folders). The
+entry files are the ones that no other file includes; included files are
+read through their include statements. Files compressed with gzip
+(`.gz`) are read directly.
+
+## Dialects
+
+nvn reads six dialects and detects each file's dialect from its content:
+
+| Dialect | Typical files |
+| --- | --- |
+| `spice` | Generic SPICE (`.cir`, `.sp`) |
+| `hspice` | HSPICE netlists and libraries |
+| `eldo` | Eldo / Calibre xRC SPICE output |
+| `cdl` | CDL from LVS (`.cdl`, `*.PININFO`, `$[model]`) |
+| `spectre` | Spectre native syntax (`.scs`), including `simulator lang` switches |
+| `dspf` | Detailed Standard Parasitic Format extractions |
+
+When detection is wrong, force the dialect: `--dialect-a hspice`,
+`--dialect-b dspf` (or in the interface, per side).
+
+## Includes and libraries
+
+`.include`, `.inc`, `.lib file section`, Spectre `include` and
+`ahdl_include` are followed. A relative path is searched, in order, next to
+the including file, in the directories given with `-I DIR` (both sides) or
+`--include-path-a/-b DIR`, then in `NVN_INCLUDE_PATH`. Paths may use
+environment variables (`$PDK_ROOT/models/top.lib`).
+
+Model libraries are read for their declarations only (models and
+subcircuit names) by default: large PDK libraries cost little. A missing
+include is reported on the Load screen with the path that was tried; add a
+search directory and the side is read again.
+
+## Parameters
+
+`-D NAME=VALUE` overrides a top-level parameter on both sides
+(`--define-a`, `--define-b` for one side). Expressions in quotes or braces
+are evaluated with the netlist's parameters; numbers take SPICE suffixes
+(`420n`, `1.5u`, `5meg`; in Spectre, `M` is mega).
+
+## Extraction outputs
+
+Parasitic resistors and capacitors of an extraction are not compared one by
+one: while the file is read, resistor networks are **folded** into the net
+they belong to and capacitors are **aggregated** per net pair. DSPF net
+sections, sub-node names such as `net:12` or `net#3`, and the resistor
+network itself tell nvn which net a parasitic node belongs to. Memory
+therefore does not grow with the number of parasitic elements.
+
+The designed devices of the extraction (its transistors, and the resistors
+and capacitors that are real devices) are compared with the schematic.

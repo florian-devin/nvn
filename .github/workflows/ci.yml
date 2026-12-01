@@ -49,6 +49,10 @@ jobs:
           go-version-file: go.mod
       - name: Flat parasitic memory (REQ-CMP-033, REQ-GEN-022)
         run: NVN_SCALING_MAX_MB=400 go test ./internal/parse -run TestScaling -count=1 -v
+      # Memory and pre-check only: timing assertions run nightly
+      # (NVN_SCALING_TIMING=1), shared runners vary too much.
+      - name: Design growth memory (REQ-GEN-022; up to 64 MB per PR)
+        run: NVN_SCALING_MAX_MB=64 go test ./internal/compare -run TestScalingDesignGrowth -count=1 -v
       - name: Class M comparison benchmark (REQ-GEN-021)
         run: NVN_BENCH_CELLS=250000 go test ./internal/compare -run '^$' -bench Compare -benchtime 1x -count=1
 

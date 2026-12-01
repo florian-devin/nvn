@@ -180,6 +180,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "API-E-NOT-FOUND", "no such API endpoint")
 	})
+	mux.HandleFunc("/docs", s.handleDocs)
+	mux.HandleFunc("/docs/", s.handleDocs)
 	mux.Handle("/", s.static())
 	return mux
 }

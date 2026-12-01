@@ -169,3 +169,16 @@
     animation: none;
   }
 }
+
+.docs {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0 var(--space-8);
+}
+
+.docs:hover,
+.docs:focus-visible {
+  color: var(--accent-text);
+}

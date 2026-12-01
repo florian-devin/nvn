@@ -51,12 +51,18 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 	}
 	var m ir.Value
 	hasM := false
-	names := map[byte][3]string{'r': {"r", "value", "resistance"}, 'c': {"c", "value", "capacitance"}, 'l': {"l", "value", "inductance"}}[prefix]
+	long := "resistance"
+	switch prefix {
+	case 'c':
+		long = "capacitance"
+	case 'l':
+		long = "inductance"
+	}
 	for _, pr := range e.Params {
-		switch strings.ToLower(pr.Name) {
-		case names[0], names[1], names[2]:
+		switch n := pr.Name; {
+		case len(n) == 1 && n[0]|0x20 == prefix, strings.EqualFold(n, "value"), strings.EqualFold(n, long):
 			val, have = pr.Value, true
-		case "m":
+		case len(n) == 1 && n[0]|0x20 == 'm':
 			m, hasM = pr.Value, true
 		}
 	}
@@ -111,7 +117,10 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 	text := st.Text[1:]
 	kw, rest, _ := strings.Cut(text, " ")
 	rest = strings.TrimSpace(rest)
-	kw = strings.ToUpper(strings.TrimSpace(kw))
+	kw = strings.TrimSpace(kw)
+	if hasLower(kw) {
+		kw = strings.ToUpper(kw)
+	}
 	// Records with a parenthesised field list: P, I, S.
 	fields := func() []string {
 		s := strings.TrimSpace(rest)
@@ -136,7 +145,10 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 		p.add(it)
 	case "P", "I":
 		fs := fields()
-		want := map[string]int{"P": 2, "I": 4}[kw]
+		want := 2
+		if kw == "I" {
+			want = 4
+		}
 		if len(fs) < want {
 			p.diag("PAR-E-SYNTAX", loc, "*|%s record with too few fields: %q", kw, Clip(st.Text))
 			return
@@ -149,11 +161,19 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 		it.Names = append(it.Names, fs[0], kw, inst, pin)
 		it.Locs = append(it.Locs, loc)
 	case "S":
-		fs := fields()
-		if len(fs) < 1 {
+		// Only the first field is used: no field list is built for the
+		// most frequent record.
+		s := strings.TrimPrefix(strings.TrimSpace(rest), "(")
+		s = strings.TrimSuffix(s, ")")
+		node, _, _ := strings.Cut(strings.TrimLeft(s, " \t\r\n\v\f"), " ")
+		if i := strings.IndexAny(node, "\t\r\n\v\f"); i >= 0 {
+			node = node[:i]
+		}
+		if node == "" {
 			p.diag("PAR-E-SYNTAX", loc, "*|S record without a node: %q", Clip(st.Text))
 			return
 		}
+		fs := [1]string{node}
 		// Sub-nodes are counted; only the names that do not look like
 		// net<delim>index are kept, so that memory does not grow with
 		// their number.
@@ -170,4 +190,13 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 		it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, "reduced SPF (RSPF) is not supported")
 	}
 	// Other records are comments.
+}
+
+func hasLower(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'a' && s[i] <= 'z' {
+			return true
+		}
+	}
+	return false
 }

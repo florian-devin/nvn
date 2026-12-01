@@ -43,7 +43,7 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 	// CDL '$' extension parameters.
 	kept := ps[:0]
 	for _, pr := range ps {
-		if !strings.HasPrefix(pr.Name, "$") {
+		if pr.Name == "" || pr.Name[0] != '$' {
 			kept = append(kept, pr)
 			continue
 		}
@@ -79,9 +79,8 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			continue
 		}
 		if t.Kind == lex.Word {
-			lw := strings.ToLower(t.Text)
 			switch {
-			case lw == "params:" || lw == "param:" || lw == "generic:":
+			case isParamsKeyword(t.Text):
 				continue
 			case strings.HasPrefix(t.Text, "$[") && strings.HasSuffix(t.Text, "]"):
 				e.Master = t.Text[2 : len(t.Text)-1]
@@ -98,11 +97,18 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		diags.Addf("PAR-E-SYNTAX", &loc, "%s: %q", msg, Clip(st.Text))
 		return ir.Element{}, false
 	}
+	// Nodes go to a scratch buffer: most elements of an extraction output
+	// are parasitic and dropped; the caller copies the nodes of an element
+	// it keeps.
 	nodes := func(ts []lex.Token) []string {
-		out := make([]string, len(ts))
-		for i, t := range ts {
-			out[i] = t.Text
+		out := p.nodes[:0]
+		if out == nil {
+			out = make([]string, 0, 8)
 		}
+		for _, t := range ts {
+			out = append(out, t.Text)
+		}
+		p.nodes = out
 		return out
 	}
 
@@ -134,7 +140,13 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			e.Nodes = nodes(words[:len(words)-1])
 			e.Master = words[len(words)-1].Text
 		}
-		minNodes := map[byte]int{'m': 3, 'd': 2, 'q': 3, 'j': 3, 'x': 0}[prefix]
+		minNodes := 3
+		switch prefix {
+		case 'd':
+			minNodes = 2
+		case 'x':
+			minNodes = 0
+		}
 		if len(e.Nodes) < minNodes {
 			return fail("too few nodes")
 		}
@@ -151,12 +163,18 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			return fail("too few nodes")
 		}
 		e.Nodes = nodes(words[:2])
+		// Scratch buffer too: the caller copies it for a kept element.
+		pending := p.pending[:0]
 		for _, w := range words[2:] {
 			if w.Kind == lex.Word {
-				e.Pending = append(e.Pending, w.Text)
+				pending = append(pending, w.Text)
 			} else {
-				e.Pending = append(e.Pending, st.Text[w.Off:w.End])
+				pending = append(pending, st.Text[w.Off:w.End])
 			}
+		}
+		p.pending = pending
+		if len(pending) > 0 {
+			e.Pending = pending
 		}
 	case 'k':
 		if len(words) < 3 {
@@ -265,4 +283,13 @@ func validForTitleRule(e ir.Element, fam units.Family) bool {
 		return ok || strings.HasPrefix(e.Pending[0], "'") || strings.HasPrefix(e.Pending[0], "{")
 	}
 	return false
+}
+
+// isParamsKeyword reports whether a word is PARAMS:, PARAM: or GENERIC:
+// in any case.
+func isParamsKeyword(w string) bool {
+	if w == "" || w[len(w)-1] != ':' {
+		return false
+	}
+	return strings.EqualFold(w, "params:") || strings.EqualFold(w, "param:") || strings.EqualFold(w, "generic:")
 }

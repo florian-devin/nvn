@@ -50,6 +50,12 @@ func NominalChunks(size, chunkSize int64) int {
 // its end is the start of chunk k+1. A chunk with no statement start is
 // empty.
 func ReadChunk(r io.ReaderAt, size int64, k int, chunkSize int64) (Chunk, error) {
+	return ReadChunkInto(nil, r, size, k, chunkSize)
+}
+
+// ReadChunkInto is ReadChunk reading into buf when it is large enough, so
+// that a caller can recycle chunk buffers once a chunk is parsed.
+func ReadChunkInto(buf []byte, r io.ReaderAt, size int64, k int, chunkSize int64) (Chunk, error) {
 	c := Chunk{Index: k}
 	start, err := AlignStart(r, size, int64(k)*chunkSize)
 	if err != nil {
@@ -64,7 +70,11 @@ func ReadChunk(r io.ReaderAt, size int64, k int, chunkSize int64) (Chunk, error)
 		c.Start = end
 		return c, nil
 	}
-	c.Data = make([]byte, end-start)
+	if n := end - start; int64(cap(buf)) >= n {
+		c.Data = buf[:n]
+	} else {
+		c.Data = make([]byte, n)
+	}
 	if _, err := r.ReadAt(c.Data, start); err != nil && !errors.Is(err, io.EOF) {
 		return c, err
 	}

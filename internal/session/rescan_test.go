@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -21,6 +22,12 @@ func rescanFixture(t *testing.T, n int) (string, string, float64) {
 	_ = os.WriteFile(a, []byte(".subckt top BL BLB vss\nC1 BL BLB 10f\nCg BL vss 1f\n.ends\n"), 0o600)
 	var b strings.Builder
 	b.WriteString("*|DSPF 1.3\n*|DESIGN \"top\"\n*|DIVIDER /\n*|DELIMITER :\n.SUBCKT top BL BLB vss\n*|GROUND_NET vss\n")
+	// A section the re-scan of BL–BLB never reads.
+	// It is long enough for the excerpt to start from a line checkpoint.
+	b.WriteString("*|NET other 1PF\nRo other other:1 1\n")
+	for i := 0; i < 8000; i++ {
+		fmt.Fprintf(&b, "Co%d other:1 vss 2f\n", i)
+	}
 	b.WriteString("*|NET BL 1PF\n*|P (BL B 0 0 0)\n")
 	for i := 1; i <= n; i++ {
 		fmt.Fprintf(&b, "R%d BL:%d BL:%d 1\n", i, i-1, i)
@@ -80,8 +87,11 @@ func TestCapRescanListsEveryCapacitor(t *testing.T) {
 		if err != nil || !el.Complete || !el.Rescanned || el.Total != 40 || len(el.Elements) != 25 {
 			t.Fatalf("after the re-scan: %+v, %v", el, err)
 		}
-		if el.Elements[0].Name != "C40" || el.Elements[0].Line == 0 {
-			t.Errorf("largest first: %+v", el.Elements[0])
+		if el.Elements[0].Name != "C40" || el.Elements[0].Line != lineOf(t, b, "C40 ") {
+			t.Errorf("largest first, at its line in the side's file: %+v", el.Elements[0])
+		}
+		if n := rescanExcerpts.Load(); n == 0 {
+			t.Error("the re-scan did not read the nets' sections only")
 		}
 		rest, _ := s.CapElements(id, row.ID, "b", false, ElementQuery{Offset: 25, Limit: 25})
 		total := 0.0
@@ -179,4 +189,42 @@ func TestCapRescanHierarchical(t *testing.T) {
 			t.Errorf("%s: %v complete=%v", mode, names, el.Complete)
 		}
 	}
+}
+
+// lineOf returns the 1-based line of the first line of a file starting
+// with prefix.
+func lineOf(t *testing.T, path, prefix string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, l := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(l, prefix) {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// A side with another file than the DSPF one (a wrapper defining
+// parameters) is never re-scanned from an excerpt: the excerpt would lose
+// that context.
+//
+// Covers: REQ-CMP-061
+func TestDSPFExcerptOnlyForASingleFile(t *testing.T) {
+	_, b, _ := rescanFixture(t, 4)
+	nl := &ir.Netlist{
+		Files: []*ir.File{{ID: 0, Path: b}, {ID: 1, Path: filepath.Join(filepath.Dir(b), "wrapper.sp")}},
+		DSPF:  &ir.DSPFInfo{Nets: []ir.DSPFNet{{Name: "BL", Loc: ir.Loc{File: 0, Line: 7}}}},
+	}
+	keys := []map[string]bool{{"bl": true}}
+	if x, err := dspfExcerpt(nl, keys); err != nil || x != nil {
+		t.Fatalf("two files: excerpt %v, %v", x, err)
+	}
+	nl.Files = nl.Files[:1]
+	x, err := dspfExcerpt(nl, keys)
+	if err != nil || x == nil {
+		t.Fatalf("one file: excerpt %v, %v", x, err)
+	}
+	x.remove()
 }

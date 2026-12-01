@@ -57,7 +57,8 @@ type Lexer struct {
 	pos   int
 	line  int32
 	flags Flags
-	cur   *Statement
+	cur   *Statement // &st while a statement is open, nil otherwise
+	st    Statement
 	buf   []byte
 	state quoteState
 	out   []Statement
@@ -65,8 +66,17 @@ type Lexer struct {
 
 // Split returns the statements of a chunk.
 func Split(data []byte, f Flags) []Statement {
+	return SplitInto(nil, data, f)
+}
+
+// SplitInto is Split appending to dst[:0], so that a caller can reuse one
+// buffer for every chunk.
+func SplitInto(dst []Statement, data []byte, f Flags) []Statement {
 	l := &Lexer{data: data, flags: f}
-	l.out = make([]Statement, 0, bytes.Count(data, []byte("\n"))+1)
+	if n := bytes.Count(data, []byte("\n")) + 1; cap(dst) < n {
+		dst = make([]Statement, 0, n)
+	}
+	l.out = dst[:0]
 	return l.run()
 }
 
@@ -94,7 +104,19 @@ func (l *Lexer) run() []Statement {
 	return l.out
 }
 
-func isBlank(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v' }
+// blank marks ' ', '\t', '\r', '\f' and '\v'.
+var blank = [256]bool{' ': true, '\t': true, '\r': true, '\f': true, '\v': true}
+
+func isBlank(c byte) bool { return blank[c] }
+
+// trimBlanksRight removes trailing ' ', '\t' and '\r' (bytes.TrimRight
+// without building a character set for every line).
+func trimBlanksRight(b []byte) []byte {
+	for len(b) > 0 && (b[len(b)-1] == ' ' || b[len(b)-1] == '\t' || b[len(b)-1] == '\r') {
+		b = b[:len(b)-1]
+	}
+	return b
+}
 
 func (l *Lexer) physical(line []byte) {
 	i := 0
@@ -117,7 +139,7 @@ func (l *Lexer) physical(line []byte) {
 				// Records are one line; they never take '$' comments.
 				l.flush()
 				l.start(int32(i+1), true)
-				l.cur.Text = string(bytes.TrimRight(line[i+1:], " \t\r"))
+				l.cur.Text = string(trimBlanksRight(line[i+1:]))
 				l.out = append(l.out, *l.cur)
 				l.cur = nil
 				return
@@ -157,7 +179,8 @@ func IsInstanceSection(text []byte) bool {
 }
 
 func (l *Lexer) start(col int32, directive bool) {
-	l.cur = &Statement{Line: l.line, EndLine: l.line, Col: col, Directive: directive}
+	l.st = Statement{Line: l.line, EndLine: l.line, Col: col, Directive: directive}
+	l.cur = &l.st
 	l.buf = l.buf[:0]
 	l.state = quoteState{}
 }
@@ -168,11 +191,13 @@ func (l *Lexer) appendText(text []byte, continuation bool) {
 		return
 	}
 	if continuation {
-		l.buf = bytes.TrimRight(l.buf, " \t")
+		for len(l.buf) > 0 && (l.buf[len(l.buf)-1] == ' ' || l.buf[len(l.buf)-1] == '\t') {
+			l.buf = l.buf[:len(l.buf)-1]
+		}
 		l.buf = append(l.buf, ' ')
 	}
 	n := l.commentStart(text)
-	text = bytes.TrimRight(text[:n], " \t\r")
+	text = trimBlanksRight(text[:n])
 	if len(l.buf)+len(text) > MaxStatement {
 		l.cur.Err = TooLong
 		l.buf = l.buf[:0]

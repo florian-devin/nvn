@@ -443,8 +443,8 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 						panic(errCancelled)
 					}
 					j.stage(stages[stage])
-				}})
-			if j.ctx.Err() != nil {
+				}, Cancelled: func() bool { return j.ctx.Err() != nil }})
+			if cmp.Cancelled || j.ctx.Err() != nil {
 				return errCancelled
 			}
 			j.stage("diffing")

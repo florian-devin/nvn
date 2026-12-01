@@ -12,6 +12,7 @@ export const strings = {
   },
   header: {
     settings: "Settings",
+    docs: "Docs",
     rerun: "Re-run",
     export: "Export report",
     exportJson: "JSON (full result)",

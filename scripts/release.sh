@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the release archives (specs/architecture/offline-and-packaging.md):
 #
-#   dist/nvn-<version>-linux-amd64.tar.gz
+#   dist/nvn-<version>-linux-amd64.tar.gz   nvn, README.md, THIRD_PARTY_NOTICES.md,
+#                                           schema/, share/man/man1/nvn.1, share/completions/
 #   dist/nvn-<version>-linux-arm64.tar.gz
 #   dist/nvn-<version>-src.tar.gz       sources with a prebuilt web/dist
 #   dist/SHA256SUMS
@@ -42,6 +43,8 @@ for arch in amd64 arm64; do
   if [ -f LICENSE ]; then cp LICENSE "$dir/LICENSE"; fi
   mkdir -p "$dir/schema"
   cp docs/schema/nvn.result-1.json "$dir/schema/nvn.result-1.json"
+  # Man page and completion scripts, generated from the option table.
+  go run ./tools/gendocs -version "$version" -date "$(printf '%s' "$mtime" | cut -c1-10)" -o "$dir"
   tarc "$out/$name.tar.gz" "$work" "$name"
   echo "release: $out/$name.tar.gz"
 done
