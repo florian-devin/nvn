@@ -140,6 +140,31 @@ by measuring how cost grows on smaller inputs and checking it against the
   the collector runs make them vary by ±20 % on CI runners. It is skipped with `-short` and
   with the race detector. The time and design-growth checks come with
   their stages (M4, M8).
+- Implementation notes (M8): `TestScalingDesignGrowth` (in
+  `internal/compare`) compares the `tools/gennetlist` schematic with its
+  DSPF extraction (3 sub-nodes per net) at four design sizes doubling up
+  to `NVN_SCALING_MAX_MB` of DSPF; it runs only when that variable is set
+  (64 in the pull-request scaling job, 400 nightly on hosted runners,
+  whose 16 GB do not hold the 2 GB point; 2048 on the reference host). Each
+  point is timed (best of two, page cache warm) with the peak live heap
+  sampled every millisecond at a 10 % GC target. It asserts: linear fit
+  R² ≥ 0.95 and time per byte growing at most ×1.5 between the second and
+  the largest point (REQ-GEN-028); peak heap ≤ 1.2 × the memory model
+  (devices, nets, pairs) + 64 MB (REQ-GEN-022); from 100 MB, the pre-check
+  estimate without its fixed part within ±25 % of the peak (REQ-GEN-035);
+  and, when set, `NVN_SCALING_MIN_MBPS` (per worker, end to end) and
+  `NVN_SCALING_MIN_EFFICIENCY` (T₁ / (n · Tₙ) on the largest point,
+  REQ-GEN-027). It logs the XL extrapolation (time from the fit for
+  100 GB of DSPF; memory from the peak per device for 2 × 20 M devices) and
+  writes everything to `NVN_SCALING_REPORT` as JSON, which the nightly job
+  publishes. Measured on a 4-core development host at 64 MB: R² 0.998,
+  5.5 MB/s end to end with 4 workers, peak ×1.1–1.2 of the model, about
+  30 % parallel efficiency, XL ≈ 5 h on that host and ≈ 110 GB.
+- Nightly (`.github/workflows/nightly.yml`): every fuzz target for 10
+  minutes with a cached corpus (crashers are uploaded), the flat-memory
+  test up to 2 GB, the design-growth test up to 400 MB, and
+  `BenchmarkCompare` with 500 k cells (1 M devices per side). "Fuzzing
+  clean for a week" is read from that job's history.
 
 ## End-to-end scenarios
 

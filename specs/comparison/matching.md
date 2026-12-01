@@ -158,4 +158,10 @@ both sides (A and B vertices together), so that a colour is a class and
   by vote can change the pin correspondence of its devices. The pin correspondence of a device
   pair maps each A pin to a B pin of the same class, preferring pins
   whose nets are already paired with each other, then the same role.
-- Matching runs on one worker; building the graph and labels is linear.
+- Building the graph and labels is linear and, since M8, runs over fixed
+  shards of devices on the pool (labels, pin-class mixes, device
+  adjacency; the net adjacency is one linear pass in device order, so
+  the graph does not depend on the number of workers). Refinement,
+  tie-breaking and partial pairing run on one worker. They poll the
+  job's cancellation between refinement steps and stop with an empty
+  result that the caller discards (REQ-GEN-025).

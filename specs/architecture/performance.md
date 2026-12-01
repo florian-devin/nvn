@@ -53,12 +53,18 @@ elements). Memory is driven by what the comparison actually needs.
 
 | Kept in memory | Cost |
 | --- | --- |
-| Designed devices (all parameters, origins, locations) | ≤ 300 bytes each |
-| Nets (names, aliases, flags) | ≤ 200 bytes each |
+| Designed devices (all parameters, origins, locations), counted over the whole comparison: netlist, elaborated design and result rows | ≤ 2,200 bytes each |
+| Nets (names, aliases, flags), same scope | ≤ 400 bytes each |
 | Capacitance aggregates per net pair (sums, counts, top contributors) | ≤ 64 bytes per pair + 32 bytes per kept contributor |
 | Parasitic nodes resolved by network folding, deferred capacitor endpoints | ≤ 64 bytes each |
 | Read buffers | ≈ 2 × workers × 16 MiB |
 | Fixed | 256 MB |
+
+The device and net costs were 300 and 200 bytes until M8, counting only
+the elaborated design; `TestScalingDesignGrowth` measured the peak of a
+whole comparison (both netlists, both designs and the classified result
+are alive together) at about 2.7 KB per designed device including its
+nets, and the costs were set from that measurement.
 
 - **REQ-GEN-022** Peak memory MUST stay within the model above (×1.2 for
   allocator and GC overhead). Parasitic elements resolved by DSPF net sections
@@ -69,8 +75,9 @@ elements). Memory is driven by what the comparison actually needs.
   ([REQ-GEN-035](parallelism-and-resources.md#memory-limit)) applies this model
   to counts sampled from the first chunks of every file.
 - Indicative XL budget: 20 M devices + 50 M nets + 200 M cap pairs with 4
-  contributors kept → about 6 + 10 + 38 GB ≈ 54 GB per side, so even two XL
-  sides fit comfortably in the 500 GB reference job.
+  contributors kept → about 44 + 20 + 38 GB ≈ 102 GB per side, so two XL
+  sides fit in the 500 GB reference job (the scaling test extrapolates
+  about 110 GB for 2 × 20 M devices of its design family).
 
 ## Design rules that follow
 

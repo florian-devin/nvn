@@ -99,6 +99,35 @@ criteria pass in CI.
   Capacitance, Net mapping and Subcircuits CSV by their view query, net
   waiver targets, and settings that apply without restarting nvn.
 
+- **M8**: delivered on one branch, with these results (numbers from a
+  4-core development host):
+  - Parsing (`chore/perf`): per-element map literals and lower-casing
+    allocations removed, numbers converted without allocating, statement
+    and chunk buffers recycled, parasitic elements parsed into scratch
+    buffers. `BenchmarkParseDSPF` (64 MB of DSPF): 35 → 50–55 MB/s on one
+    core (REQ-GEN-020 for extraction outputs; device-dense text stays at
+    15–20 MB/s).
+  - Cancellation inside elaboration and matching (REQ-GEN-025); the
+    matching graph is built in parallel.
+  - The capacitance re-scan of a DSPF side reads only the header and the
+    pair's two net sections (REQ-CMP-061).
+  - `TestScalingDesignGrowth` and the nightly workflow (fuzzing, class L
+    benchmark, scaling, XL extrapolation). It showed that the memory
+    model undercounted designed devices (300 B; about 2.7 KB measured for
+    a whole comparison): the model and the memory pre-check were
+    re-calibrated, and the XL budget is now about 100 GB per side.
+  - User guide embedded at `/docs` and linked from the interface; man
+    page and bash, zsh and tcsh completions generated from the option
+    table and shipped in the release archives.
+  - Not met, carried after 1.0: parallel efficiency (REQ-GEN-027, about
+    30 % with 4 workers; the per-scope parasitic fold, netlist assembly,
+    matching refinement and parts of classification are sequential, and
+    REQ-GEN-037 stays Draft for refinement and the fold); reference-host
+    runs of classes L and XL (REQ-GEN-021); the nightly design-growth run
+    stops at 400 MB on hosted runners. "Fuzzing clean for a week" is
+    judged from the nightly job once it has run for a week; the 1.0 tag
+    is made after that.
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").
@@ -107,3 +136,8 @@ criteria pass in CI.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
   proprietary names.
 - Series MOS stack merging; per-net resistance comparison.
+- Parallel parasitic fold (union-find over shards) and parallel
+  refinement rounds, to meet REQ-GEN-027 at 16 and 64 workers.
+- Lower memory per device: drop the parsed netlist's elements once a
+  side is elaborated (re-reading the source for the Source view), and
+  build result rows on demand.
