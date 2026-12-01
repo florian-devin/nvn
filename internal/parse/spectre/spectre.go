@@ -70,11 +70,12 @@ type Parser struct {
 func ParseChunk(data []byte, hook func(*ir.Element, *item.Item) bool) []*item.Item {
 	p := &Parser{Hook: hook}
 	sts := lex.SplitSpectre(data)
-	p.elems = make([]ir.Element, 0, len(sts))
+	p.elems = make([]ir.Element, 0, min(len(sts), 256))
 	for _, st := range sts {
 		p.statement(st)
 	}
 	p.closeRun()
+	item.Rebase(p.items, p.elems)
 	item.Compact(p.items, p.elems)
 	return p.items
 }

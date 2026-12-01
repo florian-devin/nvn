@@ -201,10 +201,17 @@ func readFile(o *Options, k fileKey) *fileResult {
 			errs[i] = o.Ctx.Err()
 			return
 		}
-		c, err := source.ReadChunk(ra, sf.Size, i, o.ChunkSize)
+		// Statements copy their text: the chunk buffer is free once the
+		// chunk is parsed.
+		bp := chunkBuffers.Get().(*[]byte)
+		defer chunkBuffers.Put(bp)
+		c, err := source.ReadChunkInto(*bp, ra, sf.Size, i, o.ChunkSize)
 		if err != nil {
 			errs[i] = err
 			return
+		}
+		if cap(c.Data) > cap(*bp) && cap(c.Data) <= 2*int(o.ChunkSize)+1<<20 {
+			*bp = c.Data[:0]
 		}
 		r.chunks[i] = pc.parse(c, ctx)
 	}
@@ -225,6 +232,9 @@ func readFile(o *Options, k fileKey) *fileResult {
 	}
 	return r
 }
+
+// chunkBuffers recycles chunk buffers between chunks and files.
+var chunkBuffers = sync.Pool{New: func() any { return new([]byte) }}
 
 // contexts computes, in chunk order, the context in effect at the start of
 // every chunk, and returns the chunks that were parsed with another

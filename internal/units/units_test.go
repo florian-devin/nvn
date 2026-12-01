@@ -2,6 +2,9 @@ package units
 
 import (
 	"math"
+	"math/rand/v2"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -101,4 +104,47 @@ func FuzzParseNumber(f *testing.F) {
 			}
 		}
 	})
+}
+
+// slowScaled is the reference conversion: strconv on the rewritten text.
+func slowScaled(mant string, exp int) (float64, error) {
+	base, e := mant, 0
+	if k := strings.IndexAny(mant, "eE"); k >= 0 {
+		base = mant[:k]
+		e, _ = strconv.Atoi(strings.TrimPrefix(mant[k+1:], "+"))
+	}
+	return strconv.ParseFloat(base+"e"+strconv.Itoa(e+exp), 64)
+}
+
+// The allocation-free fast path gives the bits of strconv (REQ-PAR-020).
+func TestExactMatchesStrconv(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	cases := []string{"0", "-0", "0.65", "1.234e-16", "12.5", "+3", "007.10", "999999999999999", "1e22", "1e-22", "123456.789e-3"}
+	for i := 0; i < 200000; i++ {
+		var b strings.Builder
+		if r.IntN(4) == 0 {
+			b.WriteByte('-')
+		}
+		b.WriteString(strconv.FormatUint(r.Uint64N(1_000_000_000), 10))
+		if r.IntN(2) == 0 {
+			b.WriteByte('.')
+			b.WriteString(strconv.FormatUint(r.Uint64N(1_000_000), 10))
+		}
+		if r.IntN(3) == 0 {
+			b.WriteString("e" + strconv.Itoa(r.IntN(40)-20))
+		}
+		cases = append(cases, b.String())
+	}
+	for _, c := range cases {
+		for _, exp := range []int{0, 3, -6, -15, 12} {
+			got, ok := exact(c, exp)
+			if !ok {
+				continue
+			}
+			want, _ := slowScaled(c, exp)
+			if math.Float64bits(got) != math.Float64bits(want) {
+				t.Fatalf("exact(%q, %d) = %v, strconv gives %v", c, exp, got, want)
+			}
+		}
+	}
 }

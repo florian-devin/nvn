@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/gen"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse/spice"
@@ -378,4 +379,28 @@ func FuzzLoad(f *testing.F) {
 			t.Fatalf("64-byte chunks give another IR:\n%s", firstDiff([]byte(a), []byte(b)))
 		}
 	})
+}
+
+// BenchmarkParseDSPF measures one worker on a DSPF extraction of the
+// tools/gennetlist family, the shape of class L and XL inputs
+// (REQ-GEN-020: at least 50 MB/s per worker).
+func BenchmarkParseDSPF(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "chain.dspf")
+	f, err := os.Create(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := gen.Write(f, gen.ForSize(gen.DSPF, 2000, 64<<20)); err != nil {
+		b.Fatal(err)
+	}
+	st, _ := f.Stat()
+	f.Close()
+	b.SetBytes(st.Size())
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		o := DefaultOptions()
+		o.Entries = []string{path}
+		o.Pool = parallel.New(1)
+		Load(o)
+	}
 }

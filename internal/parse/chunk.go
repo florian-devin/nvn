@@ -119,7 +119,15 @@ func (pc *chunkParser) segment(c source.Chunk, data []byte, lang ir.Dialect, fir
 // spectreParasitic classifies a Spectre resistor, capacitor or inductor
 // primitive and reduces it when it is parasitic (REQ-PAR-035).
 func (pc *chunkParser) spectreParasitic(e *ir.Element, run *item.Item) bool {
-	kind := map[string]byte{"resistor": 'r', "capacitor": 'c', "inductor": 'l'}[e.Master]
+	var kind byte
+	switch e.Master {
+	case "resistor":
+		kind = 'r'
+	case "capacitor":
+		kind = 'c'
+	case "inductor":
+		kind = 'l'
+	}
 	if kind == 0 || len(e.Nodes) != 2 {
 		return true
 	}

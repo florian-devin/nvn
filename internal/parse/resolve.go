@@ -248,6 +248,7 @@ type resolver struct {
 	diags    *ir.Diags
 	families map[string]ir.DeviceKind
 	byName   map[string]ruleResult // device_type_rules results per master
+	scale    float64               // geometry scale, set on first use
 }
 
 type ruleResult struct {
@@ -673,16 +674,18 @@ func (r *resolver) portCount(e *ir.Element, d *ir.Subckt) {
 // scaling, which usually means a scale option is missing (REQ-PAR-024).
 // The values themselves are scaled at elaboration (REQ-PAR-021).
 func (r *resolver) geometry(e *ir.Element) {
-	scale := 1.0
-	if v, ok := r.a.nl.Options["scale"]; ok && v.IsNum && v.Num > 0 {
-		scale = v.Num
+	if r.scale == 0 {
+		r.scale = 1
+		if v, ok := r.a.nl.Options["scale"]; ok && v.IsNum && v.Num > 0 {
+			r.scale = v.Num
+		}
+		if v, ok := r.a.nl.Options["cdl.scale"]; ok && strings.Contains(v.Str, "micron") {
+			r.scale = 1e-6
+		}
 	}
-	if v, ok := r.a.nl.Options["cdl.scale"]; ok && strings.Contains(v.Str, "micron") {
-		scale = 1e-6
-	}
+	scale := r.scale
 	for _, p := range e.Params {
-		n := strings.ToLower(p.Name)
-		if (n != "w" && n != "l") || !p.Value.IsNum {
+		if len(p.Name) != 1 || p.Name[0]|0x20 != 'w' && p.Name[0]|0x20 != 'l' || !p.Value.IsNum {
 			continue
 		}
 		g := p.Value.Num * scale

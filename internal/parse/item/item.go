@@ -101,6 +101,22 @@ func (it *Item) Statements() int {
 	return 1
 }
 
+// Rebase points the runs at elems, the final element buffer of a chunk,
+// when the buffer grew while the chunk was parsed: runs closed before the
+// last growth would otherwise keep the older, smaller buffers alive. Runs
+// hold consecutive parts of elems, in order.
+func Rebase(items []*Item, elems []ir.Element) {
+	off := 0
+	for _, it := range items {
+		if it.Kind != Run || len(it.Elements) == 0 {
+			continue
+		}
+		n := len(it.Elements)
+		it.Elements = elems[off : off+n : off+n]
+		off += n
+	}
+}
+
 // Compact moves the elements of the runs into a right-sized array when
 // the chunk's element buffer is much larger than what it holds (most
 // statements of an extraction output are parasitic elements, which are

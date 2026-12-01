@@ -94,6 +94,9 @@ func scaled(mant string, factor float64) (float64, error) {
 	exp := 0
 	switch factor {
 	case 1:
+		if v, ok := exact(mant, 0); ok {
+			return v, nil
+		}
 		return strconv.ParseFloat(mant, 64)
 	case 1e12:
 		exp = 12
@@ -120,6 +123,9 @@ func scaled(mant string, factor float64) (float64, error) {
 	default:
 		v, err := strconv.ParseFloat(mant, 64)
 		return v * factor, err
+	}
+	if v, ok := exact(mant, exp); ok {
+		return v, nil
 	}
 	base, e := mant, 0
 	if k := strings.IndexAny(mant, "eE"); k >= 0 {
@@ -176,14 +182,15 @@ func suffix(s string, f Family) (factor float64, n int) {
 		}
 		return 1, 0
 	}
-	l := strings.ToLower(s[:min(3, len(s))])
-	switch {
-	case strings.HasPrefix(l, "meg"):
-		return 1e6, 3
-	case strings.HasPrefix(l, "mil"):
-		return 25.4e-6, 3
+	if len(s) >= 3 && s[0]|0x20 == 'm' {
+		switch {
+		case s[1]|0x20 == 'e' && s[2]|0x20 == 'g':
+			return 1e6, 3
+		case s[1]|0x20 == 'i' && s[2]|0x20 == 'l':
+			return 25.4e-6, 3
+		}
 	}
-	switch l[0] {
+	switch s[0] | 0x20 {
 	case 't':
 		return 1e12, 1
 	case 'g':
@@ -208,6 +215,86 @@ func suffix(s string, f Family) (factor float64, n int) {
 		return 1e-18, 1
 	}
 	return 1, 0
+}
+
+// pow10 holds the powers of ten that a float64 represents exactly.
+var pow10 = [...]float64{1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10,
+	1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22}
+
+// exact converts a decimal mantissa ([sign] digits [. digits] [e[sign]
+// digits]) times 10^exp without allocating, when the result is exact
+// in float64 arithmetic: at most 15 significant digits and a power of ten
+// that float64 holds exactly (the fast path of strconv). The result is
+// then the correctly rounded value, as strconv.ParseFloat gives. ok is
+// false otherwise; the caller falls back to strconv.
+func exact(mant string, exp int) (float64, bool) {
+	i, neg := 0, false
+	if i < len(mant) && (mant[i] == '+' || mant[i] == '-') {
+		neg = mant[i] == '-'
+		i++
+	}
+	var m uint64
+	digits := 0
+	for ; i < len(mant) && isDigit(mant[i]); i++ {
+		if m == 0 && mant[i] == '0' {
+			continue
+		}
+		m = m*10 + uint64(mant[i]-'0')
+		digits++
+	}
+	if i < len(mant) && mant[i] == '.' {
+		for i++; i < len(mant) && isDigit(mant[i]); i++ {
+			exp--
+			if m == 0 && mant[i] == '0' {
+				continue
+			}
+			m = m*10 + uint64(mant[i]-'0')
+			digits++
+		}
+	}
+	if digits > 15 {
+		return 0, false
+	}
+	if i < len(mant) && (mant[i] == 'e' || mant[i] == 'E') {
+		i++
+		eneg := false
+		if i < len(mant) && (mant[i] == '+' || mant[i] == '-') {
+			eneg = mant[i] == '-'
+			i++
+		}
+		e, n := 0, 0
+		for ; i < len(mant) && isDigit(mant[i]); i++ {
+			if e > 1000 {
+				return 0, false
+			}
+			e = e*10 + int(mant[i]-'0')
+			n++
+		}
+		if n == 0 {
+			return 0, false
+		}
+		if eneg {
+			e = -e
+		}
+		exp += e
+	}
+	if i != len(mant) {
+		return 0, false
+	}
+	f := float64(m)
+	switch {
+	case m == 0:
+	case exp >= 0 && exp < len(pow10):
+		f *= pow10[exp]
+	case exp < 0 && -exp < len(pow10):
+		f /= pow10[-exp]
+	default:
+		return 0, false
+	}
+	if neg {
+		f = -f
+	}
+	return f, true
 }
 
 func isDigit(c byte) bool  { return c >= '0' && c <= '9' }

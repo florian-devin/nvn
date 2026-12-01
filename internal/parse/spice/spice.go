@@ -3,7 +3,9 @@
 package spice
 
 import (
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/lex"
@@ -81,6 +83,9 @@ type chunkParser struct {
 	items []*item.Item
 	toks  []lex.Token // scratch buffer for element tokens
 	words []lex.Token // scratch buffer for positional tokens
+	nodes []string    // scratch buffer for the nodes of the current element
+	// pending is the scratch buffer of the R, C, L tokens after the nodes.
+	pending []string
 	// elems backs the runs of the chunk: one allocation for all elements;
 	// each run is a sub-slice whose capacity ends at its last element.
 	elems    []ir.Element
@@ -92,8 +97,17 @@ type chunkParser struct {
 // assembler fixes them up.
 func ParseChunk(data []byte, o Options) []*item.Item {
 	p := &chunkParser{o: o, fam: Family(o.Dialect)}
-	sts := lex.Split(data, LexFlags(o.Dialect))
-	p.elems = make([]ir.Element, 0, len(sts))
+	bp := statements.Get().(*[]lex.Statement)
+	sts := lex.SplitInto(*bp, data, LexFlags(o.Dialect))
+	defer func() {
+		clear(sts) // drop the texts before the buffer is reused
+		*bp = sts[:0]
+		statements.Put(bp)
+	}()
+	// Most statements of an extraction output are parasitic elements,
+	// which are reduced, not stored: the element buffer grows as needed
+	// instead of holding one element per statement.
+	p.elems = make([]ir.Element, 0, min(len(sts), 256))
 	for i, st := range sts {
 		if i == 0 && st.Line == 0 && o.Title != TitleNone && p.title(st) {
 			continue
@@ -101,9 +115,13 @@ func ParseChunk(data []byte, o Options) []*item.Item {
 		p.statement(st)
 	}
 	p.closeRun()
+	item.Rebase(p.items, p.elems)
 	item.Compact(p.items, p.elems)
 	return p.items
 }
+
+// statements recycles the statement buffers of chunks.
+var statements = sync.Pool{New: func() any { return new([]lex.Statement) }}
 
 // closeRun gives the current run its elements.
 func (p *chunkParser) closeRun() {
@@ -198,6 +216,9 @@ func (p *chunkParser) statement(st lex.Statement) {
 		r := p.run()
 		r.Diags.Append(&d)
 		if ok && !p.parasitic(&e, r) {
+			// The nodes are in the scratch buffer until the element is kept.
+			e.Nodes = slices.Clone(e.Nodes)
+			e.Pending = slices.Clone(e.Pending)
 			p.elems = append(p.elems, e)
 		}
 	default:
