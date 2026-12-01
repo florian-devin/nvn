@@ -10,6 +10,7 @@ import { bytes, count, plural, relativeTime } from "../../lib/format";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
 import { DiagnosticsDrawer, FileBrowserDialog, IncludeDrawer } from "./dialogs";
+import { ParametersBox } from "./ParametersBox";
 import { SideDevicesDrawer } from "./SideDevices";
 import styles from "./LoadScreen.module.css";
 
@@ -89,7 +90,7 @@ export function SideCard({ letter, role, side, job, onUpload, onPaste, onError, 
       )}
 
       {side.state === "loaded" && side.summary && !replacing && (
-        <Loaded side={side} onDrawer={setDrawer} onPatch={patch} />
+        <Loaded letter={L} side={side} onDrawer={setDrawer} onPatch={patch} />
       )}
 
       {drawer === "includes" && (
@@ -275,10 +276,12 @@ function PathField({
 }
 
 function Loaded({
+  letter: L,
   side,
   onDrawer,
   onPatch,
 }: {
+  letter: string;
   side: Side;
   onDrawer: (d: "includes" | "diagnostics" | "devices") => void;
   onPatch: (p: Parameters<typeof api.patchSide>[1]) => void;
@@ -395,6 +398,12 @@ function Loaded({
           </select>
         </label>
       </div>
+      <ParametersBox
+        label={t.parameters.side(L)}
+        hint={t.parameters.sideHint}
+        value={side.prelude}
+        onApply={(text) => onPatch({ prelude: text })}
+      />
       <div>
         <LinkButton onClick={() => onDrawer("devices")}>{t.browseDevices}</LinkButton>
       </div>

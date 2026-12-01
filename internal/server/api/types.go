@@ -31,6 +31,8 @@ type Session struct {
 	OptionOrigins map[string]string `json:"option_origins"`
 	// AutoRun is set when nvn was started with --run.
 	AutoRun bool `json:"auto_run"`
+	// Prelude is the Parameters text for both sides.
+	Prelude string `json:"prelude"`
 }
 
 // Resources describes the CPU and memory allocation in use.
@@ -83,6 +85,8 @@ type Side struct {
 	Top          string   `json:"top"`
 	IncludePaths []string `json:"include_paths"`
 	Recursive    bool     `json:"recursive"`
+	// Prelude is the Parameters text of this side alone.
+	Prelude string `json:"prelude"`
 	// Generation increases every time the side is (re)loaded; a run
 	// records the generations it compared.
 	Generation int `json:"generation"`
@@ -135,7 +139,7 @@ type QuitResponse struct {
 var All = []any{
 	Session{}, Resources{}, Note{}, Sides{}, Side{}, Heartbeat{},
 	Error{}, ErrorDetail{}, QuitResponse{},
-	LoadRequest{}, PasteRequest{}, SidePatch{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
+	LoadRequest{}, PasteRequest{}, SidePatch{}, PreludeRequest{}, PreludeStarted{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
 	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, IncludePaths{}, NetlistRules{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, PresetImport{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},

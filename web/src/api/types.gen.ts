@@ -45,6 +45,10 @@ export interface Session {
    * AutoRun is set when nvn was started with --run.
    */
   auto_run: boolean;
+  /**
+   * Prelude is the Parameters text for both sides.
+   */
+  prelude: string;
 }
 
 /**
@@ -122,6 +126,10 @@ export interface Side {
   top: string;
   include_paths: string[];
   recursive: boolean;
+  /**
+   * Prelude is the Parameters text of this side alone.
+   */
+  prelude: string;
   /**
    * Generation increases every time the side is (re)loaded; a run
    * records the generations it compared.
@@ -353,6 +361,26 @@ export interface SidePatch {
    * IgnoreIncludes marks missing includes (as written) as ignored.
    */
   ignore_includes: string[] | null;
+  /**
+   * Prelude is the Parameters text of this side, read before its netlist
+   * (specs/input/sources.md#parameters).
+   */
+  prelude: string | null;
+}
+
+/**
+ * PreludeRequest is the body of PUT /prelude: the Parameters text for both
+ * sides.
+ */
+export interface PreludeRequest {
+  text: string;
+}
+
+/**
+ * PreludeStarted lists the jobs that read the loaded sides again.
+ */
+export interface PreludeStarted {
+  jobs: string[];
 }
 
 /**

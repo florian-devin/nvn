@@ -454,7 +454,7 @@ func (r *Result) Recount() {
 func sideInfo(d *elab.Design) SideInfo {
 	s := SideInfo{Top: d.Top, TopReason: d.TopReason, Files: []FileInfo{}}
 	for _, f := range d.Netlist.Files {
-		s.Files = append(s.Files, FileInfo{Path: f.Path, Dialect: f.Dialect, Size: f.Size, Entry: f.IncludedAt == nil, Mode: f.Mode})
+		s.Files = append(s.Files, FileInfo{Path: f.Path, Dialect: f.Dialect, Size: f.Size, Entry: f.IsEntry(), Mode: f.Mode})
 	}
 	return s
 }

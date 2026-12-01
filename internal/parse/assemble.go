@@ -202,6 +202,11 @@ func Load(o Options) *ir.Netlist {
 		all = append(all, abs)
 	}
 	a.precheck(all)
+	// Text given before the netlist (the Load screen's *Parameters*): read
+	// first, as if written at the start of the entry files.
+	for _, p := range o.Prelude {
+		a.entryAs(p, ir.ResolutionPrelude)
+	}
 	for _, p := range entries {
 		a.entry(p)
 	}
@@ -226,7 +231,10 @@ func (a *assembler) setOption(name string, v ir.Value) {
 }
 
 // entry reads one entry file.
-func (a *assembler) entry(path string) {
+func (a *assembler) entry(path string) { a.entryAs(path, "entry") }
+
+// entryAs reads a top-level file: an entry file, or a prelude.
+func (a *assembler) entryAs(path, rule string) {
 	r := a.files.get(fileKey{path: path, dialect: a.o.Dialect, forced: a.o.Dialect != "", entry: true})
 	if r.err != nil {
 		code := "IN-E-NOT-FOUND"
@@ -240,7 +248,7 @@ func (a *assembler) entry(path string) {
 	if matchGlobs(a.o.ModelLibraryGlobs, path) {
 		mode = a.o.ModelLibraries
 	}
-	id := a.register(r, nil, "entry", mode, "")
+	id := a.register(r, nil, rule, mode, "")
 	if mode == ir.ReadSkipped {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return

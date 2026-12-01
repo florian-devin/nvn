@@ -180,6 +180,12 @@ and `DELETE /presets/{name}` for user presets, answering the presets;
 /presets/import` (`file_name`, `content`, `overwrite`) adds one
 (`400 CFG-E-PRESET-FILE`, `409 CFG-E-PRESET-EXISTS`);
 `409 CFG-E-NO-CONFIG` without a config directory.
+`PUT /prelude` with `{ "text": … }` sets the *Parameters* text for both
+sides and reads the loaded sides again (`202`, `{ "jobs": [...] }`);
+`PATCH /sides/{a|b}` takes `prelude`, the side's own text
+([sources](../input/sources.md#parameters)). `GET /session` returns the
+text for both sides as `prelude`, each side its own as `prelude`.
+
 `GET /sides/{a|b}/devices?q=&sort=instance|type|model[:desc]&offset=&limit=`
 (M7) lists the devices of a loaded side (`409` for a side that is not
 loaded; an invalid query answers `error` with every device).

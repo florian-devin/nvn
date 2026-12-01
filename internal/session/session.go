@@ -96,14 +96,19 @@ type Session struct {
 	// ("" = default); guarded by mu.
 	waiversFile string
 
-	mu      sync.Mutex
-	sides   [2]*side
-	jobs    map[string]*job
-	runs    []*run // the latest two, oldest first
-	pending []*run // runs started, the latest four
-	nextJob int
-	nextRun int
-	recent  []string
+	mu    sync.Mutex
+	sides [2]*side
+	// prelude is the Parameters text for both sides; preludes counts the
+	// prelude files written, preludeDir holds them without TmpDir.
+	prelude    string
+	preludes   int
+	preludeDir string
+	jobs       map[string]*job
+	runs       []*run // the latest two, oldest first
+	pending    []*run // runs started, the latest four
+	nextJob    int
+	nextRun    int
+	recent     []string
 	// lastPreset is the preset of the latest comparison (state file).
 	lastPreset string
 	state      stateWriter

@@ -29,6 +29,20 @@ type SidePatch struct {
 	EntryFiles *[]string `json:"entry_files"`
 	// IgnoreIncludes marks missing includes (as written) as ignored.
 	IgnoreIncludes *[]string `json:"ignore_includes"`
+	// Prelude is the Parameters text of this side, read before its netlist
+	// (specs/input/sources.md#parameters).
+	Prelude *string `json:"prelude"`
+}
+
+// PreludeRequest is the body of PUT /prelude: the Parameters text for both
+// sides.
+type PreludeRequest struct {
+	Text string `json:"text"`
+}
+
+// PreludeStarted lists the jobs that read the loaded sides again.
+type PreludeStarted struct {
+	Jobs []string `json:"jobs"`
 }
 
 // JobStarted is the answer of a request that starts a job.

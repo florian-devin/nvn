@@ -23,6 +23,7 @@ const session: Session = {
   config_dir: "/home/u/.config/nvn",
   options: options(),
   auto_run: false,
+  prelude: "",
   option_origins: { tolerance: "command line" },
 };
 
@@ -39,6 +40,7 @@ function side(state: Side["state"], paths: string[]): Side {
     job: "",
     summary: null,
     error: null,
+    prelude: "",
   };
 }
 

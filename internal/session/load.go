@@ -42,6 +42,12 @@ func (s *Session) readOptions(sd *side, co *compare.Options) (parse.Options, err
 	}
 	po.IncludePaths = append(append([]string{}, po.IncludePaths...), sd.st.IncludePaths...)
 	po.Recursive = sd.st.Recursive
+	po.Prelude = nil
+	if p, err := s.writePrelude(sd); err != nil {
+		return po, err
+	} else if p != "" {
+		po.Prelude = []string{p}
+	}
 	co.ApplyToParse(&po)
 	po.Pool = s.cfg.Pool
 	return po, nil
@@ -242,7 +248,7 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 	for _, f := range nl.Files {
 		sum.Size += f.Size
 		dialects[string(f.Dialect)] = true
-		if f.IncludedAt == nil {
+		if f.IsEntry() {
 			sum.EntryFiles = append(sum.EntryFiles, f.Path)
 			if sum.Entry == "" {
 				sum.Entry, sum.EntryName = f.Path, filepath.Base(f.Path)
@@ -401,6 +407,9 @@ func (s *Session) Patch(letter string, p api.SidePatch) (string, error) {
 	if p.EntryFiles != nil {
 		sd.entries, reload = append([]string{}, (*p.EntryFiles)...), true
 	}
+	if p.Prelude != nil && *p.Prelude != sd.st.Prelude {
+		sd.st.Prelude, reload = *p.Prelude, true
+	}
 	if p.IgnoreIncludes != nil {
 		for _, w := range *p.IgnoreIncludes {
 			sd.ignored[w] = true
@@ -547,7 +556,7 @@ func (s *Session) Includes(letter string) (api.IncludeTree, error) {
 		return n
 	}
 	for _, f := range nl.Files {
-		if f.IncludedAt == nil {
+		if f.IsEntry() {
 			t.Roots = append(t.Roots, node(f, "entry", 0))
 		}
 	}

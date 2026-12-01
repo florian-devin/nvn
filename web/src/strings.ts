@@ -118,6 +118,15 @@ export const strings = {
     },
     topCell: "Top cell",
     topAuto: (top: string) => `Automatic (${top || "top level"})`,
+    parameters: {
+      apply: "Apply",
+      placeholder: "number = 1",
+      both: "Parameters for both sides",
+      bothHint:
+        "Read before both netlists. One name = value per line, or netlist statements (.param, .option).",
+      side: (side: string) => `Parameters of ${side}`,
+      sideHint: "Read after the parameters for both sides; the netlist's own definitions still win.",
+    },
     topAllCells: (n: number) => `None: every cell compared by name (${n} not instantiated)`,
     parasitics: (r: string, c: string) => `${r} parasitic R folded · ${c} caps below the minimum`,
     parasiticRules: (section: string, naming: string, network: string) =>

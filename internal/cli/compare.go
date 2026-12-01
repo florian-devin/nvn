@@ -407,7 +407,7 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 		entry := ""
 		for _, f := range d.Netlist.Files {
 			dialects[f.Dialect] = true
-			if entry == "" && f.IncludedAt == nil {
+			if entry == "" && f.IsEntry() {
 				entry = f.Path
 			}
 		}

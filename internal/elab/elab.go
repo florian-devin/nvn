@@ -362,7 +362,7 @@ func (e *elaborator) decidedTop() (*ir.Subckt, bool) {
 // entryStem is the name of the first entry file without its extensions.
 func (e *elaborator) entryStem() string {
 	for _, f := range e.nl.Files {
-		if f.IncludedAt == nil {
+		if f.IsEntry() {
 			stem := strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 			return strings.TrimSuffix(stem, filepath.Ext(stem)) // x.cir.gz
 		}
