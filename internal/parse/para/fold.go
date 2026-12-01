@@ -266,7 +266,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			}
 			if !ok {
 				l := d.Loc
-				f.Diags.Addf("EXPR-E-UNDEFINED", &l, "parasitic capacitor %s: value %q could not be evaluated; capacitor ignored", d.Name, d.Value.Raw)
+				f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic capacitor %s: value %q could not be evaluated; capacitor ignored", d.Name, d.Value.Raw)
 				continue
 			}
 			if abs(c) < rules.MinCap {

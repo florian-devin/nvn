@@ -115,8 +115,8 @@
   },
   "diagnostics": [
     {
-      "code": "EXPR-E-UNDEFINED",
-      "severity": "error",
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
       "side": "A",
       "message": "parameter d: undefined parameter undefined_name; the expression is kept as written",
       "loc": "0:3:1"

@@ -160,8 +160,8 @@
       "loc": "0:6:1"
     },
     {
-      "code": "EXPR-E-UNDEFINED",
-      "severity": "error",
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
       "side": "A",
       "message": "parasitic capacitor c_1186: value \"'nosuch*2'\" could not be evaluated; capacitor ignored",
       "loc": "0:9:1"

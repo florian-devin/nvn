@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// UndefinedError reports a name that no scope defines (EXPR-E-UNDEFINED).
+// UndefinedError reports a name that no scope defines (EXPR-W-UNDEFINED).
 type UndefinedError struct {
 	Name     string
 	Function bool

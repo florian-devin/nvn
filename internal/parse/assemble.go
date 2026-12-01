@@ -165,7 +165,7 @@ func Load(o Options) *ir.Netlist {
 		case ok && v.Expr != nil:
 			a.global.Define(d.Name, v.Expr)
 		default:
-			a.diags.Addf("EXPR-E-UNDEFINED", nil, "-D %s=%s is not a valid value", d.Name, d.Value)
+			a.diags.Addf("EXPR-E-DEFINE", nil, "-D %s=%s is not a valid value", d.Name, d.Value)
 		}
 		a.defined[ir.Key(d.Name)] = true
 	}
