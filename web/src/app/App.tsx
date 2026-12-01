@@ -71,6 +71,8 @@ export function App() {
   const [runJob, setRunJob] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const pendingRun = useRef<string | null>(null);
+  // Comparison jobs that ended (job.done or job.failed received).
+  const finishedJobs = useRef(new Set<string>());
   const runRef = useRef<RunSummary | null>(null);
   useEffect(() => {
     runRef.current = run;
@@ -106,8 +108,10 @@ export function App() {
         case "job.failed": {
           const j = data as Job;
           setJobs((cur) => ({ ...cur, [j.id]: j }));
-          if (j.kind === "compare" && name !== "job.progress")
+          if (j.kind === "compare" && name !== "job.progress") {
+            finishedJobs.current.add(j.id);
             setRunJob((cur) => (cur === j.id ? null : cur));
+          }
           break;
         }
         case "side.changed":
@@ -190,12 +194,15 @@ export function App() {
     try {
       const started = await api.run(options);
       pendingRun.current = started.run;
-      setRunJob(started.job);
       setScreen("results");
+      // A quick comparison can end before the answer to POST /runs: its
+      // job.done and run.updated events were already handled.
+      if (finishedJobs.current.has(started.job)) loadRun(started.run, true);
+      else setRunJob(started.job);
     } catch (e) {
       setBanner(errorMessage(e));
     }
-  }, [options]);
+  }, [options, loadRun]);
 
   const cancelRun = useCallback(() => {
     if (runJob) void api.cancel(runJob);
