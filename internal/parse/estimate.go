@@ -10,10 +10,12 @@ import (
 	"github.com/florian-devin/nvn/internal/source"
 )
 
-// Costs of the memory model (specs/architecture/performance.md#memory-model).
+// Costs of the memory model (specs/architecture/performance.md#memory-model),
+// measured over the whole comparison of a side (netlist, elaborated design
+// and result rows) by the design-growth scaling test.
 const (
-	costDevice  = 300
-	costNet     = 200
+	costDevice  = 2200
+	costNet     = 400
 	costPair    = 64 + 4*32 // a capacitance pair with four kept contributors
 	costFixed   = 256 << 20
 	gzipFactor  = 5 // assumed compression ratio of gzip netlists
@@ -35,8 +37,10 @@ type Estimate struct {
 //
 // It is a rough estimate for a warning: the head of a file may not be
 // typical of the rest, included files are not known yet, the number of
-// nets is taken as 1.5 per device, and the number of capacitance pairs as
-// one per eight parasitic capacitors.
+// nets is taken as 1.5 per device, the devices of a DSPF file as one per
+// three *|I records, and the number of capacitance pairs as one per eight
+// parasitic capacitors. Devices of a hierarchical netlist are counted
+// before flattening.
 func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 	var e Estimate
 	for _, p := range paths {
@@ -59,13 +63,17 @@ func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 		}
 		extracted := detect.ExtractionBanner(head) || bytes.Contains(head, []byte("*|DSPF"))
 		spectre := detect.Detect(head, p).Dialect == ir.Spectre
-		var dev, rc, caps int64
+		var dev, rc, caps, inst int64
 		for i, line := range bytes.SplitN(head, []byte("\n"), sampleLines) {
 			if i == sampleLines-1 {
 				break // the rest of the head
 			}
 			t := bytes.TrimLeft(line, " \t")
 			if len(t) == 0 {
+				continue
+			}
+			if len(t) > 3 && t[0] == '*' && t[1] == '|' && t[2]|0x20 == 'i' && (t[3] == ' ' || t[3] == '(') {
+				inst++ // a DSPF instance pin
 				continue
 			}
 			if spectre {
@@ -95,6 +103,12 @@ func EstimateMemory(paths []string, workers int, chunkSize int64) Estimate {
 		}
 		scale := float64(size) / float64(len(head))
 		d := int64(float64(dev) * scale)
+		// The instance section of a DSPF file comes last, after the net
+		// sections the head samples: its devices are counted from the
+		// instance pins of the sections, about three per device.
+		if id := int64(float64(inst) * scale / 3); id > d {
+			d = id
+		}
 		if !extracted {
 			d += int64(float64(rc) * scale) // designed R, C and L
 		} else {

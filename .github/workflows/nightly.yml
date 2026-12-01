@@ -1,0 +1,74 @@
+# Nightly jobs (specs/quality/testing.md#continuous-integration): fuzzing
+# (10 minutes per target), the class L benchmark and the scaling tests up to
+# 2 GB, with the measured curves and the XL extrapolation as artifacts.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target.pkg }} ${{ matrix.target.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { pkg: ./internal/lex, name: FuzzSplit }
+          - { pkg: ./internal/units, name: FuzzParseNumber }
+          - { pkg: ./internal/expr, name: FuzzParse }
+          - { pkg: ./internal/query, name: FuzzParse }
+          - { pkg: ./internal/toml, name: FuzzParse }
+          - { pkg: ./internal/parse, name: FuzzParseChunk }
+          - { pkg: ./internal/parse, name: FuzzLoad }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Restore the fuzzing corpus
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: fuzz-${{ matrix.target.pkg }}-${{ matrix.target.name }}-${{ github.run_id }}
+          restore-keys: fuzz-${{ matrix.target.pkg }}-${{ matrix.target.name }}-
+      - name: Fuzz for 10 minutes
+        run: go test ${{ matrix.target.pkg }} -run '^$' -fuzz '^${{ matrix.target.name }}$' -fuzztime 10m
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crasher-${{ strategy.job-index }}
+          path: "**/testdata/fuzz/**"
+          retention-days: 30
+
+  scaling:
+    name: Class L benchmark and scaling tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Flat parasitic memory up to 2 GB (REQ-CMP-033, REQ-GEN-022, REQ-GEN-029)
+        run: NVN_SCALING_MAX_MB=2048 go test ./internal/parse -run TestScaling -count=1 -v -timeout 60m
+      # The design-growth series stops at 400 MB of DSPF on hosted runners:
+      # its peak heap (about 2.7 KB per designed device) would not fit in
+      # their 16 GB at 2 GB. The reference host runs it up to 2048.
+      - name: Design growth, efficiency, pre-check and XL extrapolation
+        run: |
+          NVN_SCALING_MAX_MB=400 NVN_SCALING_REPORT=$PWD/scaling.json \
+            go test ./internal/compare -run TestScalingDesignGrowth -count=1 -v -timeout 60m
+      - name: Class L benchmark (REQ-GEN-021)
+        run: NVN_BENCH_CELLS=500000 go test ./internal/compare -run '^$' -bench Compare -benchtime 1x -count=1 -timeout 60m
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scaling-report
+          path: scaling.json
+          retention-days: 90

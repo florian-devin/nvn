@@ -1,6 +1,8 @@
 package para
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -102,9 +104,15 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	if sc.Ground != "" {
 		addNamed(sc.Ground)
 	}
-	// Candidate names of the parasitic elements, in run order.
+	// Candidate names of the parasitic elements, in source order of
+	// their first use. Runs are merged in order; within a run, keys are
+	// distinct, so the merge does not depend on map order.
 	merged := map[string]*Key{}
-	var order []string
+	type entry struct {
+		k    string
+		info *Key
+	}
+	var order []entry
 	for _, r := range sc.Runs {
 		f.P.Resistors += r.Resistors
 		f.P.Inductors += r.Inductors
@@ -112,18 +120,12 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		f.P.Capacitors += r.Capacitors
 		f.P.IntraNet += r.IntraNet
 		f.P.BelowMinCap += r.BelowMin
-		ks := make([]string, 0, len(r.Keys))
-		for k := range r.Keys {
-			ks = append(ks, k)
-		}
-		sort.Strings(ks)
-		for _, k := range ks {
-			info := r.Keys[k]
+		for k, info := range r.Keys {
 			m := merged[k]
 			if m == nil {
 				c := *info
 				merged[k] = &c
-				order = append(order, k)
+				order = append(order, entry{k, &c})
 				continue
 			}
 			m.Raw, m.Base, m.DSPF = m.Raw || info.Raw, m.Base || info.Base, m.DSPF || info.DSPF
@@ -136,11 +138,20 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			}
 		}
 	}
-	sort.Slice(order, func(i, j int) bool {
-		return locBefore(merged[order[i]].First, merged[order[j]].First) || merged[order[i]].First == merged[order[j]].First && order[i] < order[j]
+	slices.SortFunc(order, func(x, y entry) int {
+		a, b := x.info.First, y.info.First
+		switch {
+		case a.File != b.File:
+			return cmp.Compare(a.File, b.File)
+		case a.Line != b.Line:
+			return cmp.Compare(a.Line, b.Line)
+		case a.Col != b.Col:
+			return cmp.Compare(a.Col, b.Col)
+		}
+		return strings.Compare(x.k, y.k)
 	})
-	for _, k := range order {
-		info := merged[k]
+	for _, en := range order {
+		k, info := en.k, en.info
 		i := f.id(k, info.Name)
 		if net, ok := sc.Pins[k]; ok && rules.Fold {
 			f.pinned[i] = f.id(net, f.netName(net))
@@ -188,8 +199,8 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	f.representatives()
 
 	// Strategy counts and unknown DSPF nodes.
-	for _, k := range order {
-		info := merged[k]
+	for _, en := range order {
+		k, info := en.k, en.info
 		i := f.ids[k]
 		switch {
 		case f.pinned[i] >= 0:
