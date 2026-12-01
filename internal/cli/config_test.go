@@ -229,7 +229,28 @@ func TestPresetStoreSave(t *testing.T) {
 	if f := p.Get("sram review"); f == nil || f.Path != path || p.Get("mine") != nil || store.List()[4].Name != "SRAM review" {
 		t.Errorf("renamed: %+v %v", f, p.Names())
 	}
-	if err := store.Delete("SRAM review"); err != nil || len(store.List()) != 4 {
+	// Export, then import under the same name (refused) and another one.
+	data, err := store.Export("SRAM review")
+	if err != nil || !strings.Contains(string(data), `name = "SRAM review"`) {
+		t.Fatalf("export: %v %s", err, data)
+	}
+	if _, err := store.Import("x.toml", data, false); err != config.ErrExists {
+		t.Errorf("import over an existing preset: %v", err)
+	}
+	other := strings.Replace(string(data), `name = "SRAM review"`, `name = "From a colleague"`, 1)
+	if name, err := store.Import("colleague.toml", []byte(other), false); err != nil || name != "From a colleague" || len(store.List()) != 6 {
+		t.Errorf("import: %q %v %d", name, err, len(store.List()))
+	}
+	noName := "version = 1\nbase = \"Cross-simulator\"\n[options]\ntolerance = \"2%\"\n"
+	if name, err := store.Import("team pex.toml", []byte(noName), false); err != nil || name != "team pex" || store.List()[6].Options.Tolerance != 0.02 {
+		t.Errorf("import without name: %q %v", name, err)
+	}
+	for _, bad := range []string{"version = 1\n[options]\ntolerance = \"x\"\n", "version = 1\nname = \"Cross-simulator\"\n", "version = 1\nname = \"y\"\nfuture = 1\n"} {
+		if _, err := store.Import("bad.toml", []byte(bad), false); err == nil {
+			t.Errorf("imported %q", bad)
+		}
+	}
+	if err := store.Delete("SRAM review"); err != nil || len(store.List()) != 6 {
 		t.Errorf("delete: %v %d", err, len(store.List()))
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

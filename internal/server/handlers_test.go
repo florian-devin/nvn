@@ -383,3 +383,15 @@ func TestSideDevicesOverHTTP(t *testing.T) {
 		t.Errorf("POST: %d", code)
 	}
 }
+
+func TestPresetFilesOverHTTP(t *testing.T) {
+	s, _ := newAppServer(t)
+	var e api.Error
+	// The test session has no preset store.
+	if code := call(t, s, "GET", "/api/v1/presets/Mine", "", &e); code != 409 || e.Error.Code != "CFG-E-PRESET-SAVE" {
+		t.Errorf("export without a store: %d %+v", code, e)
+	}
+	if code := call(t, s, "POST", "/api/v1/presets/import", `{"file_name":"x.toml","content":"version = 1\n"}`, &e); code != 409 {
+		t.Errorf("import without a store: %d %+v", code, e)
+	}
+}

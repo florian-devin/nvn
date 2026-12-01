@@ -97,6 +97,8 @@ func (m *memPresets) Delete(name string) error {
 	}
 	return nil
 }
+func (m *memPresets) Export(name string) ([]byte, error) { return []byte("version = 1\n"), nil }
+func (m *memPresets) Import(string, []byte, bool) (string, error) { return "", nil }
 func (m *memPresets) Rename(name, to string) error {
 	for i := range m.list {
 		if m.list[i].Name == name {

@@ -105,4 +105,35 @@ describe("SettingsDialog", () => {
       netlist_rules: { duplicate_subckt: "first", blackbox_cells: ["sram*"] },
     });
   });
+
+  it("imports a preset file, confirming a replacement", async () => {
+    const bodies: { overwrite: boolean; file_name: string }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).endsWith("/presets/import")) {
+        const b = JSON.parse(init!.body as string) as { overwrite: boolean; file_name: string };
+        bodies.push(b);
+        if (!b.overwrite)
+          return new Response(JSON.stringify({ error: { code: "CFG-E-PRESET-EXISTS", message: "exists" } }), {
+            status: 409,
+          });
+        return new Response(JSON.stringify([preset("Mine", true)]));
+      }
+      return new Response(JSON.stringify(settings));
+    });
+    const onPresets = vi.fn();
+    render(<Harness onPresets={onPresets} />);
+    fireEvent.click(screen.getByRole("button", { name: "Presets" }));
+    expect(screen.getByRole("link", { name: "Export" })).toHaveAttribute("href", "/api/v1/presets/Mine");
+    const input = screen.getByLabelText(/Import a preset file/);
+    // jsdom's File has no text(); Firefox's has.
+    const file = { name: "mine.toml", text: async () => "version = 1\n" };
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByText(/A preset of the same name exists/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(onPresets).toHaveBeenCalled());
+    expect(bodies.map((b) => [b.file_name, b.overwrite])).toEqual([
+      ["mine.toml", false],
+      ["mine.toml", true],
+    ]);
+  });
 });

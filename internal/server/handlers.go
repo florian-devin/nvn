@@ -160,9 +160,31 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, res)
 		return nil
 	}))
+	mux.HandleFunc(p+"/presets/import", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.PresetImport
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		res, err := a.ImportPreset(req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
 	mux.HandleFunc(p+"/presets/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		name := r.PathValue("name")
 		switch r.Method {
+		case http.MethodGet:
+			file, data, err := a.ExportPreset(name)
+			if err != nil {
+				return err
+			}
+			w.Header().Set("Content-Type", "application/toml; charset=utf-8")
+			w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(file, `"`, "_")+"\"")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, err = w.Write(data)
+			return err
 		case http.MethodPut:
 			var req api.SavePresetRequest
 			if err := readJSON(r, &req); err != nil {
@@ -190,7 +212,7 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 			}
 			writeJSON(w, http.StatusOK, res)
 		default:
-			return methodErr(r, "PUT, PATCH, DELETE")
+			return methodErr(r, "GET, PUT, PATCH, DELETE")
 		}
 		return nil
 	}))

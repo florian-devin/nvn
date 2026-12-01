@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, errorMessage } from "../../api/client";
+import { api, ApiRequestError, errorMessage } from "../../api/client";
 import type {
   IncludePaths,
   NetlistRules,
@@ -114,11 +114,20 @@ export function SettingsDialog({ session, presets, run, onPresets, onClose, onQu
             />
           )}
           {section === "presets" && (
-            <Presets
-              presets={presets.filter((p) => p.user)}
-              onRename={(p, to) => applyPresets(api.renamePreset(p.name, to))}
-              onDelete={(p) => applyPresets(api.deletePreset(p.name))}
-            />
+            <>
+              <Presets
+                presets={presets.filter((p) => p.user)}
+                onRename={(p, to) => applyPresets(api.renamePreset(p.name, to))}
+                onDelete={(p) => applyPresets(api.deletePreset(p.name))}
+              />
+              <ImportPreset
+                onImported={(ps) => {
+                  onPresets(ps);
+                  setError(null);
+                }}
+                onError={setError}
+              />
+            </>
           )}
           {section === "waivers" && <Waivers run={run} />}
           {section === "about" && <About session={session} onQuit={onQuit} />}
@@ -509,6 +518,53 @@ function Presets({
   );
 }
 
+function ImportPreset({
+  onImported,
+  onError,
+}: {
+  onImported: (ps: Preset[]) => void;
+  onError: (m: string) => void;
+}) {
+  const t = strings.settings;
+  const [pending, setPending] = useState<{ name: string; content: string } | null>(null);
+  const send = (name: string, content: string, overwrite: boolean) =>
+    api.importPreset(name, content, overwrite).then(
+      (ps) => {
+        setPending(null);
+        onImported(ps);
+      },
+      (e: unknown) => {
+        if (e instanceof ApiRequestError && e.code === "CFG-E-PRESET-EXISTS") setPending({ name, content });
+        else onError(errorMessage(e));
+      },
+    );
+  return (
+    <div className={styles.form}>
+      <label className={styles.importButton}>
+        {t.importPreset}
+        <input
+          type="file"
+          accept=".toml,application/toml,text/plain"
+          className={styles.fileInput}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void file.text().then((content) => send(file.name, content, false));
+          }}
+        />
+      </label>
+      {pending && (
+        <Callout variant="warning">
+          {t.importReplace(pending.name)}{" "}
+          <Button size={32} onClick={() => void send(pending.name, pending.content, true)}>
+            {t.replace}
+          </Button>
+        </Callout>
+      )}
+    </div>
+  );
+}
+
 function PresetRow({
   p,
   onRename,
@@ -539,6 +595,9 @@ function PresetRow({
         <Button type="submit" size={32} disabled={!name.trim() || name.trim() === p.name}>
           {t.rename}
         </Button>
+        <a className={styles.linkButton} href={api.presetFileUrl(p.name)} download title={t.exportPresetHint}>
+          {t.exportPreset}
+        </a>
         {confirm ? (
           <Button size={32} variant="danger" onClick={onDelete}>
             {t.confirmRemove}

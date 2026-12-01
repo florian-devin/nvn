@@ -47,4 +47,9 @@ they configure.
   edited in place; a table written inline or with dotted keys is refused
   (edit it by hand); a missing table gets a header at the end of the
   file.
+- *Presets* also has *Export* per user preset (downloads its file,
+  usable with `nvn --preset FILE`) and *Import a preset file…*: the file
+  is checked (`file:line` errors, unknown keys refused), keeps its `name`
+  (else the file stem), may not take a built-in name, and replaces a
+  preset of that name only after confirmation.
 - Not yet: device type rules, workers, opening results automatically.

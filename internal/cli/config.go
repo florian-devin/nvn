@@ -231,6 +231,30 @@ func (p *presetStore) Rename(name, to string) error {
 	return nil
 }
 
+func (p *presetStore) Export(name string) ([]byte, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f := p.l.presets.Get(name)
+	if f == nil {
+		return nil, fmt.Errorf("no user preset %q", name)
+	}
+	return os.ReadFile(f.Path)
+}
+
+func (p *presetStore) Import(fileName string, data []byte, overwrite bool) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.l.configDir == "" {
+		return "", fmt.Errorf("no config directory (set HOME or XDG_CONFIG_HOME)")
+	}
+	name, err := config.Import(filepath.Join(p.l.configDir, "presets"), fileName, data, overwrite, p.l.presets)
+	if err != nil {
+		return "", err
+	}
+	p.reload()
+	return name, nil
+}
+
 // runPresets implements nvn presets [list | show NAME].
 func runPresets(env Env, o options) int {
 	l, err := loadLayers(env, o)

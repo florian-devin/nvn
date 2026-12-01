@@ -71,6 +71,13 @@ type SavedFilterRequest struct {
 	Overwrite bool `json:"overwrite"`
 }
 
+// PresetImport is the body of POST /presets/import: a preset file.
+type PresetImport struct {
+	FileName  string `json:"file_name"`
+	Content   string `json:"content"`
+	Overwrite bool   `json:"overwrite"`
+}
+
 // PresetPatch is the body of PATCH /presets/{name}: rename a user preset.
 type PresetPatch struct {
 	Name string `json:"name"`

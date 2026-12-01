@@ -212,3 +212,37 @@
   font: var(--mono-xs);
   resize: vertical;
 }
+
+.linkButton,
+.importButton {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--space-14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font: var(--type-control);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.linkButton:hover,
+.importButton:hover {
+  background: var(--bg-raised);
+  text-decoration: none;
+}
+
+.importButton:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}

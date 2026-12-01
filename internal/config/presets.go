@@ -240,6 +240,61 @@ func Save(dir, name, description, base string, o compare.Options, overwrite bool
 	return path, nil
 }
 
+// Import writes a preset file given as text into dir, after checking it
+// (errors name the line in the given file name). The preset keeps its
+// name ("name", else the stem of fileName); an existing preset is
+// replaced, in its own file, only with overwrite. It returns the name.
+func Import(dir, fileName string, data []byte, overwrite bool, existing *Presets) (string, error) {
+	f, err := Decode(fileName, data, KindPreset)
+	if err != nil {
+		return "", err
+	}
+	if len(f.Warnings) > 0 {
+		return "", errors.New(f.Warnings[0])
+	}
+	name := f.Name
+	if name == "" {
+		name = strings.TrimSuffix(filepath.Base(fileName), ".toml")
+	}
+	if strings.TrimSpace(name) == "" || IsBuiltin(name) {
+		return "", fmt.Errorf("%q cannot be the name of a user preset: set name = \"...\" in the file", name)
+	}
+	if f.Base != "" && !IsBuiltin(f.Base) && existing.Get(f.Base) == nil {
+		return "", fmt.Errorf("base preset %q is not known here", f.Base)
+	}
+	if dir == "" {
+		return "", fmt.Errorf("no config directory (set HOME or XDG_CONFIG_HOME)")
+	}
+	path := filepath.Join(dir, FileStem(name)+".toml")
+	if old := existing.Get(name); old != nil {
+		if !overwrite {
+			return "", ErrExists
+		}
+		path = old.Path
+	} else if _, err := os.Stat(path); err == nil {
+		return "", fmt.Errorf("%s already exists: rename the preset", path)
+	}
+	if f.Name == "" {
+		// Keep the name it was imported under, whatever the file is called.
+		data = append([]byte(fmt.Sprintf("name = %s\n", toml.Quote(name))), data...)
+		if _, err := Decode(path, data, KindPreset); err != nil {
+			return "", err
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return name, nil
+}
+
 // ErrExists is returned by Save when the preset exists and overwrite is
 // not set.
 var ErrExists = errors.New("a preset with this name already exists")

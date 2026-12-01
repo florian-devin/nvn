@@ -655,6 +655,11 @@ export const strings = {
     groundAliases: "Ground aliases",
     presetName: (name: string) => `Name of ${name}`,
     rename: "Rename",
+    exportPreset: "Export",
+    exportPresetHint: "Download the preset file, to share it or use it with nvn --preset FILE.",
+    importPreset: "Import a preset file…",
+    importReplace: (file: string) => `A preset of the same name exists. Replace it with ${file}?`,
+    replace: "Replace",
     waiverFile: "Waiver file",
     waiverCounts: (applied: number, stale: number, total: number) =>
       `${total} waiver${total === 1 ? "" : "s"}: ${applied} applied, ${stale} stale`,

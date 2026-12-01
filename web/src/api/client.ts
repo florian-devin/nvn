@@ -163,6 +163,9 @@ export const api = {
   renamePreset: (name: string, to: string) =>
     request<Preset[]>("PATCH", `/presets/${enc(name)}`, { name: to }),
   deletePreset: (name: string) => request<Preset[]>("DELETE", `/presets/${enc(name)}`),
+  presetFileUrl: (name: string) => `${apiBase}/presets/${enc(name)}`,
+  importPreset: (fileName: string, content: string, overwrite: boolean) =>
+    request<Preset[]>("POST", "/presets/import", { file_name: fileName, content, overwrite }),
   waivers: (run?: string) =>
     request<WaiverList>("GET", "/waivers" + (run ? `?run=${encodeURIComponent(run)}` : "")),
   markExpected: (body: MarkExpectedRequest) => request<WaiverList>("POST", "/waivers", body),

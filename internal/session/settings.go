@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -376,6 +377,45 @@ func (s *Session) RenamePreset(name string, p api.PresetPatch) ([]api.Preset, er
 		return nil, errorf(409, "CFG-E-PRESET-SAVE", "cannot rename the preset: %v", err)
 	}
 	s.followDefault(name, to)
+	return s.Presets(), nil
+}
+
+// ExportPreset returns the file of a user preset (GET /presets/{name}).
+func (s *Session) ExportPreset(name string) (string, []byte, error) {
+	name, err := s.userPreset(name)
+	if err != nil {
+		return "", nil, err
+	}
+	s.presetMu.Lock()
+	data, err := s.cfg.Presets.Export(name)
+	s.presetMu.Unlock()
+	if err != nil {
+		return "", nil, errorf(409, "CFG-E-PRESET-SAVE", "cannot read the preset: %v", err)
+	}
+	return config.FileStem(name) + ".toml", data, nil
+}
+
+// ImportPreset adds a user preset from a file (POST /presets/import).
+func (s *Session) ImportPreset(req api.PresetImport) ([]api.Preset, error) {
+	if s.cfg.Presets == nil {
+		return nil, errorf(409, "CFG-E-PRESET-SAVE", "presets cannot be imported in this session")
+	}
+	if len(req.Content) > 1<<20 {
+		return nil, errorf(400, "CFG-E-PRESET-FILE", "a preset file is at most 1 MiB")
+	}
+	fileName := filepath.Base(strings.TrimSpace(req.FileName))
+	if fileName == "" || fileName == "." || fileName == "/" {
+		fileName = "preset.toml"
+	}
+	s.presetMu.Lock()
+	_, err := s.cfg.Presets.Import(fileName, []byte(req.Content), req.Overwrite)
+	s.presetMu.Unlock()
+	switch {
+	case errors.Is(err, config.ErrExists):
+		return nil, errorf(409, "CFG-E-PRESET-EXISTS", "a preset of that name already exists")
+	case err != nil:
+		return nil, errorf(400, "CFG-E-PRESET-FILE", "%v", err)
+	}
 	return s.Presets(), nil
 }
 

@@ -176,11 +176,14 @@ filter, `overwrite`; `409 FLT-E-FILTER-EXISTS`, `400 FLT-E-QUERY`),
 `DELETE /saved-filters/{view}/{name}` and `POST /saved-filters/restore`,
 each answering the settings; `PATCH /presets/{name}` (`name`: rename)
 and `DELETE /presets/{name}` for user presets, answering the presets;
+`GET /presets/{name}` downloads the file of a user preset and `POST
+/presets/import` (`file_name`, `content`, `overwrite`) adds one
+(`400 CFG-E-PRESET-FILE`, `409 CFG-E-PRESET-EXISTS`);
 `409 CFG-E-NO-CONFIG` without a config directory.
 `GET /sides/{a|b}/devices?q=&sort=instance|type|model[:desc]&offset=&limit=`
 (M7) lists the devices of a loaded side (`409` for a side that is not
 loaded; an invalid query answers `error` with every device).
-Not yet: `GET /presets/{name}`.
+
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory

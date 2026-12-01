@@ -87,6 +87,10 @@ type PresetStore interface {
 	// Delete removes a user preset; Rename changes its name.
 	Delete(name string) error
 	Rename(name, to string) error
+	// Export returns the file of a user preset; Import adds one from a
+	// file's content and returns its name.
+	Export(name string) ([]byte, error)
+	Import(fileName string, data []byte, overwrite bool) (string, error)
 }
 
 // StaticPresets is a store of fixed presets that cannot be saved to.
@@ -103,6 +107,16 @@ func (p StaticPresets) Save(string, string, string, compare.Options, bool) (stri
 // Delete refuses to delete.
 func (p StaticPresets) Delete(string) error {
 	return errors.New("presets cannot be changed in this session")
+}
+
+// Export refuses to export.
+func (p StaticPresets) Export(string) ([]byte, error) {
+	return nil, errors.New("presets cannot be exported in this session")
+}
+
+// Import refuses to import.
+func (p StaticPresets) Import(string, []byte, bool) (string, error) {
+	return "", errors.New("presets cannot be imported in this session")
 }
 
 // Rename refuses to rename.
