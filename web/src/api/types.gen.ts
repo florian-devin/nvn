@@ -677,6 +677,15 @@ export interface PresetPatch {
 }
 
 /**
+ * PresetImport is the body of POST /presets/import: a preset file.
+ */
+export interface PresetImport {
+  file_name: string;
+  content: string;
+  overwrite: boolean;
+}
+
+/**
  * Waiver is one waiver of the waiver file with its state for a run
  * (specs/comparison/waivers.md).
  */
