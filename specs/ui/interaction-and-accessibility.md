@@ -63,8 +63,13 @@
   unavailable. Dialogs are resized from their bottom-right corner (CSS
   `resize`).
 - From 1024 px the results layout no longer wraps: a widened panel takes
-  width from the table, which scrolls inside its card. Below 1024 px the
-  panels wrap as before and the handles are hidden.
+  width from the table, which scrolls inside its card, but never below
+  360 px: the rail and the detail panel are limited to the room the row
+  leaves them (window width less the other panel, the gaps and 360 px for
+  the table), and a drawer to the window less 48 px. A width remembered on
+  a larger screen is shown within that room (its handle reports the shown
+  width) and comes back when the window is large enough again. Below
+  1024 px the panels wrap as before and the handles are hidden.
 
 ## Feedback and states
 

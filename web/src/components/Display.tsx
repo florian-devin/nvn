@@ -4,7 +4,7 @@ import { bytes, count, cssKey, duration, signedPercent } from "../lib/format";
 import { strings } from "../strings";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
-import { ResizeHandle, useStoredSize } from "./Resize";
+import { roomInWindow, useResizable } from "./Resize";
 import styles from "./Display.module.css";
 
 const statusText: Record<string, string> = strings.status.badge;
@@ -220,7 +220,14 @@ export function Drawer({
 }) {
   const titleId = useId();
   const bounds = wide ? wideDrawerBounds : drawerBounds;
-  const [width, setWidth] = useStoredSize(sizeKey ?? (wide ? "drawer-wide" : "drawer"), bounds);
+  const sized = useResizable(
+    sizeKey ?? (wide ? "drawer-wide" : "drawer"),
+    bounds,
+    "--drawer-width",
+    "left",
+    strings.common.resize,
+    roomInWindow,
+  );
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -236,7 +243,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         className={`${styles.drawer} ${wide ? styles.drawerWide : ""}`}
-        style={{ width }}
+        style={{ width: sized.width }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -244,13 +251,7 @@ export function Drawer({
           }
         }}
       >
-        <ResizeHandle
-          label={strings.common.resize}
-          side="left"
-          value={width}
-          bounds={bounds}
-          onChange={setWidth}
-        />
+        {sized.handle}
         <div className={styles.drawerHead}>
           <h2 id={titleId} className={styles.drawerTitle}>
             {title}

@@ -404,3 +404,27 @@ func BenchmarkParseDSPF(b *testing.B) {
 		Load(o)
 	}
 }
+
+// An undefined parameter is a warning; an invalid -D value an error of
+// its own.
+//
+// Covers: REQ-PAR-023
+func TestUndefinedParameterAndInvalidDefine(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.sp")
+	writeFile(t, p, []byte(".subckt c a y\nM1 y a 0 0 nch w=1u l=0.1u m=number\n.ends\n"))
+	o := DefaultOptions()
+	o.Entries = []string{p}
+	o.Defines = []Define{{"bad", "'1+"}}
+	nl := Load(o)
+	got := map[string]ir.Severity{}
+	for _, d := range nl.Diags {
+		got[d.Code] = d.Severity
+	}
+	if got["EXPR-W-UNDEFINED"] != ir.SevWarning || got["EXPR-E-DEFINE"] != ir.SevError {
+		t.Fatalf("diagnostics: %+v", nl.Diags)
+	}
+	if _, ok := got["EXPR-E-UNDEFINED"]; ok {
+		t.Error("EXPR-E-UNDEFINED is no longer raised")
+	}
+}

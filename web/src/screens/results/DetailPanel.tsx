@@ -23,10 +23,10 @@ interface DetailPanelProps {
   onNet: (side: "a" | "b", net: string) => void;
 }
 
-/** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
 /** Width bounds of the detail panel (px). */
 export const panelBounds = { min: 300, max: 900, initial: 380 };
 
+/** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
 export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function DetailPanel(
   { run, id, onClose, onSelect, onReclassify, onSource, onNet },
   ref,
@@ -65,7 +65,7 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
       ref={ref}
       tabIndex={-1}
       className={`${styles.panel} ${styles.sized}`}
-      style={sized.style}
+      {...sized.props}
       aria-label={t.overline}
       onKeyDown={(e) => {
         if (e.key === "Escape") {

@@ -244,7 +244,7 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
 
   return (
     <div className={styles.body}>
-      <aside className={`${styles.rail} ${styles.sized}`} style={rail.style}>
+      <aside className={`${styles.rail} ${styles.sized}`} {...rail.props}>
         {rail.handle}
         <QueryBox
           value={q}

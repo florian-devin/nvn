@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useStoredSize, ResizeHandle } from "./Resize";
+import { useResizable, useStoredSize, ResizeHandle } from "./Resize";
+import { Drawer } from "./Display";
 
 // jsdom has no PointerEvent: pointer events would lose their coordinates.
 if (!("PointerEvent" in globalThis)) {
@@ -61,5 +62,59 @@ describe("ResizeHandle", () => {
     expect(w()).toBe(152);
     fireEvent.keyDown(h, { key: "End" });
     expect(w()).toBe(500);
+  });
+});
+
+function Sized({ room }: { room: number }) {
+  const r = useResizable("sized", bounds, "--w", "left", "Resize", () => room);
+  return (
+    <aside {...r.props} data-testid="panel">
+      {r.handle}
+    </aside>
+  );
+}
+
+// Covers: REQ-UI-011
+describe("useResizable", () => {
+  it("shows a remembered width within the room left, without forgetting it", () => {
+    localStorage.setItem("nvn.size.sized", "450");
+    const { unmount } = render(<Sized room={300} />);
+    const panel = screen.getByTestId("panel");
+    expect(panel.style.getPropertyValue("--w")).toBe("300px");
+    expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("300");
+    expect(panel.hasAttribute("data-resizable")).toBe(true);
+    // A drag cannot go past the room either.
+    const h = screen.getByRole("separator");
+    fireEvent.pointerDown(h, { button: 0, clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(h, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerUp(h, { pointerId: 1 });
+    expect(panel.style.getPropertyValue("--w")).toBe("300px");
+    unmount();
+    localStorage.setItem("nvn.size.sized", "450");
+    render(<Sized room={1000} />);
+    expect(screen.getByTestId("panel").style.getPropertyValue("--w")).toBe("450px");
+  });
+});
+
+// Covers: REQ-UI-011
+describe("Drawer", () => {
+  it("opens at its remembered width, resizes from its left edge and still closes with Esc", () => {
+    localStorage.setItem("nvn.size.diagnostics", "700");
+    const onClose = vi.fn();
+    render(
+      <Drawer title="Diagnostics of A" sizeKey="diagnostics" onClose={onClose}>
+        <p>rows</p>
+      </Drawer>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Diagnostics of A" });
+    expect(dialog.style.width).toBe("700px");
+    const h = screen.getByRole("separator");
+    fireEvent.pointerDown(h, { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(h, { clientX: 200, pointerId: 1 });
+    fireEvent.pointerUp(h, { pointerId: 1 });
+    expect(dialog.style.width).toBe("800px");
+    expect(localStorage.getItem("nvn.size.diagnostics")).toBe("800");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
   });
 });

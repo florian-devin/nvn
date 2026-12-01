@@ -414,7 +414,7 @@ const NetPanel = forwardRef<
       ref={ref}
       tabIndex={-1}
       className={`${devStyles.panel} ${devStyles.sized}`}
-      style={sized.style}
+      {...sized.props}
       aria-label={t.overline}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
