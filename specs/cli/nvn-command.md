@@ -266,3 +266,12 @@ Netlist include paths may also reference environment variables
 - Completion scripts for bash, zsh and tcsh, and a man page `nvn(1)`, are
   generated from the same option definitions and shipped in the release
   archive.
+- Implementation (M8): `internal/cli/docs.go` builds both from the option
+  table; `tools/gendocs` writes `share/man/man1/nvn.1` and
+  `share/completions/{nvn.bash,_nvn,nvn.tcsh}` for `scripts/release.sh`.
+  The bash script completes commands, options per command, help topics,
+  the values of `--dialect-*`, `--log-level` and `--fail-on`, and paths;
+  the zsh script loads the same function through `bashcompinit`. The
+  user guide is served at `/docs` (`docs/user-guide`, rendered by
+  `internal/guide`) and linked from the interface header and the man
+  page.

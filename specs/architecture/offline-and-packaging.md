@@ -86,12 +86,23 @@ nvn-<version>-linux-amd64.tar.gz
 ├── README.md                   quick start
 ├── LICENSE
 ├── THIRD_PARTY_NOTICES.md
+├── schema/nvn.result-1.json    JSON Schema of the result
 ├── share/man/man1/nvn.1        man page
-└── share/completions/          bash, zsh, tcsh completion scripts
+└── share/completions/          nvn.bash, _nvn (zsh), nvn.tcsh
 ```
 
 The release archive has no `LICENSE` while no licence is chosen (OQ-10).
-The man page and completion scripts are added in M8.
+The man page and the completion scripts are generated from the option
+table of `internal/cli` by `tools/gendocs` when the archive is built; the
+user guide is embedded in the binary and served at `/docs`. Install
+them with, for example:
+
+```bash
+install -m 644 share/man/man1/nvn.1 ~/.local/share/man/man1/
+echo "source $PWD/share/completions/nvn.bash" >> ~/.bashrc   # bash
+cp share/completions/_nvn ~/.zfunc/                         # zsh (in fpath)
+echo "source $PWD/share/completions/nvn.tcsh" >> ~/.tcshrc   # tcsh
+```
 
 Installation is copying `nvn` to a directory in `PATH`. RPM/DEB packages MAY
 be added later; they must not add runtime dependencies.
