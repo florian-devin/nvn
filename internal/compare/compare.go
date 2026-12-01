@@ -30,6 +30,11 @@ type Env struct {
 	// Parse holds the reading options of each side (for black-box cells
 	// and device type rules).
 	ParseA, ParseB *parse.Options
+	// Cancelled, when set, is polled inside elaboration and matching:
+	// once it returns true, Run stops within the current stage and
+	// returns a Compare with Cancelled set, which must be discarded
+	// (REQ-GEN-025).
+	Cancelled func() bool
 }
 
 // ApplyToParse copies the comparison options that act while parsing
@@ -64,6 +69,8 @@ type Compare struct {
 	Cells    []CellPair
 	cellDevs [][2][2]int
 	pool     *parallel.Pool
+	// Cancelled is set when Env.Cancelled stopped the run.
+	Cancelled bool
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -87,7 +94,13 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	}
 	progress("elaborate")
 	c.A.Design = elab.Elaborate(a, elabOptions(o, env, env.TopA, env.ParseA))
+	if c.cancelled(env) {
+		return c
+	}
 	c.B.Design = elab.Elaborate(b, elabOptions(o, env, env.TopB, env.ParseB))
+	if c.cancelled(env) {
+		return c
+	}
 	if c.A.Design.Fatal || c.B.Design.Fatal {
 		c.Fatal = true
 		return c
@@ -97,10 +110,27 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		c.Fatal = true
 		return c
 	}
+	if c.Match.Cancelled {
+		c.Cancelled = true
+		return c
+	}
 	if h := c.Match.Stats.Heuristic; h > 0 {
 		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
 	}
 	return c
+}
+
+// cancelled records and reports a cancellation requested by env.
+func (c *Compare) cancelled(env Env) bool {
+	for _, s := range []*Side{&c.A, &c.B} {
+		if s.Design != nil && s.Design.Cancelled {
+			c.Cancelled = true
+		}
+	}
+	if !c.Cancelled && env.Cancelled != nil && env.Cancelled() {
+		c.Cancelled = true
+	}
+	return c.Cancelled
 }
 
 // ElabOptions are the elaboration options of a side, as a comparison
@@ -113,6 +143,7 @@ func ElabOptions(o Options, pool *parallel.Pool, top string, po *parse.Options) 
 func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options {
 	x := elab.DefaultOptions()
 	x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, env.Pool
+	x.Cancelled = env.Cancelled
 	x.TopContrib = o.TopContributors
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
@@ -166,7 +197,7 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 	}
 	c.Match = match.Match(c.A.Design, c.B.Design, match.Options{
 		NetNames: o.NetNames, IgnoreInstanceNames: o.IgnoreInstanceNames, MatchModel: o.MatchModel,
-		NetMap: netMap, PartialThreshold: o.PartialMatchThreshold,
+		NetMap: netMap, PartialThreshold: o.PartialMatchThreshold, Pool: env.Pool, Cancelled: env.Cancelled,
 	})
 	return true
 }

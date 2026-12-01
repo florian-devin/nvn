@@ -219,9 +219,16 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 				foldPins(d)
 			}
 		}
+		if c.cancelled(env) {
+			return
+		}
 		if !sub.stages(fold, env, progress) {
 			c.Diags.Append(&sub.Diags)
 			c.Fatal = true
+			return
+		}
+		if sub.Match.Cancelled {
+			c.Cancelled = true
 			return
 		}
 		c.Diags.Append(&sub.Diags)

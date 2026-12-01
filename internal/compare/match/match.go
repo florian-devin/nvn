@@ -20,6 +20,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare/reduce"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/parallel"
 )
 
 // Method says how a pair was made.
@@ -46,6 +47,13 @@ type Options struct {
 	// NetMap pairs side-A net names with side-B net names (normalised).
 	NetMap           map[string]string
 	PartialThreshold float64
+	// Pool runs the linear parts (graph and labels) in parallel; nil runs
+	// on one worker.
+	Pool *parallel.Pool
+	// Cancelled, when set, is polled between refinement steps: once it
+	// returns true, Match stops and returns an incomplete result, which
+	// the caller discards (REQ-GEN-025).
+	Cancelled func() bool
 }
 
 // Result holds the pairs, indexed by the device and net IDs of each side.
@@ -68,6 +76,9 @@ type Result struct {
 	// unpaired device of the other side (-1 when none).
 	ClosestA, ClosestB []int32
 	Stats              Stats
+	// Cancelled is set when Options.Cancelled stopped the matching; the
+	// result is then empty.
+	Cancelled bool
 }
 
 // Stats count the work of the matcher.
@@ -126,6 +137,7 @@ type matcher struct {
 
 	nameB map[string]int32 // normalised names of B vertices
 	st    Stats
+	stop  bool // cancelled
 }
 
 func hashString(s string) uint64 {
@@ -144,28 +156,51 @@ func splitmix(x uint64) uint64 {
 // Label is the matching label of a device: kind, model key (unless
 // match_model is off) and pin-class counts.
 func Label(dev *elab.Device, matchModel bool) string {
-	counts := map[string]int{}
+	var buf [8]string
+	classes := buf[:0]
 	for _, p := range dev.Pins {
-		counts[elab.PinClass(dev.Kind, p.Role)]++
+		classes = append(classes, elab.PinClass(dev.Kind, p.Role))
 	}
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	sort.Strings(classes)
 	var b strings.Builder
 	b.WriteString(string(dev.Kind))
 	b.WriteByte('|')
 	if matchModel {
 		b.WriteString(dev.ModelKey)
 	}
-	for _, k := range keys {
+	for i := 0; i < len(classes); {
+		j := i
+		for j < len(classes) && classes[j] == classes[i] {
+			j++
+		}
 		b.WriteByte('|')
-		b.WriteString(k)
+		b.WriteString(classes[i])
 		b.WriteByte(':')
-		b.WriteString(strconv.Itoa(counts[k]))
+		b.WriteString(strconv.Itoa(j - i))
+		i = j
 	}
 	return b.String()
+}
+
+// buildShard is the number of devices per graph-building task.
+const buildShard = 8192
+
+func (m *matcher) pool() *parallel.Pool {
+	if m.o.Pool != nil {
+		return m.o.Pool
+	}
+	return parallel.New(1)
+}
+
+// cancelled reports whether the comparison was cancelled.
+func (m *matcher) cancelled() bool {
+	if m.stop {
+		return true
+	}
+	if m.o.Cancelled != nil && m.o.Cancelled() {
+		m.stop = true
+	}
+	return m.stop
 }
 
 // Match pairs the devices and nets of a and b.
@@ -174,7 +209,7 @@ func Match(a, b *elab.Design, o Options) *Result {
 	m.build()
 	m.initial()
 	m.refine()
-	for {
+	for !m.cancelled() {
 		if m.tieBreak() > 0 {
 			m.refine()
 			continue
@@ -192,6 +227,9 @@ func Match(a, b *elab.Design, o Options) *Result {
 			continue
 		}
 		break
+	}
+	if m.stop {
+		return &Result{Cancelled: true}
 	}
 	return m.result()
 }
@@ -226,35 +264,66 @@ func (m *matcher) build() {
 	m.nda, m.nna = int32(len(m.a.Devices)), int32(len(m.a.Nets))
 	m.ndb, m.nnb = int32(len(m.b.Devices)), int32(len(m.b.Nets))
 	n := m.nda + m.nna + m.ndb + m.nnb
-	deg := make([]int32, n+1)
-	classMix := map[string]uint64{}
-	mixOf := func(c string) uint64 {
-		if v, ok := classMix[c]; ok {
-			return v
+	nd := m.nda + m.ndb
+	// Device vertices: labels and the pin-class mix of every pin, in
+	// parallel over fixed shards (REQ-GEN-037, REQ-GEN-038).
+	m.label = make([]uint64, n)
+	pins := make([]int32, nd+1) // connected pins per device, then offsets
+	pool := m.pool()
+	shards := parallel.Shards(int(nd), buildShard)
+	pool.For(len(shards), func(si int) {
+		for v := int32(shards[si][0]); v < int32(shards[si][1]); v++ {
+			dv := v
+			if v >= m.nda {
+				dv = v + m.nna
+			}
+			dev := m.device(dv)
+			m.label[dv] = hashString(Label(dev, m.o.MatchModel))
+			k := int32(0)
+			for _, p := range dev.Pins {
+				if p.Net >= 0 {
+					k++
+				}
+			}
+			pins[v+1] = k
 		}
-		v := splitmix(hashString(c)) | 1
-		classMix[c] = v
-		return v
+	})
+	for v := int32(0); v < nd; v++ {
+		pins[v+1] += pins[v]
 	}
 	type pinEdge struct {
-		d, n int32
-		mix  uint64
+		n   int32
+		mix uint64
 	}
-	var edges []pinEdge
-	add := func(devs []elab.Device, dev0, net0 int32) {
-		for i := range devs {
-			for _, p := range devs[i].Pins {
+	edges := make([]pinEdge, pins[nd])
+	pool.For(len(shards), func(si int) {
+		for v := int32(shards[si][0]); v < int32(shards[si][1]); v++ {
+			dv, net0 := v, m.nda
+			if v >= m.nda {
+				dv, net0 = v+m.nna, m.nda+m.nna+m.ndb
+			}
+			dev := m.device(dv)
+			k := pins[v]
+			for _, p := range dev.Pins {
 				if p.Net < 0 {
 					continue
 				}
-				edges = append(edges, pinEdge{dev0 + int32(i), net0 + p.Net, mixOf(elab.PinClass(devs[i].Kind, p.Role))})
+				edges[k] = pinEdge{net0 + p.Net, splitmix(hashString(elab.PinClass(dev.Kind, p.Role))) | 1}
+				k++
 			}
 		}
+	})
+	devVertex := func(v int32) int32 {
+		if v >= m.nda {
+			return v + m.nna
+		}
+		return v
 	}
-	add(m.a.Devices, 0, m.nda)
-	add(m.b.Devices, m.nda+m.nna, m.nda+m.nna+m.ndb)
+	deg := make([]int32, n+1)
+	for v := int32(0); v < nd; v++ {
+		deg[devVertex(v)] = pins[v+1] - pins[v]
+	}
 	for _, e := range edges {
-		deg[e.d]++
 		deg[e.n]++
 	}
 	m.adjStart = make([]int32, n+1)
@@ -262,22 +331,30 @@ func (m *matcher) build() {
 		m.adjStart[i+1] = m.adjStart[i] + deg[i]
 	}
 	m.adj = make([]edge, m.adjStart[n])
+	// Device adjacency: the device's pins in order, in parallel.
+	pool.For(len(shards), func(si int) {
+		for v := int32(shards[si][0]); v < int32(shards[si][1]); v++ {
+			at := m.adjStart[devVertex(v)]
+			for k := pins[v]; k < pins[v+1]; k++ {
+				m.adj[at] = edge{edges[k].n, edges[k].mix}
+				at++
+			}
+		}
+	})
+	// Net adjacency: devices in vertex order, pins in order (one linear
+	// pass, as the edges were listed).
 	fill := append([]int32(nil), m.adjStart[:n]...)
-	for _, e := range edges {
-		m.adj[fill[e.d]] = edge{e.n, e.mix}
-		fill[e.d]++
-		m.adj[fill[e.n]] = edge{e.d, e.mix}
-		fill[e.n]++
+	for v := int32(0); v < nd; v++ {
+		d := devVertex(v)
+		for k := pins[v]; k < pins[v+1]; k++ {
+			e := edges[k]
+			m.adj[fill[e.n]] = edge{d, e.mix}
+			fill[e.n]++
+		}
 	}
 	m.active = make([]bool, n)
 	for v := int32(0); v < n; v++ {
 		m.active[v] = !m.isNet(v) || deg[v] > 0
-	}
-	m.label = make([]uint64, n)
-	for v := int32(0); v < n; v++ {
-		if !m.isNet(v) {
-			m.label[v] = hashString(Label(m.device(v), m.o.MatchModel))
-		}
 	}
 	m.partner = make([]int32, n)
 	for i := range m.partner {
@@ -506,9 +583,15 @@ func (m *matcher) pair(va, vb int32, meth Method, size int32, score float64) {
 // class with exactly one vertex per side is committed.
 func (m *matcher) refine() {
 	for len(m.next) > 0 || len(m.changed) > 0 {
+		if m.cancelled() {
+			return
+		}
 		cur := m.next
 		m.next = nil
-		for _, s := range cur {
+		for i, s := range cur {
+			if i&1023 == 1023 && m.cancelled() {
+				return
+			}
 			if !m.inQueue[s] {
 				continue
 			}
