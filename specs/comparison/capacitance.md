@@ -116,6 +116,15 @@ Both passes read the files in parallel chunks like a load, with progress
 per pass and cancellation. The job refuses to run when a file changed
 since the comparison. The list is complete when it holds as many
 capacitors as the comparison aggregated for the pair; for a pair to the
-merged ground of the view, every underlying pair is scanned. Reading only
-the two nets' DSPF sections by recorded byte ranges is left to M8
-(`chore/perf`).
+merged ground of the view, every underlying pair is scanned.
+
+On a side whose `*|NET` sections are all in one plain (not gzip) DSPF
+file, and in flatten mode, the passes read only an excerpt: the file
+header (up to the first section) and the sections of the pair's nets,
+located from the section lines recorded at load time and the file's line
+checkpoints, copied into a private temporary file that is removed
+afterwards. Every capacitor of a pair is written in the section of one of
+its nets, and sub-nodes are resolved by their net's section, so the
+excerpt holds them all; locations are mapped back to the side's file. If
+the excerpt does not give as many capacitors as the comparison
+aggregated, the full two passes run instead.

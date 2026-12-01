@@ -232,16 +232,18 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 			return nil, 0, false, err
 		}
 	}
-	var contribs []ir.Contributor
-	if len(occ) > 0 {
+	// scan runs passes 1 and 2 on the files of p and returns the
+	// parasitic capacitors of the located pairs.
+	scan := func(p parse.Options) ([]ir.Contributor, error) {
+		var out []ir.Contributor
 		// Step 1: the candidate names of the cells' nets.
 		j.stage("probing")
-		p1 := po
+		p1 := p
 		p1.Ctx, p1.Progress = j.ctx, j.progress
 		p1.CapProbe = probe
 		nl1 := parse.Load(p1)
 		if err := j.ctx.Err(); err != nil {
-			return nil, 0, false, err
+			return nil, err
 		}
 		collect := map[string]bool{}
 		eachScope(nl1, func(sc *ir.Subckt) {
@@ -257,12 +259,12 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 		s.mu.Lock()
 		j.progress = &parse.Progress{}
 		s.mu.Unlock()
-		p2 := po
+		p2 := p
 		p2.Ctx, p2.Progress = j.ctx, j.progress
 		p2.CapCollect = collect
 		nl2 := parse.Load(p2)
 		if err := j.ctx.Err(); err != nil {
-			return nil, 0, false, err
+			return nil, err
 		}
 		seen := map[occurrence]bool{}
 		for _, o := range occ {
@@ -282,16 +284,95 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 					if o.prefix != "" {
 						c.Name = o.prefix + "." + c.Name
 					}
-					contribs = append(contribs, c)
+					out = append(out, c)
 				}
 			}
 		}
+		return out, nil
+	}
+	// The capacitors the comparison aggregated for the targets.
+	var expected int64
+	r.mu.RLock()
+	for _, p := range targets {
+		for i := range r.res.Capacitance {
+			x := &r.res.Capacitance[i]
+			cs := x.A
+			if k == 1 {
+				cs = x.B
+			}
+			if cs != nil && cs.Nets == p {
+				expected += cs.Count
+			}
+		}
+	}
+	r.mu.RUnlock()
+	designed := designedCaps(d, func(yield func([2]int32)) {
+		for _, t := range ts {
+			yield(t.ids)
+		}
+	})
+	var contribs []ir.Contributor
+	if len(occ) > 0 {
+		done := false
+		// A DSPF side: read only the header and the two nets' sections
+		// (REQ-CMP-061); the full two passes run when the excerpt does
+		// not find every capacitor.
+		if !perCell(&co) {
+			var keys []map[string]bool
+			for _, t := range ts {
+				keys = append(keys, t.keys[0], t.keys[1])
+			}
+			if ex, err := dspfExcerpt(nl, keys); err == nil && ex != nil {
+				pe := po
+				pe.Entries = []string{ex.path}
+				pe.Dialect = ir.DSPF
+				cs, err := scan(pe)
+				ex.remove()
+				if err != nil {
+					return nil, 0, false, err
+				}
+				if int64(len(cs)+len(designed)) >= expected {
+					for i := range cs {
+						cs[i].Loc = ex.origin(cs[i].Loc)
+					}
+					contribs, done = cs, true
+					rescanExcerpts.Add(1)
+				}
+			}
+		}
+		if !done {
+			cs, err := scan(po)
+			if err != nil {
+				return nil, 0, false, err
+			}
+			contribs = cs
+		}
 	}
 	// Designed capacitors, from the design.
-	want := map[[2]int32]bool{}
-	for _, t := range ts {
-		want[[2]int32{min(t.ids[0], t.ids[1]), max(t.ids[0], t.ids[1])}] = true
+	contribs = append(contribs, designed...)
+	sort.SliceStable(contribs, func(a, b int) bool {
+		if x, y := math.Abs(contribs[a].Value), math.Abs(contribs[b].Value); x != y {
+			return x > y
+		}
+		return contribs[a].Name < contribs[b].Name
+	})
+	// The re-scan is complete when it finds as many capacitors as the
+	// comparison aggregated.
+	els := make([]api.CapElement, len(contribs))
+	for i, c := range contribs {
+		els[i] = s.capElement(r, st, cmp, k, nl, c)
 	}
+	return els, int64(len(els)), int64(len(els)) >= expected, nil
+}
+
+// designedCaps returns the designed capacitors of d between the net pairs
+// that pairs yields.
+func designedCaps(d *elab.Design, pairs func(yield func([2]int32))) []ir.Contributor {
+	want := map[[2]int32]bool{}
+	pairs(func(ids [2]int32) {
+		want[[2]int32{min(ids[0], ids[1]), max(ids[0], ids[1])}] = true
+	})
+	var out []ir.Contributor
 	for di := range d.Devices {
 		dev := &d.Devices[di]
 		if dev.Kind != ir.KindCap || len(dev.Pins) != 2 {
@@ -309,36 +390,9 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 		if x, ok := normalize.Get(dev, "m"); ok && x.IsNum {
 			m = x.Num
 		}
-		contribs = append(contribs, ir.Contributor{Name: dev.Path, Value: v.Num * m, Loc: dev.Origin[0].Loc})
+		out = append(out, ir.Contributor{Name: dev.Path, Value: v.Num * m, Loc: dev.Origin[0].Loc})
 	}
-	sort.SliceStable(contribs, func(a, b int) bool {
-		if x, y := math.Abs(contribs[a].Value), math.Abs(contribs[b].Value); x != y {
-			return x > y
-		}
-		return contribs[a].Name < contribs[b].Name
-	})
-	// The re-scan is complete when it finds as many capacitors as the
-	// comparison aggregated.
-	var expected int64
-	r.mu.RLock()
-	for _, p := range targets {
-		for i := range r.res.Capacitance {
-			x := &r.res.Capacitance[i]
-			cs := x.A
-			if k == 1 {
-				cs = x.B
-			}
-			if cs != nil && cs.Nets == p {
-				expected += cs.Count
-			}
-		}
-	}
-	r.mu.RUnlock()
-	els := make([]api.CapElement, len(contribs))
-	for i, c := range contribs {
-		els[i] = s.capElement(r, st, cmp, k, nl, c)
-	}
-	return els, int64(len(els)), int64(len(els)) >= expected, nil
+	return out
 }
 
 // capElement converts a contributor for the API.
