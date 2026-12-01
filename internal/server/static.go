@@ -7,6 +7,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/florian-devin/nvn/internal/guide"
 )
 
 var contentTypes = map[string]string{
@@ -62,6 +64,25 @@ func (s *Server) static() http.Handler {
 		}
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 	})
+}
+
+// handleDocs serves the embedded user guide: /docs is its first page,
+// /docs/NAME a page (REQ-GEN-003).
+func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	name := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/docs"), "/")
+	p, ok := guide.Get(name)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(p.HTML))
 }
 
 func (s *Server) asset(name string) ([]byte, bool) {

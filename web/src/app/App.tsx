@@ -294,6 +294,9 @@ export function App() {
                   <ExportMenu run={run.id} />
                 </>
               )}
+              <a className={styles.docs} href="/docs" target="_blank" rel="noopener">
+                {strings.header.docs}
+              </a>
               <Button
                 variant="icon"
                 aria-label={strings.header.settings}
