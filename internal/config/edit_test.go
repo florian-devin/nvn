@@ -74,3 +74,53 @@ tolerance = "1%"
 		t.Errorf("multi-line: %v", err)
 	}
 }
+
+func TestEditTableKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	os.WriteFile(path, []byte(`version = 1
+# paths of the PDK
+[netlist.a]
+top = "TOP"   # keep me
+
+[options]
+tolerance = "1%"
+ground_aliases = ["0"]
+`), 0o644)
+	err := Edit(path, map[string]string{
+		"netlist.include_paths":    `["/pdk/models"]`,
+		"netlist.a.include_paths":  `["/a"]`,
+		"netlist.b.blackbox_cells": `["sram*"]`,
+		"options.ground_aliases":   "",
+		"options.tolerance":        `"2%"`,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(path, KindConfig)
+	if err != nil {
+		data, _ := os.ReadFile(path)
+		t.Fatalf("%v\n%s", err, data)
+	}
+	got := map[string]string{}
+	for _, s := range f.Settings {
+		got[s.Key] = s.Value
+	}
+	want := map[string]string{"netlist.a.top": "TOP", "netlist.a.include_paths": "/a", "netlist.include_paths": "/pdk/models",
+		"netlist.b.blackbox_cells": "sram*", "tolerance": "2%"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q (all: %v)", k, got[k], v, got)
+		}
+	}
+	if _, ok := got["ground_aliases"]; ok || len(got) != len(want) {
+		t.Errorf("settings %v", got)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), `top = "TOP"   # keep me`) || !strings.Contains(string(data), "# paths of the PDK") {
+		t.Errorf("comments lost:\n%s", data)
+	}
+	os.WriteFile(path, []byte("version = 1\nnetlist = { top = \"x\" }\n"), 0o644)
+	if err := Edit(path, map[string]string{"netlist.top": `"y"`}, nil); err == nil {
+		t.Error("edited an inline table")
+	}
+}

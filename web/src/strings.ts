@@ -594,6 +594,8 @@ export const strings = {
     close: "Close settings",
     sections: {
       general: "General",
+      includes: "Include paths",
+      rules: "Netlist rules",
       filters: "Saved filters",
       presets: "Presets",
       waivers: "Waivers",
@@ -621,6 +623,36 @@ export const strings = {
     restore: "Restore built-in filters",
     noFilters: "No saved filter. Use Saved filters next to a query box.",
     noPresets: "No user preset. Use Save as preset on the Load screen.",
+    nextStart: "Applies to netlists read after the next start of nvn.",
+    onePerLine: "One per line, in search order.",
+    commonPaths: "Both sides",
+    sidePaths: (side: string) => `Side ${side} only (searched first)`,
+    includeHint:
+      "Searched after the folders of the command line and NVN_INCLUDE_PATH. Paths may use environment variables ($PDK_ROOT/models).",
+    blackbox: "Black-box cells",
+    blackboxHint: "Glob patterns of subcircuits kept as black boxes, one per line.",
+    duplicate: "Duplicate subcircuit definitions",
+    duplicateChoices: { last: "Last one wins", first: "First one wins", error: "Error" } as Record<
+      string,
+      string
+    >,
+    titleLine: "First line of SPICE files",
+    titleChoices: { auto: "Detect a title", always: "Always a title", never: "Never a title" } as Record<
+      string,
+      string
+    >,
+    modelLibraries: "Model libraries",
+    modelChoices: { declarations: "Read declarations only", full: "Read in full", skip: "Skip" } as Record<
+      string,
+      string
+    >,
+    modelGlobs: "Model library files",
+    modelGlobsHint: "Glob patterns of files read as model libraries, one per line.",
+    parasiticPatterns: "Parasitic element names",
+    parasiticPatternsHint: "Regular expressions; empty for the built-in ones.",
+    subnodePattern: "Sub-node pattern",
+    subnodeHint: "Regular expression with one group: the net name. Empty for the built-in one.",
+    groundAliases: "Ground aliases",
     presetName: (name: string) => `Name of ${name}`,
     rename: "Rename",
     waiverFile: "Waiver file",

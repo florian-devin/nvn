@@ -201,3 +201,14 @@
 .item .row {
   align-items: center;
 }
+
+.textarea {
+  min-height: 64px;
+  padding: var(--space-8) var(--space-10);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font: var(--mono-xs);
+  resize: vertical;
+}

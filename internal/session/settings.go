@@ -10,6 +10,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/config"
+	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/query"
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/toml"
@@ -56,6 +57,39 @@ func (s *Session) Settings() api.Settings {
 		}
 		if f.IdleTimeout != nil {
 			out.IdleTimeout = f.IdleTimeout.String()
+		}
+	}
+	out.IncludePaths = api.IncludePaths{Common: []string{}, A: []string{}, B: []string{}}
+	out.NetlistRules = api.NetlistRules{BlackboxCells: []string{}, DuplicateSubckt: "last", TitleLine: "auto",
+		ModelLibraries: "declarations", ModelLibraryGlobs: []string{}, ParasiticNamePatterns: []string{},
+		GroundAliases: append([]string{}, compare.Defaults().GroundAliases...)}
+	if f != nil {
+		r := &out.NetlistRules
+		for _, x := range f.Settings {
+			switch x.Key {
+			case "netlist.include_paths":
+				out.IncludePaths.Common = textList(x.Value)
+			case "netlist.a.include_paths":
+				out.IncludePaths.A = textList(x.Value)
+			case "netlist.b.include_paths":
+				out.IncludePaths.B = textList(x.Value)
+			case "netlist.blackbox_cells":
+				r.BlackboxCells = textList(x.Value)
+			case "netlist.duplicate_subckt":
+				r.DuplicateSubckt = x.Value
+			case "netlist.title_line":
+				r.TitleLine = x.Value
+			case "netlist.model_libraries":
+				r.ModelLibraries = x.Value
+			case "netlist.model_library_globs":
+				r.ModelLibraryGlobs = textList(x.Value)
+			case "netlist.parasitic_name_patterns":
+				r.ParasiticNamePatterns = textList(x.Value)
+			case "netlist.subnode_pattern":
+				r.SubnodePattern = x.Value
+			case "ground_aliases":
+				r.GroundAliases = textList(x.Value)
+			}
 		}
 	}
 	list, builtin := config.Filters(f)
@@ -107,10 +141,75 @@ func (s *Session) UpdateSettings(p api.SettingsPatch) (api.Settings, error) {
 		}
 		set["idle_timeout"] = toml.Quote(d.String())
 	}
+	if p.IncludePaths != nil {
+		set["netlist.include_paths"] = listValue(p.IncludePaths.Common)
+		set["netlist.a.include_paths"] = listValue(p.IncludePaths.A)
+		set["netlist.b.include_paths"] = listValue(p.IncludePaths.B)
+	}
+	if r := p.NetlistRules; r != nil {
+		po := parse.DefaultOptions()
+		netlist := map[string]string{
+			"blackbox_cells": strings.Join(clean(r.BlackboxCells), ","), "duplicate_subckt": r.DuplicateSubckt,
+			"title_line": r.TitleLine, "model_libraries": r.ModelLibraries,
+			"model_library_globs":     strings.Join(clean(r.ModelLibraryGlobs), ","),
+			"parasitic_name_patterns": strings.Join(clean(r.ParasiticNamePatterns), ","),
+			"subnode_pattern":         strings.TrimSpace(r.SubnodePattern),
+		}
+		for k, v := range netlist {
+			if v != "" {
+				if err := po.Set(k, v); err != nil {
+					return api.Settings{}, errorf(400, "CFG-E-OPTION", "%s: %v", k, err)
+				}
+			}
+		}
+		if err := po.Validate(); err != nil {
+			return api.Settings{}, errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+		set["netlist.blackbox_cells"] = listValue(r.BlackboxCells)
+		set["netlist.model_library_globs"] = listValue(r.ModelLibraryGlobs)
+		set["netlist.parasitic_name_patterns"] = listValue(r.ParasiticNamePatterns)
+		// Values equal to the default are removed, so that a later change
+		// of the default applies.
+		defaults := map[string]string{"duplicate_subckt": "last", "title_line": "auto", "model_libraries": "declarations"}
+		for _, k := range []string{"duplicate_subckt", "title_line", "model_libraries", "subnode_pattern"} {
+			set["netlist."+k] = ""
+			if v := netlist[k]; v != "" && v != defaults[k] {
+				set["netlist."+k] = toml.Quote(v)
+			}
+		}
+		set["options.ground_aliases"] = listValue(r.GroundAliases)
+		if strings.Join(clean(r.GroundAliases), ",") == strings.Join(compare.Defaults().GroundAliases, ",") {
+			set["options.ground_aliases"] = ""
+		}
+	}
 	if err := s.editConfig(set, nil); err != nil {
 		return api.Settings{}, err
 	}
 	return s.Settings(), nil
+}
+
+func clean(list []string) []string {
+	out := []string{}
+	for _, x := range list {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// listValue writes a list as a TOML array, "" (remove the key) when empty.
+func listValue(list []string) string {
+	c := clean(list)
+	if len(c) == 0 {
+		return ""
+	}
+	return toml.StringArray(c)
+}
+
+// textList splits the text form of a list (comma-separated).
+func textList(v string) []string {
+	return clean(strings.Split(v, ","))
 }
 
 // checkFilter validates a saved filter.

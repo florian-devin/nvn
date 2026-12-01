@@ -14,6 +14,17 @@ export const defaultSettings: Settings = {
   page_size: 100,
   idle_timeout: "15m",
   filters: [],
+  include_paths: { common: [], a: [], b: [] },
+  netlist_rules: {
+    blackbox_cells: [],
+    duplicate_subckt: "last",
+    title_line: "auto",
+    model_libraries: "declarations",
+    model_library_globs: [],
+    parasitic_name_patterns: [],
+    subnode_pattern: "",
+    ground_aliases: ["0", "gnd", "gnd!"],
+  },
   error: "",
 };
 

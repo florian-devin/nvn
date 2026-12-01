@@ -73,4 +73,36 @@ describe("SettingsDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete?" }));
     await waitFor(() => expect(calls.some((c) => c[0] === "DELETE")).toBe(true));
   });
+
+  it("saves include paths and netlist rules", async () => {
+    const calls: [string, unknown][] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      calls.push([String(url), init?.body ? JSON.parse(init.body as string) : undefined]);
+      return new Response(JSON.stringify(settings));
+    });
+    render(<Harness onPresets={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Include paths" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Both sides/ }), {
+      target: { value: " /pdk/a \n\n/pdk/b" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual([
+      "/api/v1/config",
+      { include_paths: { common: ["/pdk/a", "/pdk/b"], a: [], b: [] } },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Netlist rules" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Duplicate subcircuit definitions" }), {
+      target: { value: "first" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /Black-box cells/ }), {
+      target: { value: "sram*" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]![1]).toMatchObject({
+      netlist_rules: { duplicate_subckt: "first", blackbox_cells: ["sram*"] },
+    });
+  });
 });

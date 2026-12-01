@@ -37,5 +37,14 @@ they configure.
   after `version`, the `[[saved_filter]]` blocks are rewritten at the end
   of the file, and comments and other keys are kept; a key whose value
   spans several lines is refused with a message.
-- Not yet: *Include paths*, *Netlist rules*, workers, opening results
-  automatically, and exporting or importing presets.
+- *Include paths* edits `include_paths` of `[netlist]`, `[netlist.a]` and
+  `[netlist.b]` (one directory per line, in search order); *Netlist
+  rules* edits black-box cells, `duplicate_subckt`, `title_line`,
+  `model_libraries`, model library globs, parasitic name patterns, the
+  sub-node pattern (validated) and the ground aliases (`[options]`).
+  Empty lists and values equal to the default remove the key. Both apply
+  to netlists read after the next start of nvn. Keys of tables are
+  edited in place; a table written inline or with dotted keys is refused
+  (edit it by hand); a missing table gets a header at the end of the
+  file.
+- Not yet: device type rules, workers, opening results automatically.

@@ -189,3 +189,45 @@ func TestBrowseDevices(t *testing.T) {
 		t.Error("unknown side accepted")
 	}
 }
+
+func TestIncludePathsAndNetlistRules(t *testing.T) {
+	s := newTestSession(t, 1)
+	s.cfg.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+	os.WriteFile(s.cfg.ConfigFile, []byte("version = 1\n# mine\n[netlist]\ntop = \"TOP\"\n"), 0o644)
+	st := s.Settings()
+	if st.NetlistRules.DuplicateSubckt != "last" || len(st.NetlistRules.GroundAliases) != 3 || len(st.IncludePaths.Common) != 0 {
+		t.Errorf("defaults: %+v", st)
+	}
+	rules := st.NetlistRules
+	rules.BlackboxCells, rules.DuplicateSubckt, rules.SubnodePattern = []string{"sram*", " "}, "first", `^(.*)_\d+$`
+	st, err := s.UpdateSettings(api.SettingsPatch{
+		IncludePaths: &api.IncludePaths{Common: []string{"/pdk/models"}, A: []string{"/a1", "/a2"}},
+		NetlistRules: &rules,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(st.IncludePaths.A, ",") != "/a1,/a2" || st.IncludePaths.Common[0] != "/pdk/models" || len(st.IncludePaths.B) != 0 ||
+		st.NetlistRules.BlackboxCells[0] != "sram*" || st.NetlistRules.DuplicateSubckt != "first" || st.NetlistRules.SubnodePattern != `^(.*)_\d+$` {
+		t.Errorf("after update: %+v", st)
+	}
+	data, _ := os.ReadFile(s.cfg.ConfigFile)
+	for _, want := range []string{"# mine", `top = "TOP"`, `include_paths = ["/pdk/models"]`, "[netlist.a]", `duplicate_subckt = "first"`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("config lacks %q:\n%s", want, data)
+		}
+	}
+	if strings.Contains(string(data), "title_line") || strings.Contains(string(data), "ground_aliases") {
+		t.Errorf("defaults written:\n%s", data)
+	}
+	bad := rules
+	bad.SubnodePattern = "("
+	if _, err := s.UpdateSettings(api.SettingsPatch{NetlistRules: &bad}); err == nil {
+		t.Error("invalid regular expression accepted")
+	}
+	bad = rules
+	bad.TitleLine = "sometimes"
+	if _, err := s.UpdateSettings(api.SettingsPatch{NetlistRules: &bad}); err == nil {
+		t.Error("invalid title_line accepted")
+	}
+}

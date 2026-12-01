@@ -46,23 +46,43 @@ func EditFile(path string, kind Kind, set map[string]string, filters *[]SavedFil
 	}
 	remove := map[int]bool{} // 0-based line numbers
 	replace := map[int]string{}
-	var insert []string
+	after := map[int][]string{} // lines to insert after a line
+	newTables := map[string][]string{}
+	versionLine := root.KeyLines["version"] - 1
 	for _, k := range sortedSet(set) {
 		v := set[k]
-		line := root.KeyLines[k]
-		_, top := root.Values[k]
+		// A dotted key is a key of a table: "netlist.a.include_paths".
+		tablePath, leaf := "", k
+		if i := strings.LastIndexByte(k, '.'); i >= 0 {
+			tablePath, leaf = k[:i], k[i+1:]
+		}
+		t, header := root, versionLine
+		if tablePath != "" {
+			var err error
+			if t, header, err = findTable(root, lines, tablePath); err != nil {
+				return &Error{File: path, Msg: err.Error()}
+			}
+			if t == nil {
+				if v != "" {
+					newTables[tablePath] = append(newTables[tablePath], toml.Key(leaf)+" = "+v+"\n")
+				}
+				continue
+			}
+		}
+		line := t.KeyLines[leaf]
+		_, ok := t.Values[leaf]
 		switch {
-		case top && line > 0:
-			if !singleLine(root.Values[k], line) {
+		case ok && line > 0:
+			if !singleLine(t.Values[leaf], line) {
 				return &Error{File: path, Line: line, Msg: k + " spans several lines: edit it by hand"}
 			}
 			if v == "" {
 				remove[line-1] = true
 			} else {
-				replace[line-1] = toml.Key(k) + " = " + v + "\n"
+				replace[line-1] = toml.Key(leaf) + " = " + v + "\n"
 			}
 		case v != "":
-			insert = append(insert, toml.Key(k)+" = "+v+"\n")
+			after[header] = append(after[header], toml.Key(leaf)+" = "+v+"\n")
 		}
 	}
 	if filters != nil {
@@ -79,7 +99,6 @@ func EditFile(path string, kind Kind, set map[string]string, filters *[]SavedFil
 		}
 	}
 	var b strings.Builder
-	versionLine := root.KeyLines["version"] - 1
 	for i, l := range lines {
 		switch {
 		case remove[i]:
@@ -91,13 +110,14 @@ func EditFile(path string, kind Kind, set map[string]string, filters *[]SavedFil
 				b.WriteByte('\n')
 			}
 		}
-		if i == versionLine {
-			for _, s := range insert {
-				b.WriteString(s)
-			}
+		for _, s := range after[i] {
+			b.WriteString(s)
 		}
 	}
 	out := strings.TrimRight(b.String(), "\n") + "\n"
+	for _, t := range sortedKeysOf(newTables) {
+		out += "\n[" + t + "]\n" + strings.Join(newTables[t], "")
+	}
 	if filters != nil {
 		for _, f := range *filters {
 			out += fmt.Sprintf("\n[[saved_filter]]\nview = %s\nname = %s\nquery = %s\n", toml.Quote(f.View), toml.Quote(f.Name), toml.Quote(f.Query))
@@ -132,6 +152,51 @@ func sortedSet(m map[string]string) []string {
 		}
 	}
 	return out
+}
+
+func sortedKeysOf(m map[string][]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j] < out[j-1]; j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}
+
+// findTable returns a table defined by a [header] and the 0-based index
+// of its header line, or nil when the table does not exist. A table
+// written inline or with dotted keys is refused: it is edited by hand.
+func findTable(root *toml.Tbl, lines []string, path string) (*toml.Tbl, int, error) {
+	t := root
+	var v *toml.Value
+	for _, seg := range strings.Split(path, ".") {
+		v = t.Get(seg)
+		if v == nil {
+			return nil, 0, nil
+		}
+		if v.Kind != toml.Table {
+			return nil, 0, fmt.Errorf("%s is not a table: edit it by hand", path)
+		}
+		t = v.Table
+	}
+	i := v.Line - 1
+	if i < 0 || i >= len(lines) {
+		return nil, 0, fmt.Errorf("[%s] is not written as a table header: edit it by hand", path)
+	}
+	head := strings.TrimSpace(lines[i])
+	if !strings.HasPrefix(head, "[") {
+		return nil, 0, fmt.Errorf("[%s] is not written as a table header: edit it by hand", path)
+	}
+	if end := strings.IndexByte(head, ']'); end < 0 || strings.ReplaceAll(head[1:end], " ", "") != path {
+		// Only a sub-table has a header ([netlist.a] without [netlist]):
+		// the table gets its own header at the end of the file.
+		return nil, 0, nil
+	}
+	return t, i, nil
 }
 
 // singleLine reports whether a value is written on its key's line.

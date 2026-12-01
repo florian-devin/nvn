@@ -605,6 +605,8 @@ export interface Settings {
   page_size: number;
   idle_timeout: string;
   filters: SavedFilter[];
+  include_paths: IncludePaths;
+  netlist_rules: NetlistRules;
   /**
    * Error is set when the config file could not be read.
    */
@@ -612,12 +614,43 @@ export interface Settings {
 }
 
 /**
+ * IncludePaths are the include search directories of the user config:
+ * common ([netlist] include_paths) and per side ([netlist.a],
+ * [netlist.b]), searched after those of the command line
+ * (REQ-INC-004).
+ */
+export interface IncludePaths {
+  common: string[];
+  a: string[];
+  b: string[];
+}
+
+/**
+ * NetlistRules are netlist reading rules of the user config ([netlist]),
+ * and the ground aliases ([options]).
+ */
+export interface NetlistRules {
+  blackbox_cells: string[];
+  duplicate_subckt: string;
+  title_line: string;
+  model_libraries: string;
+  model_library_globs: string[];
+  parasitic_name_patterns: string[];
+  subnode_pattern: string;
+  ground_aliases: string[];
+}
+
+/**
  * SettingsPatch is the body of PUT /config: the settings to change.
+ * Include paths and netlist rules are replaced as a whole; empty values
+ * remove the keys (the defaults apply again).
  */
 export interface SettingsPatch {
   default_preset?: string | null;
   page_size?: number | null;
   idle_timeout?: string | null;
+  include_paths?: IncludePaths | null;
+  netlist_rules?: NetlistRules | null;
 }
 
 /**

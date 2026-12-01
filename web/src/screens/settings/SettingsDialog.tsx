@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "../../api/client";
-import type { Preset, SavedFilter, Session, Settings, WaiverList } from "../../api/types.gen";
+import type {
+  IncludePaths,
+  NetlistRules,
+  Preset,
+  SavedFilter,
+  Session,
+  Settings,
+  WaiverList,
+} from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { Dialog } from "../../components/Dialog";
@@ -18,7 +26,7 @@ interface SettingsDialogProps {
   onQuit: () => Promise<void>;
 }
 
-const sections = ["general", "filters", "presets", "waivers", "about"] as const;
+const sections = ["general", "includes", "rules", "filters", "presets", "waivers", "about"] as const;
 type Section = (typeof sections)[number];
 
 /**
@@ -82,6 +90,18 @@ export function SettingsDialog({ session, presets, run, onPresets, onClose, onQu
           {error && <Callout variant="danger">{error}</Callout>}
           {section === "general" && (
             <General settings={settings} presets={presets} onPatch={(p) => apply(api.updateConfig(p))} />
+          )}
+          {section === "includes" && (
+            <IncludePathsSection
+              settings={settings}
+              onSave={(p) => apply(api.updateConfig({ include_paths: p }))}
+            />
+          )}
+          {section === "rules" && (
+            <NetlistRulesSection
+              settings={settings}
+              onSave={(r) => apply(api.updateConfig({ netlist_rules: r }))}
+            />
           )}
           {section === "filters" && (
             <Filters
@@ -179,6 +199,191 @@ function General({
         <span className={styles.hint}>{t.idleTimeoutHint}</span>
       </form>
     </div>
+  );
+}
+
+const lines = (s: string) =>
+  s
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+function ListField({
+  label,
+  hint,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  disabled: boolean;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.label}>{label}</span>
+      {hint && <span className={styles.hint}>{hint}</span>}
+      <textarea
+        className={styles.textarea}
+        rows={3}
+        spellCheck={false}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function IncludePathsSection({
+  settings,
+  onSave,
+}: {
+  settings: Settings;
+  onSave: (p: IncludePaths) => void;
+}) {
+  const t = strings.settings;
+  const p = settings.include_paths;
+  const [common, setCommon] = useState(p.common.join("\n"));
+  const [a, setA] = useState(p.a.join("\n"));
+  const [b, setB] = useState(p.b.join("\n"));
+  const next = { common: lines(common), a: lines(a), b: lines(b) };
+  const changed = JSON.stringify(next) !== JSON.stringify({ common: p.common, a: p.a, b: p.b });
+  const disabled = !settings.editable;
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(next);
+      }}
+    >
+      <p className={styles.hint}>
+        {t.includeHint} {t.nextStart}
+      </p>
+      <ListField
+        label={t.commonPaths}
+        hint={t.onePerLine}
+        value={common}
+        disabled={disabled}
+        onChange={setCommon}
+      />
+      <ListField label={t.sidePaths("A")} value={a} disabled={disabled} onChange={setA} />
+      <ListField label={t.sidePaths("B")} value={b} disabled={disabled} onChange={setB} />
+      <div>
+        <Button type="submit" size={32} disabled={disabled || !changed}>
+          {t.save}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function NetlistRulesSection({
+  settings,
+  onSave,
+}: {
+  settings: Settings;
+  onSave: (r: NetlistRules) => void;
+}) {
+  const t = strings.settings;
+  const r = settings.netlist_rules;
+  const [blackbox, setBlackbox] = useState(r.blackbox_cells.join("\n"));
+  const [duplicate, setDuplicate] = useState(r.duplicate_subckt);
+  const [title, setTitle] = useState(r.title_line);
+  const [models, setModels] = useState(r.model_libraries);
+  const [globs, setGlobs] = useState(r.model_library_globs.join("\n"));
+  const [patterns, setPatterns] = useState(r.parasitic_name_patterns.join("\n"));
+  const [subnode, setSubnode] = useState(r.subnode_pattern);
+  const [ground, setGround] = useState(r.ground_aliases.join("\n"));
+  const next: NetlistRules = {
+    blackbox_cells: lines(blackbox),
+    duplicate_subckt: duplicate,
+    title_line: title,
+    model_libraries: models,
+    model_library_globs: lines(globs),
+    parasitic_name_patterns: lines(patterns),
+    subnode_pattern: subnode.trim(),
+    ground_aliases: lines(ground),
+  };
+  const changed = JSON.stringify(next) !== JSON.stringify(r);
+  const disabled = !settings.editable;
+  const select = (
+    label: string,
+    value: string,
+    choices: Record<string, string>,
+    set: (v: string) => void,
+  ) => (
+    <label className={styles.field}>
+      <span className={styles.label}>{label}</span>
+      <select value={value} disabled={disabled} onChange={(e) => set(e.target.value)}>
+        {Object.entries(choices).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(next);
+      }}
+    >
+      <p className={styles.hint}>{t.nextStart}</p>
+      <ListField
+        label={t.blackbox}
+        hint={t.blackboxHint}
+        value={blackbox}
+        disabled={disabled}
+        onChange={setBlackbox}
+      />
+      {select(t.duplicate, duplicate, t.duplicateChoices, setDuplicate)}
+      {select(t.titleLine, title, t.titleChoices, setTitle)}
+      {select(t.modelLibraries, models === "skipped" ? "skip" : models, t.modelChoices, setModels)}
+      <ListField
+        label={t.modelGlobs}
+        hint={t.modelGlobsHint}
+        value={globs}
+        disabled={disabled}
+        onChange={setGlobs}
+      />
+      <ListField
+        label={t.parasiticPatterns}
+        hint={t.parasiticPatternsHint}
+        value={patterns}
+        disabled={disabled}
+        onChange={setPatterns}
+      />
+      <label className={styles.field}>
+        <span className={styles.label}>{t.subnodePattern}</span>
+        <span className={styles.hint}>{t.subnodeHint}</span>
+        <input
+          className={`${styles.input} ${styles.mono}`}
+          value={subnode}
+          disabled={disabled}
+          spellCheck={false}
+          onChange={(e) => setSubnode(e.target.value)}
+        />
+      </label>
+      <ListField
+        label={t.groundAliases}
+        hint={t.onePerLine}
+        value={ground}
+        disabled={disabled}
+        onChange={setGround}
+      />
+      <div>
+        <Button type="submit" size={32} disabled={disabled || !changed}>
+          {t.save}
+        </Button>
+      </div>
+    </form>
   );
 }
 
