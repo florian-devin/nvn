@@ -13,8 +13,10 @@ import {
 } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
+import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
 import { count, percent, signedPercent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { strings } from "../../strings";
 import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
@@ -24,7 +26,6 @@ const units = { aF: 1e-18, fF: 1e-15, pF: 1e-12 } as const;
 type Unit = keyof typeof units;
 const sortKeys = ["delta", "ca", "cb", "pair"] as const;
 type SortKey = (typeof sortKeys)[number];
-const pageSize = 100;
 
 /** A capacitance in the view unit: "18.40 fF". */
 export function capText(v: number, unit: Unit): string {
@@ -40,6 +41,7 @@ function pairOf(r: CapRow): [string, string] {
 
 /** Capacitance tab (specs/ui/screens/capacitance.md). */
 export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
+  const pageSize = useSettings().settings.page_size;
   const t = strings.capacitance;
   const q = view.q ?? "";
   const unit: Unit = view.unit === "aF" || view.unit === "pF" ? view.unit : "fF";
@@ -94,7 +96,7 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
     return () => ctl.abort();
     // sort is derived from view.sort
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id, run.version, q, view.sort, offset, ground, outsideOnly, onError]);
+  }, [run.id, run.version, q, view.sort, offset, pageSize, ground, outsideOnly, onError]);
 
   const set = useCallback((patch: Record<string, string>) => onView({ ...view, ...patch }), [view, onView]);
 
@@ -154,6 +156,7 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
               onChange={(next) => set({ q: next, sel: "" })}
               complete={(text, cursor) => api.complete("capacitance", text, cursor, run.id)}
             />
+            <SavedFiltersMenu tab="capacitance" query={q} onApply={(next) => set({ q: next, sel: "" })} />
           </div>
           <label className={styles.check}>
             <input
@@ -338,9 +341,14 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
           >
             {strings.devices.next}
           </Button>
-          <Button size={32} disabled title={t.exportLater}>
+          <a
+            className={styles.exportLink}
+            href={api.exportUrl(run.id, "csv", "capacitance")}
+            download
+            title={t.exportCsvHint}
+          >
             {t.exportCsv}
-          </Button>
+          </a>
         </footer>
       </section>
 

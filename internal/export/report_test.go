@@ -1,0 +1,79 @@
+package export
+
+import (
+	"bytes"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/compare/diff"
+)
+
+func sampleResult() *compare.Result {
+	r := &compare.Result{Version: "1.0.0", Options: compare.Defaults(),
+		Inputs: map[string]compare.SideInfo{
+			"a": {Top: "top", Files: []compare.FileInfo{{Path: "/d/sram <ctrl>.cir", Dialect: "spice", Entry: true, Size: 1234, SHA256: "ab12"}}},
+			"b": {Top: "top", Files: []compare.FileInfo{{Path: "/d/sram.dspf", Dialect: "dspf", Entry: true}}},
+		},
+		Run: &compare.RunInfo{OptionOrigins: map[string]string{"tolerance": "command line"}},
+	}
+	_ = r.Options.ApplyPreset(compare.DefaultPreset)
+	r.Summary.Topology, r.Summary.Differences = "differs", 1
+	r.Devices = []compare.DeviceRow{
+		{A: &compare.DeviceSide{Path: "MN1", Model: "nch"}, B: &compare.DeviceSide{Path: "MN1", Model: "nch"}, Row: diff.Row{Status: diff.Identical}},
+		{A: &compare.DeviceSide{Path: "MN12", Model: "nch"}, B: &compare.DeviceSide{Path: "XI3.M0", Model: "nch"}, Kind: "nmos",
+			Row: diff.Row{Status: diff.Mismatch, Summary: "w 420n → 450n", DeltaMax: 0.0714}},
+		{B: &compare.DeviceSide{Path: "RM1", Model: "rm1"}, UnderlyingStatus: diff.BOnly, Waived: true, WaivedBy: []string{"w-0002"},
+			Row: diff.Row{Status: diff.Waived, Summary: "Not found in A"}},
+	}
+	r.Waivers = []compare.WaiverState{{ID: "w-0002", Status: "applied", Rows: 1, Line: 9}}
+	r.WaiversFile = "/home/u/w.toml"
+	return r
+}
+
+// Covers: REQ-EXP-001
+func TestReportIsSelfContained(t *testing.T) {
+	var b bytes.Buffer
+	if err := WriteHTML(&b, sampleResult(), ReportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	// No external resource: no URL scheme other than data:, no src or
+	// href attribute, no import.
+	if m := regexp.MustCompile(`(?i)(https?:|ftp:|//[a-z0-9.-]+\.[a-z]{2,}/|\bsrc\s*=|\bhref\s*=|@import|url\((?:["']?)(?:[^d"']|d[^a]))`).FindString(s); m != "" {
+		t.Errorf("external reference %q in the report", m)
+	}
+	for _, want := range []string{
+		"<title>sram &lt;ctrl&gt; vs sram — nvn report</title>",
+		"Topology differs · 1 differences",
+		`font-family:"Inter";font-weight:400`, "data:font/woff2;base64,",
+		`id="t-devices" class="hide-identical"`, `<tr class="identical">`,
+		"Waived (B only)", "w-0002", "Waiver file: /home/u/w.toml",
+		`data-v="0.0714">&#43;7.1 %`, "ab12", "command line",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("report lacks %q", want)
+		}
+	}
+	// Differences come before identical rows.
+	if strings.Index(s, ">MN12<") > strings.Index(s, ">MN1<") {
+		t.Error("identical row listed before the differences")
+	}
+}
+
+func TestReportCap(t *testing.T) {
+	maxRows = 1
+	defer func() { maxRows = MaxReportRows }()
+	var b bytes.Buffer
+	if err := WriteHTML(&b, sampleResult(), ReportOptions{Keep: func(i int) bool { return i > 0 }}); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	if !strings.Contains(s, "1 rows · 1 more not shown") || !strings.Contains(s, "capped at 1 rows: export CSV or JSON") {
+		t.Error("cap not reported")
+	}
+	if strings.Contains(s, ">MN1<") {
+		t.Error("row outside the view listed")
+	}
+}

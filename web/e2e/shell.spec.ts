@@ -58,6 +58,7 @@ test("Settings → About shows the resources, and Quit stops nvn", async ({ page
   await page.goto(nvn.url);
   await page.getByRole("button", { name: "Settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "About" }).click();
   await expect(dialog.getByTestId("about-cpu")).toHaveText("2 workers (NVN_JOBS=2)");
   await expect(dialog.getByTestId("about-memory")).toContainText("limit");
 

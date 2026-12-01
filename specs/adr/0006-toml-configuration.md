@@ -22,5 +22,7 @@ Human-edited files (config, presets, waivers) use **TOML**. Machine outputs
 
 ## Consequences
 
-- One small, vendored TOML library.
+- One small, vendored TOML library. (Implemented in M7 as a decoder of
+  our own, `internal/toml`, which also keeps the line of every value for
+  `file:line` errors; no third-party dependency was needed.)
 - Every file carries a `version` key so formats can evolve.

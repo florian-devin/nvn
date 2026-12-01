@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,6 +146,31 @@ func TestLoadCompareOverHTTP(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") || !json.Valid(w.Body.Bytes()) {
 		t.Errorf("export: %d", w.Code)
 	}
+	get := func(target string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", target, nil)
+		r.Host = "127.0.0.1:43127"
+		r.Header.Set("Authorization", "Bearer "+testToken)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		return w
+	}
+	base := "/api/v1/runs/" + rs.Run + "/export"
+	if w := get(base + "?format=html&q=type:nmos"); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), `filename="nvn-top-vs-top-`) || !strings.Contains(w.Body.String(), "type:nmos") {
+		t.Errorf("html export: %d %v", w.Code, w.Header())
+	}
+	if w := get(base + "?format=csv&view=devices&q=" + url.QueryEscape("status:identical,mismatch")); w.Code != 200 ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), "-devices.csv") || strings.Count(w.Body.String(), "\n") != 5 {
+		t.Errorf("csv export: %d %q", w.Code, w.Body.String())
+	}
+	if w := get(base + "?format=csv&view=nets"); w.Code != 200 || !strings.HasPrefix(w.Body.String(), "net_a,net_b,") {
+		t.Errorf("nets csv: %d", w.Code)
+	}
+	for _, bad := range []string{"?format=pdf", "?format=csv&view=source", "?format=csv&q=modle:x"} {
+		if w := get(base + bad); w.Code != 400 || w.Header().Get("Content-Disposition") != "" {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
+	}
 	if code := call(t, s, "GET", "/api/v1/runs/r99", "", nil); code != 404 {
 		t.Errorf("unknown run: %d", code)
 	}
@@ -271,5 +297,101 @@ func TestExportOfMissingRun(t *testing.T) {
 	s.Handler().ServeHTTP(w, r)
 	if w.Code != 404 || w.Header().Get("Content-Disposition") != "" || !strings.Contains(w.Body.String(), "API-E-NOT-FOUND") {
 		t.Errorf("export of a missing run: %d %q %s", w.Code, w.Header().Get("Content-Disposition"), w.Body.String())
+	}
+}
+
+// Covers: PUT /presets/{name} (specs/api/http-api.md)
+func TestSavePresetErrors(t *testing.T) {
+	s, _ := newAppServer(t)
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	body, _ := json.Marshal(api.SavePresetRequest{Options: presets[0].Options})
+	var e api.Error
+	if code := call(t, s, "PUT", "/api/v1/presets/Cross-simulator", string(body), &e); code != 400 || e.Error.Code != "CFG-E-PRESET-NAME" {
+		t.Errorf("built-in name: %d %+v", code, e)
+	}
+	// The test session has no config directory.
+	if code := call(t, s, "PUT", "/api/v1/presets/Mine", string(body), &e); code != 409 || e.Error.Code != "CFG-E-PRESET-SAVE" {
+		t.Errorf("no store: %d %+v", code, e)
+	}
+	if code := call(t, s, "POST", "/api/v1/presets/Mine", string(body), nil); code != 405 {
+		t.Errorf("POST: %d", code)
+	}
+}
+
+// Covers: the waiver routes of specs/api/http-api.md
+func TestWaiversOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance")
+	for _, side := range []string{"a", "b"} {
+		var js api.JobStarted
+		call(t, s, "PUT", "/api/v1/sides/"+side, `{"paths":["`+filepath.Join(fx, side, "top.cir")+`"]}`, &js)
+		app.Wait(js.Job)
+	}
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	opts, _ := json.Marshal(api.RunRequest{Options: presets[0].Options})
+	var rs api.RunStarted
+	call(t, s, "POST", "/api/v1/runs", string(opts), &rs)
+	app.Wait(rs.Job)
+
+	var e api.Error
+	if code := call(t, s, "POST", "/api/v1/waivers", `{"run":"`+rs.Run+`","row":0}`, &e); code != 409 || e.Error.Code != "CMP-E-WAIVER-FILE" {
+		t.Errorf("no waiver file: %d %+v", code, e)
+	}
+	path := filepath.Join(t.TempDir(), "w.toml")
+	var list api.WaiverList
+	if code := call(t, s, "PUT", "/api/v1/waivers/file", `{"path":"`+path+`"}`, &list); code != 200 || list.File != path || list.Exists {
+		t.Fatalf("PUT file: %d %+v", code, list)
+	}
+	if code := call(t, s, "POST", "/api/v1/waivers", `{"run":"`+rs.Run+`","row":0,"reason":"r"}`, &list); code != 200 || len(list.Waivers) != 1 {
+		t.Fatalf("POST: %d %+v", code, list)
+	}
+	id := list.Waivers[0].ID
+	if code := call(t, s, "PATCH", "/api/v1/waivers/"+id, `{"reason":"new"}`, &list); code != 200 || list.Waivers[0].Reason != "new" {
+		t.Errorf("PATCH: %d %+v", code, list)
+	}
+	if code := call(t, s, "GET", "/api/v1/waivers?run="+rs.Run, "", &list); code != 200 || list.Run != rs.Run || list.Waivers[0].Status != "applied" {
+		t.Errorf("GET: %d %+v", code, list)
+	}
+	if code := call(t, s, "DELETE", "/api/v1/waivers/"+id, "", &list); code != 200 || len(list.Waivers) != 0 {
+		t.Errorf("DELETE: %d %+v", code, list)
+	}
+	if code := call(t, s, "DELETE", "/api/v1/waivers/"+id, "", &e); code != 404 {
+		t.Errorf("DELETE again: %d", code)
+	}
+	if code := call(t, s, "PUT", "/api/v1/waivers", "{}", nil); code != 405 {
+		t.Errorf("PUT /waivers: %d", code)
+	}
+}
+
+func TestSideDevicesOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance/a/top.cir")
+	var js api.JobStarted
+	call(t, s, "PUT", "/api/v1/sides/a", `{"paths":["`+fx+`"]}`, &js)
+	app.Wait(js.Job)
+	var page api.SideDevicePage
+	if code := call(t, s, "GET", "/api/v1/sides/a/devices?q=type:mos&sort=instance:desc&limit=1", "", &page); code != 200 ||
+		page.Total != 2 || len(page.Rows) != 1 || page.Rows[0].Path != "M2" {
+		t.Errorf("devices: %d %+v", code, page)
+	}
+	if code := call(t, s, "GET", "/api/v1/sides/b/devices", "", nil); code != 409 {
+		t.Errorf("empty side: %d", code)
+	}
+	if code := call(t, s, "POST", "/api/v1/sides/a/devices", "{}", nil); code != 405 {
+		t.Errorf("POST: %d", code)
+	}
+}
+
+func TestPresetFilesOverHTTP(t *testing.T) {
+	s, _ := newAppServer(t)
+	var e api.Error
+	// The test session has no preset store.
+	if code := call(t, s, "GET", "/api/v1/presets/Mine", "", &e); code != 409 || e.Error.Code != "CFG-E-PRESET-SAVE" {
+		t.Errorf("export without a store: %d %+v", code, e)
+	}
+	if code := call(t, s, "POST", "/api/v1/presets/import", `{"file_name":"x.toml","content":"version = 1\n"}`, &e); code != 409 {
+		t.Errorf("import without a store: %d %+v", code, e)
 	}
 }

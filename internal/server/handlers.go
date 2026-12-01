@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/session"
@@ -51,8 +50,171 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		}
 		return nil
 	}))
-	mux.HandleFunc(p+"/presets", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, session.Presets())
+	mux.HandleFunc(p+"/presets", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		writeJSON(w, http.StatusOK, a.Presets())
+		return nil
+	})))
+	mux.HandleFunc(p+"/waivers", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.WaiverList
+		var err error
+		switch r.Method {
+		case http.MethodGet:
+			res, err = a.Waivers(r.URL.Query().Get("run"))
+		case http.MethodPost:
+			var req api.MarkExpectedRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.MarkExpected(req)
+		default:
+			return methodErr(r, "GET, POST")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
+	mux.HandleFunc(p+"/waivers/file", method(http.MethodPut, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.WaiverFileRequest
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		res, err := a.SetWaiversFile(req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
+	mux.HandleFunc(p+"/waivers/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.WaiverList
+		var err error
+		switch r.Method {
+		case http.MethodPatch:
+			var req api.WaiverPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.SetWaiverReason(r.PathValue("id"), req)
+		case http.MethodDelete:
+			res, err = a.DeleteWaiver(r.PathValue("id"))
+		default:
+			return methodErr(r, "PATCH, DELETE")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
+	mux.HandleFunc(p+"/config", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(w, http.StatusOK, a.Settings())
+			return nil
+		case http.MethodPut:
+			var req api.SettingsPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.UpdateSettings(req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+			return nil
+		}
+		return methodErr(r, "GET, PUT")
+	}))
+	mux.HandleFunc(p+"/saved-filters", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		writeJSON(w, http.StatusOK, a.Settings().Filters)
+		return nil
+	})))
+	mux.HandleFunc(p+"/saved-filters/restore", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		res, err := a.RestoreFilters()
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
+	mux.HandleFunc(p+"/saved-filters/{view}/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var res api.Settings
+		var err error
+		switch r.Method {
+		case http.MethodPut:
+			var req api.SavedFilterRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err = a.SaveFilter(r.PathValue("view"), r.PathValue("name"), req)
+		case http.MethodDelete:
+			res, err = a.DeleteFilter(r.PathValue("view"), r.PathValue("name"))
+		default:
+			return methodErr(r, "PUT, DELETE")
+		}
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	}))
+	mux.HandleFunc(p+"/presets/import", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.PresetImport
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		res, err := a.ImportPreset(req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
+	mux.HandleFunc(p+"/presets/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		name := r.PathValue("name")
+		switch r.Method {
+		case http.MethodGet:
+			file, data, err := a.ExportPreset(name)
+			if err != nil {
+				return err
+			}
+			w.Header().Set("Content-Type", "application/toml; charset=utf-8")
+			w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(file, `"`, "_")+"\"")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, err = w.Write(data)
+			return err
+		case http.MethodPut:
+			var req api.SavePresetRequest
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.SavePreset(name, req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		case http.MethodPatch:
+			var req api.PresetPatch
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			res, err := a.RenamePreset(name, req)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		case http.MethodDelete:
+			res, err := a.DeletePreset(name)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, res)
+		default:
+			return methodErr(r, "GET, PUT, PATCH, DELETE")
+		}
+		return nil
 	}))
 	mux.HandleFunc(p+"/runs", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.RunRequest
@@ -356,6 +518,23 @@ func (s *Server) handleSideSub(w http.ResponseWriter, r *http.Request, a *sessio
 			return methodErr(r, "POST")
 		}
 		return s.handleUpload(w, r, a, side)
+	case "devices":
+		if r.Method != http.MethodGet {
+			return methodErr(r, "GET")
+		}
+		sq := session.SideDeviceQuery{Q: q.Get("q")}
+		sq.Offset, _ = strconv.Atoi(q.Get("offset"))
+		sq.Limit, _ = strconv.Atoi(q.Get("limit"))
+		if sortSpec := q.Get("sort"); sortSpec != "" {
+			k, dir, _ := strings.Cut(sortSpec, ":")
+			sq.Sort, sq.Desc = k, dir == "desc"
+		}
+		page, err := a.SideDevices(side, sq)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
 	case "includes":
 		if r.Method != http.MethodGet {
 			return methodErr(r, "GET")
@@ -499,21 +678,19 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request, a *sessio
 	return nil
 }
 
-// handleExport downloads the full result as JSON (HTML and CSV come with
-// M7, specs/reports/exports.md).
+// handleExport downloads an export of a run: format=json (default),
+// html or csv&view=devices|capacitance|nets|subcircuits; q is the query
+// of the Devices view (specs/reports/exports.md).
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request, a *session.Session) error {
-	if f := r.URL.Query().Get("format"); f != "" && f != "json" {
-		return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "only the JSON export is available in this version"}
-	}
-	run := r.PathValue("run")
-	// Check the run first, so that an error is answered as JSON and not
+	q := r.URL.Query()
+	req := session.ExportRequest{Format: q.Get("format"), View: q.Get("view"), Q: q.Get("q")}
+	// Errors found before the first byte are answered as JSON, not
 	// downloaded as a file.
-	if err := a.CheckResult(run); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="nvn-result-%s-%s.json"`, run, time.Now().Format("20060102-150405")))
-	return a.WriteResult(run, w)
+	return a.Export(r.PathValue("run"), req, func(contentType, name string) {
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(name, `"`, "_")+"\"; filename*=UTF-8''"+url.PathEscape(name))
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}, w)
 }
 
 // writeEvent writes one server-sent event.

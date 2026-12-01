@@ -390,3 +390,22 @@
   color: var(--mismatch-strong-text);
   border-radius: var(--radius-highlight);
 }
+
+/* Export CSV link of a table footer, drawn as a secondary button. */
+.exportLink {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--space-14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font: var(--type-control);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.exportLink:hover {
+  background: var(--bg-raised);
+  text-decoration: none;
+}

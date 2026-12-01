@@ -77,6 +77,28 @@ criteria pass in CI.
   Moved: reading only the two nets' DSPF sections by byte range to M8
   (`chore/perf`); *Browse devices* and CSV export to M7.
 
+- **M7**: delivered on one branch. `internal/toml` (a TOML 1.0 decoder of
+  our own that keeps line numbers, ADR-0006) and `internal/config`
+  implement the configuration layers (REQ-CFG-001, -002): user config,
+  user presets (`nvn presets`, *Save as preset*, rename, delete, export,
+  import), project options file (`./nvn.toml`, `--options`), `--config`,
+  the state file (recent paths, last preset) and the origin tooltip of
+  every Load screen option. The Settings dialog edits general settings,
+  include paths, netlist rules, saved filters and presets in place,
+  keeping comments. Saved filters (with the built-in ones) are offered
+  next to every query box. `internal/waiver` applies waiver files (stage
+  9, REQ-CMP-070, -071) in `nvn compare --waivers` and in the UI (*Mark
+  as expected*, waivers panel). `internal/export` writes the CSV tables,
+  the self-contained HTML report (REQ-EXP-001), the input digests and run
+  information, and the JSON Schema of the result
+  (`docs/schema/nvn.result-1.json`); `nvn compare` gains `--report`,
+  `--csv`, `--csv-params`, `--view` and `--timestamps`, and the UI an
+  *Export report* menu. *Browse devices* lists the devices of one side
+  before comparing. Left for later: device type rules and workers in
+  Settings, window preferences in the state file, filtering the
+  Capacitance, Net mapping and Subcircuits CSV by their view query, net
+  waiver targets, and settings that apply without restarting nvn.
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").

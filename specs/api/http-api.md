@@ -145,13 +145,45 @@ endpoints onto it. Implemented in M5: sessions and events (`side.changed`,
 `run.updated` after a run ends and after every reclassification); file
 system listing and completion; every side endpoint (`ignore_includes` in
 the `PATCH` body marks missing includes as ignored without re-reading);
-jobs; `GET /presets` (the built-in presets); runs with
+jobs; `GET /presets` (built-in, then user presets with `user` and
+`description`) and `PUT /presets/{name}` (M7: body `description`,
+`options` as for `POST /runs`, `overwrite`; answers the saved preset, its
+`path` and the new list; `400 CFG-E-PRESET-NAME` for an empty or
+built-in name, `409 CFG-E-PRESET-EXISTS` when the preset exists and
+`overwrite` is false, `409 CFG-E-PRESET-SAVE` when the session has no
+config directory); runs with
 `classification`, `devices` (`facets=status,type,model,hierarchy,method`)
-and `devices/{id}`; `export?format=json` (HTML and CSV in M7); query
+and `devices/{id}`; `export?format=json|html|csv` (M7: `view=devices|capacitance|nets|subcircuits`
+for CSV, `q` the Devices query; errors are JSON, never downloads); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
-Not yet: `/sides/{a|b}/devices`, configuration, saved filters and
-waivers (M7).
+Waivers (M7): `GET /waivers?run=ID` (the waiver file of the run, else
+of the latest run, else the file in use: `file`, `default`, `exists`,
+`error`, `warnings`, and every waiver with `status`, `message` and
+`rows`); `POST /waivers` (*Mark as expected*: `run`, `row`, `reason`;
+`409 CMP-E-WAIVED` for an identical or already waived row,
+`409 CMP-E-WAIVER-FILE` without a usable file); `PATCH /waivers/{id}`
+(`reason`) and `DELETE /waivers/{id}` on the file in use; `PUT
+/waivers/file` (`path`: an absolute path, `""` for the default file).
+Each answers the new list; the kept runs are re-classified and
+announced with `run.updated`. Run summaries count the waivers by state
+(`waivers`) and device details list `waived_by`.
+Settings (M7): `GET /config` (`config_file`, `editable`,
+`default_preset`, `page_size`, `idle_timeout`, `filters`, `error`) and
+`PUT /config` with the fields to change; `GET /saved-filters`, `PUT
+/saved-filters/{view}/{name}` (`query`, `rename` to replace another
+filter, `overwrite`; `409 FLT-E-FILTER-EXISTS`, `400 FLT-E-QUERY`),
+`DELETE /saved-filters/{view}/{name}` and `POST /saved-filters/restore`,
+each answering the settings; `PATCH /presets/{name}` (`name`: rename)
+and `DELETE /presets/{name}` for user presets, answering the presets;
+`GET /presets/{name}` downloads the file of a user preset and `POST
+/presets/import` (`file_name`, `content`, `overwrite`) adds one
+(`400 CFG-E-PRESET-FILE`, `409 CFG-E-PRESET-EXISTS`);
+`409 CFG-E-NO-CONFIG` without a config directory.
+`GET /sides/{a|b}/devices?q=&sort=instance|type|model[:desc]&offset=&limit=`
+(M7) lists the devices of a loaded side (`409` for a side that is not
+loaded; an invalid query answers `error` with every device).
+
 
 - Uploads: each multipart part is one file whose file name is its path
   relative to the dropped folder; parts are written below a new directory

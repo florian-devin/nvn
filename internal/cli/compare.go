@@ -9,14 +9,19 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/config"
+	"github.com/florian-devin/nvn/internal/export"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
+	"github.com/florian-devin/nvn/internal/session"
 	"github.com/florian-devin/nvn/internal/units"
+	"github.com/florian-devin/nvn/internal/waiver"
 )
 
 func compareUsage() string {
@@ -44,40 +49,44 @@ Exit codes: 0 no difference selected by --fail-on, 1 differences found,
 	return b.String()
 }
 
-// compareOptionsFrom builds the comparison options: built-in defaults, the
-// preset, then --set.
-func compareOptionsFrom(o options) (compare.Options, []string, error) {
-	co := compare.Defaults()
-	preset := o.preset
-	if preset == "" {
-		preset = compare.DefaultPreset
+// compareOptionsFrom builds the comparison options from the layers of
+// REQ-CFG-001: built-in defaults, user config, preset, options file and
+// --set, then --scope. It returns the netlist settings (netlist.KEY=VALUE,
+// in order) for sideOptions, and fills o.topA/o.topB from netlist.top
+// when --top-a/--top-b are not given.
+func compareOptionsFrom(o *options, l *layers) (compare.Options, []config.Setting, map[string]config.Origin, error) {
+	eff, err := l.resolve(*o)
+	if err != nil {
+		return compare.Options{}, nil, nil, err
 	}
-	if err := co.ApplyPreset(preset); err != nil {
-		return co, nil, usageError{err.Error()}
+	co, origins, err := eff.Apply()
+	if err != nil {
+		return co, nil, nil, configError(err)
 	}
-	var netlist []string
-	for _, s := range o.sets {
-		k, v, ok := strings.Cut(s, "=")
-		if !ok {
-			return co, nil, usagef("invalid --set %q (expected KEY=VALUE)", s)
-		}
-		k = strings.TrimSpace(k)
-		if strings.HasPrefix(k, "netlist.") {
-			netlist = append(netlist, s)
-			continue
-		}
-		if err := co.Set(k, v); err != nil {
-			return co, nil, usageError{err.Error()}
-		}
+	netlist := eff.Netlist()
+	ta, tb := eff.TopCells()
+	if o.topA == "" {
+		o.topA = ta
+	}
+	if o.topB == "" {
+		o.topB = tb
 	}
 	co.Exclude = append(co.Exclude, o.scope...)
-	if err := compare.CheckScope(co.Exclude, nil); err != nil {
-		return co, nil, usageError{"--scope: " + err.Error()}
+	if len(o.scope) > 0 {
+		origins["exclude"] = config.Origin{Layer: config.LayerFlags}
 	}
-	return co, netlist, nil
+	if err := compare.CheckScope(co.Exclude, nil); err != nil {
+		return co, nil, nil, usageError{"--scope: " + err.Error()}
+	}
+	return co, netlist, origins, nil
 }
 
-func sideOptions(env Env, o options, co *compare.Options, netlist []string, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
+// sideOptions builds the reading options of one side: the netlist
+// settings of every layer in order, then the command-line dialect,
+// include paths and defines. Include search directories come in the
+// order of REQ-INC-004: side-specific, common, NVN_INCLUDE_PATH, then
+// the configuration files.
+func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setting, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
 	po := parse.DefaultOptions()
 	po.Side = side
 	dialect, inc, defs := o.dialectA, o.includePathsA, o.definesA
@@ -86,10 +95,23 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []string, side
 		dialect, inc, defs = o.dialectB, o.includePathsB, o.definesB
 		po.Entries = append([]string{}, o.b...)
 	}
+	if co != nil {
+		co.ApplyToParse(&po)
+	}
+	po.Recursive = o.recursive
+	for _, s := range netlist {
+		if err := applySetting(&po, s, side == ir.SideB); err != nil {
+			return po, usageError{err.Error()}
+		}
+	}
 	if err := setDialect(&po, dialect); err != nil {
 		return po, err
 	}
-	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), inc...)
+	if o.recursive {
+		po.Recursive = true
+	}
+	fromFiles := po.IncludePaths
+	po.IncludePaths = append(append([]string{}, inc...), o.includePaths...)
 	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
 		for _, d := range filepath.SplitList(p) {
 			if d != "" {
@@ -97,18 +119,12 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []string, side
 			}
 		}
 	}
+	po.IncludePaths = append(po.IncludePaths, fromFiles...)
 	addDefines(&po, o.defines, defs)
-	co.ApplyToParse(&po)
-	for _, s := range netlist {
-		if err := applySet(&po, s, side == ir.SideB); err != nil {
-			return po, usageError{err.Error()}
-		}
-	}
 	if o.chunkSize > 0 {
 		po.ChunkSize = o.chunkSize
 	}
 	po.Pool = pool
-	po.Recursive = o.recursive
 	if err := po.Validate(); err != nil {
 		return po, usageError{err.Error()}
 	}
@@ -130,11 +146,19 @@ func runCompare(env Env, o options) int {
 	if len(o.a) == 0 || len(o.b) == 0 {
 		return usageFail(env, usagef("nvn compare needs a netlist for each side: nvn compare A B"))
 	}
-	co, netlist, err := compareOptionsFrom(o)
+	l, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)
 	}
-	ro, err := resolveResources(env, o)
+	co, netlist, origins, err := compareOptionsFrom(&o, l)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	wf, code := loadWaivers(env, o.waivers, true)
+	if code != ExitOK {
+		return code
+	}
+	ro, err := resolveResources(env, o, l)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -180,6 +204,10 @@ func runCompare(env Env, o options) int {
 	}
 	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
 	res := cmp.Classify(env.Version)
+	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
+	if code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool); code != ExitOK {
+		return code
+	}
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
@@ -216,6 +244,92 @@ func runCompare(env Env, o options) int {
 		}
 	}
 	return exitFor(o.failOn, res)
+}
+
+// exportResult records how the result was made and writes the CSV
+// files and HTML report (specs/reports/exports.md); the JSON document is
+// written by the caller.
+func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, res *compare.Result,
+	origins map[string]config.Origin, alloc resources.Allocation, pool *parallel.Pool) int {
+	info := &compare.RunInfo{OptionOrigins: map[string]string{}, View: o.view}
+	for k, v := range origins {
+		info.OptionOrigins[k] = v.String()
+	}
+	if o.timestamps {
+		info.Date = time.Now().UTC().Format(time.RFC3339)
+		info.Resources = &compare.RunResources{Workers: alloc.CPU.Workers, WorkersSource: alloc.CPU.Source}
+		if alloc.Memory.Limit > 0 && alloc.Memory.Limit < 1<<62 {
+			info.Resources.MemoryLimit, info.Resources.MemorySource = alloc.Memory.Limit, alloc.Memory.Source
+		}
+	}
+	res.Run = info
+	if cmp.Fatal || o.jsonOut == "" && o.csvDir == "" && o.report == "" {
+		return ExitOK
+	}
+	export.HashInputs(res, pool, o.timestamps, nil)
+	var keep func(int) bool
+	if o.view != "" {
+		var err error
+		if keep, err = session.ViewMatcher(cmp, nls, res, pool)(o.view); err != nil {
+			return usageFail(env, usagef("--view: %v", err))
+		}
+	}
+	if o.csvDir != "" {
+		if err := export.WriteCSVDir(o.csvDir, res, keep, o.csvParams); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write the CSV files: %v\n", err)
+			return ExitInput
+		}
+	}
+	if o.report != "" {
+		if err := writeReport(o.report, res, export.ReportOptions{Keep: keep, Netlists: nls}); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write the report: %v\n", err)
+			return ExitInput
+		}
+	}
+	return ExitOK
+}
+
+func writeReport(path string, res *compare.Result, o export.ReportOptions) error {
+	if dir := filepath.Dir(path); dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	bw := bufio.NewWriterSize(f, 1<<20)
+	if err := export.WriteHTML(bw, res, o); err != nil {
+		f.Close()
+		return err
+	}
+	if err := bw.Flush(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// loadWaivers reads the --waivers file. In batch mode (mustExist) a
+// missing file is an input error; in a session it is created by the
+// first Mark as expected. An invalid file is a usage error.
+func loadWaivers(env Env, path string, mustExist bool) (*waiver.File, int) {
+	if path == "" {
+		return nil, ExitOK
+	}
+	f, err := waiver.Load(path)
+	if err != nil {
+		return nil, usageFail(env, usageError{err.Error()})
+	}
+	if mustExist && !f.Exists {
+		fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: no such file [IN-E-NOT-FOUND]\n", path)
+		return nil, ExitInput
+	}
+	for _, w := range f.Warnings {
+		fmt.Fprintf(env.Stderr, "nvn: warning: %s\n", w)
+	}
+	return f, ExitOK
 }
 
 func exitFor(failOn string, r *compare.Result) int {
@@ -319,9 +433,13 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	}
 	t.line(fmt.Sprintf("%s · %d differences · preset %s", topo, sum.Differences, r.Options.Preset))
 	dc := sum.Devices
-	t.line(fmt.Sprintf("Devices      %d matched of %d rows: %d identical, %d mismatch, %d conn, %d A only, %d B only",
+	waived := ""
+	if n := dc.ByStatus[diff.Waived]; n > 0 {
+		waived = fmt.Sprintf(", %d waived", n)
+	}
+	t.line(fmt.Sprintf("Devices      %d matched of %d rows: %d identical, %d mismatch, %d conn, %d A only, %d B only%s",
 		dc.Matched, dc.Total, dc.ByStatus[diff.Identical], dc.ByStatus[diff.Mismatch], dc.ByStatus[diff.Conn],
-		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly]))
+		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly], waived))
 	nc := sum.Nets
 	t.line(fmt.Sprintf("Nets         %d paired; unmatched: %d in A, %d in B", nc.Paired, nc.UnpairedA, nc.UnpairedB))
 	cs := sum.Capacitance
@@ -330,9 +448,22 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	for _, sr := range sum.Scope {
 		t.line(fmt.Sprintf("Excluded     %d in A, %d in B by %s", sr.ExcludedA, sr.ExcludedB, sr.Query))
 	}
+	if r.WaiversFile != "" {
+		by := map[string]int{}
+		for _, w := range r.Waivers {
+			by[w.Status]++
+		}
+		t.line(fmt.Sprintf("Waivers      %s: %d applied, %d unused, %d stale, %d invalid", r.WaiversFile,
+			by[compare.WaiverApplied], by[compare.WaiverUnused], by[compare.WaiverStale], by[compare.WaiverInvalid]))
+		for _, w := range r.Waivers {
+			if w.Status == compare.WaiverStale || w.Status == compare.WaiverInvalid {
+				t.line(fmt.Sprintf("  %s:%d: %s %s: %s", r.WaiversFile, w.Line, w.ID, w.Status, w.Message))
+			}
+		}
+	}
 	shown := 0
 	for _, row := range r.Devices {
-		if row.Status == diff.Identical {
+		if row.Status == diff.Identical || row.Status == diff.Waived {
 			continue
 		}
 		if shown == 0 {

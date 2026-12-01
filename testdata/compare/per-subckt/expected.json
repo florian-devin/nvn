@@ -9,7 +9,8 @@
           "dialect": "spice",
           "size": 494,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "4d36773213e63019028390ab5e60b48f80cc706dbed4af97ae3b6437b14b82a4"
         }
       ],
       "top": "top",
@@ -22,7 +23,8 @@
           "dialect": "spice",
           "size": 632,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "946a64328888f165d1815c6f7a01153d1f6fd1aa9824700770b47eed1d5d7f40"
         }
       ],
       "top": "top",
@@ -102,6 +104,21 @@
     ],
     "top_contributors": 16,
     "exclude": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "cell_map": "command line",
+      "hierarchy": "command line",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
   },
   "summary": {
     "topology": "differs",

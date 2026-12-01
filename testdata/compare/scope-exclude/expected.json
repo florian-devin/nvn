@@ -9,7 +9,8 @@
           "dialect": "spice",
           "size": 243,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "7ff39dac55967bbdf1dc2f8e0a810082ad73bbb682d6fb6ad31a42ea20aa2ad3"
         }
       ],
       "top": "top",
@@ -22,7 +23,8 @@
           "dialect": "spice",
           "size": 177,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "82701b2f5002ed201fa51493cd759a6f967290c24caf455feaea44fd25f36fd0"
         }
       ],
       "top": "top",
@@ -104,6 +106,20 @@
       "cell:decap*",
       "type:res r<0.1"
     ]
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "exclude": "command line",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
   },
   "summary": {
     "topology": "matches",

@@ -18,7 +18,9 @@ import (
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/query"
 	"github.com/florian-devin/nvn/internal/server/api"
@@ -40,26 +42,179 @@ func APIOptions(o compare.Options) api.CompareOptions {
 	return out
 }
 
-// Presets returns the built-in presets with their options.
-func Presets() []api.Preset {
-	var out []api.Preset
+// Preset is a preset offered in the UI with the options it results in
+// (on top of the user config).
+type Preset struct {
+	Name        string
+	Description string
+	User        bool
+	Options     compare.Options
+}
+
+// BuiltinPresets returns the built-in presets with their options.
+func BuiltinPresets() []Preset {
+	var out []Preset
 	for _, name := range compare.Presets {
 		o := compare.Defaults()
 		_ = o.ApplyPreset(name)
-		out = append(out, api.Preset{Name: name, Options: APIOptions(o)})
+		out = append(out, Preset{Name: name, Options: o})
 	}
 	return out
 }
 
-// CompareOptions converts API options: the preset first, then every
-// field, then the extra KEY=VALUE lines.
+// Presets returns the built-in presets with their options.
+func Presets() []api.Preset {
+	return apiPresets(BuiltinPresets())
+}
+
+func apiPresets(ps []Preset) []api.Preset {
+	out := []api.Preset{}
+	for _, p := range ps {
+		out = append(out, api.Preset{Name: p.Name, Description: p.Description, User: p.User, Options: APIOptions(p.Options)})
+	}
+	return out
+}
+
+// PresetStore lists the presets and saves user presets.
+type PresetStore interface {
+	// List returns the built-in then the user presets.
+	List() []Preset
+	// Save writes a user preset with the options o, based on the
+	// built-in preset that from (the preset the options were edited
+	// from) is based on, and returns its path. It returns
+	// config.ErrExists when the preset exists and overwrite is false.
+	Save(name, description, from string, o compare.Options, overwrite bool) (string, error)
+	// Delete removes a user preset; Rename changes its name.
+	Delete(name string) error
+	Rename(name, to string) error
+	// Export returns the file of a user preset; Import adds one from a
+	// file's content and returns its name.
+	Export(name string) ([]byte, error)
+	Import(fileName string, data []byte, overwrite bool) (string, error)
+}
+
+// StaticPresets is a store of fixed presets that cannot be saved to.
+type StaticPresets []Preset
+
+// List returns the presets.
+func (p StaticPresets) List() []Preset { return p }
+
+// Save refuses to save.
+func (p StaticPresets) Save(string, string, string, compare.Options, bool) (string, error) {
+	return "", errors.New("presets cannot be saved in this session (no config directory)")
+}
+
+// Delete refuses to delete.
+func (p StaticPresets) Delete(string) error {
+	return errors.New("presets cannot be changed in this session")
+}
+
+// Export refuses to export.
+func (p StaticPresets) Export(string) ([]byte, error) {
+	return nil, errors.New("presets cannot be exported in this session")
+}
+
+// Import refuses to import.
+func (p StaticPresets) Import(string, []byte, bool) (string, error) {
+	return "", errors.New("presets cannot be imported in this session")
+}
+
+// Rename refuses to rename.
+func (p StaticPresets) Rename(string, string) error {
+	return errors.New("presets cannot be changed in this session")
+}
+
+func (s *Session) presetList() []Preset {
+	if s.cfg.Presets == nil {
+		return BuiltinPresets()
+	}
+	return s.cfg.Presets.List()
+}
+
+// Presets returns the presets of the session (built-in and user).
+func (s *Session) Presets() []api.Preset {
+	return apiPresets(s.presetList())
+}
+
+// SavePreset saves the options of the Load screen as a user preset
+// (specs/ui/screens/load-and-configure.md#footer-bar).
+func (s *Session) SavePreset(name string, req api.SavePresetRequest) (api.SavePresetResponse, error) {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "a preset needs a name")
+	case len(name) > 100:
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "the preset name is too long (100 characters at most)")
+	case strings.ContainsAny(name, "\x00\n\r"):
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "the preset name must be on one line")
+	}
+	for _, b := range compare.Presets {
+		if strings.EqualFold(b, name) {
+			return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "%q is a built-in preset: choose another name", b)
+		}
+	}
+	if config.IsReserved(name) {
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "%q is a reserved name: choose another name", name)
+	}
+	co, err := compareOptions(req.Options, s.presetBase)
+	if err != nil {
+		return api.SavePresetResponse{}, err
+	}
+	if s.cfg.Presets == nil {
+		return api.SavePresetResponse{}, errorf(409, "CFG-E-PRESET-SAVE", "presets cannot be saved in this session")
+	}
+	co.Preset = name
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	path, err := s.cfg.Presets.Save(name, req.Description, req.Options.Preset, co, req.Overwrite)
+	if errors.Is(err, config.ErrExists) {
+		return api.SavePresetResponse{}, errorf(409, "CFG-E-PRESET-EXISTS", "a preset named %q already exists", name)
+	}
+	if err != nil {
+		return api.SavePresetResponse{}, errorf(500, "CFG-E-PRESET-SAVE", "cannot save the preset: %v", err)
+	}
+	out := api.SavePresetResponse{Path: path, Presets: s.Presets()}
+	for _, p := range out.Presets {
+		if strings.EqualFold(p.Name, name) {
+			out.Preset = p
+		}
+	}
+	return out, nil
+}
+
+// CompareOptions converts API options with the built-in presets.
 func CompareOptions(a api.CompareOptions) (compare.Options, error) {
+	return compareOptions(a, nil)
+}
+
+// presetBase returns the options a preset starts from: the session's
+// initial options when it is the preset they were computed with (they
+// include the options file and command line), else the preset of the
+// list, else a built-in preset.
+func (s *Session) presetBase(name string) (compare.Options, bool) {
+	if strings.EqualFold(name, s.cfg.Options.Preset) && s.cfg.Options.Preset != "" {
+		return s.cfg.Options, true
+	}
+	for _, p := range s.presetList() {
+		if strings.EqualFold(p.Name, name) {
+			return p.Options, true
+		}
+	}
+	return compare.Options{}, false
+}
+
+// compareOptions converts API options: the preset first, then every
+// field, then the extra KEY=VALUE lines. base returns the options of a
+// preset by name; nil or a miss falls back to the built-in presets.
+func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bool)) (compare.Options, error) {
 	o := compare.Defaults()
 	preset := a.Preset
 	if preset == "" {
 		preset = compare.DefaultPreset
 	}
-	if err := o.ApplyPreset(preset); err != nil {
+	if b, ok := lookup(base, preset); ok {
+		o = cloneOptions(b)
+	} else if err := o.ApplyPreset(preset); err != nil {
 		return o, errorf(400, "CFG-E-OPTION", "%v", err)
 	}
 	o.IgnoreInstanceNames = a.IgnoreInstanceNames
@@ -120,6 +275,27 @@ func CompareOptions(a api.CompareOptions) (compare.Options, error) {
 	return o, nil
 }
 
+func lookup(base func(string) (compare.Options, bool), name string) (compare.Options, bool) {
+	if base == nil {
+		return compare.Options{}, false
+	}
+	return base(name)
+}
+
+// cloneOptions copies options deeply (maps and slices are shared
+// otherwise).
+func cloneOptions(o compare.Options) compare.Options {
+	data, err := json.Marshal(o)
+	if err != nil {
+		panic(err)
+	}
+	var c compare.Options
+	if err := json.Unmarshal(data, &c); err != nil {
+		panic(err)
+	}
+	return c
+}
+
 // normaliseParams lower-cases and trims parameter names, and drops empty
 // and repeated ones.
 func normaliseParams(ps []string) []string {
@@ -152,6 +328,8 @@ type run struct {
 	res     *compare.Result
 	st      *store
 	vw      *views
+	// waivers is the waiver file the run applies (stage 9).
+	waivers runWaivers
 	// po are the reading options of each side (capacitance re-scan);
 	// scans the re-scans of the current classification.
 	po    [2]parse.Options
@@ -161,7 +339,7 @@ type run struct {
 
 // Run starts a comparison of the loaded sides.
 func (s *Session) Run(req api.RunRequest) (api.RunStarted, error) {
-	co, err := CompareOptions(req.Options)
+	co, err := compareOptions(req.Options, s.presetBase)
 	if err != nil {
 		return api.RunStarted{}, err
 	}
@@ -206,6 +384,11 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 	}
 	s.nextRun++
 	r := &run{id: "r" + strconv.Itoa(s.nextRun), created: s.cfg.Now(), opts: ao, cmpOptions: co, state: "running"}
+	r.waivers.path, r.waivers.isDefault = s.waiversPathLocked()
+	if co.Preset != "" && co.Preset != s.lastPreset {
+		s.lastPreset = co.Preset
+		s.saveState()
+	}
 	j := s.newJob("compare")
 	j.pub.Run = r.id
 	r.job = j
@@ -280,6 +463,7 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			}
 			r.mu.Lock()
 			r.cmp, r.res, r.nls = cmp, res, [2]*ir.Netlist{in[0].nl, in[1].nl}
+			s.applyWaivers(r)
 			r.st = s.buildStore(r)
 			r.vw = &views{}
 			r.elapsed = s.cfg.Now().Sub(start)
@@ -342,7 +526,12 @@ func (s *Session) pendingRun(r *run) {
 }
 
 func (s *Session) buildStore(r *run) *store {
-	a, b := r.cmp.A.Design, r.cmp.B.Design
+	return storeFor(r.cmp, r.nls, r.res, s.cfg.Pool)
+}
+
+// storeFor builds the Devices store of a result.
+func storeFor(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, pool *parallel.Pool) *store {
+	a, b := c.A.Design, c.B.Design
 	cells := [2]map[string]string{{}, {}}
 	for i, d := range [2]*elabDesign{a, b} {
 		for _, in := range d.Instances {
@@ -356,8 +545,8 @@ func (s *Session) buildStore(r *run) *store {
 		}
 		return tops[side]
 	}
-	fileName := func(side int, loc string) (string, int) { return fileOf(r.nls[side], loc) }
-	return newStore(r.res.Devices, s.cfg.Pool, r.cmpOptions.NameCase == "sensitive", cell, fileName)
+	fileName := func(side int, loc string) (string, int) { return fileOf(nls[side], loc) }
+	return newStore(res.Devices, pool, res.Options.NameCase == "sensitive", cell, fileName)
 }
 
 // runByID returns a finished or running run.
@@ -387,12 +576,6 @@ func (s *Session) runByID(id string) (*run, error) {
 	return nil, errorf(404, "API-E-NOT-FOUND", "no run %q", id)
 }
 
-// CheckResult reports whether a run has a result to export.
-func (s *Session) CheckResult(id string) error {
-	_, err := s.doneRun(id)
-	return err
-}
-
 // doneRun returns a run with a result.
 func (s *Session) doneRun(id string) (*run, error) {
 	r, err := s.runByID(id)
@@ -417,7 +600,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	defer r.mu.RUnlock()
 	out := api.RunSummary{ID: r.id, Version: r.version, State: r.state, Error: r.err, Created: r.created.UTC().Format(time.RFC3339),
 		ElapsedMillis: r.elapsed.Milliseconds(), Workers: s.Workers(), Options: r.opts, A: r.inputs[0], B: r.inputs[1],
-		ByStatus: map[string]int{}, Params: []string{}, Scope: []api.ScopeRule{}, Diagnostics: []string{}}
+		ByStatus: map[string]int{}, Params: []string{}, Scope: []api.ScopeRule{}, Diagnostics: []string{}, Waivers: map[string]int{}}
 	if r.res == nil {
 		return out, nil
 	}
@@ -429,6 +612,9 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	}
 	out.Matched, out.Total = sum.Devices.Matched, sum.Devices.Total
 	out.CapPairs, out.CapOutside = sum.Capacitance.Pairs, sum.Capacitance.Outside
+	for _, w := range r.res.Waivers {
+		out.Waivers[w.Status]++
+	}
 	out.CapsA, out.CapsB = int(sum.Capacitance.CapsA), int(sum.Capacitance.CapsB)
 	out.NetsPaired, out.NetsUnpairedA, out.NetsUnpairedB = sum.Nets.Paired, sum.Nets.UnpairedA, sum.Nets.UnpairedB
 	out.Params = append(out.Params, r.st.params...)
@@ -512,6 +698,7 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 	r.cmp.Options = o
 	r.cmpOptions.Tolerance, r.cmpOptions.IgnoreParams, r.cmpOptions.IgnoreParamsFor = o.Tolerance, o.IgnoreParams, o.IgnoreParamsFor
 	r.res = r.cmp.Classify(s.cfg.Version)
+	s.applyWaivers(r)
 	r.st = s.buildStore(r)
 	r.vw = &views{}
 	r.version++
@@ -655,6 +842,7 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	}
 	src := &r.res.Devices[row]
 	d := api.DeviceDetail{Row: r.st.apiRow(row), Explanation: src.Explanation, Closest: src.Closest, ClosestID: -1,
+		WaivedBy:  append([]string{}, src.WaivedBy...),
 		Terminals: []api.Terminal{}, Params: []api.Param{}, OriginsA: []api.Origin{}, OriginsB: []api.Origin{}, Score: src.Score}
 	ia, ib := devIndex(r.cmp, r.st, row)
 	a, b := r.cmp.A.Design, r.cmp.B.Design

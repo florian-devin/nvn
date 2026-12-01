@@ -16,19 +16,27 @@ import type {
   NetDetail,
   NetPage,
   PasteRequest,
+  MarkExpectedRequest,
   Preset,
   QueryCompletion,
   QueryValidation,
   QuitResponse,
   RunStarted,
+  SavedFilterRequest,
+  SavePresetRequest,
+  SavePresetResponse,
   RunSummary,
   Session,
+  Settings,
+  SideDevicePage,
+  SettingsPatch,
   Side,
   SidePatch,
   Sides,
   SourceFind,
   SourceLines,
   SubcktPage,
+  WaiverList,
 } from "./types.gen";
 
 /** Base path of the local API (specs/api/http-api.md). */
@@ -145,6 +153,28 @@ export const api = {
   cancel: (id: string) => request<void>("DELETE", `/jobs/${enc(id)}`),
 
   presets: () => request<Preset[]>("GET", "/presets"),
+  config: () => request<Settings>("GET", "/config"),
+  updateConfig: (p: SettingsPatch) => request<Settings>("PUT", "/config", p),
+  saveFilter: (view: string, name: string, body: SavedFilterRequest) =>
+    request<Settings>("PUT", `/saved-filters/${enc(view)}/${enc(name)}`, body),
+  deleteFilter: (view: string, name: string) =>
+    request<Settings>("DELETE", `/saved-filters/${enc(view)}/${enc(name)}`),
+  restoreFilters: () => request<Settings>("POST", "/saved-filters/restore"),
+  renamePreset: (name: string, to: string) =>
+    request<Preset[]>("PATCH", `/presets/${enc(name)}`, { name: to }),
+  deletePreset: (name: string) => request<Preset[]>("DELETE", `/presets/${enc(name)}`),
+  presetFileUrl: (name: string) => `${apiBase}/presets/${enc(name)}`,
+  importPreset: (fileName: string, content: string, overwrite: boolean) =>
+    request<Preset[]>("POST", "/presets/import", { file_name: fileName, content, overwrite }),
+  waivers: (run?: string) =>
+    request<WaiverList>("GET", "/waivers" + (run ? `?run=${encodeURIComponent(run)}` : "")),
+  markExpected: (body: MarkExpectedRequest) => request<WaiverList>("POST", "/waivers", body),
+  setWaiverReason: (id: string, reason: string) =>
+    request<WaiverList>("PATCH", "/waivers/" + encodeURIComponent(id), { reason }),
+  deleteWaiver: (id: string) => request<WaiverList>("DELETE", "/waivers/" + encodeURIComponent(id)),
+  setWaiversFile: (path: string) => request<WaiverList>("PUT", "/waivers/file", { path }),
+  savePreset: (name: string, body: SavePresetRequest) =>
+    request<SavePresetResponse>("PUT", "/presets/" + encodeURIComponent(name), body),
   run: (options: CompareOptions) => request<RunStarted>("POST", "/runs", { options }),
   runSummary: (run: string) => request<RunSummary>("GET", `/runs/${enc(run)}`),
   reclassify: (run: string, p: Partial<ClassificationPatch>) =>
@@ -184,10 +214,24 @@ export const api = {
   net: (run: string, id: number) => request<NetDetail>("GET", `/runs/${enc(run)}/nets/${id}`),
   subckts: (run: string, l: Listing, signal?: AbortSignal) =>
     request<SubcktPage>("GET", `/runs/${enc(run)}/subckts?${listingQuery(l)}`, undefined, signal),
-  exportUrl: (run: string) => `${apiBase}/runs/${enc(run)}/export?format=json`,
+  /** Download URL of an export (specs/reports/exports.md). */
+  exportUrl: (run: string, format: "json" | "html" | "csv" = "json", view = "", q = "") => {
+    const p = new URLSearchParams({ format });
+    if (view) p.set("view", view);
+    if (q) p.set("q", q);
+    return `${apiBase}/runs/${enc(run)}/export?${p.toString()}`;
+  },
 
   validate: (view: string, q: string, run: string) =>
     request<QueryValidation>("POST", "/query/validate", { view, q, run }),
+  sideDevices: (
+    side: SideLetter,
+    l: { q: string; sort: string; offset: number; limit: number },
+    signal?: AbortSignal,
+  ) => {
+    const p = new URLSearchParams({ q: l.q, sort: l.sort, offset: String(l.offset), limit: String(l.limit) });
+    return request<SideDevicePage>("GET", `/sides/${side}/devices?${p.toString()}`, undefined, signal);
+  },
   complete: (view: string, q: string, cursor: number, run: string) =>
     request<QueryCompletion>(
       "GET",

@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
-import type { Diagnostic, FsList, IncludeNode, IncludeTree, Side } from "../../api/types.gen";
+import { ApiRequestError } from "../../api/client";
+import type {
+  CompareOptions,
+  Diagnostic,
+  FsList,
+  IncludeNode,
+  IncludeTree,
+  Preset,
+  SavePresetResponse,
+  Side,
+} from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { Dialog } from "../../components/Dialog";
@@ -170,6 +180,98 @@ export function PasteDialog({
           </Button>
         </div>
       </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Save the options of the Load screen as a user preset
+ * (specs/ui/screens/load-and-configure.md#footer-bar): name, optional
+ * description, and a confirmation before replacing an existing preset.
+ */
+export function SavePresetDialog({
+  options,
+  presets,
+  onClose,
+  onSaved,
+}: {
+  options: CompareOptions;
+  presets: Preset[];
+  onClose: () => void;
+  onSaved: (res: SavePresetResponse) => void;
+}) {
+  const t = strings.load.savePreset;
+  const current = presets.find((p) => p.user && p.name === options.preset);
+  const [name, setName] = useState(current?.name ?? "");
+  const [description, setDescription] = useState(current?.description ?? "");
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const trimmed = name.trim();
+  const builtin = presets.some((p) => !p.user && p.name.toLowerCase() === trimmed.toLowerCase());
+  const save = async (overwrite: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await api.savePreset(trimmed, { description: description.trim(), options, overwrite }));
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === "CFG-E-PRESET-EXISTS") setConfirm(true);
+      else setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={t.title} closeLabel={strings.common.close} onClose={onClose}>
+      <form
+        className={styles.browser}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (trimmed && !builtin && !busy) void save(confirm);
+        }}
+      >
+        <label className={styles.selectField}>
+          <span>{t.name}</span>
+          <input
+            className={styles.pathInput}
+            value={name}
+            maxLength={100}
+            aria-invalid={builtin}
+            aria-describedby="save-preset-hint"
+            onChange={(e) => {
+              setName(e.target.value);
+              setConfirm(false);
+            }}
+          />
+        </label>
+        <label className={styles.selectField}>
+          <span>{t.description}</span>
+          <input
+            className={styles.pathInput}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </label>
+        {builtin ? (
+          <span id="save-preset-hint" className={styles.fieldError}>
+            {t.builtin}
+          </span>
+        ) : (
+          <span id="save-preset-hint" className={styles.hint}>
+            {t.where}
+          </span>
+        )}
+        {confirm && <Callout variant="warning">{t.exists(trimmed)}</Callout>}
+        {error && <Callout variant="danger">{error}</Callout>}
+        <div className={styles.dialogActions}>
+          <Button type="button" onClick={onClose}>
+            {strings.common.cancel}
+          </Button>
+          <Button type="submit" variant="primary" disabled={!trimmed || builtin || busy}>
+            {confirm ? t.replace : t.save}
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }

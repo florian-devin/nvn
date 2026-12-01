@@ -14,16 +14,17 @@ import {
 } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
+import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
 import { count } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
+import { useSettings } from "../../lib/settings";
 import { strings } from "../../strings";
 import { capText } from "./CapacitanceView";
 import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
 import styles from "./Views.module.css";
 
-const pageSize = 100;
 const sortKeys = ["a", "b", "method", "pins", "ctotal", "delta"] as const;
 type SortKey = (typeof sortKeys)[number];
 
@@ -47,6 +48,7 @@ function segmentOf(q: string): Segment {
 
 /** Net mapping tab (specs/ui/screens/net-mapping.md). */
 export function NetsView({ run, view, onView, go, onError }: ViewProps) {
+  const pageSize = useSettings().settings.page_size;
   const t = strings.nets;
   const q = view.q ?? "";
   const portsOnly = view.ports === "1";
@@ -92,7 +94,7 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
     return () => ctl.abort();
     // sort is derived from view.sort
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id, run.version, q, view.sort, offset, portsOnly, onError]);
+  }, [run.id, run.version, q, view.sort, offset, pageSize, portsOnly, onError]);
 
   const set = (patch: Record<string, string>) => onView({ ...view, ...patch });
   const select = (id: number | null) => set({ sel: id === null ? "" : String(id) });
@@ -173,6 +175,7 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
               onChange={(next) => set({ q: next })}
               complete={(text, cursor) => api.complete("nets", text, cursor, run.id)}
             />
+            <SavedFiltersMenu tab="nets" query={q} onApply={(next) => set({ q: next })} />
           </div>
           <SegmentedControl<Segment>
             label={t.method}

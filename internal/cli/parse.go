@@ -5,14 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
-	"github.com/florian-devin/nvn/internal/units"
 )
 
 func parseUsage() string {
@@ -43,50 +42,42 @@ readable, or any warning or error with --strict), 4 internal error.
 	return b.String()
 }
 
-// parseOptionsFrom builds the reading options of nvn parse.
-func parseOptionsFrom(env Env, o options, workers int) (parse.Options, error) {
-	po := parse.DefaultOptions()
-	po.Side = ir.SideA
-	po.Entries = append(append([]string{}, o.a...), o.args...)
-	if len(po.Entries) == 0 {
-		return po, usagef("nvn parse needs at least one netlist path")
+// parseOptionsFrom builds the reading options of nvn parse: the
+// [netlist] settings of the user config and the options file, then the
+// command line (side A only).
+func parseOptionsFrom(env Env, o options, workers int, l *layers) (parse.Options, error) {
+	o.a = append(append([]string{}, o.a...), o.args...)
+	if len(o.a) == 0 {
+		return parse.Options{}, usagef("nvn parse needs at least one netlist path")
 	}
 	if len(o.b) > 0 {
-		return po, usagef("nvn parse reads one side: use PATH or -a PATH, not -b")
+		return parse.Options{}, usagef("nvn parse reads one side: use PATH or -a PATH, not -b")
 	}
-	dialect := o.dialect
-	if o.dialectA != "" {
-		dialect = o.dialectA
+	if o.dialectA == "" {
+		o.dialectA = o.dialect
 	}
-	if err := setDialect(&po, dialect); err != nil {
-		return po, err
-	}
-	po.IncludePaths = append(append(po.IncludePaths, o.includePaths...), o.includePathsA...)
-	if p := env.Getenv("NVN_INCLUDE_PATH"); p != "" {
-		for _, d := range filepath.SplitList(p) {
-			if d != "" {
-				po.IncludePaths = append(po.IncludePaths, d)
+	var netlist []config.Setting
+	for _, f := range []*config.File{l.cfg, l.opts} {
+		if f == nil {
+			continue
+		}
+		for _, s := range f.Settings {
+			if strings.HasPrefix(s.Key, "netlist.") {
+				netlist = append(netlist, s)
 			}
 		}
 	}
-	addDefines(&po, o.defines, o.definesA)
-	for _, s := range o.sets {
-		if strings.HasPrefix(s, "netlist.b.") {
-			return po, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s)
+	flags, err := flagSettings(o)
+	if err != nil {
+		return parse.Options{}, err
+	}
+	for _, s := range flags {
+		if strings.HasPrefix(s.Key, "netlist.b.") {
+			return parse.Options{}, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s.Key)
 		}
-		if err := applySet(&po, s, false); err != nil {
-			return po, usageError{err.Error()}
-		}
+		netlist = append(netlist, s)
 	}
-	if o.chunkSize > 0 {
-		po.ChunkSize = o.chunkSize
-	}
-	po.Pool = parallel.New(workers)
-	po.Recursive = o.recursive
-	if err := po.Validate(); err != nil {
-		return po, usageError{err.Error()}
-	}
-	return po, nil
+	return sideOptions(env, o, nil, netlist, ir.SideA, parallel.New(workers))
 }
 
 func setDialect(po *parse.Options, dialect string) error {
@@ -109,117 +100,63 @@ func addDefines(po *parse.Options, lists ...[]string) {
 	}
 }
 
-// applySet applies one --set netlist.KEY=VALUE (or netlist.a.KEY) to the
-// reading options of side A, or of side B when sideB is set.
-func applySet(po *parse.Options, s string, sideB bool) error {
-	k, v, ok := strings.Cut(s, "=")
-	if !ok {
-		return fmt.Errorf("invalid --set %q (expected KEY=VALUE)", s)
+// applySetting applies one netlist setting (netlist.KEY, netlist.a.KEY
+// or netlist.b.KEY, from --set or a configuration file) to the reading
+// options of side A, or of side B when sideB is set.
+func applySetting(po *parse.Options, s config.Setting, sideB bool) error {
+	where := "--set " + s.Key
+	if s.Origin.File != "" {
+		where = fmt.Sprintf("%s:%d: %s", s.Origin.File, s.Origin.Line, s.Key)
 	}
-	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+	key, ok := netlistKey(s.Key, sideB)
+	if !ok {
+		return nil // the other side's option
+	}
+	if key == "" {
+		return fmt.Errorf("%s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", where)
+	}
+	if key == "top" {
+		return nil // read by the caller (compare.Env)
+	}
+	var err error
+	if s.List != nil && parse.IsListKey(key) {
+		err = po.SetList(key, s.List)
+	} else {
+		err = po.Set(key, s.Value)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %v", where, err)
+	}
+	return nil
+}
+
+// netlistKey strips the netlist., netlist.a. or netlist.b. prefix of a
+// key. ok is false for the other side's key; key is "" when k is not a
+// netlist key.
+func netlistKey(k string, sideB bool) (key string, ok bool) {
 	own, other := "netlist.a.", "netlist.b."
 	if sideB {
 		own, other = other, own
 	}
 	if strings.HasPrefix(k, other) {
-		return nil // the other side's option
+		return "", false
 	}
-	key, ok := strings.CutPrefix(k, own)
-	if !ok {
-		if key, ok = strings.CutPrefix(k, "netlist."); !ok {
-			return fmt.Errorf("--set %s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", k)
-		}
+	if key, ok := strings.CutPrefix(k, own); ok {
+		return key, true
 	}
-	list := func() []string {
-		var out []string
-		for _, x := range strings.Split(v, ",") {
-			if x = strings.TrimSpace(x); x != "" {
-				out = append(out, x)
-			}
-		}
-		return out
+	if key, ok := strings.CutPrefix(k, "netlist."); ok {
+		return key, true
 	}
-	boolean := func() (bool, error) {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return false, fmt.Errorf("--set %s: expected true or false", k)
-		}
-		return b, nil
-	}
-	var err error
-	switch key {
-	case "title_line":
-		if v != "auto" && v != "always" && v != "never" {
-			return fmt.Errorf("--set %s: expected auto, always or never", k)
-		}
-		po.TitleLine = v
-	case "include_once":
-		po.IncludeOnce, err = boolean()
-	case "cdl_bang_is_global":
-		po.CDLBangIsGlobal, err = boolean()
-	case "max_include_depth":
-		n, e := strconv.Atoi(v)
-		if e != nil || n < 1 {
-			return fmt.Errorf("--set %s: expected a positive integer", k)
-		}
-		po.MaxIncludeDepth = n
-	case "model_libraries":
-		switch v {
-		case "declarations", "full":
-			po.ModelLibraries = ir.ReadMode(v)
-		case "skip", "skipped":
-			po.ModelLibraries = ir.ReadSkipped
-		default:
-			return fmt.Errorf("--set %s: expected declarations, full or skip", k)
-		}
-	case "model_library_globs":
-		po.ModelLibraryGlobs = list()
-	case "blackbox_cells":
-		po.BlackboxCells = list()
-	case "duplicate_subckt":
-		if v != "last" && v != "first" && v != "error" {
-			return fmt.Errorf("--set %s: expected last, first or error", k)
-		}
-		po.DuplicateSubckt = v
-	case "scale":
-		n, ok := units.Parse(v, units.SPICE)
-		if !ok || n <= 0 {
-			return fmt.Errorf("--set %s: expected a positive number", k)
-		}
-		po.Scale = n
-	case "parasitic_resistors":
-		if v != "fold" && v != "keep" {
-			return fmt.Errorf("--set %s: expected fold or keep", k)
-		}
-		po.ParasiticResistors = v
-	case "min_cap":
-		n, ok := units.Parse(v, units.SPICE)
-		if !ok || n < 0 {
-			return fmt.Errorf("--set %s: expected a capacitance", k)
-		}
-		po.MinCap = n
-	case "top_contributors":
-		n, e := strconv.Atoi(v)
-		if e != nil || n < 1 {
-			return fmt.Errorf("--set %s: expected a positive integer", k)
-		}
-		po.TopContributors = n
-	case "subnode_pattern":
-		po.SubnodePattern = v
-	case "parasitic_name_patterns":
-		po.ParasiticNamePatterns = list()
-		if po.ParasiticNamePatterns == nil {
-			po.ParasiticNamePatterns = []string{}
-		}
-	default:
-		return fmt.Errorf("--set %s: unknown netlist option", k)
-	}
-	return err
+	return "", true
 }
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 func runParse(env Env, o options) int {
-	ro, err := resolveResources(env, o)
+	l, err := loadLayers(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	ro, err := resolveResources(env, o, l)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -231,7 +168,7 @@ func runParse(env Env, o options) int {
 	if !env.NoApply {
 		alloc.Apply()
 	}
-	po, err := parseOptionsFrom(env, o, alloc.CPU.Workers)
+	po, err := parseOptionsFrom(env, o, alloc.CPU.Workers, l)
 	if err != nil {
 		return usageFail(env, err)
 	}

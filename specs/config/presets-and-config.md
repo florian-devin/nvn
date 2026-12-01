@@ -23,6 +23,45 @@
   invalid values produce an error with `file:line` and the expected type.
 - Every file has `version = 1`.
 
+### File structure
+
+| Part | User config | Preset | Options file |
+| --- | --- | --- | --- |
+| [General settings](#general-settings) | top level | — | — |
+| `name`, `description`, `base` | — | top level | — |
+| `preset` (the preset to start from) | — | — | top level |
+| [Comparison options](#comparison-options) | `[options]` | `[options]` | `[options]` |
+| [Netlist reading options](#netlist-reading-options) | `[netlist]`, `[netlist.a]`, `[netlist.b]` | same | same |
+| Saved filters | `[[saved_filter]]` (`view`, default `devices`; `name`; `query`) | — | — |
+
+- Values are written with their TOML type or as the text of
+  `--set KEY=VALUE`: `tolerance = "1%"` and `tolerance = 0.01` are
+  equivalent, as are `min_cap = "0.01f"` and `min_cap = 1e-17`. Lists are
+  arrays, maps are tables (`net_map = { VDDA = "VDD" }`; per kind:
+  `param_aliases = { mos = { wf = "w" } }`), `shorts` is an array of pairs
+  and `ignore_params_for` an array of `{ model, params }` tables.
+  `[netlist]` also takes `top`, `dialect`, `include_paths`, `defines` (a
+  table) and `recursive`.
+- The preset is chosen by `--preset`, else the options file's `preset`,
+  else `default_preset`. A preset without `base` starts from the default
+  built-in preset. `--preset` also takes a preset file path (a value with
+  `/` or ending in `.toml`). User presets are found by `name`
+  (case-insensitive), which defaults to the file stem; a user preset
+  cannot take the name of a built-in preset, and a broken preset file is
+  reported and skipped.
+- The settings of the user config come **before** the built-in preset:
+  the preset overrides the options it sets (see the table below), and the
+  user config's other options stay.
+- List options of `[netlist]` (`include_paths`, `model_library_globs`,
+  `blackbox_cells`, `parasitic_name_patterns`) written as TOML arrays
+  keep their items whole, commas included (`'^r[0-9]{1,3}$'`); with
+  `--set` they are comma-separated.
+- `include_paths` and `defines` of every layer add up: include
+  directories of the files come after those of the command line and
+  `NVN_INCLUDE_PATH` ([REQ-INC-004](../input/includes-and-libraries.md#resolution-order));
+  defines of the command line override those of the files.
+- An invalid file is a usage error (exit code 2) naming `file:line`.
+
 ## General settings
 
 | Key | Type | Default | Spec |
@@ -32,6 +71,7 @@
 | `default_preset` | string | `Schematic vs post-layout` | below |
 | `idle_timeout` | duration | `15m` | [CLI](../cli/nvn-command.md#lifecycle) |
 | `page_size` | integer | `100` | [Devices view](../ui/screens/devices.md#table) |
+| `hidden_builtin_filters` | list of `"view/name"` | `[]` | [saved filters](../filtering/overview.md#saved-filters) |
 
 ## Comparison options
 
@@ -145,3 +185,38 @@ view = "devices"
 name = "Big W changes"
 query = "changed:w delta.w>10%"
 ```
+
+## Implementation notes (M7)
+
+- `internal/toml` decodes TOML 1.0 with line numbers (no dependency);
+  `internal/config` reads the three file kinds and applies the layers.
+- `nvn presets list` lists the built-in and user presets, marking the
+  default; `nvn presets show NAME` prints a preset with every comparison
+  option it results in, as a preset file.
+- The UI's *Preset* select lists the user presets (each applied on top of
+  the user config). The preset chosen on the command line keeps the
+  options of the options file and of `--set` in the UI.
+- *Save as preset* (UI, `PUT /api/v1/presets/{name}`) writes
+  `presets/<name>.toml` (lower case, other characters than letters,
+  digits, `-` and `_` become `-`) with `base` set to the built-in preset
+  the current preset is based on, and under `[options]` every comparison
+  option that differs from that base, with its TOML type. The options
+  then include the user config and the options file as seen in the UI;
+  netlist options are not saved. An existing preset keeps its file when
+  it is replaced.
+- Every option control of the Load screen has a tooltip naming the
+  layer that set its value: the initial layer (preset, user config,
+  options file with `file:line`, command line or built-in default) while
+  the value is unchanged, the selected preset when the value is the
+  preset's, else "Changed in the UI" (`GET /session` gives
+  `option_origins`). Options of the *Advanced* section have no tooltip.
+- The Settings dialog edits `default_preset`, `page_size`,
+  `idle_timeout`, saved filters and user presets
+  ([settings](../ui/screens/settings.md#implementation-notes-m7)).
+- The state file holds `last_preset` and `recent_paths` (20 at most,
+  newest first). nvn rewrites it in the background after each load and
+  comparison; an invalid file is reported and ignored. The interactive
+  mode starts from `last_preset` when no layer chooses a preset (no
+  `--preset`, options file `preset` or `default_preset`) and the preset
+  still exists; `nvn compare` never reads the state, so that batch runs
+  do not depend on the UI. Window preferences are not stored yet.

@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/export"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -30,8 +32,29 @@ type Config struct {
 	// command line (defines, netlist options, memory limit); the session
 	// sets the entries, dialect, include paths and pool.
 	BaseParse func(side ir.Side) parse.Options
-	// Options are the initial comparison options (preset, --set).
+	// Options are the initial comparison options (all configuration
+	// layers and the command line, REQ-CFG-001).
 	Options compare.Options
+	// WorkersSource, MemoryLimit and MemorySource describe the resources
+	// in use, for exports.
+	WorkersSource string
+	MemoryLimit   uint64
+	MemorySource  string
+	// State is what nvn remembers between sessions (recent paths, last
+	// preset); nil keeps nothing.
+	State *config.State
+	// ConfigFile is the user config file the Settings dialog saves to
+	// (--config, else ~/.config/nvn/config.toml); "" when unknown.
+	ConfigFile string
+	// WaiversFile is the waiver file given with --waivers ("" = the
+	// default file of the sides in WaiversDir, REQ-CMP-071).
+	WaiversFile string
+	// WaiversDir is the folder of the default waiver files
+	// (~/.local/nvn/waivers); "" disables them.
+	WaiversDir string
+	// Presets are the presets offered in the UI; nil is the built-in
+	// presets, which cannot be extended.
+	Presets PresetStore
 	// ProgressEvery is the interval of job.progress events (default
 	// 250 ms, REQ-GEN-025).
 	ProgressEvery time.Duration
@@ -62,6 +85,17 @@ func errorf(status int, code, format string, a ...any) *Error {
 type Session struct {
 	cfg Config
 
+	// presetMu serialises preset saves, waiverMu waiver file edits.
+	presetMu sync.Mutex
+	waiverMu sync.Mutex
+	// digests caches the SHA-256 of input files for exports.
+	digests export.Digests
+	// settingsMu serialises edits of the user config.
+	settingsMu sync.Mutex
+	// waiversFile is the waiver file chosen with --waivers or in the UI
+	// ("" = default); guarded by mu.
+	waiversFile string
+
 	mu      sync.Mutex
 	sides   [2]*side
 	jobs    map[string]*job
@@ -70,8 +104,11 @@ type Session struct {
 	nextJob int
 	nextRun int
 	recent  []string
-	subs    map[chan Event]struct{}
-	upload  int
+	// lastPreset is the preset of the latest comparison (state file).
+	lastPreset string
+	state      stateWriter
+	subs       map[chan Event]struct{}
+	upload     int
 	// autoRun starts a comparison when both sides are loaded (--run).
 	autoRun bool
 }
@@ -86,6 +123,8 @@ type side struct {
 	// (load, patch, unload, swap): a comparison that re-read the side
 	// stores its netlist back only when the epoch did not change.
 	epoch int
+	// browse caches the elaborated side of Browse devices.
+	browse *sideBrowse
 	// parseKey is the reading options key the netlist was read with.
 	parseKey string
 	ignored  map[string]bool
@@ -113,7 +152,11 @@ func New(cfg Config) *Session {
 			return o
 		}
 	}
-	s := &Session{cfg: cfg, jobs: map[string]*job{}, subs: map[chan Event]struct{}{}}
+	s := &Session{cfg: cfg, jobs: map[string]*job{}, subs: map[chan Event]struct{}{}, waiversFile: cfg.WaiversFile}
+	if cfg.State != nil {
+		s.recent = append([]string{}, cfg.State.RecentPaths...)
+		s.lastPreset = cfg.State.LastPreset
+	}
 	for i, id := range []ir.Side{ir.SideA, ir.SideB} {
 		s.sides[i] = &side{id: id, letter: string("ab"[i]), ignored: map[string]bool{},
 			st: api.Side{State: api.SideEmpty, Paths: []string{}, IncludePaths: []string{}}}
@@ -340,10 +383,11 @@ func (s *Session) Wait(id string) api.Job {
 // Close cancels every running job.
 func (s *Session) Close() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for _, j := range s.jobs {
 		j.cancel()
 	}
+	s.mu.Unlock()
+	s.state.wg.Wait()
 }
 
 // errCancelled stops a comparison between stages.

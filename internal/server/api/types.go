@@ -24,6 +24,11 @@ type Session struct {
 	// Options are the comparison options the session started with
 	// (preset and --set of the command line).
 	Options CompareOptions `json:"options"`
+	// OptionOrigins names, per option key (specs/config/presets-and-config.md),
+	// the layer that set the initial value, e.g. "preset \"Cross-simulator\""
+	// or "options file /d/nvn.toml:4" (REQ-CFG-001); options left at their
+	// built-in default are absent.
+	OptionOrigins map[string]string `json:"option_origins"`
 	// AutoRun is set when nvn was started with --run.
 	AutoRun bool `json:"auto_run"`
 }
@@ -132,7 +137,7 @@ var All = []any{
 	Error{}, ErrorDetail{}, QuitResponse{},
 	LoadRequest{}, PasteRequest{}, SidePatch{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
-	Preset{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
+	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, IncludePaths{}, NetlistRules{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, PresetImport{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 }

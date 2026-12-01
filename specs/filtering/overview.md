@@ -84,6 +84,20 @@ the design.
   | W-only changes | `changed:w -changed:l,nf,m` |
   | Gate on word lines | `pin.g:WL*` |
 
+### Implementation notes (M7)
+
+- A *Saved filters* button next to the query box of Devices, Capacitance,
+  Net mapping and Subcircuits lists the filters of the view (a click
+  applies the query) and *Save current filter…* (a name; replacing a
+  filter of that name asks first). Filters are `[[saved_filter]]` of the
+  user config with `view` = `devices`, `capacitance`, `nets` or
+  `subcircuits`; queries are checked against the view's fields (any
+  parameter name is accepted for Devices).
+- The built-in filters are listed unless hidden: deleting or renaming
+  one adds `"view/name"` to `hidden_builtin_filters` in the user config;
+  a user filter of the same name replaces it. *Restore built-in filters*
+  (Settings) removes the key.
+
 ## Navigation state
 
 - **REQ-FLT-004** The active tab, its query, sort and selected row MUST be
@@ -97,13 +111,23 @@ the design.
 
 Exports use the current view filter by default ("Export filtered rows" /
 "Export all rows" choice) and record the query in the report header
-([exports](../reports/exports.md)).
+([exports](../reports/exports.md)). M7 implements the filtered export of
+the Devices rows; all rows are in the JSON result and in `nvn compare
+--csv` (the choice in the menu is not there yet).
 
 ## Exploring one side
 
 Before comparing, each side card offers *Browse devices*: a Devices view over
 that side alone, with the same query language (side-specific fields only).
 This supports investigation without a second netlist.
+
+M7: *Browse devices* opens a drawer with a query box (the fields of scope
+filters, with completion), a table (instance, type, model, nets,
+parameters, `file:line`) sorted by instance, type or model, and pages of
+`page_size` rows. The side is elaborated and normalised as a comparison
+reads it (positional R/C/L values are named, parameters canonical), before
+scope filters and reduction, on the first request; the result is kept
+until the side changes (`GET /sides/{a|b}/devices`).
 
 ## Implementation notes (M5)
 

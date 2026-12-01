@@ -9,7 +9,8 @@
           "dialect": "hspice",
           "size": 254,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "f2a2cbf28b079afdb99fb7a07a8f6426e8efcdd51655ec1ce1cc508632a3803a"
         }
       ],
       "top": "top",
@@ -22,7 +23,8 @@
           "dialect": "spectre",
           "size": 310,
           "entry": true,
-          "mode": "full"
+          "mode": "full",
+          "sha256": "b6e4df34da5fa961414bd1684a5b94c863184f3c19f65c5c5d040a7e6dc8a923"
         }
       ],
       "top": "top",
@@ -100,6 +102,19 @@
     ],
     "top_contributors": 16,
     "exclude": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
   },
   "summary": {
     "topology": "matches",

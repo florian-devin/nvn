@@ -5,6 +5,7 @@ import { Button } from "../../components/Button";
 import { EmptyState, OutlineBadge, StatusBadge } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
+import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
 import { count } from "../../lib/format";
 import { strings } from "../../strings";
 import devStyles from "./DevicesView.module.css";
@@ -84,6 +85,7 @@ export function SubcktsView({ run, view, onView, go, onError }: ViewProps) {
               onChange={(next) => onView({ ...view, q: next })}
               complete={(text, cursor) => api.complete("subckts", text, cursor, run.id)}
             />
+            <SavedFiltersMenu tab="subckts" query={q} onApply={(next) => onView({ ...view, q: next })} />
           </div>
           {!cells && (
             <label className={styles.check}>

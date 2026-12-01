@@ -162,9 +162,17 @@ default log level is `warn`; `-v` selects `info` and `-q` `error`.
 
 ### Implementation status
 
-Until a milestone delivers them, `presets` answers that it is not
-available yet (exit code 2), and options of later milestones are unknown
-options. Since M5 the interactive mode starts loading its inputs at once
+Options of later milestones are unknown options. Since M7, every mode
+reads the [configuration files](../config/presets-and-config.md):
+`--config FILE` (all modes) replaces the user config, `--options FILE`
+(`nvn`, `compare`, `parse`) replaces `./nvn.toml`, and `--preset` takes
+built-in and user preset names or a preset file. `nvn parse` reads the
+`[netlist]` settings of the user config and the options file. The
+`jobs`, `memory_limit` and `idle_timeout` of the user config apply when
+neither the option nor its environment variable is given. `nvn presets`
+lists and prints presets.
+
+Since M5 the interactive mode starts loading its inputs at once
 (REQ-CLI-002), compares them when both are loaded with `--run`, and takes
 the netlist and comparison options of `nvn compare` (`--dialect-a/-b`,
 `--top-a/-b`, `-I`, `--include-path-a/-b`, `-D`, `--define-a/-b`,
@@ -212,9 +220,14 @@ capacitance pairs outside tolerance also count as differences.
 `hierarchy = per_subckt` with a flat side is refused with a usage error
 (`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
 `--preset`, `--scope`) are also accepted by `nvn` without a command.
-`--scope QUERY` (repeatable) adds a scope filter (M5); `--report`,
-`--csv`, `--view`, `--options`, `--waivers`, `--config` and
-`--timestamps` come with M7. The summary lists the
+`--scope QUERY` (repeatable) adds a scope filter (M5); `--options`,
+`--config`, `--waivers`, `--report`, `--csv`, `--csv-params LIST`,
+`--view` and `--timestamps` since M7 ([exports](../reports/exports.md#implementation-notes-m7)). With `--waivers`, a missing
+file is an input error (3) and an invalid one a usage error (2) naming
+`file:line`; waived differences do not set the exit code; the summary
+counts waived rows and lists stale and invalid waivers. `nvn --waivers
+FILE` uses that file in the UI (it is created by the first *Mark as
+expected*); without it, the default file of REQ-CMP-071 is used. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
 differences and the first 20 warnings and errors.

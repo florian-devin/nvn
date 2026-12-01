@@ -43,6 +43,9 @@ type Env struct {
 	Hostname func() (string, error)
 	// OnListen is called with the session URL once the server listens.
 	OnListen func(url string)
+	// Cwd is the directory where ./nvn.toml is looked for; "" is the
+	// process working directory.
+	Cwd string
 	// NoApply skips changing GOMAXPROCS and the GC limit (tests).
 	NoApply bool
 }
@@ -62,6 +65,9 @@ func (e *Env) defaults() {
 	}
 	if e.StartBrowser == nil {
 		e.StartBrowser = startDetached
+	}
+	if e.Cwd == "" {
+		e.Cwd, _ = os.Getwd()
 	}
 	if e.Hostname == nil {
 		e.Hostname = os.Hostname
@@ -104,6 +110,8 @@ func Main(env Env) (code int) {
 		return runParse(env, o)
 	case "compare":
 		return runCompare(env, o)
+	case "presets":
+		return runPresets(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
@@ -140,12 +148,20 @@ func printHelp(env Env, topic []string) int {
 	case "compare":
 		fmt.Fprint(env.Stdout, compareUsage())
 	case "presets":
-		fmt.Fprintf(env.Stdout, "The %s command is not available yet in nvn %s.\n", t, env.Version)
+		fmt.Fprint(env.Stdout, presetsUsage)
 	default:
 		return usageFail(env, usagef("no help for %q", t))
 	}
 	return ExitOK
 }
+
+const presetsUsage = `Usage: nvn presets [list | show NAME]
+
+  list        list the built-in presets and the user presets
+              (~/.config/nvn/presets/*.toml); the default is marked
+  show NAME   print a preset with every comparison option it sets, as a
+              preset file (NAME may also be a preset file path)
+`
 
 func usageText() string {
 	var b strings.Builder
@@ -153,6 +169,7 @@ func usageText() string {
   nvn [OPTIONS] [A [B]]       start the user interface in Firefox
   nvn compare [OPTIONS] A B   compare two netlists and write the result
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
+  nvn presets [list | show NAME]  list presets, or print one as TOML
   nvn version                 print the version
   nvn help [resources]        print this help, or how CPU and memory are chosen
 
@@ -178,7 +195,11 @@ Environment:
   NVN_BROWSER        browser command (default: firefox, then firefox-esr, then xdg-open)
   NVN_JOBS           default for --jobs
   NVN_MEMORY_LIMIT   default for --memory-limit
+  XDG_CONFIG_HOME    base of the config directory (default ~/.config)
   NO_COLOR           disable coloured output
+
+Configuration: ~/.config/nvn/config.toml, user presets in
+~/.config/nvn/presets/, project options in ./nvn.toml (or --options).
 
 Run 'nvn help compare' and 'nvn help parse' for the options of these commands.
 

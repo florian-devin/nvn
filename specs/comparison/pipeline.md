@@ -78,7 +78,7 @@ Cancelling leaves the previous result untouched.
 
 `internal/compare` runs stages 1–8 (`Run` for 1–6, `Classify` for 7–8
 and the result). Scope filters (stage 4) run after normalisation since
-M5, waivers (stage 9) come in M7. The result store (stage 10) is
+M5, waivers (stage 9) since M7 ([waivers](waivers.md#implementation-notes-m7)). The result store (stage 10) is
 `internal/session`: device rows in columns, the row order of every sort
 key computed when a result is classified, and filtering and facet counts
 over fixed shards in parallel. `Env.Progress` is called at the start of

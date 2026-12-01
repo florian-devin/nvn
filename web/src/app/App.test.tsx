@@ -23,6 +23,7 @@ const session: Session = {
   config_dir: "/home/u/.config/nvn",
   options: options(),
   auto_run: false,
+  option_origins: { tolerance: "command line" },
 };
 
 function side(state: Side["state"], paths: string[]): Side {
@@ -103,6 +104,10 @@ describe("App", () => {
     expect(screen.getByText("Drop a netlist file or folder")).toBeInTheDocument();
     expect(screen.getByText("Parsing A…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Compare netlists/ })).toBeDisabled();
+    // REQ-CFG-001: each option says which layer set it.
+    expect(
+      screen.getByRole("textbox", { name: /Relative tolerance/ }).closest("[data-origin]"),
+    ).toHaveAttribute("title", "Set by command line");
     expect(FakeEventSource.last?.url).toBe("/api/v1/events");
   });
 
@@ -111,6 +116,7 @@ describe("App", () => {
     const settings = await screen.findByRole("button", { name: "Settings" });
     await waitFor(() => expect(settings).toBeEnabled());
     fireEvent.click(settings);
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
     expect(screen.getByTestId("about-cpu")).toHaveTextContent(
       "16 workers (LSF job 812345: 16 slots on cmp042)",
     );
@@ -129,5 +135,57 @@ describe("App", () => {
     await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
     FakeEventSource.last?.onerror?.();
     expect(await screen.findByText("nvn is not running anymore.")).toBeInTheDocument();
+  });
+
+  it("saves the options as a user preset, confirming a replacement", async () => {
+    const bodies: { overwrite: boolean; description: string }[] = [];
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/v1/presets/My%20PEX" && init?.method === "PUT") {
+        const body = JSON.parse(init.body as string) as { overwrite: boolean; description: string };
+        bodies.push(body);
+        if (!body.overwrite)
+          return new Response(JSON.stringify({ error: { code: "CFG-E-PRESET-EXISTS", message: "exists" } }), {
+            status: 409,
+          });
+        const mine = {
+          name: "My PEX",
+          user: true,
+          description: "d",
+          options: { ...options(), preset: "My PEX" },
+        };
+        return new Response(
+          JSON.stringify({
+            preset: mine,
+            path: "/home/u/.config/nvn/presets/my-pex.toml",
+            presets: [{ name: "Schematic vs post-layout", user: false, options: options() }, mine],
+          }),
+        );
+      }
+      return base(url, init);
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Save as preset" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "schematic VS post-layout" } });
+    expect(screen.getByText(/name of a built-in preset/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save preset" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: " My PEX " } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Description (optional)" }), {
+      target: { value: "d" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save preset" }));
+    expect(
+      await screen.findByText("A preset named “My PEX” already exists. Replace it?"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    expect(await screen.findByText(/Preset “My PEX” saved to/)).toBeInTheDocument();
+    expect(bodies).toEqual([
+      expect.objectContaining({ overwrite: false, description: "d" }),
+      expect.objectContaining({ overwrite: true }),
+    ]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Preset" })).toHaveValue("My PEX");
+    expect(screen.getByRole("option", { name: "My PEX" })).toBeInTheDocument();
   });
 });

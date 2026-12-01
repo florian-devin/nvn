@@ -38,6 +38,15 @@ type options struct {
 	host        string
 	allowRemote bool
 	idleTimeout time.Duration
+	idleSet     bool
+	configFile  string
+	optionsFile string
+	waivers     string
+	csvDir      string
+	csvParams   []string
+	view        string
+	timestamps  bool
+	report      string
 	help        bool
 	version     bool
 
@@ -104,6 +113,8 @@ var optionTable = []option{
 			}
 			return fmt.Errorf("invalid log level %q (expected error, warn, info or debug)", v)
 		}},
+	{long: "config", arg: "FILE", help: "Use this config file instead of ~/.config/nvn/config.toml.",
+		set: func(o *options, v string) error { o.configFile = v; return nil }},
 	{long: "log-file", arg: "FILE", help: "Also write logs to FILE.",
 		set: func(o *options, v string) error { o.logFile = v; return nil }},
 	{long: "no-browser", command: "interactive", help: "Do not open a browser; print the URL.",
@@ -131,7 +142,7 @@ var optionTable = []option{
 			if err != nil || d < 0 {
 				return fmt.Errorf("invalid duration %q (expected e.g. 15m, 1h or 0)", v)
 			}
-			o.idleTimeout = d
+			o.idleTimeout, o.idleSet = d, true
 			return nil
 		}},
 }
@@ -169,8 +180,29 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
 	{long: "scope", arg: "QUERY", command: "compare,interactive", help: "Exclude what QUERY matches from the comparison (repeatable).",
 		set: func(o *options, v string) error { o.scope = append(o.scope, v); return nil }},
-	{long: "preset", short: 'p', arg: "NAME", command: "compare,interactive", help: "Start from a built-in preset (default: Schematic vs post-layout).",
+	{long: "options", arg: "FILE", command: "parse,compare,interactive", help: "Read options from this TOML file instead of ./nvn.toml.",
+		set: func(o *options, v string) error { o.optionsFile = v; return nil }},
+	{long: "waivers", arg: "FILE", command: "compare,interactive", help: "Waiver file: differences marked as expected (interactive default: ~/.local/nvn/waivers/<A>-vs-<B>.toml).",
+		set: func(o *options, v string) error { o.waivers = v; return nil }},
+	{long: "preset", short: 'p', arg: "NAME|FILE", command: "compare,interactive", help: "Start from a built-in or user preset, or a preset file (default: Schematic vs post-layout).",
 		set: func(o *options, v string) error { o.preset = v; return nil }},
+	{long: "report", arg: "FILE", command: "compare", help: "Write a self-contained HTML report to FILE.",
+		set: func(o *options, v string) error { o.report = v; return nil }},
+	{long: "csv", arg: "DIR", command: "compare", help: "Write devices.csv, capacitance.csv, nets.csv and subcircuits.csv into DIR.",
+		set: func(o *options, v string) error { o.csvDir = v; return nil }},
+	{long: "csv-params", arg: "LIST", command: "compare", help: "Add <param>_a and <param>_b columns to devices.csv, e.g. w,l,nf.",
+		set: func(o *options, v string) error {
+			for _, p := range strings.Split(v, ",") {
+				if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+					o.csvParams = append(o.csvParams, p)
+				}
+			}
+			return nil
+		}},
+	{long: "view", arg: "QUERY", command: "compare", help: "Export only the device rows QUERY matches (CSV and HTML report).",
+		set: func(o *options, v string) error { o.view = v; return nil }},
+	{long: "timestamps", command: "compare", help: "Record the date, file times and resources in the exports (not reproducible).",
+		set: func(o *options, _ string) error { o.timestamps = true; return nil }},
 	{long: "summary", command: "compare", help: "Print a text summary (default).",
 		set: func(o *options, _ string) error { o.noSummary = false; return nil }},
 	{long: "no-summary", command: "compare", help: "Do not print the text summary.",

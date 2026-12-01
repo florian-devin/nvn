@@ -32,10 +32,29 @@ type ModelIgnore struct {
 	Params []string `json:"params"`
 }
 
-// Preset is a built-in preset and its options.
+// Preset is a built-in or user preset and its options.
 type Preset struct {
-	Name    string         `json:"name"`
-	Options CompareOptions `json:"options"`
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	User        bool           `json:"user"`
+	Options     CompareOptions `json:"options"`
+}
+
+// SavePresetRequest is the body of PUT /presets/{name}: the options of
+// the Load screen, saved as a user preset.
+type SavePresetRequest struct {
+	Description string         `json:"description"`
+	Options     CompareOptions `json:"options"`
+	// Overwrite replaces an existing user preset of that name; without
+	// it the request answers 409 CFG-E-PRESET-EXISTS.
+	Overwrite bool `json:"overwrite"`
+}
+
+// SavePresetResponse answers PUT /presets/{name}.
+type SavePresetResponse struct {
+	Preset  Preset   `json:"preset"`
+	Path    string   `json:"path"`
+	Presets []Preset `json:"presets"`
 }
 
 // RunRequest is the body of POST /runs.
@@ -113,10 +132,12 @@ type RunSummary struct {
 	Matched  int            `json:"matched"`
 	Total    int            `json:"total"`
 	// Cap* summarise the capacitance comparison.
-	CapPairs   int `json:"cap_pairs"`
-	CapOutside int `json:"cap_outside"`
-	CapsA      int `json:"caps_a"`
-	CapsB      int `json:"caps_b"`
+	// Waivers counts the waivers of the run's waiver file by state.
+	Waivers    map[string]int `json:"waivers"`
+	CapPairs   int            `json:"cap_pairs"`
+	CapOutside int            `json:"cap_outside"`
+	CapsA      int            `json:"caps_a"`
+	CapsB      int            `json:"caps_b"`
 	// Net counts.
 	NetsPaired    int `json:"nets_paired"`
 	NetsUnpairedA int `json:"nets_unpaired_a"`
@@ -244,15 +265,18 @@ type Origin struct {
 
 // DeviceDetail is the answer of GET /runs/{run}/devices/{id}.
 type DeviceDetail struct {
-	Row         DeviceRow  `json:"row"`
-	Explanation string     `json:"explanation"`
-	Closest     string     `json:"closest"`
-	ClosestID   int        `json:"closest_id"`
-	Terminals   []Terminal `json:"terminals"`
-	Params      []Param    `json:"params"`
-	OriginsA    []Origin   `json:"origins_a"`
-	OriginsB    []Origin   `json:"origins_b"`
-	Score       float64    `json:"score"`
+	Row         DeviceRow `json:"row"`
+	Explanation string    `json:"explanation"`
+	Closest     string    `json:"closest"`
+	ClosestID   int       `json:"closest_id"`
+	// WaivedBy are the waivers that cover the row or one of its
+	// parameters.
+	WaivedBy  []string   `json:"waived_by"`
+	Terminals []Terminal `json:"terminals"`
+	Params    []Param    `json:"params"`
+	OriginsA  []Origin   `json:"origins_a"`
+	OriginsB  []Origin   `json:"origins_b"`
+	Score     float64    `json:"score"`
 }
 
 // QueryRequest is the body of POST /query/validate.

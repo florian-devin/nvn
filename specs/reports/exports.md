@@ -1,6 +1,6 @@
 # Exports
 
-> Status: Draft
+> Status: Implemented
 > Related: [CLI batch mode](../cli/nvn-command.md#batch-mode-nvn-compare), [filtering](../filtering/overview.md#exports)
 
 Three formats, available from the UI (*Export report* menu, *Export CSV*
@@ -40,8 +40,8 @@ buttons) and from batch mode.
 | File | Columns |
 | --- | --- |
 | `devices.csv` | `status, underlying_status, kind, model_a, model_b, path_a, path_b, nets_a, nets_b, changed, delta_max, summary, waived, method, merged_a, merged_b, source_a, source_b` (+ `<param>_a, <param>_b` for parameters requested with `--csv-params w,l,nf`) |
-| `capacitance.csv` | `net_a1, net_a2, net_b1, net_b2, c_a, c_b, count_a, count_b, delta, outside, unmatched` |
-| `nets.csv` | `net_a, net_b, method, port, global, pins_a, pins_b, subnodes_b, ctotal_a, ctotal_b` |
+| `capacitance.csv` | `net_a1, net_a2, net_b1, net_b2, c_a, c_b, count_a, count_b, delta, outside, unmatched, waived` |
+| `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a` |
 | `subcircuits.csv` | `cell_a, cell_b, path, status, devices_a, devices_b, differences` |
 
 ## JSON
@@ -67,6 +67,62 @@ counts), `diagnostics`, `devices`, `nets`, `capacitance`,
 the text as written otherwise; locations are `file:line:col` where `file`
 indexes the side's `inputs` files, as in `nvn parse --json`; terminals are
 listed only for rows that are not identical. Device rows are ordered by
-side-A device, then side-B-only devices; `id` is the row index. SHA-256
-digests, modification times, the JSON Schema file and the HTML and CSV
-exports come with M7.
+side-A device, then side-B-only devices; `id` is the row index. Since M7 the
+document also has the waiver file and states and the `waived` and
+`waived_by` fields of rows. The other fields
+are described in the M7 notes below.
+
+## Implementation notes (M7)
+
+- `internal/export` writes the CSV tables and the HTML report; the JSON
+  document is the result. Every export records the SHA-256 of each
+  input file (hashed one file per task, in parallel) and, under `run`,
+  the layer that set each option (`option_origins`, nvn compare only)
+  and the view query. The date, file modification times and resources
+  change from one run to the next: nvn compare writes them only with
+  `--timestamps` (REQ-CLI-006); exports from the UI always have them.
+  A session keeps the digests of unchanged files (same path, size and
+  modification time) and does not hash for CSV; an export is written from
+  a snapshot of the result, without holding the run while it streams.
+- CSV: lists inside a cell are separated by `;` (`nets_a` as
+  `role=net` in the canonical pin order, `changed`, `source_a` as
+  `path:line`); booleans are `true`/`false`; parameter values are
+  numbers in SI units, or the text as written. `nets.csv` has no
+  `subnodes_b` column (sub-node names are not kept, see
+  [DSPF](../parsing/dialects/dspf.md)); it has `ground` and
+  `aliases_a`. `subcircuits.csv` lists cell pairs (empty `path`) in
+  per-subcircuit mode, else the instance paths of side A (empty
+  `cell_b`), with status `identical` or `differs`.
+- `--view QUERY` keeps the device rows the query matches in
+  `devices.csv` and the HTML report, with the rule of the Devices view:
+  without a `status` clause only unwaived differences are kept (add
+  `status:identical,mismatch,…` for others), exactly as the exports of
+  the UI. The JSON document stays complete. An invalid query is a usage
+  error.
+- HTML report: one file of about 120 KB plus the rows, with the design
+  tokens, the Latin subsets of Inter (400, 600) and JetBrains Mono (400)
+  as WOFF2 data URLs and a small script; it makes no request. Sections
+  are `<details>` (collapsible): Diagnostics (up to 200 listed),
+  Devices (differences and waived rows, then identical pairs hidden
+  behind *Include identical pairs*), Capacitance (pairs outside
+  tolerance and waived ones), Net mapping (counts per method and the
+  unmatched nets), Subcircuits, Waivers, Scope exclusions, Input files
+  (with digests, times and resources when recorded) and Options (with
+  the layer that set each one). Every table sorts by column (click or
+  Enter) and has a text filter; tables stop at 50,000 rows with a note.
+- From the UI, *Export report* is a menu: *HTML report* (device rows of
+  the current Devices query), *CSV (current view)* (the current tab's
+  table; for Devices the rows of the current query, or the unwaived
+  differences when it has no status clause; the other tables are
+  exported whole) and *JSON (full result)*. Files are named
+  `nvn-<A stem>-vs-<B stem>-<YYYYMMDD-HHMM>.<ext>`, CSV with
+  `-<table>.csv`. The Capacitance footer's *Export CSV* downloads
+  `capacitance.csv` (pairs without ground merging).
+- The JSON Schema `docs/schema/nvn.result-1.json` (draft 2020-12) is
+  generated from the Go types by `go run ./tools/genschema` (checked by
+  `make lint`); it is in the release archive as `schema/`. Every field
+  without `omitempty` is required, arrays, maps and pointers may be
+  `null`, and no other property is allowed. The golden results of the
+  compare tests are validated against it.
+- Not yet: filtering the Capacitance, Net mapping and Subcircuits CSV by
+  their view query.

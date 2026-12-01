@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -25,9 +26,38 @@ import (
 	"github.com/florian-devin/nvn/web"
 )
 
-// resolveResources applies -j/--memory-limit and their environment defaults.
-func resolveResources(env Env, o options) (resources.Options, error) {
+func originText(origins map[string]config.Origin) map[string]string {
+	out := map[string]string{}
+	for k, v := range origins {
+		out[k] = v.String()
+	}
+	return out
+}
+
+// userConfigFile is the config file the Settings dialog saves to.
+func userConfigFile(o options, l *layers) string {
+	if o.configFile != "" {
+		p, _ := filepath.Abs(o.configFile)
+		return p
+	}
+	if l.configDir == "" {
+		return ""
+	}
+	return filepath.Join(l.configDir, "config.toml")
+}
+
+func memLimit(a resources.Allocation) uint64 {
+	if a.Memory.Limit > 0 && a.Memory.Limit < 1<<62 {
+		return a.Memory.Limit
+	}
+	return 0
+}
+
+// resolveResources applies -j/--memory-limit, their environment
+// defaults, then the jobs and memory_limit of the user config.
+func resolveResources(env Env, o options, l *layers) (resources.Options, error) {
 	var ro resources.Options
+	cfg := l.general()
 	switch {
 	case o.jobsSet:
 		ro.Jobs = resources.Override[int]{Value: o.jobs, Label: "-j " + strconv.Itoa(o.jobs)}
@@ -38,10 +68,15 @@ func resolveResources(env Env, o options) (resources.Options, error) {
 			return ro, usagef("invalid NVN_JOBS %q", v)
 		}
 		ro.Jobs = resources.Override[int]{Value: n, Label: "NVN_JOBS=" + v}
+	case cfg.Jobs != nil && *cfg.Jobs > 0:
+		ro.Jobs = resources.Override[int]{Value: *cfg.Jobs, Label: "jobs = " + strconv.Itoa(*cfg.Jobs) + " in " + cfg.Path}
 	}
 	label, v := "--memory-limit", o.memoryLimit
 	if v == "" {
 		label, v = "NVN_MEMORY_LIMIT", strings.TrimSpace(env.Getenv("NVN_MEMORY_LIMIT"))
+	}
+	if v == "" && cfg.MemoryLimit != "" {
+		label, v = "memory_limit in "+cfg.Path+":", cfg.MemoryLimit
 	}
 	if v != "" && v != "auto" {
 		n, err := resources.ParseSize(v)
@@ -100,20 +135,17 @@ func newLogger(env Env, o options) (*slog.Logger, io.Closer, error) {
 	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level})), closer, nil
 }
 
-func configDir(getenv func(string) string) string {
-	if d := getenv("XDG_CONFIG_HOME"); d != "" && filepath.IsAbs(d) {
-		return filepath.Join(d, "nvn")
-	}
-	if h := getenv("HOME"); h != "" {
-		return filepath.Join(h, ".config", "nvn")
-	}
-	return ""
-}
-
 // runInteractive implements REQ-CLI-001: start the server, print the session
 // URL, open it in Firefox and run until stopped.
 func runInteractive(env Env, o options) int {
-	ro, err := resolveResources(env, o)
+	lay, err := loadLayers(env, o)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	if c := lay.general(); !o.idleSet && c.IdleTimeout != nil {
+		o.idleTimeout = *c.IdleTimeout
+	}
+	ro, err := resolveResources(env, o, lay)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -179,7 +211,12 @@ func runInteractive(env Env, o options) int {
 		}
 	}()
 
-	co, netlist, err := compareOptionsFrom(o)
+	state, err := config.LoadState(config.StateFile(env.Getenv))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: warning: state file: %v\n", err)
+	}
+	lay.lastPreset = state.LastPreset
+	co, netlist, origins, err := compareOptionsFrom(&o, lay)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -195,8 +232,22 @@ func runInteractive(env Env, o options) int {
 		}
 		base[i] = po
 	}
+	waiversFile := ""
+	if o.waivers != "" {
+		if _, code := loadWaivers(env, o.waivers, false); code != ExitOK {
+			return code
+		}
+		waiversFile, _ = filepath.Abs(o.waivers)
+	}
+	waiversDir := ""
+	if h := env.Getenv("HOME"); h != "" {
+		waiversDir = filepath.Join(h, ".local", "nvn", "waivers")
+	}
 	app := session.New(session.Config{
-		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co,
+		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
+		ConfigFile: userConfigFile(o, lay), State: state,
+		WaiversFile: waiversFile, WaiversDir: waiversDir, WorkersSource: alloc.CPU.Source,
+		MemoryLimit: memLimit(alloc), MemorySource: alloc.Memory.Source,
 		BaseParse: func(side ir.Side) parse.Options {
 			if side == ir.SideB {
 				return base[1]
@@ -213,7 +264,7 @@ func runInteractive(env Env, o options) int {
 	}
 
 	res := apiResources(alloc)
-	cfgDir := configDir(env.Getenv)
+	cfgDir := lay.configDir
 	srv := server.New(server.Config{
 		Token:       token,
 		SessionID:   sessionID,
@@ -221,7 +272,8 @@ func runInteractive(env Env, o options) int {
 		Assets:      web.Dist(),
 		Session: func() api.Session {
 			return api.Session{Version: env.Version, SessionID: sessionID, Resources: res, Sides: app.Sides(),
-				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run}
+				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run,
+				OptionOrigins: originText(origins)}
 		},
 		IdleTimeout: o.idleTimeout,
 		Logger:      log,

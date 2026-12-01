@@ -35,6 +35,13 @@ export interface Session {
    */
   options: CompareOptions;
   /**
+   * OptionOrigins names, per option key (specs/config/presets-and-config.md),
+   * the layer that set the initial value, e.g. "preset \"Cross-simulator\""
+   * or "options file /d/nvn.toml:4" (REQ-CFG-001); options left at their
+   * built-in default are absent.
+   */
+  option_origins: Record<string, string>;
+  /**
    * AutoRun is set when nvn was started with --run.
    */
   auto_run: boolean;
@@ -497,11 +504,304 @@ export interface RunEvent {
 }
 
 /**
- * Preset is a built-in preset and its options.
+ * Preset is a built-in or user preset and its options.
  */
 export interface Preset {
   name: string;
+  description?: string;
+  user: boolean;
   options: CompareOptions;
+}
+
+/**
+ * SidePin is a pin of a device of one side.
+ */
+export interface SidePin {
+  role: string;
+  net: string;
+}
+
+/**
+ * SideParam is a parameter of a device of one side, as text.
+ */
+export interface SideParam {
+  name: string;
+  value: string;
+}
+
+/**
+ * SideDevice is a device of one side (Browse devices).
+ */
+export interface SideDevice {
+  id: number;
+  path: string;
+  type: string;
+  model: string;
+  pins: SidePin[];
+  params: SideParam[];
+  /**
+   * Source is "file:line" of the element.
+   */
+  source: string;
+}
+
+/**
+ * SideDevicePage answers GET /sides/{a|b}/devices: the devices of one
+ * loaded side, elaborated and normalised as a comparison reads them,
+ * filtered with the fields of scope filters.
+ */
+export interface SideDevicePage {
+  side: string;
+  generation: number;
+  total: number;
+  offset: number;
+  rows: SideDevice[];
+  /**
+   * Error is set when the query is invalid; Rows then list every
+   * device.
+   */
+  error: QueryError | null;
+  elapsed_us: number;
+}
+
+/**
+ * QueryError is a query error with its range in UTF-16 code units.
+ */
+export interface QueryError {
+  start: number;
+  end: number;
+  message: string;
+  suggestion: string;
+}
+
+/**
+ * SavedFilter is a named query of a view (specs/filtering/overview.md).
+ */
+export interface SavedFilter {
+  /**
+   * View is devices, capacitance, nets or subcircuits.
+   */
+  view: string;
+  name: string;
+  query: string;
+  /**
+   * Builtin marks the filters shipped with nvn.
+   */
+  builtin: boolean;
+}
+
+/**
+ * Settings are the settings of the user config edited in the Settings
+ * dialog (GET /config, specs/ui/screens/settings.md).
+ */
+export interface Settings {
+  /**
+   * ConfigFile is the user config file the settings are saved to; ""
+   * when there is no config directory (Editable is then false).
+   */
+  config_file: string;
+  editable: boolean;
+  default_preset: string;
+  page_size: number;
+  idle_timeout: string;
+  filters: SavedFilter[];
+  include_paths: IncludePaths;
+  netlist_rules: NetlistRules;
+  /**
+   * Error is set when the config file could not be read.
+   */
+  error: string;
+}
+
+/**
+ * IncludePaths are the include search directories of the user config:
+ * common ([netlist] include_paths) and per side ([netlist.a],
+ * [netlist.b]), searched after those of the command line
+ * (REQ-INC-004).
+ */
+export interface IncludePaths {
+  common: string[];
+  a: string[];
+  b: string[];
+}
+
+/**
+ * NetlistRules are netlist reading rules of the user config ([netlist]),
+ * and the ground aliases ([options]).
+ */
+export interface NetlistRules {
+  blackbox_cells: string[];
+  duplicate_subckt: string;
+  title_line: string;
+  model_libraries: string;
+  model_library_globs: string[];
+  parasitic_name_patterns: string[];
+  subnode_pattern: string;
+  ground_aliases: string[];
+}
+
+/**
+ * SettingsPatch is the body of PUT /config: the settings to change.
+ * Include paths and netlist rules are replaced as a whole; empty values
+ * remove the keys (the defaults apply again).
+ */
+export interface SettingsPatch {
+  default_preset?: string | null;
+  page_size?: number | null;
+  idle_timeout?: string | null;
+  include_paths?: IncludePaths | null;
+  netlist_rules?: NetlistRules | null;
+}
+
+/**
+ * SavedFilterRequest is the body of PUT /saved-filters/{view}/{name}.
+ */
+export interface SavedFilterRequest {
+  query: string;
+  /**
+   * Rename, when set, is the name the filter had: it is replaced.
+   */
+  rename: string;
+  /**
+   * Overwrite replaces a filter of that name; without it the request
+   * answers 409 FLT-E-FILTER-EXISTS.
+   */
+  overwrite: boolean;
+}
+
+/**
+ * PresetPatch is the body of PATCH /presets/{name}: rename a user preset.
+ */
+export interface PresetPatch {
+  name: string;
+}
+
+/**
+ * PresetImport is the body of POST /presets/import: a preset file.
+ */
+export interface PresetImport {
+  file_name: string;
+  content: string;
+  overwrite: boolean;
+}
+
+/**
+ * Waiver is one waiver of the waiver file with its state for a run
+ * (specs/comparison/waivers.md).
+ */
+export interface Waiver {
+  id: string;
+  target: WaiverTarget | null;
+  query: string;
+  param: string;
+  expect: WaiverExpect | null;
+  reason: string;
+  created: string;
+  line: number;
+  /**
+   * Status is applied, unused, stale or invalid; "" without a result.
+   */
+  status: string;
+  message: string;
+  /**
+   * Rows is the number of rows the waiver covers.
+   */
+  rows: number;
+}
+
+/**
+ * WaiverTarget is the target of a waiver: one device pair (by A and/or B
+ * path), one capacitance pair or one net pair (by net names).
+ */
+export interface WaiverTarget {
+  kind: string;
+  a: string[];
+  b: string[];
+}
+
+/**
+ * WaiverExpect are the expected values of a value-locked waiver.
+ */
+export interface WaiverExpect {
+  a: string;
+  b: string;
+}
+
+/**
+ * WaiverList answers GET /waivers: the waiver file in use and its
+ * waivers, with their state for the run.
+ */
+export interface WaiverList {
+  file: string;
+  /**
+   * Default is set when the file is the default one of the sides
+   * (~/.local/nvn/waivers/<A>-vs-<B>.toml, REQ-CMP-071).
+   */
+  default: boolean;
+  /**
+   * Exists is false until the first waiver is saved.
+   */
+  exists: boolean;
+  /**
+   * Error is set when the file cannot be read; its waivers are then
+   * not applied.
+   */
+  error: string;
+  warnings: string[];
+  /**
+   * Run is the run the states are for ("" when there is none).
+   */
+  run: string;
+  waivers: Waiver[];
+  counts: Record<string, number>;
+}
+
+/**
+ * MarkExpectedRequest is the body of POST /waivers: Mark as expected on
+ * a device row of a run.
+ */
+export interface MarkExpectedRequest {
+  run: string;
+  row: number;
+  reason: string;
+}
+
+/**
+ * WaiverPatch is the body of PATCH /waivers/{id}.
+ */
+export interface WaiverPatch {
+  reason: string;
+}
+
+/**
+ * WaiverFileRequest is the body of PUT /waivers/file: the waiver file
+ * to use ("" returns to the default file).
+ */
+export interface WaiverFileRequest {
+  path: string;
+}
+
+/**
+ * SavePresetRequest is the body of PUT /presets/{name}: the options of
+ * the Load screen, saved as a user preset.
+ */
+export interface SavePresetRequest {
+  description: string;
+  options: CompareOptions;
+  /**
+   * Overwrite replaces an existing user preset of that name; without
+   * it the request answers 409 CFG-E-PRESET-EXISTS.
+   */
+  overwrite: boolean;
+}
+
+/**
+ * SavePresetResponse answers PUT /presets/{name}.
+ */
+export interface SavePresetResponse {
+  preset: Preset;
+  path: string;
+  presets: Preset[];
 }
 
 /**
@@ -556,7 +856,9 @@ export interface RunSummary {
   total: number;
   /**
    * Cap* summarise the capacitance comparison.
+   * Waivers counts the waivers of the run's waiver file by state.
    */
+  waivers: Record<string, number>;
   cap_pairs: number;
   cap_outside: number;
   caps_a: number;
@@ -724,16 +1026,6 @@ export interface FacetValue {
 }
 
 /**
- * QueryError is a query error with its range in UTF-16 code units.
- */
-export interface QueryError {
-  start: number;
-  end: number;
-  message: string;
-  suggestion: string;
-}
-
-/**
  * DeviceDetail is the answer of GET /runs/{run}/devices/{id}.
  */
 export interface DeviceDetail {
@@ -741,6 +1033,11 @@ export interface DeviceDetail {
   explanation: string;
   closest: string;
   closest_id: number;
+  /**
+   * WaivedBy are the waivers that cover the row or one of its
+   * parameters.
+   */
+  waived_by: string[];
   terminals: Terminal[];
   params: Param[];
   origins_a: Origin[];
