@@ -134,7 +134,7 @@ func EditFile(path string, kind Kind, set map[string]string, filters *[]SavedFil
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort: the rename error is the one reported
 		return err
 	}
 	return nil

@@ -488,7 +488,7 @@ func (f *File) write(data []byte) error {
 		return err
 	}
 	if err := os.Rename(tmp, f.Path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort: the rename error is the one reported
 		return err
 	}
 	*f = *nf

@@ -270,7 +270,7 @@ func (s *Session) SaveFilter(view, name string, req api.SavedFilterRequest) (api
 	if f != nil {
 		hidden = append(hidden, f.HiddenFilters...)
 		for _, x := range f.SavedFilters {
-			if !same(x, name) && !(req.Rename != "" && same(x, req.Rename)) {
+			if !same(x, name) && (req.Rename == "" || !same(x, req.Rename)) {
 				user = append(user, config.SavedFilter{View: x.View, Name: x.Name, Query: x.Query})
 			}
 		}

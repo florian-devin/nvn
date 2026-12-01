@@ -480,15 +480,15 @@ func Text(key string, v *toml.Value) (string, error) {
 	}
 	var parts []string
 	for _, e := range v.Array {
-		switch {
-		case e.Kind == toml.Array:
+		switch e.Kind {
+		case toml.Array:
 			if len(e.Array) != 2 || !scalar(e.Array[0]) || !scalar(e.Array[1]) {
 				return "", fmt.Errorf("expected pairs such as [\"A\", \"B\"]")
 			}
 			a, _ := Text(key, e.Array[0])
 			b, _ := Text(key, e.Array[1])
 			parts = append(parts, a+"="+b)
-		case e.Kind == toml.Table:
+		case toml.Table:
 			m, p := e.Table.Get("model"), e.Table.Get("params")
 			if m == nil || p == nil || m.Kind != toml.String || p.Kind != toml.Array {
 				return "", fmt.Errorf("expected tables such as { model = \"nch*\", params = [\"sa\"] }")

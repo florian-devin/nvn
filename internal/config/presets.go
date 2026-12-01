@@ -234,7 +234,7 @@ func Save(dir, name, description, base string, o compare.Options, overwrite bool
 		return "", err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort: the rename error is the one reported
 		return "", err
 	}
 	return path, nil
@@ -289,7 +289,7 @@ func Import(dir, fileName string, data []byte, overwrite bool, existing *Presets
 		return "", err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort: the rename error is the one reported
 		return "", err
 	}
 	return name, nil

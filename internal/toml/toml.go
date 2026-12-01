@@ -204,10 +204,10 @@ func (p *parser) document() {
 		if p.eof() {
 			return
 		}
-		switch c := p.peek(); {
-		case c == '#' || c == '\n' || c == '\r':
+		switch p.peek() {
+		case '#', '\n', '\r':
 			p.eol()
-		case c == '[':
+		case '[':
 			p.header()
 			p.eol()
 		default:
@@ -726,21 +726,20 @@ func parseFloat(tok string) (float64, bool) {
 		return 0, false
 	}
 	// Leading zeros and a dot must be followed by a digit.
-	intPart := d
-	if i := strings.IndexAny(d, ".eE"); i >= 0 {
-		intPart = d[:i]
-		if d[i] == '.' && (i+1 >= len(d) || !isDigit(d[i+1])) {
-			return 0, false
-		}
-	} else {
+	i := strings.IndexAny(d, ".eE")
+	if i < 0 {
 		return 0, false // an integer, not a float
+	}
+	intPart := d[:i]
+	if d[i] == '.' && (i+1 >= len(d) || !isDigit(d[i+1])) {
+		return 0, false
 	}
 	if len(intPart) > 1 && intPart[0] == '0' {
 		return 0, false
 	}
 	for i := 0; i < len(d); i++ {
 		c := d[i]
-		if !(isDigit(c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
+		if !isDigit(c) && c != '.' && c != 'e' && c != 'E' && c != '+' && c != '-' {
 			return 0, false
 		}
 	}

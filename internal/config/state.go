@@ -91,7 +91,7 @@ func (st *State) Save() error {
 		return err
 	}
 	if err := os.Rename(tmp, st.Path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort: the rename error is the one reported
 		return err
 	}
 	return nil
