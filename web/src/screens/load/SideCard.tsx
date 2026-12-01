@@ -375,7 +375,7 @@ function Loaded({
             value={side.top}
             onChange={(e) => onPatch({ top: e.target.value })}
           >
-            <option value="">{t.topAuto(s.top)}</option>
+            <option value="">{s.no_top ? t.topAllCells(s.root_cells.length) : t.topAuto(s.top)}</option>
             {s.top_candidates.map((c) => (
               <option key={c} value={c}>
                 {c}

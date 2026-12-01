@@ -76,7 +76,7 @@ New codes are added here in the pull request that introduces them.
 | `EXPR-E-CYCLE` | error | Parameters reference each other in a cycle. |
 | `EXPR-E-LIMIT` | error | Expression exceeds a size or depth limit. |
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
-| `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen. |
+| `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen to stand for the side where one cell is needed (side summary). A comparison compares every cell instead (REQ-CMP-022). |
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
 | `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
@@ -89,6 +89,7 @@ New codes are added here in the pull request that introduces them.
 | `IN-I-GZIP-SERIAL` | info | Gzip file decompressed in a single stream; parsing is parallel but throughput is limited by decompression. |
 | `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
+| `CMP-I-ALL-CELLS` | info | A side has no top cell: every subcircuit is compared with the subcircuit of the same name (REQ-CMP-022). |
 | `CMP-W-NAME-COLLISION` | warning | Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010). |
 | `CMP-E-UNSUPPORTED` | error | Comparison option value not available in this version (none since M6). |
 | `CMP-E-FLAT` | error | `hierarchy = per_subckt` with a flat side (its top cell instantiates no subcircuit): only *Flatten both* is available (REQ-CMP-021). A usage error in batch mode. |

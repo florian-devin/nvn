@@ -150,6 +150,9 @@ type Options struct {
 	// top), the pair's local net names and the keys of the flat nets they
 	// land on. It is called from several workers (capacitance re-scan).
 	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
+	// AllCells makes Cells list every top-level definition, walked from
+	// every root, instead of the cells below one top cell (REQ-CMP-022).
+	AllCells bool
 	// Cancelled, when set, is polled while flattening: once it returns
 	// true, Elaborate stops and returns an incomplete design with
 	// Cancelled set, which the caller discards (REQ-GEN-025).
@@ -298,33 +301,10 @@ func (e *elaborator) blackbox(s *ir.Subckt) bool {
 func isSource(k ir.DeviceKind) bool { return k == ir.KindVSrc || k == ir.KindISrc }
 
 // chooseTop applies REQ-CMP-020.
-func (e *elaborator) chooseTop() *ir.Subckt {
+// roots returns the root cells: top-level definitions that no cell
+// instantiates and that are not black boxes, in name order.
+func (e *elaborator) roots() []*ir.Subckt {
 	nl := e.nl
-	if e.o.Top != "" {
-		if s := lookupSub(nl.Subckts, e.o.Top, false); s != nil {
-			e.d.Top, e.d.TopReason = s.Name, "user"
-			return s
-		}
-		if s := lookupSub(nl.Subckts, e.o.Top, true); s != nil {
-			e.d.Top, e.d.TopReason = s.Name, "user"
-			return s
-		}
-		e.d.Diags.Addf("ELAB-E-NO-TOP", nil, "side %s: top cell %s is not defined", nl.Side, e.o.Top)
-		return nil
-	}
-	if nl.DSPF != nil {
-		name := strings.Trim(nl.DSPF.Header["DESIGN"], "\" ")
-		if s := lookupSub(nl.Subckts, name, false); name != "" && s != nil {
-			e.d.Top, e.d.TopReason = s.Name, "dspf-design"
-			return s
-		}
-	}
-	for _, el := range nl.Top.Elements {
-		if !isSource(el.Kind) {
-			e.d.Top, e.d.TopReason = "", "implicit"
-			return nl.Top
-		}
-	}
 	used := map[*ir.Subckt]bool{}
 	all := e.allSubckts()
 	for _, s := range append([]*ir.Subckt{nl.Top}, all...) {
@@ -343,6 +323,88 @@ func (e *elaborator) chooseTop() *ir.Subckt {
 			roots = append(roots, s)
 		}
 	}
+	return roots
+}
+
+// decidedTop returns the top cell chosen by the rules that do not depend
+// on the roots (user choice, DSPF design, top-level elements), and
+// whether one of them applied (REQ-CMP-020 rules 1 to 3).
+func (e *elaborator) decidedTop() (*ir.Subckt, bool) {
+	nl := e.nl
+	if e.o.Top != "" {
+		if s := lookupSub(nl.Subckts, e.o.Top, false); s != nil {
+			e.d.Top, e.d.TopReason = s.Name, "user"
+			return s, true
+		}
+		if s := lookupSub(nl.Subckts, e.o.Top, true); s != nil {
+			e.d.Top, e.d.TopReason = s.Name, "user"
+			return s, true
+		}
+		e.d.Diags.Addf("ELAB-E-NO-TOP", nil, "side %s: top cell %s is not defined", nl.Side, e.o.Top)
+		return nil, true
+	}
+	if nl.DSPF != nil {
+		name := strings.Trim(nl.DSPF.Header["DESIGN"], "\" ")
+		if s := lookupSub(nl.Subckts, name, false); name != "" && s != nil {
+			e.d.Top, e.d.TopReason = s.Name, "dspf-design"
+			return s, true
+		}
+	}
+	for _, el := range nl.Top.Elements {
+		if !isSource(el.Kind) {
+			e.d.Top, e.d.TopReason = "", "implicit"
+			return nl.Top, true
+		}
+	}
+	return nil, false
+}
+
+// entryStem is the name of the first entry file without its extensions.
+func (e *elaborator) entryStem() string {
+	for _, f := range e.nl.Files {
+		if f.IncludedAt == nil {
+			stem := strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
+			return strings.TrimSuffix(stem, filepath.Ext(stem)) // x.cir.gz
+		}
+	}
+	return ""
+}
+
+// NoTop returns the root cells of a side that has no top cell: several
+// roots, none named like the entry file, and no user top, DSPF design or
+// top-level element to decide (REQ-CMP-022). It returns nil when the side has a top cell.
+func NoTop(nl *ir.Netlist, o Options) []string {
+	e := &elaborator{nl: nl, o: o, d: &Design{Side: nl.Side, Netlist: nl}}
+	e.index()
+	if _, ok := e.decidedTop(); ok {
+		return nil
+	}
+	roots := e.roots()
+	if len(roots) < 2 {
+		return nil
+	}
+	// A root named like the entry file is its top cell (top.sp defining
+	// top and a spare cell).
+	if stem := e.entryStem(); stem != "" {
+		for _, r := range roots {
+			if strings.EqualFold(r.Name, stem) {
+				return nil
+			}
+		}
+	}
+	names := make([]string, len(roots))
+	for i, r := range roots {
+		names[i] = r.Name
+	}
+	return names
+}
+
+func (e *elaborator) chooseTop() *ir.Subckt {
+	nl := e.nl
+	if s, ok := e.decidedTop(); ok {
+		return s
+	}
+	roots := e.roots()
 	switch len(roots) {
 	case 0:
 		e.d.Diags.Addf("ELAB-E-NO-TOP", nil, "side %s: no top cell (no element at the top level and no subcircuit that is not instantiated)", nl.Side)
@@ -351,14 +413,7 @@ func (e *elaborator) chooseTop() *ir.Subckt {
 		e.d.Top, e.d.TopReason = roots[0].Name, "only-root"
 		return roots[0]
 	}
-	stem := ""
-	for _, f := range nl.Files {
-		if f.IncludedAt == nil {
-			stem = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
-			stem = strings.TrimSuffix(stem, filepath.Ext(stem)) // x.cir.gz
-			break
-		}
-	}
+	stem := e.entryStem()
 	var best *ir.Subckt
 	reason := ""
 	for _, s := range roots {

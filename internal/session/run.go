@@ -355,7 +355,13 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			return api.RunStarted{}, errorf(409, "API-E-CONFLICT", "load netlist %s before comparing", strings.ToUpper(sd.letter))
 		}
 	}
-	if co.Hierarchy == "per_subckt" {
+	noTop := false
+	for _, sd := range s.sides {
+		noTop = noTop || sd.st.Summary != nil && sd.st.Summary.NoTop
+	}
+	// Without a top cell, flat sides are compared cell by cell
+	// (REQ-CMP-022).
+	if co.Hierarchy == "per_subckt" && !noTop {
 		for _, sd := range s.sides {
 			if sd.st.Summary != nil && sd.st.Summary.Flat {
 				return api.RunStarted{}, errorf(400, "CMP-E-FLAT", "%s is flat: only Flatten both is available", strings.ToUpper(sd.letter))
@@ -463,6 +469,12 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 			}
 			r.mu.Lock()
 			r.cmp, r.res, r.nls = cmp, res, [2]*ir.Netlist{in[0].nl, in[1].nl}
+			if cmp.Options.AllCells {
+				// No top cell on a side: the run compared every cell
+				// (REQ-CMP-022); the views follow the per-subcircuit mode.
+				r.cmpOptions.Hierarchy, r.cmpOptions.AllCells = "per_subckt", true
+				r.opts.AllCells = true
+			}
 			s.applyWaivers(r)
 			r.st = s.buildStore(r)
 			r.vw = &views{}

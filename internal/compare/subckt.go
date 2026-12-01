@@ -69,8 +69,13 @@ func emptyDesign(nl *ir.Netlist) *elab.Design {
 func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string)) {
 	o := c.Options
 	progress("elaborate")
-	ha := elab.Cells(a, elabOptions(o, env, env.TopA, env.ParseA))
-	hb := elab.Cells(b, elabOptions(o, env, env.TopB, env.ParseB))
+	cellOptions := func(top string, po *parse.Options) elab.Options {
+		x := elabOptions(o, env, top, po)
+		x.AllCells = o.AllCells
+		return x
+	}
+	ha := elab.Cells(a, cellOptions(env.TopA, env.ParseA))
+	hb := elab.Cells(b, cellOptions(env.TopB, env.ParseB))
 	c.Diags.Append(&ha.Diags)
 	c.Diags.Append(&hb.Diags)
 	if ha.Fatal || hb.Fatal {
@@ -78,7 +83,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		return
 	}
 	for i, h := range []*elab.Hierarchy{ha, hb} {
-		if h.Flat() {
+		if h.Flat() && !o.AllCells {
 			c.Diags.Addf("CMP-E-FLAT", nil, "%s is flat: only Flatten both is available (hierarchy = per_subckt needs subcircuits on both sides)", "AB"[i:i+1])
 			c.Fatal = true
 		}
@@ -132,8 +137,9 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 	for i, u := range ha.Used {
 		var d *bdef
 		mapped := false
-		if i == 0 {
-			// The top cells are paired whatever their names.
+		if i == 0 && !o.AllCells {
+			// The top cells are paired whatever their names (not without a
+			// top cell, REQ-CMP-022).
 			d = bs[key(hb.Used[0].Cell.Name)]
 			mapped = key(u.Cell.Name) != key(d.s.Name)
 		} else {

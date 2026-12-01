@@ -1,6 +1,7 @@
 package elab_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -208,4 +209,36 @@ func abs(x float64) float64 {
 		return -x
 	}
 	return x
+}
+
+// Covers: REQ-CMP-020, REQ-CMP-022
+func TestNoTop(t *testing.T) {
+	lib := ".subckt inv a y\nM1 y a 0 0 nch\n.ends\n.subckt buf a y\nX1 a n inv\nX2 n y inv\n.ends\n.subckt nand a b y\nM1 y a 0 0 nch\nM2 y b 0 0 nch\n.ends\n"
+	cases := []struct {
+		name, file, text, top string
+		want                  string
+	}{
+		{"several roots", "lib.sp", lib, "", "buf,nand"},
+		{"one root", "lib.sp", ".subckt inv a y\nM1 y a 0 0 nch\n.ends\n.subckt buf a y\nX1 a n inv\n.ends\n", "", ""},
+		{"user top", "lib.sp", lib, "nand", ""},
+		{"root named like the file", "nand.sp", lib, "", ""},
+		{"top-level elements", "lib.sp", lib + "X1 i o nand\n", "", ""},
+	}
+	for _, c := range cases {
+		d := design(t, c.file, c.text, elab.Options{})
+		got := strings.Join(elab.NoTop(d.Netlist, elab.Options{Top: c.top}), ",")
+		if got != c.want {
+			t.Errorf("%s: NoTop = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// Every definition is listed, walked from every root; a root counts once.
+	d := design(t, "lib.sp", lib, elab.Options{})
+	h := elab.Cells(d.Netlist, elab.Options{AllCells: true})
+	var got []string
+	for _, u := range h.Used {
+		got = append(got, fmt.Sprintf("%s:%d", u.Cell.Name, u.Instances))
+	}
+	if strings.Join(got, " ") != "buf:1 inv:2 nand:1" || len(h.Unused) != 0 || h.Top != "" {
+		t.Errorf("cells: %v, unused %d, top %q", got, len(h.Unused), h.Top)
+	}
 }

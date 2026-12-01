@@ -58,6 +58,11 @@ type SideSummary struct {
 	Nets     int      `json:"nets"`
 	Subckts  int      `json:"subckts"`
 	Flat     bool     `json:"flat"`
+	// NoTop is set when the side has no top cell; RootCells are then its
+	// subcircuits that nothing instantiates, and a comparison compares
+	// every cell with the one of the same name (REQ-CMP-022).
+	NoTop     bool     `json:"no_top"`
+	RootCells []string `json:"root_cells"`
 	// Top is the elaborated top cell ("" for the top level), TopReason the
 	// rule that chose it, TopCandidates the subcircuits that can be chosen.
 	Top           string   `json:"top"`

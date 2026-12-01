@@ -128,6 +128,12 @@ criteria pass in CI.
     judged from the nightly job once it has run for a week; the 1.0 tag
     is made after that.
 
+## 1.1
+
+- **No top cell** (REQ-CMP-022): a side whose subcircuits are not
+  instantiated by a top cell (a cell library, flat cells) is compared cell
+  by cell, every subcircuit with the one of the same name, automatically.
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").

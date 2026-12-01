@@ -38,6 +38,24 @@ By default both sides are flattened (`hierarchy = "flatten"`). With
 subcircuit of B of the same name (or `cell_map`), once, instead of every
 instance.
 
+### Files without a top cell
+
+When a file or folder defines several subcircuits that nothing
+instantiates — a cell library, or flat cells extracted one by one — and
+none is named like the file, the side has **no top cell**. nvn then
+compares every subcircuit with the subcircuit of the same name on the
+other side (each one once, its child instances as black boxes, like
+`hierarchy = "per_subckt"`), whatever the hierarchy option says:
+
+```bash
+nvn compare lib_rev1.sp lib_rev2.sp
+```
+
+Cells defined on one side only are reported `a-only` or `b-only`;
+`cell_map` pairs cells whose names differ. The *Subcircuits* tab lists
+one row per cell. To compare one cell only, choose it as the top cell
+(`--top-a`, `--top-b`, or the *Top cell* selector of the Load screen).
+
 ## Reduction
 
 Before matching, both sides are reduced so that equivalent circuits look

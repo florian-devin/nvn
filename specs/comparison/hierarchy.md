@@ -12,10 +12,18 @@
   3. the implicit top level, if it contains elements other than sources;
   4. the only **root** cell (defined, not instantiated by another cell, not a
      black box, not from a model library);
-  5. among several roots: the one whose name matches the entry file stem
-     (exact, then prefix), else the one with the most flattened devices —
-     with `ELAB-W-MULTI-TOP`;
-  6. none: `ELAB-E-NO-TOP` (fatal).
+  5. among several roots: the one whose name is the entry file stem
+     (case-insensitive: `top.sp` defining `top` and a spare cell);
+  6. otherwise **no top cell** — the comparison compares every subcircuit
+     with the subcircuit of the same name
+     ([all cells](#all-cells-no-top-cell), REQ-CMP-022);
+  7. no root at all: `ELAB-E-NO-TOP` (fatal).
+
+  Where one cell must still be elaborated as a whole for a side without a
+  top cell (the side summary of the Load screen), the root whose name
+  starts like the entry file stem (or the stem like it), else the one with
+  the most flattened devices, stands for the side, with
+  `ELAB-W-MULTI-TOP`.
 - The Load screen selector lists root cells first, then all other cells.
 - Ports of the top cell are the **port anchors** for matching. The implicit
   top level has no ports; globals still anchor.
@@ -47,6 +55,36 @@ Compares cell **definitions** pairwise, like hierarchical LVS.
   batch mode with a usage error.
 - Results carry the cell pair of every device pair; the *Devices* view adds a
   cell selector and the *Subcircuits* view shows one row per cell pair.
+
+## All cells (no top cell)
+
+A file or folder that defines several unrelated subcircuits — a cell
+library, flat cells extracted one by one — has no top cell (rule 6 above).
+
+- **REQ-CMP-022** When a side has no top cell (several roots, none named
+  like the entry file, and neither a user top, a DSPF design nor
+  top-level elements decide), the comparison
+  MUST compare every top-level subcircuit definition of A with the
+  definition of the same name on B, and the other way round, instead of
+  picking one root. It runs as the per-subcircuit mode (mode 2) with
+  these differences:
+  - it is chosen automatically, whatever `hierarchy` is set to, and
+    reported with `CMP-I-ALL-CELLS` (the roots of each side without a top
+    cell);
+  - every top-level definition that is not a black box is compared once,
+    whether instantiated or not: there are no `unused` cells, and a
+    definition defined on one side only is `a-only` or `b-only`;
+  - cells are paired by normalised name and `cell_map` only (no special
+    pairing of two top cells), on both sides — a user top chosen for the
+    other side is not used;
+  - a side made of flat cells is accepted (`CMP-E-FLAT` does not apply);
+  - instance counts are counted from every root (a root counts once).
+- Choosing a top cell on the side without one (`--top-a/-b`, the Load
+  screen selector) gives the previous behaviour: one cell is compared, as
+  in mode 1 or 2.
+- The Load screen tells which side has no top cell and lists its roots;
+  the result's options show `hierarchy = per_subckt` and `all_cells =
+  true`.
 
 ## Subcircuit statuses
 

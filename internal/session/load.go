@@ -221,11 +221,15 @@ func (s *Session) read(j *job, po parse.Options, co compare.Options, top string,
 		return nil, nil, errorf(400, "IN-E-NOT-FOUND", "no netlist found")
 	}
 	j.stage("elaborating")
-	d := elab.Elaborate(nl, elaborateOptions(&co, &po, top, s.cfg.Pool))
+	eo := elaborateOptions(&co, &po, top, s.cfg.Pool)
+	d := elab.Elaborate(nl, eo)
 	if err := j.ctx.Err(); err != nil {
 		return nil, nil, err
 	}
 	sum := s.summary(nl, d, sd)
+	if roots := elab.NoTop(nl, eo); roots != nil {
+		sum.NoTop, sum.RootCells = true, roots
+	}
 	sum.LoadMillis = s.cfg.Now().Sub(start).Milliseconds()
 	return nl, sum, nil
 }
@@ -263,6 +267,7 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 	// per-subcircuit mode is then refused (REQ-CMP-021).
 	sum.Flat = d.Stats.Instances == 0
 	sum.Top, sum.TopReason = d.Top, d.TopReason
+	sum.RootCells = []string{}
 	for _, sc := range nl.Subckts {
 		sum.TopCandidates = append(sum.TopCandidates, sc.Name)
 	}

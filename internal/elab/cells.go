@@ -41,13 +41,32 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 	e := &elaborator{nl: nl, o: o, d: d}
 	e.index()
 	h := &Hierarchy{}
-	top := e.chooseTop()
-	h.Diags.Append(&d.Diags)
-	if top == nil {
-		h.Fatal = true
-		return h
+	var starts []*ir.Subckt
+	if o.AllCells {
+		// No top cell: every root, then the definitions no root reaches
+		// (cells of a recursion), in name order.
+		h.TopReason = "all-cells"
+		starts = e.roots()
+		for _, s := range e.allSubckts() {
+			if s.Parent == nil && !e.blackbox(s) {
+				starts = append(starts, s)
+			}
+		}
+		if len(starts) == 0 {
+			h.Diags.Addf("ELAB-E-NO-TOP", nil, "side %s: no subcircuit to compare", nl.Side)
+			h.Fatal = true
+			return h
+		}
+	} else {
+		top := e.chooseTop()
+		h.Diags.Append(&d.Diags)
+		if top == nil {
+			h.Fatal = true
+			return h
+		}
+		h.Top, h.TopReason = d.Top, d.TopReason
+		starts = []*ir.Subckt{top}
 	}
-	h.Top, h.TopReason = d.Top, d.TopReason
 	// Edges with multiplicity, and the depth-first order of first visits.
 	edges := map[*ir.Subckt]map[*ir.Subckt]int64{}
 	children := map[*ir.Subckt]int{}
@@ -79,8 +98,13 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 		state[s] = 2
 		post = append(post, s)
 	}
-	walk(top, 0)
-	count := map[*ir.Subckt]int64{top: 1}
+	count := map[*ir.Subckt]int64{}
+	for _, s := range starts {
+		if state[s] == 0 {
+			walk(s, 0)
+			count[s] = 1 // a root counts once
+		}
+	}
 	for i := len(post) - 1; i >= 0; i-- {
 		p := post[i]
 		for c, k := range edges[p] {
