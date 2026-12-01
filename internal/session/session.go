@@ -15,6 +15,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/export"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -87,6 +88,8 @@ type Session struct {
 	// presetMu serialises preset saves, waiverMu waiver file edits.
 	presetMu sync.Mutex
 	waiverMu sync.Mutex
+	// digests caches the SHA-256 of input files for exports.
+	digests export.Digests
 	// settingsMu serialises edits of the user config.
 	settingsMu sync.Mutex
 	// waiversFile is the waiver file chosen with --waivers or in the UI

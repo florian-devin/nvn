@@ -9,6 +9,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/units"
 )
 
@@ -22,7 +23,14 @@ type Matcher func(q string) (func(row int) bool, error)
 // tolerance, and the summary is recounted. The state of every waiver is
 // recorded in r.Waivers. Query waivers need match; without it they are
 // invalid.
-func Apply(r *compare.Result, f *File, match Matcher) {
+//
+// Rows are found through indexes by device path and net pair, built once
+// in parallel over fixed shards, and query waivers are evaluated in
+// parallel: the cost grows with rows + waivers, not rows × waivers.
+func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
+	if pool == nil {
+		pool = parallel.New(1)
+	}
 	if f == nil {
 		return
 	}
@@ -41,6 +49,7 @@ func Apply(r *compare.Result, f *File, match Matcher) {
 	whole := map[int][]string{}             // row → waivers covering the whole row
 	params := map[int]map[string][]string{} // row → parameter → waivers
 	capBy := map[int][]string{}
+	ix := &index{fold: fold, pool: pool, r: r}
 
 	for i := range f.Waivers {
 		w := &f.Waivers[i]
@@ -56,21 +65,19 @@ func Apply(r *compare.Result, f *File, match Matcher) {
 				st.Status, st.Message = compare.WaiverInvalid, "query: "+err.Error()
 				break
 			}
-			for k := range r.Devices {
-				if r.Devices[k].Status != diff.Identical && pred(k) {
-					whole[k] = append(whole[k], w.ID)
-					st.Rows++
-				}
+			for _, k := range ix.matching(func(k int) bool { return r.Devices[k].Status != diff.Identical && pred(k) }) {
+				whole[k] = append(whole[k], w.ID)
+				st.Rows++
 			}
 			st.Status = compare.WaiverApplied
 			if st.Rows == 0 {
 				st.Status, st.Message = compare.WaiverUnused, "the query matches no difference"
 			}
 		case w.Target.Kind == KindDevice:
-			st = applyDevice(r, w, same, whole, params)
+			st = applyDevice(r, w, same, ix.devices(w.Target), whole, params)
 		case w.Target.Kind == KindCap:
 			found := false
-			for k := range r.Capacitance {
+			for _, k := range ix.caps(w.Target) {
 				c := &r.Capacitance[k]
 				if !capMatches(c, w.Target, same) {
 					continue
@@ -126,11 +133,11 @@ func Apply(r *compare.Result, f *File, match Matcher) {
 	r.Recount()
 }
 
-func applyDevice(r *compare.Result, w *Waiver, same func(a, b string) bool, whole map[int][]string, params map[int]map[string][]string) compare.WaiverState {
+func applyDevice(r *compare.Result, w *Waiver, same func(a, b string) bool, candidates []int, whole map[int][]string, params map[int]map[string][]string) compare.WaiverState {
 	st := compare.WaiverState{ID: w.ID, Line: w.Line}
 	t := w.Target
 	found, stale := false, ""
-	for k := range r.Devices {
+	for _, k := range candidates {
 		row := &r.Devices[k]
 		if !deviceMatches(row, t, same) {
 			continue
@@ -295,6 +302,124 @@ func unique(ids []string) []string {
 		if i == 0 || id != ids[i-1] {
 			out = append(out, id)
 		}
+	}
+	return out
+}
+
+// rowShard is the number of rows per task of the indexes.
+const rowShard = 65536
+
+// index finds the rows of device and capacitance targets without
+// scanning every row for every waiver. Each shard keeps its own maps,
+// built in parallel on first use; a lookup visits every shard.
+type index struct {
+	fold bool
+	pool *parallel.Pool
+	r    *compare.Result
+
+	devA, devB []map[string][]int // per shard: path → rows
+	capMaps    [2][]map[string][]int
+}
+
+func (ix *index) key(s string) string {
+	if ix.fold {
+		return strings.ToLower(s)
+	}
+	return s
+}
+
+func (ix *index) pairKey(a, b string) string {
+	a, b = ix.key(a), ix.key(b)
+	if b < a {
+		a, b = b, a
+	}
+	return a + "\x00" + b
+}
+
+// matching returns the rows for which keep is true, in row order,
+// evaluated in parallel over fixed shards.
+func (ix *index) matching(keep func(int) bool) []int {
+	shards := parallel.Shards(len(ix.r.Devices), rowShard)
+	parts := make([][]int, len(shards))
+	ix.pool.For(len(shards), func(si int) {
+		for k := shards[si][0]; k < shards[si][1]; k++ {
+			if keep(k) {
+				parts[si] = append(parts[si], k)
+			}
+		}
+	})
+	var out []int
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
+}
+
+// devices returns the candidate rows of a device target: those with its
+// A path, else its B path.
+func (ix *index) devices(t *Target) []int {
+	if ix.devA == nil {
+		shards := parallel.Shards(len(ix.r.Devices), rowShard)
+		ix.devA, ix.devB = make([]map[string][]int, len(shards)), make([]map[string][]int, len(shards))
+		ix.pool.For(len(shards), func(si int) {
+			a, b := map[string][]int{}, map[string][]int{}
+			for k := shards[si][0]; k < shards[si][1]; k++ {
+				d := &ix.r.Devices[k]
+				if d.A != nil {
+					a[ix.key(d.A.Path)] = append(a[ix.key(d.A.Path)], k)
+				}
+				if d.B != nil {
+					b[ix.key(d.B.Path)] = append(b[ix.key(d.B.Path)], k)
+				}
+			}
+			ix.devA[si], ix.devB[si] = a, b
+		})
+	}
+	maps, name := ix.devA, ""
+	if len(t.A) > 0 {
+		name = t.A[0]
+	} else if len(t.B) > 0 {
+		maps, name = ix.devB, t.B[0]
+	}
+	var out []int
+	for _, m := range maps {
+		out = append(out, m[ix.key(name)]...)
+	}
+	return out
+}
+
+// caps returns the candidate capacitance rows of a cap target: those
+// with its A net pair, else its B net pair.
+func (ix *index) caps(t *Target) []int {
+	if ix.capMaps[0] == nil {
+		shards := parallel.Shards(len(ix.r.Capacitance), rowShard)
+		ix.capMaps = [2][]map[string][]int{make([]map[string][]int, len(shards)), make([]map[string][]int, len(shards))}
+		ix.pool.For(len(shards), func(si int) {
+			a, b := map[string][]int{}, map[string][]int{}
+			for k := shards[si][0]; k < shards[si][1]; k++ {
+				c := &ix.r.Capacitance[k]
+				if c.A != nil {
+					key := ix.pairKey(c.A.Nets[0], c.A.Nets[1])
+					a[key] = append(a[key], k)
+				}
+				if c.B != nil {
+					key := ix.pairKey(c.B.Nets[0], c.B.Nets[1])
+					b[key] = append(b[key], k)
+				}
+			}
+			ix.capMaps[0][si], ix.capMaps[1][si] = a, b
+		})
+	}
+	maps, names := ix.capMaps[0], t.A
+	if len(t.A) < 2 {
+		maps, names = ix.capMaps[1], t.B
+	}
+	if len(names) < 2 {
+		return nil
+	}
+	var out []int
+	for _, m := range maps {
+		out = append(out, m[ix.pairKey(names[0], names[1])]...)
 	}
 	return out
 }

@@ -57,7 +57,11 @@ type Waiver struct {
 	// Line is the line of the [[waiver]] header.
 	Line int `json:"line"`
 
-	start, end int // byte range of the block in the file
+	start, end int // byte range of the block: header to last key line
+	// reasonLine is the 1-based line of "reason" (0 when absent);
+	// reasonOne is set when its value is on that line alone.
+	reasonLine int
+	reasonOne  bool
 }
 
 // File is a waiver file.
@@ -157,14 +161,50 @@ func Decode(path string, data []byte) (*File, error) {
 			return nil, errf(w.Line, "waiver id %q is already used on line %d", w.ID, l)
 		}
 		ids[w.ID] = w.Line
+		// The block runs from its header to its last line that is not
+		// blank or a comment: comments above the next header belong to
+		// what follows.
+		next := len(lines) // index of the first line after the block area
+		if i+1 < len(ws.Array) {
+			next = ws.Array[i+1].Line - 1
+		} else {
+			for k := w.Line; k < len(lines); k++ {
+				if strings.HasPrefix(strings.TrimSpace(lineText(data, lines, k)), "[") {
+					next = k
+					break
+				}
+			}
+		}
+		last := w.Line - 1
+		for k := w.Line; k < next; k++ {
+			t := strings.TrimSpace(lineText(data, lines, k))
+			if t != "" && !strings.HasPrefix(t, "#") {
+				last = k
+			}
+		}
 		w.start = lines[w.Line-1]
 		w.end = len(data)
-		if i+1 < len(ws.Array) {
-			w.end = lines[ws.Array[i+1].Line-1]
+		if last+1 < len(lines) {
+			w.end = lines[last+1]
+		}
+		if rl := e.Table.KeyLines["reason"]; rl > 0 {
+			w.reasonLine = rl
+			rv := e.Table.Get("reason")
+			w.reasonOne = rv.Kind == toml.String && rv.Line == rl && !strings.Contains(rv.Str, "\n") &&
+				!strings.Contains(lineText(data, lines, rl-1), `"""`) && !strings.Contains(lineText(data, lines, rl-1), "'''")
 		}
 		f.Waivers = append(f.Waivers, w)
 	}
 	return f, nil
+}
+
+// lineText returns line k (0-based) without its newline.
+func lineText(data []byte, starts []int, k int) string {
+	end := len(data)
+	if k+1 < len(starts) {
+		end = starts[k+1]
+	}
+	return strings.TrimRight(string(data[starts[k]:end]), "\r\n")
 }
 
 func lineStarts(data []byte) []int {
@@ -251,6 +291,9 @@ func decodeWaiver(f *File, e *toml.Value, errf func(int, string, ...any) error) 
 	switch {
 	case w.ID == "":
 		return w, errf(w.Line, "waiver: id is required")
+	case strings.EqualFold(w.ID, "file"):
+		// /waivers/file is the route that chooses the waiver file.
+		return w, errf(w.Line, "waiver: id %q is reserved: choose another one", w.ID)
 	case (w.Target == nil) == (w.Query == ""):
 		return w, errf(w.Line, "waiver %s: give either target or query", w.ID)
 	case w.Expect != nil && w.Param == "":
@@ -442,25 +485,69 @@ func (f *File) Add(ws ...Waiver) ([]Waiver, error) {
 	return added, nil
 }
 
-// SetReason changes the reason of a waiver and writes the file.
+// SetReason changes the reason of a waiver and writes the file. Only
+// the reason line changes (a comment after it is kept); a waiver without
+// reason gets one at the end of its block. A reason written over
+// several lines is refused: edit it by hand.
 func (f *File) SetReason(id, reason string) error {
 	w := f.Get(id)
 	if w == nil {
 		return ErrNotFound
 	}
-	c := *w
-	c.Reason = reason
-	block := encode(&c)
-	// Keep the blank lines that separated the block from the next one.
-	old := f.data[w.start:w.end]
-	if n := len(bytes.TrimRight(old, "\n")); n+1 < len(old) {
-		block += string(old[n+1:])
+	line := "reason = " + toml.Quote(reason)
+	starts := lineStarts(f.data)
+	var data []byte
+	switch {
+	case w.reasonLine > 0 && !w.reasonOne:
+		return fmt.Errorf("the reason of %s spans several lines: edit it by hand", id)
+	case w.reasonLine > 0:
+		k := w.reasonLine - 1
+		old := lineText(f.data, starts, k)
+		indent := old[:len(old)-len(strings.TrimLeft(old, " \t"))]
+		if c := trailingComment(old); c != "" {
+			line += "  " + c
+		}
+		end := len(f.data)
+		if k+1 < len(starts) {
+			end = starts[k+1] - 1 // keep the newline
+		}
+		data = append(append(append([]byte{}, f.data[:starts[k]]...), indent+line...), f.data[end:]...)
+	default:
+		ins := line + "\n"
+		if w.end > 0 && f.data[w.end-1] != '\n' {
+			ins = "\n" + line
+		}
+		data = append(append(append([]byte{}, f.data[:w.end]...), ins...), f.data[w.end:]...)
 	}
-	data := append(append(append([]byte{}, f.data[:w.start]...), block...), f.data[w.end:]...)
 	return f.write(data)
 }
 
-// Delete removes a waiver and writes the file.
+// trailingComment returns the comment that ends a "key = value" line, or
+// "" (strings may contain '#').
+func trailingComment(line string) string {
+	i := strings.IndexByte(line, '=')
+	if i < 0 {
+		return ""
+	}
+	inBasic, inLiteral := false, false
+	for j := i + 1; j < len(line); j++ {
+		c := line[j]
+		switch {
+		case inBasic && c == '\\':
+			j++
+		case inBasic && c == '"', !inBasic && !inLiteral && c == '"':
+			inBasic = !inBasic
+		case inLiteral && c == '\'', !inBasic && !inLiteral && c == '\'':
+			inLiteral = !inLiteral
+		case !inBasic && !inLiteral && c == '#':
+			return strings.TrimSpace(line[j:])
+		}
+	}
+	return ""
+}
+
+// Delete removes a waiver (its header to its last key line) and writes
+// the file; comments around it and the following waivers are kept.
 func (f *File) Delete(id string) error {
 	w := f.Get(id)
 	if w == nil {

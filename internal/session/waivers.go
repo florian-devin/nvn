@@ -18,7 +18,8 @@ import (
 
 // DeviceMatcher compiles queries of the Devices view against the rows
 // of a result, as they are when it is called (the store is built on the
-// first query). nvn compare uses it for --view and waivers.
+// first query), with no default status rule: query waivers use it, on
+// the underlying statuses.
 func DeviceMatcher(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, pool *parallel.Pool) func(q string) (func(int) bool, error) {
 	var once sync.Once
 	var st *store
@@ -39,6 +40,19 @@ func DeviceMatcher(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, 
 	}
 }
 
+// ViewMatcher compiles a query as the Devices view applies it to a
+// result after waivers: without a status clause only unwaived
+// differences match. nvn compare --view and the exports of the UI use
+// it, so that both keep the same rows.
+func ViewMatcher(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, pool *parallel.Pool) func(q string) (func(int) bool, error) {
+	var once sync.Once
+	var st *store
+	return func(q string) (func(int) bool, error) {
+		once.Do(func() { st = storeFor(c, nls, res, pool) })
+		return st.match(q)
+	}
+}
+
 // ApplyWaivers applies a waiver file to a classified result (stage 9);
 // query waivers are evaluated like a query of the Devices view, on the
 // underlying statuses. nvn compare and sessions use it.
@@ -46,7 +60,7 @@ func ApplyWaivers(c *compare.Compare, nls [2]*ir.Netlist, res *compare.Result, f
 	if f == nil || c.Fatal {
 		return
 	}
-	waiver.Apply(res, f, DeviceMatcher(c, nls, res, pool))
+	waiver.Apply(res, f, DeviceMatcher(c, nls, res, pool), pool)
 }
 
 // runWaivers is the waiver file of a run and what loading it gave.

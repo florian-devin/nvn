@@ -210,6 +210,10 @@ func (p *presetStore) Delete(name string) error {
 	if f == nil {
 		return fmt.Errorf("no user preset %q", name)
 	}
+	// A preset others are based on stays: they would no longer resolve.
+	if deps := p.l.presets.Dependents(f.Name); len(deps) > 0 {
+		return fmt.Errorf("%w: %s (change their base first)", config.ErrInUse, strings.Join(deps, ", "))
+	}
 	if err := os.Remove(f.Path); err != nil {
 		return err
 	}
@@ -223,6 +227,10 @@ func (p *presetStore) Rename(name, to string) error {
 	f := p.l.presets.Get(name)
 	if f == nil {
 		return fmt.Errorf("no user preset %q", name)
+	}
+	// A preset others are based on stays: they would no longer resolve.
+	if deps := p.l.presets.Dependents(f.Name); len(deps) > 0 {
+		return fmt.Errorf("%w: %s (change their base first)", config.ErrInUse, strings.Join(deps, ", "))
 	}
 	if err := config.EditFile(f.Path, config.KindPreset, map[string]string{"name": toml.Quote(to)}, nil); err != nil {
 		return err
@@ -347,7 +355,11 @@ func presetTOML(c *config.Chain, co compare.Options, netlist []config.Setting) s
 	if len(netlist) > 0 {
 		b.WriteString("\n[netlist]\n")
 		for _, s := range netlist {
-			fmt.Fprintf(&b, "%s = %s\n", strings.TrimPrefix(s.Key, "netlist."), toml.Quote(s.Value))
+			v := toml.Quote(s.Value)
+			if s.List != nil {
+				v = toml.StringArray(s.List)
+			}
+			fmt.Fprintf(&b, "%s = %s\n", strings.TrimPrefix(s.Key, "netlist."), v)
 		}
 	}
 	return b.String()

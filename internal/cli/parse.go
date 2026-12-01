@@ -56,20 +56,24 @@ func parseOptionsFrom(env Env, o options, workers int, l *layers) (parse.Options
 	if o.dialectA == "" {
 		o.dialectA = o.dialect
 	}
-	var netlist []string
+	var netlist []config.Setting
 	for _, f := range []*config.File{l.cfg, l.opts} {
 		if f == nil {
 			continue
 		}
 		for _, s := range f.Settings {
 			if strings.HasPrefix(s.Key, "netlist.") {
-				netlist = append(netlist, s.Key+"="+s.Value)
+				netlist = append(netlist, s)
 			}
 		}
 	}
-	for _, s := range o.sets {
-		if strings.HasPrefix(s, "netlist.b.") {
-			return parse.Options{}, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s)
+	flags, err := flagSettings(o)
+	if err != nil {
+		return parse.Options{}, err
+	}
+	for _, s := range flags {
+		if strings.HasPrefix(s.Key, "netlist.b.") {
+			return parse.Options{}, usagef("--set %s: nvn parse accepts netlist.KEY and netlist.a.KEY options", s.Key)
 		}
 		netlist = append(netlist, s)
 	}
@@ -96,26 +100,32 @@ func addDefines(po *parse.Options, lists ...[]string) {
 	}
 }
 
-// applySet applies one --set netlist.KEY=VALUE (or netlist.a.KEY) to the
-// reading options of side A, or of side B when sideB is set.
-func applySet(po *parse.Options, s string, sideB bool) error {
-	k, v, ok := strings.Cut(s, "=")
-	if !ok {
-		return fmt.Errorf("invalid --set %q (expected KEY=VALUE)", s)
+// applySetting applies one netlist setting (netlist.KEY, netlist.a.KEY
+// or netlist.b.KEY, from --set or a configuration file) to the reading
+// options of side A, or of side B when sideB is set.
+func applySetting(po *parse.Options, s config.Setting, sideB bool) error {
+	where := "--set " + s.Key
+	if s.Origin.File != "" {
+		where = fmt.Sprintf("%s:%d: %s", s.Origin.File, s.Origin.Line, s.Key)
 	}
-	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-	key, ok := netlistKey(k, sideB)
+	key, ok := netlistKey(s.Key, sideB)
 	if !ok {
 		return nil // the other side's option
 	}
 	if key == "" {
-		return fmt.Errorf("--set %s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", k)
+		return fmt.Errorf("%s: unknown netlist option (expected netlist.KEY, netlist.a.KEY or netlist.b.KEY)", where)
 	}
 	if key == "top" {
 		return nil // read by the caller (compare.Env)
 	}
-	if err := po.Set(key, v); err != nil {
-		return fmt.Errorf("--set %s: %v", k, err)
+	var err error
+	if s.List != nil && parse.IsListKey(key) {
+		err = po.SetList(key, s.List)
+	} else {
+		err = po.Set(key, s.Value)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %v", where, err)
 	}
 	return nil
 }

@@ -296,6 +296,11 @@ func TestInteractiveQuit(t *testing.T) {
 	if !strings.HasPrefix(r.url, "http://127.0.0.1:") || !strings.Contains(r.url, "/?t=") {
 		t.Fatalf("url %q", r.url)
 	}
+	// The URL is handed over before the last line is printed: wait for it.
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.Contains(r.out.String(), "Press Ctrl+C to stop.") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 	out := r.out.String()
 	for _, want := range []string{
 		"nvn 1.0.0\n",

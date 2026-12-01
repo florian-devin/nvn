@@ -29,7 +29,9 @@ they configure.
   *Delete* confirmed inline; *Restore built-in filters*), *Presets* (user
   presets: rename, delete confirmed inline; the default preset follows
   a rename and returns to the built-in default when its preset is
-  deleted), *Waivers* (the file of the latest result and the counts;
+  deleted; a preset that other user presets use as `base` can be neither
+  deleted nor renamed, `409 CFG-E-PRESET-USED` names them; `import` is a
+  reserved name), *Waivers* (the file of the latest result and the counts;
   the waivers panel of the results screen edits them) and *About*.
 - Every change is written at once to the user config (`--config FILE`,
   else `~/.config/nvn/config.toml`, created when missing). The file is

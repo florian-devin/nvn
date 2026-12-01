@@ -100,9 +100,16 @@ reason = "Bitline coupling checked in signoff"
   differing parameter that has none yet (expected values written with a
   SPICE suffix when that reads back exactly); on other statuses, one
   waiver for the pair. Ids are `w-0001`, `w-0002`, … and `created` is
-  the date. New waivers are appended to the file; editing a reason
-  rewrites only that waiver's block and deleting removes it, so comments
-  elsewhere in the file are kept.
+  the date. New waivers are appended to the file. A waiver's block runs
+  from its `[[waiver]]` header to its last key line (comments above the
+  next header belong to what follows); editing a reason replaces only
+  the `reason` line (a comment at its end is kept; a reason written over
+  several lines is refused), and deleting removes only the block, so
+  comments and other keys are kept. The id `file` is reserved (it names
+  the route that chooses the waiver file).
+- Rows are found through indexes by device path and by net pair, built
+  once per application in parallel over fixed shards, and query waivers
+  are evaluated in parallel, so the cost grows with rows plus waivers.
 - The waivers panel is a drawer opened from the run line of the results
   screen ("Waivers: N applied · M stale"); it shows the file in use
   (default or chosen), lets you use another file by absolute path or

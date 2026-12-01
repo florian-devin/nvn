@@ -153,6 +153,9 @@ func (s *Session) SavePreset(name string, req api.SavePresetRequest) (api.SavePr
 			return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "%q is a built-in preset: choose another name", b)
 		}
 	}
+	if config.IsReserved(name) {
+		return api.SavePresetResponse{}, errorf(400, "CFG-E-PRESET-NAME", "%q is a reserved name: choose another name", name)
+	}
 	co, err := compareOptions(req.Options, s.presetBase)
 	if err != nil {
 		return api.SavePresetResponse{}, err

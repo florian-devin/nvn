@@ -82,6 +82,12 @@ func (p *Presets) Get(name string) *File {
 	return p.files[strings.ToLower(name)]
 }
 
+// IsReserved reports whether a name cannot be a user preset: a
+// built-in preset, or "import" (the /presets/import route).
+func IsReserved(name string) bool {
+	return IsBuiltin(name) || strings.EqualFold(strings.TrimSpace(name), "import")
+}
+
 // IsBuiltin reports whether name is a built-in preset.
 func IsBuiltin(name string) bool {
 	for _, b := range compare.Presets {
@@ -184,8 +190,8 @@ func Save(dir, name, description, base string, o compare.Options, overwrite bool
 	if name == "" {
 		return "", fmt.Errorf("a preset needs a name")
 	}
-	if IsBuiltin(name) {
-		return "", fmt.Errorf("%q is a built-in preset: choose another name", name)
+	if IsReserved(name) {
+		return "", fmt.Errorf("%q is a built-in preset or a reserved name: choose another name", name)
 	}
 	if base == "" {
 		base = compare.DefaultPreset
@@ -256,7 +262,7 @@ func Import(dir, fileName string, data []byte, overwrite bool, existing *Presets
 	if name == "" {
 		name = strings.TrimSuffix(filepath.Base(fileName), ".toml")
 	}
-	if strings.TrimSpace(name) == "" || IsBuiltin(name) {
+	if strings.TrimSpace(name) == "" || IsReserved(name) {
 		return "", fmt.Errorf("%q cannot be the name of a user preset: set name = \"...\" in the file", name)
 	}
 	if f.Base != "" && !IsBuiltin(f.Base) && existing.Get(f.Base) == nil {
@@ -293,6 +299,21 @@ func Import(dir, fileName string, data []byte, overwrite bool, existing *Presets
 		return "", err
 	}
 	return name, nil
+}
+
+// ErrInUse is returned when a preset to delete or rename is the base of
+// other user presets.
+var ErrInUse = errors.New("the preset is the base of other presets")
+
+// Dependents returns the user presets whose base is name.
+func (p *Presets) Dependents(name string) []string {
+	var out []string
+	for _, n := range p.Names() {
+		if f := p.Get(n); f != nil && strings.EqualFold(f.Base, name) && !strings.EqualFold(f.Name, name) {
+			out = append(out, f.Name)
+		}
+	}
+	return out
 }
 
 // ErrExists is returned by Save when the preset exists and overwrite is

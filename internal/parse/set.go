@@ -146,6 +146,41 @@ func parseBool(v string) (bool, error) {
 	return b, nil
 }
 
+// IsListKey reports whether a netlist option is a list (as a TOML array
+// in configuration files).
+func IsListKey(key string) bool {
+	switch key {
+	case "include_paths", "model_library_globs", "blackbox_cells", "parasitic_name_patterns":
+		return true
+	}
+	return false
+}
+
+// SetList sets a list option from its items, which may contain commas
+// (a regular expression such as ^r[0-9]{1,3}$, a glob such as
+// {a,b}/*.lib). include_paths adds to the paths already set.
+func (o *Options) SetList(key string, items []string) error {
+	clean := []string{}
+	for _, x := range items {
+		if x = strings.TrimSpace(x); x != "" {
+			clean = append(clean, x)
+		}
+	}
+	switch key {
+	case "include_paths":
+		o.IncludePaths = append(o.IncludePaths, clean...)
+	case "model_library_globs":
+		o.ModelLibraryGlobs = clean
+	case "blackbox_cells":
+		o.BlackboxCells = clean
+	case "parasitic_name_patterns":
+		o.ParasiticNamePatterns = clean
+	default:
+		return fmt.Errorf("not a list option")
+	}
+	return nil
+}
+
 // Set sets one netlist reading option from its text form (the value of
 // --set netlist.KEY=VALUE). Lists are comma-separated.
 func (o *Options) Set(key, value string) error {

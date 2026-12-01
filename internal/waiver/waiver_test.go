@@ -8,6 +8,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/parallel"
 )
 
 // The example of specs/comparison/waivers.md.
@@ -189,7 +190,7 @@ reason = "bad"
 		}
 		return nil, &Error{Msg: "unknown field"}
 	}
-	Apply(r, f, match)
+	Apply(r, f, match, parallel.New(3))
 	want := map[string]string{
 		"w-0001": "applied", "w-0002": "applied", "w-0003": "applied", "w-0004": "applied",
 		"w-0005": "stale", "w-0006": "stale", "w-0007": "unused", "w-0008": "unused", "w-0009": "invalid",
@@ -231,5 +232,78 @@ func TestExpectText(t *testing.T) {
 		if !expected(ExpectText(tc.v), tc.v, 0, 0) {
 			t.Errorf("%v does not match its own expect text", tc.v)
 		}
+	}
+}
+
+// Review of PR 8: editing or deleting a waiver keeps the comments and
+// keys around it, also those above the next waiver.
+func TestEditKeepsNeighbourComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "w.toml")
+	src := `version = 1
+
+[[waiver]]
+id = "w-0001"
+# checked with the layout team
+target = { kind = "device", a = "MN1" }
+custom = "kept"
+reason = "old"   # first reason
+
+# approved by J. Doe, ticket 123
+[[waiver]]
+id = "w-0002"
+query = "model:rm1"
+
+# approved by A. Smith
+[[waiver]]
+id = "w-0003"
+query = "model:rm2"
+reason = """
+two
+lines"""
+`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetReason("w-0001", "new \"one\""); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetReason("w-0002", "added"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetReason("w-0003", "x"); err == nil || !strings.Contains(err.Error(), "spans several lines") {
+		t.Errorf("multi-line reason: %v", err)
+	}
+	data, _ := os.ReadFile(path)
+	s := string(data)
+	for _, want := range []string{"# checked with the layout team", `custom = "kept"`, `reason = "new \"one\""  # first reason`,
+		"# approved by J. Doe, ticket 123\n[[waiver]]\nid = \"w-0002\"\nquery = \"model:rm1\"\nreason = \"added\"\n"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("file lacks %q:\n%s", want, s)
+		}
+	}
+	if err := f.Delete("w-0002"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Delete("w-0001"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(path)
+	s = string(data)
+	if !strings.Contains(s, "# approved by J. Doe, ticket 123") || !strings.Contains(s, "# approved by A. Smith\n[[waiver]]\nid = \"w-0003\"") ||
+		strings.Contains(s, "w-0001") || strings.Contains(s, "w-0002") {
+		t.Errorf("after deletes:\n%s", s)
+	}
+	if g, err := Load(path); err != nil || len(g.Waivers) != 1 || g.Waivers[0].Reason != "two\nlines" {
+		t.Errorf("read back: %+v %v", g, err)
+	}
+}
+
+func TestReservedWaiverID(t *testing.T) {
+	if _, err := Decode("w.toml", []byte("version = 1\n[[waiver]]\nid = \"file\"\nquery = \"a\"\n")); err == nil {
+		t.Error("waiver id file accepted")
 	}
 }

@@ -70,7 +70,10 @@ func (o Origin) String() string {
 // netlist.a.KEY or netlist.b.KEY.
 type Setting struct {
 	Key, Value string
-	Origin     Origin
+	// List holds the items of a list option written as a TOML array
+	// (Value joins them with commas, which items may contain).
+	List   []string
+	Origin Origin
 }
 
 // SavedFilter is a named query of a view (specs/filtering/overview.md).
@@ -384,7 +387,11 @@ func (d *decoder) netlistKey(prefix, k string, v *toml.Value, line int) error {
 		d.warnf(line, "unknown key %s%s", prefix, k)
 		return nil
 	}
-	return d.setting(prefix+k, k, v, line, func(val string) error {
+	list := stringList(v)
+	if !parse.IsListKey(k) {
+		list = nil
+	}
+	err := d.setting(prefix+k, k, v, line, func(val string) error {
 		if k == "top" {
 			if strings.TrimSpace(val) == "" {
 				return fmt.Errorf("expected a cell name")
@@ -392,8 +399,18 @@ func (d *decoder) netlistKey(prefix, k string, v *toml.Value, line int) error {
 			return nil
 		}
 		o := parse.DefaultOptions()
+		if list != nil {
+			if err := o.SetList(k, list); err != nil {
+				return err
+			}
+			return o.Validate()
+		}
 		return o.Set(k, val)
 	})
+	if err == nil && list != nil {
+		d.f.Settings[len(d.f.Settings)-1].List = list
+	}
+	return err
 }
 
 // setting converts a value to its text form, checks it and records it.
@@ -505,6 +522,21 @@ func Text(key string, v *toml.Value) (string, error) {
 		}
 	}
 	return strings.Join(parts, sep), nil
+}
+
+// stringList returns the items of an array of strings, else nil.
+func stringList(v *toml.Value) []string {
+	if v.Kind != toml.Array {
+		return nil
+	}
+	out := []string{}
+	for _, e := range v.Array {
+		if e.Kind != toml.String {
+			return nil
+		}
+		out = append(out, e.Str)
+	}
+	return out
 }
 
 func scalar(v *toml.Value) bool { return v.Kind != toml.Array && v.Kind != toml.Table }

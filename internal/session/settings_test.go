@@ -233,3 +233,36 @@ func TestIncludePathsAndNetlistRules(t *testing.T) {
 		t.Error("invalid title_line accepted")
 	}
 }
+
+// Review of PR 8: names that collide with fixed routes are refused.
+func TestReservedNames(t *testing.T) {
+	s := newTestSession(t, 1)
+	store := &memPresets{list: append(BuiltinPresets(), Preset{Name: "Mine", User: true})}
+	s.cfg.Presets = store
+	if _, err := s.SavePreset("import", api.SavePresetRequest{Options: Presets()[0].Options}); err == nil {
+		t.Error("a preset named import was saved")
+	}
+	if _, err := s.RenamePreset("Mine", api.PresetPatch{Name: "Import"}); err == nil {
+		t.Error("a preset was renamed import")
+	}
+}
+
+// Review of PR 8: list items may contain commas.
+func TestNetlistRulesWithCommas(t *testing.T) {
+	s := newTestSession(t, 1)
+	s.cfg.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+	rules := s.Settings().NetlistRules
+	rules.ParasiticNamePatterns = []string{`^r[0-9]{1,3}$`, `^c_\w+$`}
+	rules.ModelLibraryGlobs = []string{"/pdk/{a,b}/*.lib"}
+	st, err := s.UpdateSettings(api.SettingsPatch{NetlistRules: &rules})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(st.NetlistRules.ParasiticNamePatterns, " ") != `^r[0-9]{1,3}$ ^c_\w+$` || st.NetlistRules.ModelLibraryGlobs[0] != "/pdk/{a,b}/*.lib" {
+		t.Errorf("read back: %+v", st.NetlistRules)
+	}
+	// Saving again (unchanged) works.
+	if _, err := s.UpdateSettings(api.SettingsPatch{NetlistRules: &st.NetlistRules}); err != nil {
+		t.Errorf("second save: %v", err)
+	}
+}

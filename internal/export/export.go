@@ -10,18 +10,59 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/parallel"
 )
 
+// Digests caches the SHA-256 of files by path, size and modification
+// time, so that a session hashes each input once. It is safe for
+// concurrent use.
+type Digests struct {
+	mu sync.Mutex
+	m  map[digestKey]string
+}
+
+type digestKey struct {
+	path string
+	size int64
+	mod  int64
+}
+
+// get returns the digest of a file, from the cache while the file is
+// unchanged.
+func (c *Digests) get(path string, fi os.FileInfo) string {
+	if c == nil || fi == nil {
+		return digest(path)
+	}
+	k := digestKey{path, fi.Size(), fi.ModTime().UnixNano()}
+	c.mu.Lock()
+	d, ok := c.m[k]
+	c.mu.Unlock()
+	if ok {
+		return d
+	}
+	d = digest(path)
+	if d != "" {
+		c.mu.Lock()
+		if c.m == nil {
+			c.m = map[digestKey]string{}
+		}
+		c.m[k] = d
+		c.mu.Unlock()
+	}
+	return d
+}
+
 // HashInputs fills the SHA-256 digest of every input file of both sides,
 // one file per task in parallel, and their modification times when
 // withTimes is set (times change from one checkout to the next, so they
 // are left out of reproducible outputs). A file that cannot be read any
-// more keeps an empty digest.
-func HashInputs(r *compare.Result, pool *parallel.Pool, withTimes bool) {
+// more keeps an empty digest. cache, when not nil, keeps the digests of
+// unchanged files between calls.
+func HashInputs(r *compare.Result, pool *parallel.Pool, withTimes bool, cache *Digests) {
 	if pool == nil {
 		pool = parallel.New(1)
 	}
@@ -37,13 +78,15 @@ func HashInputs(r *compare.Result, pool *parallel.Pool, withTimes bool) {
 	}
 	pool.For(len(files), func(i int) {
 		f := files[i]
-		if f.SHA256 == "" {
-			f.SHA256 = digest(f.Path)
+		fi, err := os.Stat(f.Path)
+		if err != nil {
+			fi = nil
 		}
-		if withTimes {
-			if fi, err := os.Stat(f.Path); err == nil {
-				f.Modified = fi.ModTime().UTC().Format(time.RFC3339)
-			}
+		if f.SHA256 == "" {
+			f.SHA256 = cache.get(f.Path, fi)
+		}
+		if withTimes && fi != nil {
+			f.Modified = fi.ModTime().UTC().Format(time.RFC3339)
 		}
 	})
 }

@@ -81,6 +81,9 @@ are described in the M7 notes below.
   and the view query. The date, file modification times and resources
   change from one run to the next: nvn compare writes them only with
   `--timestamps` (REQ-CLI-006); exports from the UI always have them.
+  A session keeps the digests of unchanged files (same path, size and
+  modification time) and does not hash for CSV; an export is written from
+  a snapshot of the result, without holding the run while it streams.
 - CSV: lists inside a cell are separated by `;` (`nets_a` as
   `role=net` in the canonical pin order, `changed`, `source_a` as
   `path:line`); booleans are `true`/`false`; parameter values are
@@ -91,8 +94,11 @@ are described in the M7 notes below.
   per-subcircuit mode, else the instance paths of side A (empty
   `cell_b`), with status `identical` or `differs`.
 - `--view QUERY` keeps the device rows the query matches in
-  `devices.csv` and the HTML report; the JSON document stays complete.
-  An invalid query is a usage error.
+  `devices.csv` and the HTML report, with the rule of the Devices view:
+  without a `status` clause only unwaived differences are kept (add
+  `status:identical,mismatch,…` for others), exactly as the exports of
+  the UI. The JSON document stays complete. An invalid query is a usage
+  error.
 - HTML report: one file of about 120 KB plus the rows, with the design
   tokens, the Latin subsets of Inter (400, 600) and JetBrains Mono (400)
   as WOFF2 data URLs and a small script; it makes no request. Sections

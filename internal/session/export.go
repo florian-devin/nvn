@@ -49,20 +49,24 @@ func (s *Session) Export(id string, req ExportRequest, start ExportStart, w io.W
 	if err != nil {
 		return err
 	}
+	// A snapshot is taken under the lock, which is then released while
+	// the export is written: a reclassification replaces r.res and r.st
+	// with new values and never changes the old ones.
 	r.mu.RLock()
-	defer r.mu.RUnlock()
+	src, st, nls := r.res, r.st, r.nls
+	r.mu.RUnlock()
 	var keep func(int) bool
 	q := strings.TrimSpace(req.Q)
 	if q != "" && format != "json" {
-		if keep, err = r.st.match(q); err != nil {
+		if keep, err = st.match(q); err != nil {
 			return errorf(400, "FLT-E-QUERY", "%v", err)
 		}
 	}
 	// Exports add the digests and run information to a copy that shares
 	// the rows: the stored result is not changed.
-	res := *r.res
+	res := *src
 	res.Inputs = map[string]compare.SideInfo{}
-	for k, v := range r.res.Inputs {
+	for k, v := range src.Inputs {
 		v.Files = append([]compare.FileInfo{}, v.Files...)
 		res.Inputs[k] = v
 	}
@@ -72,7 +76,9 @@ func (s *Session) Export(id string, req ExportRequest, start ExportStart, w io.W
 	if keep != nil {
 		res.Run.View = q
 	}
-	export.HashInputs(&res, s.cfg.Pool, true)
+	if format != "csv" { // the CSV tables do not show the inputs
+		export.HashInputs(&res, s.cfg.Pool, true, &s.digests)
+	}
 	now := s.cfg.Now()
 	bw := bufio.NewWriterSize(w, 1<<20)
 	switch format {
@@ -83,7 +89,7 @@ func (s *Session) Export(id string, req ExportRequest, start ExportStart, w io.W
 		err = enc.Encode(&res)
 	case "html":
 		start("text/html; charset=utf-8", export.FileName(&res, now, "html"))
-		err = export.WriteHTML(bw, &res, export.ReportOptions{Keep: keep, Netlists: r.nls})
+		err = export.WriteHTML(bw, &res, export.ReportOptions{Keep: keep, Netlists: nls})
 	default:
 		start("text/csv; charset=utf-8", strings.TrimSuffix(export.FileName(&res, now, "csv"), ".csv")+"-"+export.Views[view])
 		switch view {

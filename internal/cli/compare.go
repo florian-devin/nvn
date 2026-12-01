@@ -54,7 +54,7 @@ Exit codes: 0 no difference selected by --fail-on, 1 differences found,
 // --set, then --scope. It returns the netlist settings (netlist.KEY=VALUE,
 // in order) for sideOptions, and fills o.topA/o.topB from netlist.top
 // when --top-a/--top-b are not given.
-func compareOptionsFrom(o *options, l *layers) (compare.Options, []string, map[string]config.Origin, error) {
+func compareOptionsFrom(o *options, l *layers) (compare.Options, []config.Setting, map[string]config.Origin, error) {
 	eff, err := l.resolve(*o)
 	if err != nil {
 		return compare.Options{}, nil, nil, err
@@ -63,10 +63,7 @@ func compareOptionsFrom(o *options, l *layers) (compare.Options, []string, map[s
 	if err != nil {
 		return co, nil, nil, configError(err)
 	}
-	var netlist []string
-	for _, s := range eff.Netlist() {
-		netlist = append(netlist, s.Key+"="+s.Value)
-	}
+	netlist := eff.Netlist()
 	ta, tb := eff.TopCells()
 	if o.topA == "" {
 		o.topA = ta
@@ -89,7 +86,7 @@ func compareOptionsFrom(o *options, l *layers) (compare.Options, []string, map[s
 // include paths and defines. Include search directories come in the
 // order of REQ-INC-004: side-specific, common, NVN_INCLUDE_PATH, then
 // the configuration files.
-func sideOptions(env Env, o options, co *compare.Options, netlist []string, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
+func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setting, side ir.Side, pool *parallel.Pool) (parse.Options, error) {
 	po := parse.DefaultOptions()
 	po.Side = side
 	dialect, inc, defs := o.dialectA, o.includePathsA, o.definesA
@@ -103,7 +100,7 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []string, side
 	}
 	po.Recursive = o.recursive
 	for _, s := range netlist {
-		if err := applySet(&po, s, side == ir.SideB); err != nil {
+		if err := applySetting(&po, s, side == ir.SideB); err != nil {
 			return po, usageError{err.Error()}
 		}
 	}
@@ -269,11 +266,11 @@ func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, 
 	if cmp.Fatal || o.jsonOut == "" && o.csvDir == "" && o.report == "" {
 		return ExitOK
 	}
-	export.HashInputs(res, pool, o.timestamps)
+	export.HashInputs(res, pool, o.timestamps, nil)
 	var keep func(int) bool
 	if o.view != "" {
 		var err error
-		if keep, err = session.DeviceMatcher(cmp, nls, res, pool)(o.view); err != nil {
+		if keep, err = session.ViewMatcher(cmp, nls, res, pool)(o.view); err != nil {
 			return usageFail(env, usagef("--view: %v", err))
 		}
 	}

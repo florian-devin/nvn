@@ -69,13 +69,13 @@ func (s *Session) Settings() api.Settings {
 		for _, x := range f.Settings {
 			switch x.Key {
 			case "netlist.include_paths":
-				out.IncludePaths.Common = textList(x.Value)
+				out.IncludePaths.Common = settingList(x)
 			case "netlist.a.include_paths":
-				out.IncludePaths.A = textList(x.Value)
+				out.IncludePaths.A = settingList(x)
 			case "netlist.b.include_paths":
-				out.IncludePaths.B = textList(x.Value)
+				out.IncludePaths.B = settingList(x)
 			case "netlist.blackbox_cells":
-				r.BlackboxCells = textList(x.Value)
+				r.BlackboxCells = settingList(x)
 			case "netlist.duplicate_subckt":
 				r.DuplicateSubckt = x.Value
 			case "netlist.title_line":
@@ -83,9 +83,9 @@ func (s *Session) Settings() api.Settings {
 			case "netlist.model_libraries":
 				r.ModelLibraries = x.Value
 			case "netlist.model_library_globs":
-				r.ModelLibraryGlobs = textList(x.Value)
+				r.ModelLibraryGlobs = settingList(x)
 			case "netlist.parasitic_name_patterns":
-				r.ParasiticNamePatterns = textList(x.Value)
+				r.ParasiticNamePatterns = settingList(x)
 			case "netlist.subnode_pattern":
 				r.SubnodePattern = x.Value
 			case "ground_aliases":
@@ -149,12 +149,16 @@ func (s *Session) UpdateSettings(p api.SettingsPatch) (api.Settings, error) {
 	}
 	if r := p.NetlistRules; r != nil {
 		po := parse.DefaultOptions()
+		// Lists keep their items whole: a pattern may contain commas.
+		for k, list := range map[string][]string{"blackbox_cells": r.BlackboxCells,
+			"model_library_globs": r.ModelLibraryGlobs, "parasitic_name_patterns": r.ParasiticNamePatterns} {
+			if err := po.SetList(k, list); err != nil {
+				return api.Settings{}, errorf(400, "CFG-E-OPTION", "%s: %v", k, err)
+			}
+		}
 		netlist := map[string]string{
-			"blackbox_cells": strings.Join(clean(r.BlackboxCells), ","), "duplicate_subckt": r.DuplicateSubckt,
-			"title_line": r.TitleLine, "model_libraries": r.ModelLibraries,
-			"model_library_globs":     strings.Join(clean(r.ModelLibraryGlobs), ","),
-			"parasitic_name_patterns": strings.Join(clean(r.ParasiticNamePatterns), ","),
-			"subnode_pattern":         strings.TrimSpace(r.SubnodePattern),
+			"duplicate_subckt": r.DuplicateSubckt, "title_line": r.TitleLine, "model_libraries": r.ModelLibraries,
+			"subnode_pattern": strings.TrimSpace(r.SubnodePattern),
 		}
 		for k, v := range netlist {
 			if v != "" {
@@ -206,6 +210,15 @@ func listValue(list []string) string {
 		return ""
 	}
 	return toml.StringArray(c)
+}
+
+// settingList returns the items of a list setting: the TOML array when
+// it was written as one, else its comma-separated text.
+func settingList(x config.Setting) []string {
+	if x.List != nil {
+		return clean(x.List)
+	}
+	return textList(x.Value)
 }
 
 // textList splits the text form of a list (comma-separated).
@@ -348,6 +361,9 @@ func (s *Session) DeletePreset(name string) ([]api.Preset, error) {
 	s.presetMu.Lock()
 	err = s.cfg.Presets.Delete(name)
 	s.presetMu.Unlock()
+	if errors.Is(err, config.ErrInUse) {
+		return nil, errorf(409, "CFG-E-PRESET-USED", "cannot delete %q: %v", name, err)
+	}
 	if err != nil {
 		return nil, errorf(409, "CFG-E-PRESET-SAVE", "cannot delete the preset: %v", err)
 	}
@@ -365,6 +381,9 @@ func (s *Session) RenamePreset(name string, p api.PresetPatch) ([]api.Preset, er
 	if to == "" || len(to) > 100 || strings.ContainsAny(to, "\n\r\x00") {
 		return nil, errorf(400, "CFG-E-PRESET-NAME", "a preset needs a name of one line (100 characters at most)")
 	}
+	if config.IsReserved(to) {
+		return nil, errorf(400, "CFG-E-PRESET-NAME", "%q is a built-in preset or a reserved name: choose another name", to)
+	}
 	for _, x := range s.presetList() {
 		if strings.EqualFold(x.Name, to) && !strings.EqualFold(x.Name, name) {
 			return nil, errorf(409, "CFG-E-PRESET-EXISTS", "a preset named %q already exists", x.Name)
@@ -373,6 +392,9 @@ func (s *Session) RenamePreset(name string, p api.PresetPatch) ([]api.Preset, er
 	s.presetMu.Lock()
 	err = s.cfg.Presets.Rename(name, to)
 	s.presetMu.Unlock()
+	if errors.Is(err, config.ErrInUse) {
+		return nil, errorf(409, "CFG-E-PRESET-USED", "cannot rename %q: %v", name, err)
+	}
 	if err != nil {
 		return nil, errorf(409, "CFG-E-PRESET-SAVE", "cannot rename the preset: %v", err)
 	}

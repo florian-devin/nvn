@@ -1,7 +1,6 @@
 package session
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,6 +35,7 @@ type sideBrowse struct {
 	epoch int
 	b     *compare.Browse
 	nl    *ir.Netlist
+	pool  *parallel.Pool
 	perms map[string][]int32
 }
 
@@ -66,7 +66,7 @@ func (s *Session) browseOf(letter string) (*sideBrowse, int, error) {
 	defer sb.mu.Unlock()
 	if sb.epoch != epoch || sb.b == nil {
 		sb.b = compare.BrowseSide(nl, co, s.cfg.Pool, top, &po, k)
-		sb.nl, sb.epoch, sb.perms = nl, epoch, map[string][]int32{}
+		sb.nl, sb.epoch, sb.perms, sb.pool = nl, epoch, map[string][]int32{}, s.cfg.Pool
 	}
 	return sb, gen, nil
 }
@@ -153,10 +153,10 @@ func (sb *sideBrowse) perm(key string, desc bool) []int32 {
 		}
 		return d.Path
 	}
-	sort.SliceStable(p, func(i, j int) bool {
-		a, b := val(p[i]), val(p[j])
+	parallel.SortStable(sb.pool, p, func(x, y int32) bool {
+		a, b := val(x), val(y)
 		if a == b {
-			return devs[p[i]].Path < devs[p[j]].Path
+			return devs[x].Path < devs[y].Path
 		}
 		if desc {
 			return a > b

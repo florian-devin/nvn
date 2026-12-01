@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -229,6 +230,18 @@ func TestPresetStoreSave(t *testing.T) {
 	if f := p.Get("sram review"); f == nil || f.Path != path || p.Get("mine") != nil || store.List()[4].Name != "SRAM review" {
 		t.Errorf("renamed: %+v %v", f, p.Names())
 	}
+	// Review of PR 8: a preset other presets are based on is neither
+	// deleted nor renamed.
+	writeFile(t, filepath.Join(cfgHome, "nvn", "presets", "team.toml"), "version = 1\nname = \"Team\"\nbase = \"sram review\"\n")
+	store.reload()
+	if err := store.Delete("SRAM review"); !errors.Is(err, config.ErrInUse) || !strings.Contains(err.Error(), "Team") {
+		t.Errorf("delete a base: %v", err)
+	}
+	if err := store.Rename("SRAM review", "Other"); !errors.Is(err, config.ErrInUse) {
+		t.Errorf("rename a base: %v", err)
+	}
+	os.Remove(filepath.Join(cfgHome, "nvn", "presets", "team.toml"))
+	store.reload()
 	// Export, then import under the same name (refused) and another one.
 	data, err := store.Export("SRAM review")
 	if err != nil || !strings.Contains(string(data), `name = "SRAM review"`) {
@@ -336,8 +349,10 @@ func TestCompareCSVAndView(t *testing.T) {
 		}
 		return string(b)
 	}
+	// The view rule of the UI: no status clause lists the differences
+	// only (review of PR 8), so M2 (identical) is left out.
 	dev := strings.Split(strings.TrimSpace(read("devices.csv")), "\n")
-	if len(dev) != 3 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,w_a,w_b,l_a,l_b" {
+	if len(dev) != 2 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,w_a,w_b,l_a,l_b" {
 		t.Fatalf("devices.csv:\n%s", strings.Join(dev, "\n"))
 	}
 	if html := read("sub/report.html"); !strings.Contains(html, "<title>top vs top — nvn report</title>") || !strings.Contains(html, "type:nmos,pmos") {
@@ -359,6 +374,13 @@ func TestCompareCSVAndView(t *testing.T) {
 	if s := read("subcircuits.csv"); s != "cell_a,cell_b,path,status,devices_a,devices_b,differences\n" {
 		t.Errorf("subcircuits.csv of a flat design: %q", s)
 	}
+	withIdentical := append(append([]string{}, args...), "--view", "type:nmos status:identical,mismatch", filepath.Join(dir, "a"), filepath.Join(dir, "b"))
+	if e, _, errb := env(withIdentical, nil); Main(e) != ExitDifferences {
+		t.Fatalf("view with identical: %s", errb.String())
+	}
+	if n := strings.Count(read("devices.csv"), "\n"); n != 3 {
+		t.Errorf("status:identical,mismatch: %d lines, want 3", n)
+	}
 	e, _, errb = env(append(args[:len(args):len(args)], "--view", "modle:x", filepath.Join(dir, "a"), filepath.Join(dir, "b")), nil)
 	if code := Main(e); code != ExitUsage || !strings.Contains(errb.String(), "--view:") {
 		t.Errorf("bad view: exit %d %s", code, errb.String())
@@ -374,5 +396,30 @@ func TestBatchIgnoresState(t *testing.T) {
 	Main(e)
 	if !strings.Contains(out.String(), `"preset":"Schematic vs post-layout"`) {
 		t.Error("the batch run used the last preset of the UI")
+	}
+}
+
+// Review of PR 8: a pattern with a comma in a configuration file reaches
+// the parser whole.
+func TestListOptionsWithCommas(t *testing.T) {
+	tmp := t.TempDir()
+	opts := writeFile(t, filepath.Join(tmp, "o.toml"), "version = 1\n[netlist]\nparasitic_name_patterns = ['^r[0-9]{1,3}$']\nblackbox_cells = [\"x{a,b}\"]\n")
+	o, err := parseArgs([]string{"parse", "--options", opts, filepath.Join(compareCases, "param-tolerance", "a")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _, errb := env(nil, nil)
+	e.defaults()
+	e.Cwd = tmp
+	l, err := loadLayers(e, o)
+	if err != nil {
+		t.Fatal(err, errb.String())
+	}
+	po, err := parseOptionsFrom(e, o, 1, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(po.ParasiticNamePatterns, " ") != "^r[0-9]{1,3}$" || strings.Join(po.BlackboxCells, " ") != "x{a,b}" {
+		t.Errorf("patterns %q, cells %q", po.ParasiticNamePatterns, po.BlackboxCells)
 	}
 }

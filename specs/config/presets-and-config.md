@@ -52,6 +52,10 @@
 - The settings of the user config come **before** the built-in preset:
   the preset overrides the options it sets (see the table below), and the
   user config's other options stay.
+- List options of `[netlist]` (`include_paths`, `model_library_globs`,
+  `blackbox_cells`, `parasitic_name_patterns`) written as TOML arrays
+  keep their items whole, commas included (`'^r[0-9]{1,3}$'`); with
+  `--set` they are comma-separated.
 - `include_paths` and `defines` of every layer add up: include
   directories of the files come after those of the command line and
   `NVN_INCLUDE_PATH` ([REQ-INC-004](../input/includes-and-libraries.md#resolution-order));
