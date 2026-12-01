@@ -11,6 +11,7 @@ import {
   UnitInput,
 } from "../../components/Controls";
 import { Icon } from "../../components/Icon";
+import { optionOrigin } from "../../lib/origins";
 import { strings } from "../../strings";
 import styles from "./LoadScreen.module.css";
 
@@ -20,16 +21,25 @@ type Hierarchy = "flatten" | "per_subckt";
 /** Comparison options card (specs/ui/screens/load-and-configure.md#comparison-options). */
 export function OptionsCard({
   options,
+  initial,
+  origins,
   presets,
   sides,
   onChange,
 }: {
   options: CompareOptions;
+  initial: CompareOptions;
+  origins: Record<string, string>;
   presets: Preset[];
   sides: { a: Side; b: Side };
   onChange: (o: CompareOptions) => void;
 }) {
   const t = strings.load.options;
+  // Each control shows the layer that set its value as a tooltip (REQ-CFG-001).
+  const origin = (f: keyof CompareOptions) => {
+    const o = optionOrigin(f, options, initial, origins, presets);
+    return { title: o, "data-origin": o };
+  };
   const set = <K extends keyof CompareOptions>(k: K, v: CompareOptions[K]) =>
     onChange({ ...options, [k]: v });
   const preset = presets.find((p) => p.name === options.preset);
@@ -93,13 +103,15 @@ export function OptionsCard({
       <div className={styles.columns}>
         <div className={styles.column}>
           <Overline>{t.matching}</Overline>
-          <Switch
-            label={t.ignoreNames}
-            hint={t.ignoreNamesHint}
-            checked={options.ignore_instance_names}
-            onChange={(v) => set("ignore_instance_names", v)}
-          />
-          <div className={styles.field}>
+          <div {...origin("ignore_instance_names")}>
+            <Switch
+              label={t.ignoreNames}
+              hint={t.ignoreNamesHint}
+              checked={options.ignore_instance_names}
+              onChange={(v) => set("ignore_instance_names", v)}
+            />
+          </div>
+          <div className={styles.field} {...origin("net_names")}>
             <span className={styles.fieldLabel}>{t.netNames}</span>
             <SegmentedControl<NetNames>
               label={t.netNames}
@@ -112,7 +124,7 @@ export function OptionsCard({
             />
             <span className={styles.hint}>{t.netNameHints[options.net_names as NetNames]}</span>
           </div>
-          <div className={styles.field}>
+          <div className={styles.field} {...origin("hierarchy")}>
             <span className={styles.fieldLabel}>{t.hierarchy}</span>
             <SegmentedControl<Hierarchy>
               label={t.hierarchy}
@@ -135,49 +147,61 @@ export function OptionsCard({
         </div>
         <div className={styles.column}>
           <Overline>{t.reduction}</Overline>
-          <Switch
-            label={t.fold}
-            hint={t.foldHint}
-            checked={options.fold_parasitics}
-            onChange={(v) => set("fold_parasitics", v)}
-          />
-          <Switch
-            label={t.mergeCaps}
-            hint={t.mergeCapsHint}
-            checked={options.merge_caps}
-            onChange={(v) => set("merge_caps", v)}
-          />
-          <Switch
-            label={t.mergeMos}
-            hint={t.mergeMosHint}
-            checked={options.merge_parallel_mos}
-            onChange={(v) => set("merge_parallel_mos", v)}
-          />
-          <Switch
-            label={t.mergeR}
-            hint={t.mergeRHint}
-            checked={options.merge_series_r}
-            onChange={(v) => set("merge_series_r", v)}
-          />
-          <UnitInput
-            label={t.minCap}
-            value={options.min_cap}
-            scale={1e-15}
-            unit="fF"
-            onChange={(v) => set("min_cap", v)}
-          />
+          <div {...origin("fold_parasitics")}>
+            <Switch
+              label={t.fold}
+              hint={t.foldHint}
+              checked={options.fold_parasitics}
+              onChange={(v) => set("fold_parasitics", v)}
+            />
+          </div>
+          <div {...origin("merge_caps")}>
+            <Switch
+              label={t.mergeCaps}
+              hint={t.mergeCapsHint}
+              checked={options.merge_caps}
+              onChange={(v) => set("merge_caps", v)}
+            />
+          </div>
+          <div {...origin("merge_parallel_mos")}>
+            <Switch
+              label={t.mergeMos}
+              hint={t.mergeMosHint}
+              checked={options.merge_parallel_mos}
+              onChange={(v) => set("merge_parallel_mos", v)}
+            />
+          </div>
+          <div {...origin("merge_series_r")}>
+            <Switch
+              label={t.mergeR}
+              hint={t.mergeRHint}
+              checked={options.merge_series_r}
+              onChange={(v) => set("merge_series_r", v)}
+            />
+          </div>
+          <div {...origin("min_cap")}>
+            <UnitInput
+              label={t.minCap}
+              value={options.min_cap}
+              scale={1e-15}
+              unit="fF"
+              onChange={(v) => set("min_cap", v)}
+            />
+          </div>
         </div>
         <div className={styles.column}>
           <Overline>{t.parameters}</Overline>
-          <UnitInput
-            label={t.tolerance}
-            value={options.tolerance}
-            scale={0.01}
-            unit="%"
-            max={1}
-            onChange={(v) => set("tolerance", v)}
-          />
-          <div className={styles.field}>
+          <div {...origin("tolerance")}>
+            <UnitInput
+              label={t.tolerance}
+              value={options.tolerance}
+              scale={0.01}
+              unit="%"
+              max={1}
+              onChange={(v) => set("tolerance", v)}
+            />
+          </div>
+          <div className={styles.field} {...origin("ignore_params")}>
             <span className={styles.fieldLabel}>{t.ignored}</span>
             <div className={styles.chipRow}>
               {options.ignore_params.map((p) => (

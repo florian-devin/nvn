@@ -35,6 +35,13 @@ export interface Session {
    */
   options: CompareOptions;
   /**
+   * OptionOrigins names, per option key (specs/config/presets-and-config.md),
+   * the layer that set the initial value, e.g. "preset \"Cross-simulator\""
+   * or "options file /d/nvn.toml:4" (REQ-CFG-001); options left at their
+   * built-in default are absent.
+   */
+  option_origins: Record<string, string>;
+  /**
    * AutoRun is set when nvn was started with --run.
    */
   auto_run: boolean;

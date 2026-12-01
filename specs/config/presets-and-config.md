@@ -200,6 +200,12 @@ query = "changed:w delta.w>10%"
   then include the user config and the options file as seen in the UI;
   netlist options are not saved. An existing preset keeps its file when
   it is replaced.
+- Every option control of the Load screen has a tooltip naming the
+  layer that set its value: the initial layer (preset, user config,
+  options file with `file:line`, command line or built-in default) while
+  the value is unchanged, the selected preset when the value is the
+  preset's, else "Changed in the UI" (`GET /session` gives
+  `option_origins`). Options of the *Advanced* section have no tooltip.
 - The Settings dialog edits `default_preset`, `page_size`,
   `idle_timeout`, saved filters and user presets
   ([settings](../ui/screens/settings.md#implementation-notes-m7)).

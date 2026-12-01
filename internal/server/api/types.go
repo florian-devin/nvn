@@ -24,6 +24,11 @@ type Session struct {
 	// Options are the comparison options the session started with
 	// (preset and --set of the command line).
 	Options CompareOptions `json:"options"`
+	// OptionOrigins names, per option key (specs/config/presets-and-config.md),
+	// the layer that set the initial value, e.g. "preset \"Cross-simulator\""
+	// or "options file /d/nvn.toml:4" (REQ-CFG-001); options left at their
+	// built-in default are absent.
+	OptionOrigins map[string]string `json:"option_origins"`
 	// AutoRun is set when nvn was started with --run.
 	AutoRun bool `json:"auto_run"`
 }

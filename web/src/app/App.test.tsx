@@ -23,6 +23,7 @@ const session: Session = {
   config_dir: "/home/u/.config/nvn",
   options: options(),
   auto_run: false,
+  option_origins: { tolerance: "command line" },
 };
 
 function side(state: Side["state"], paths: string[]): Side {
@@ -103,6 +104,10 @@ describe("App", () => {
     expect(screen.getByText("Drop a netlist file or folder")).toBeInTheDocument();
     expect(screen.getByText("Parsing A…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Compare netlists/ })).toBeDisabled();
+    // REQ-CFG-001: each option says which layer set it.
+    expect(
+      screen.getByRole("textbox", { name: /Relative tolerance/ }).closest("[data-origin]"),
+    ).toHaveAttribute("title", "Set by command line");
     expect(FakeEventSource.last?.url).toBe("/api/v1/events");
   });
 

@@ -174,7 +174,14 @@ export function LoadScreen({
           <span className={styles.mono}>{t.dropHint3}</span>.
         </span>
       </p>
-      <OptionsCard options={state.options} presets={state.presets} sides={state.sides} onChange={onOptions} />
+      <OptionsCard
+        options={state.options}
+        initial={state.initialOptions}
+        origins={state.optionOrigins}
+        presets={state.presets}
+        sides={state.sides}
+        onChange={onOptions}
+      />
       <footer className={styles.footer}>
         <span className={`${styles.footerStatus} ${status.warn ? styles.warn : ""}`} role="status">
           {savedNote ?? status.text}

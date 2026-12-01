@@ -37,6 +37,9 @@ export interface AppState {
   run: RunSummary | null;
   runJob: string | null;
   workers: number;
+  /** The options nvn started with and the layer that set each one (REQ-CFG-001). */
+  initialOptions: CompareOptions;
+  optionOrigins: Record<string, string>;
 }
 
 /** Options differ from the run (classification fields compare too). */
@@ -251,7 +254,17 @@ export function App() {
 
   const ready = load.state === "ready" && sides && options;
   const state: AppState | null = ready
-    ? { sides, jobs, options, presets, run, runJob, workers: load.session.resources.workers }
+    ? {
+        sides,
+        jobs,
+        options,
+        presets,
+        run,
+        runJob,
+        workers: load.session.resources.workers,
+        initialOptions: load.session.options,
+        optionOrigins: load.session.option_origins ?? {},
+      }
     : null;
 
   return (

@@ -182,6 +182,11 @@ export const strings = {
       title: "Comparison options",
       preset: "Preset",
       modified: "(modified)",
+      origin: {
+        setBy: (layer: string) => `Set by ${layer}`,
+        builtin: "Built-in default",
+        ui: "Changed in the UI",
+      },
       builtinPresets: "Built-in",
       userPresets: "User presets",
       matching: "Matching",

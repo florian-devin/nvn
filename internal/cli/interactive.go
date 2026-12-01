@@ -26,6 +26,14 @@ import (
 	"github.com/florian-devin/nvn/web"
 )
 
+func originText(origins map[string]config.Origin) map[string]string {
+	out := map[string]string{}
+	for k, v := range origins {
+		out[k] = v.String()
+	}
+	return out
+}
+
 // userConfigFile is the config file the Settings dialog saves to.
 func userConfigFile(o options, l *layers) string {
 	if o.configFile != "" {
@@ -208,7 +216,7 @@ func runInteractive(env Env, o options) int {
 		fmt.Fprintf(env.Stderr, "nvn: warning: state file: %v\n", err)
 	}
 	lay.lastPreset = state.LastPreset
-	co, netlist, _, err := compareOptionsFrom(&o, lay)
+	co, netlist, origins, err := compareOptionsFrom(&o, lay)
 	if err != nil {
 		return usageFail(env, err)
 	}
@@ -264,7 +272,8 @@ func runInteractive(env Env, o options) int {
 		Assets:      web.Dist(),
 		Session: func() api.Session {
 			return api.Session{Version: env.Version, SessionID: sessionID, Resources: res, Sides: app.Sides(),
-				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run}
+				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run,
+				OptionOrigins: originText(origins)}
 		},
 		IdleTimeout: o.idleTimeout,
 		Logger:      log,
