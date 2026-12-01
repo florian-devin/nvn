@@ -4,6 +4,7 @@ import { bytes, count, cssKey, duration, signedPercent } from "../lib/format";
 import { strings } from "../strings";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { roomInWindow, useResizable } from "./Resize";
 import styles from "./Display.module.css";
 
 const statusText: Record<string, string> = strings.status.badge;
@@ -200,18 +201,33 @@ export function Tabs({
 }
 
 /** Right-side overlay panel; Esc closes. */
+const drawerBounds = { min: 360, max: 1800, initial: 560 };
+const wideDrawerBounds = { min: 480, max: 1800, initial: 960 };
+
 export function Drawer({
   title,
   onClose,
   children,
   wide,
+  sizeKey,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** Key under which the width chosen with the mouse is remembered. */
+  sizeKey?: string;
 }) {
   const titleId = useId();
+  const bounds = wide ? wideDrawerBounds : drawerBounds;
+  const sized = useResizable(
+    sizeKey ?? (wide ? "drawer-wide" : "drawer"),
+    bounds,
+    "--drawer-width",
+    "left",
+    strings.common.resize,
+    roomInWindow,
+  );
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -227,6 +243,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         className={`${styles.drawer} ${wide ? styles.drawerWide : ""}`}
+        style={{ width: sized.width }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -234,6 +251,7 @@ export function Drawer({
           }
         }}
       >
+        {sized.handle}
         <div className={styles.drawerHead}>
           <h2 id={titleId} className={styles.drawerTitle}>
             {title}

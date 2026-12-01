@@ -254,7 +254,9 @@
 }
 
 .drawer {
+  position: relative;
   width: min(560px, 100%);
+  max-width: calc(100vw - 48px);
   height: 100%;
   background: var(--bg-surface);
   border-left: 1px solid var(--border);

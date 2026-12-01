@@ -49,6 +49,28 @@
   panel stack above/below the table; the header wraps. Wide tables scroll
   horizontally inside their card. No horizontal page scroll.
 
+### Resizable panels
+
+- **REQ-UI-011** Panels beside the content MUST be resizable with the
+  mouse: the drawers (diagnostics, include tree, side devices, waivers),
+  the detail panel (Devices, Net mapping), the filter rail of the Devices
+  view and the split between A and B in the side-by-side source. A
+  `ResizeHandle` on the panel's edge is dragged (it highlights on hover),
+  moved with the arrow keys once focused with Tab, and reset with a double
+  click. Sizes are bounded (a drawer between 360 px and the window, the
+  detail panel 300–900 px, the rail 180–520 px, side A 15–85 % of the
+  source view) and remembered per browser; nothing breaks when storage is
+  unavailable. Dialogs are resized from their bottom-right corner (CSS
+  `resize`).
+- From 1024 px the results layout no longer wraps: a widened panel takes
+  width from the table, which scrolls inside its card, but never below
+  360 px: the rail and the detail panel are limited to the room the row
+  leaves them (window width less the other panel, the gaps and 360 px for
+  the table), and a drawer to the window less 48 px. A width remembered on
+  a larger screen is shown within that room (its handle reports the shown
+  width) and comes back when the window is large enough again. Below
+  1024 px the panels wrap as before and the handles are hidden.
+
 ## Feedback and states
 
 - Every async action shows progress within 100 ms (skeleton rows, spinner in

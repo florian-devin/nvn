@@ -17,10 +17,14 @@ import { count, percent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
 import { useSettings } from "../../lib/settings";
+import { useResizable } from "../../components/Resize";
 import { strings } from "../../strings";
 import { DetailPanel } from "./DetailPanel";
 import styles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
+
+/** Width bounds of the filter rail (px). */
+const railBounds = { min: 180, max: 520, initial: 240 };
 
 const facetNames = ["status", "type", "model", "hierarchy", "method"];
 const statusOrder = ["mismatch", "conn", "a-only", "b-only", "identical", "waived"];
@@ -236,10 +240,12 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
   const total = page?.total ?? 0;
   const tol = run.options.tolerance;
   const params = useMemo(() => run.params.filter((p) => p !== "model"), [run.params]);
+  const rail = useResizable("filter-rail", railBounds, "--rail-width", "right", strings.common.resize);
 
   return (
     <div className={styles.body}>
-      <aside className={styles.rail}>
+      <aside className={`${styles.rail} ${styles.sized}`} {...rail.props}>
+        {rail.handle}
         <QueryBox
           value={q}
           label={t.queryLabel}

@@ -81,6 +81,12 @@
   align-items: flex-start;
 }
 
+@media (min-width: 1024px) {
+  .body {
+    flex-wrap: nowrap;
+  }
+}
+
 .mono {
   font: var(--mono-sm);
   overflow-wrap: anywhere;
@@ -270,6 +276,38 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-12);
+}
+
+.splitter {
+  display: none;
+}
+
+/* Side-by-side source on wide screens: side A takes --split of the width,
+   set by dragging the splitter between the panes. */
+@media (min-width: 1024px) {
+  .panes.split {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .panes.split > .pane:first-child {
+    flex: 0 0 calc(var(--split) - 6px);
+  }
+
+  .panes.split > .pane:last-child {
+    flex: 1 1 0;
+  }
+
+  .splitter {
+    display: block;
+    position: relative;
+    flex: 0 0 12px;
+  }
+
+  .splitter > [role="separator"] {
+    left: 2px;
+    right: auto;
+  }
 }
 
 .pane {

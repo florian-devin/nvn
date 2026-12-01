@@ -358,3 +358,30 @@ describe("Side-by-side source tab, navigation", () => {
     expect(q).toBe("(status:mismatch) -status:identical");
   });
 });
+
+// Covers: REQ-UI-011
+describe("Side-by-side source tab, splitter", () => {
+  it("gives side A the remembered share and moves it with the keyboard", async () => {
+    localStorage.setItem("nvn.size.source-split", "30");
+    const file = { path: "/x/a.sp", name: "a.sp", dialect: "spice", lines: 3, entry: true };
+    const r = { ...run, a: { files: [file] }, b: { files: [file] } } as unknown as RunSummary;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      respond({ file: file.path, from: 1, lines: ["R1 a b 1", "R2 a b 1", "R3 a b 1"], total: 3 }),
+    );
+    const { container } = render(
+      <SourceView run={r} view={{}} devices={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    const split = screen.getByRole("separator");
+    const panes = split.parentElement!.parentElement!;
+    expect(panes.style.getPropertyValue("--split")).toBe("30%");
+    // jsdom has no layout: one percent is 10 px for the keyboard step.
+    Object.defineProperty(panes, "clientWidth", { value: 1000 });
+    fireEvent.keyDown(split, { key: "ArrowRight", shiftKey: true });
+    expect(panes.style.getPropertyValue("--split")).toBe("36.4%");
+    expect(localStorage.getItem("nvn.size.source-split")).toBe("36.4");
+    fireEvent.doubleClick(split);
+    expect(panes.style.getPropertyValue("--split")).toBe("50%");
+    expect(container.querySelectorAll("section[aria-label]")).toHaveLength(2);
+    localStorage.clear();
+  });
+});

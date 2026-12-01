@@ -25,6 +25,7 @@ export const strings = {
   },
   common: {
     close: "Close",
+    resize: "Drag to resize (double-click to reset)",
     cancel: "Cancel",
     none: "None",
     showAll: (n: number) => `Show all (${n.toLocaleString("en-US")})`,

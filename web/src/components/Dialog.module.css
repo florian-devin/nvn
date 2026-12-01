@@ -12,6 +12,11 @@
   width: min(560px, 100%);
   max-height: calc(100vh - 48px);
   overflow: auto;
+  /* Resized with the mouse from the bottom-right corner. */
+  resize: both;
+  min-width: min(360px, 100%);
+  min-height: 160px;
+  max-width: calc(100vw - 48px);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);

@@ -40,7 +40,7 @@ export function WaiversDrawer({ run, onClose }: { run: string; onClose: () => vo
   useEffect(() => update(api.waivers(run)), [run, update]);
 
   return (
-    <Drawer title={t.title} onClose={onClose}>
+    <Drawer title={t.title} onClose={onClose} sizeKey="waivers">
       <div className={styles.body}>
         {list && (
           <div className={styles.file}>

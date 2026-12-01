@@ -6,6 +6,7 @@
 }
 
 .rail {
+  position: relative;
   flex: 1 1 220px;
   max-width: 240px;
   display: flex;
@@ -183,6 +184,7 @@
 }
 
 .panel {
+  position: relative;
   flex: 1 1 340px;
   max-width: 380px;
   min-width: 0;
@@ -199,6 +201,33 @@
 @media (max-width: 1023px) {
   .panel {
     max-width: none;
+  }
+}
+
+/* Widths chosen with the mouse (ResizeHandle); below 1024 px the rail and
+   the panel wrap around the table and keep their default sizes. */
+@media (min-width: 1024px) {
+  /* The table gives way (it scrolls inside its card) instead of a widened
+     panel wrapping below it (no :has(): Firefox ESR 115). */
+  .body {
+    flex-wrap: nowrap;
+  }
+
+  .panel.sized {
+    flex: 0 0 var(--panel-width);
+    max-width: none;
+  }
+
+  .rail.sized {
+    flex: 0 0 var(--rail-width);
+    max-width: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .panel > [role="separator"],
+  .rail > [role="separator"] {
+    display: none;
   }
 }
 

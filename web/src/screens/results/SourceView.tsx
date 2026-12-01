@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import type { DeviceDetail, RunFile } from "../../api/types.gen";
 import { Button } from "../../components/Button";
+import { ResizeHandle, useStoredSize } from "../../components/Resize";
 import { SideBadge } from "../../components/SideBadge";
 import { count } from "../../lib/format";
 import { highlightLine, isContinuation, type SpanKind } from "../../lib/highlight";
@@ -45,6 +55,9 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
   const [sync, setSync] = useState(false);
   const paneA = useRef<HTMLDivElement>(null);
   const paneB = useRef<HTMLDivElement>(null);
+  // Share of the width given to side A, in percent, set with the splitter.
+  const panes = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useStoredSize("source-split", splitBounds);
 
   useEffect(() => {
     if (sel === null) return;
@@ -194,7 +207,11 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
           {t.sync}
         </label>
       </div>
-      <div className={styles.panes}>
+      <div
+        ref={panes}
+        className={`${styles.panes} ${styles.split}`}
+        style={{ "--split": `${split}%` } as CSSProperties}
+      >
         <CodePane
           side="a"
           paneRef={paneA}
@@ -206,6 +223,16 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
           onScroll={(d) => onScroll(paneA, d)}
           onError={onError}
         />
+        <div className={styles.splitter}>
+          <ResizeHandle
+            label={strings.common.resize}
+            side="right"
+            value={split}
+            bounds={splitBounds}
+            onChange={setSplit}
+            unit={() => (panes.current?.clientWidth ?? 1000) / 100}
+          />
+        </div>
         <CodePane
           side="b"
           paneRef={paneB}
@@ -221,6 +248,9 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
     </div>
   );
 }
+
+/** Bounds of the share of side A in the side-by-side source (percent). */
+const splitBounds = { min: 15, max: 85, initial: 50 };
 
 function CodePane({
   side,
