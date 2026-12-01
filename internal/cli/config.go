@@ -22,6 +22,9 @@ type layers struct {
 	cfg       *config.File // nil when none
 	presets   *config.Presets
 	opts      *config.File // project options file, nil when none
+	// lastPreset is the preset of the last session (state file); only
+	// the interactive mode uses it, batch runs stay reproducible.
+	lastPreset string
 }
 
 // configError is an invalid configuration file: a usage error that
@@ -109,7 +112,7 @@ func (l *layers) resolve(o options) (*config.Effective, error) {
 	if err != nil {
 		return nil, err
 	}
-	eff, err := config.Resolve(config.Inputs{Config: l.cfg, Presets: l.presets, Preset: o.preset, Options: l.opts, Flags: flags})
+	eff, err := config.Resolve(config.Inputs{Config: l.cfg, Presets: l.presets, Preset: o.preset, Options: l.opts, Flags: flags, LastPreset: l.lastPreset})
 	if err != nil {
 		return nil, configError(err)
 	}

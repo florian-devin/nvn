@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -202,6 +203,11 @@ func runInteractive(env Env, o options) int {
 		}
 	}()
 
+	state, err := config.LoadState(config.StateFile(env.Getenv))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "nvn: warning: state file: %v\n", err)
+	}
+	lay.lastPreset = state.LastPreset
 	co, netlist, _, err := compareOptionsFrom(&o, lay)
 	if err != nil {
 		return usageFail(env, err)
@@ -231,7 +237,7 @@ func runInteractive(env Env, o options) int {
 	}
 	app := session.New(session.Config{
 		Version: env.Version, Pool: pool, TmpDir: tmp, Options: co, Presets: newPresetStore(env, lay),
-		ConfigFile:  userConfigFile(o, lay),
+		ConfigFile: userConfigFile(o, lay), State: state,
 		WaiversFile: waiversFile, WaiversDir: waiversDir, WorkersSource: alloc.CPU.Source,
 		MemoryLimit: memLimit(alloc), MemorySource: alloc.Memory.Source,
 		BaseParse: func(side ir.Side) parse.Options {

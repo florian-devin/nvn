@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -129,5 +130,26 @@ func TestRenameAndDeletePreset(t *testing.T) {
 	}
 	if _, err := s.DeletePreset("sram"); err == nil {
 		t.Error("deleted twice")
+	}
+}
+
+func TestStateFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nvn", "state.toml")
+	s := newTestSession(t, 1)
+	s.cfg.State = &config.State{Path: path}
+	load(t, s, "a", filepath.Join(fixtures, "param-tolerance/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "param-tolerance/b/top.cir"))
+	o := BuiltinPresets()[3].Options
+	runCompare(t, s, APIOptions(o))
+	s.Close()
+	st, err := config.LoadState(path)
+	if err != nil || st.LastPreset != "Cross-simulator" || len(st.RecentPaths) != 2 || !strings.HasSuffix(st.RecentPaths[0], "b/top.cir") {
+		t.Fatalf("state: %+v %v", st, err)
+	}
+	// A new session starts from it.
+	s2 := New(Config{Version: "test", TmpDir: t.TempDir(), State: st})
+	defer s2.Close()
+	if r := s2.Recent(); len(r) != 2 {
+		t.Errorf("recent paths not restored: %v", r)
 	}
 }

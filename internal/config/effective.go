@@ -18,6 +18,10 @@ type Inputs struct {
 	Options *File // project options file, nil when none
 	// Flags are the --set options of the command line.
 	Flags []Setting
+	// LastPreset is the preset of the last comparison (state file): the
+	// starting preset when no layer chooses one. It is skipped when it
+	// no longer exists.
+	LastPreset string
 }
 
 // Effective are the combined layers.
@@ -38,6 +42,11 @@ func Resolve(in Inputs) (*Effective, error) {
 	}
 	if name == "" && in.Config != nil && in.Config.DefaultPreset != "" {
 		name = in.Config.DefaultPreset
+	}
+	if name == "" && in.LastPreset != "" {
+		if _, err := in.Presets.Resolve(in.LastPreset); err == nil {
+			name = in.LastPreset
+		}
 	}
 	if name == "" {
 		name = compare.DefaultPreset

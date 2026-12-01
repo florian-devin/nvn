@@ -203,5 +203,10 @@ query = "changed:w delta.w>10%"
 - The Settings dialog edits `default_preset`, `page_size`,
   `idle_timeout`, saved filters and user presets
   ([settings](../ui/screens/settings.md#implementation-notes-m7)).
-- The state file and the origin tooltip of the UI come with a later M7
-  step.
+- The state file holds `last_preset` and `recent_paths` (20 at most,
+  newest first). nvn rewrites it in the background after each load and
+  comparison; an invalid file is reported and ignored. The interactive
+  mode starts from `last_preset` when no layer chooses a preset (no
+  `--preset`, options file `preset` or `default_preset`) and the preset
+  still exists; `nvn compare` never reads the state, so that batch runs
+  do not depend on the UI. Window preferences are not stored yet.

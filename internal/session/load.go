@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -115,12 +116,13 @@ func (s *Session) remember(paths ...string) {
 		}
 		out := []string{p}
 		for _, r := range s.recent {
-			if r != p && len(out) < 20 {
+			if r != p && len(out) < config.MaxRecent {
 				out = append(out, r)
 			}
 		}
 		s.recent = out
 	}
+	s.saveState()
 }
 
 // startLoad starts the loading job of a side, s.mu held.

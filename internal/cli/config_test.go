@@ -343,3 +343,15 @@ func TestCompareCSVAndView(t *testing.T) {
 		t.Errorf("bad view: exit %d %s", code, errb.String())
 	}
 }
+
+// nvn compare does not depend on the state of the UI.
+func TestBatchIgnoresState(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "param-tolerance"))
+	state := t.TempDir()
+	writeFile(t, filepath.Join(state, "nvn", "state.toml"), "version = 1\nlast_preset = \"Cross-simulator\"\n")
+	e, out, _ := env([]string{"compare", "--json", "-", filepath.Join(dir, "a"), filepath.Join(dir, "b")}, map[string]string{"XDG_STATE_HOME": state})
+	Main(e)
+	if !strings.Contains(out.String(), `"preset":"Schematic vs post-layout"`) {
+		t.Error("the batch run used the last preset of the UI")
+	}
+}

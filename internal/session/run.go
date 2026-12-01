@@ -368,6 +368,10 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 	s.nextRun++
 	r := &run{id: "r" + strconv.Itoa(s.nextRun), created: s.cfg.Now(), opts: ao, cmpOptions: co, state: "running"}
 	r.waivers.path, r.waivers.isDefault = s.waiversPathLocked()
+	if co.Preset != "" && co.Preset != s.lastPreset {
+		s.lastPreset = co.Preset
+		s.saveState()
+	}
 	j := s.newJob("compare")
 	j.pub.Run = r.id
 	r.job = j

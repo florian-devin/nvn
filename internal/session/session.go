@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
@@ -38,6 +39,9 @@ type Config struct {
 	WorkersSource string
 	MemoryLimit   uint64
 	MemorySource  string
+	// State is what nvn remembers between sessions (recent paths, last
+	// preset); nil keeps nothing.
+	State *config.State
 	// ConfigFile is the user config file the Settings dialog saves to
 	// (--config, else ~/.config/nvn/config.toml); "" when unknown.
 	ConfigFile string
@@ -97,8 +101,11 @@ type Session struct {
 	nextJob int
 	nextRun int
 	recent  []string
-	subs    map[chan Event]struct{}
-	upload  int
+	// lastPreset is the preset of the latest comparison (state file).
+	lastPreset string
+	state      stateWriter
+	subs       map[chan Event]struct{}
+	upload     int
 	// autoRun starts a comparison when both sides are loaded (--run).
 	autoRun bool
 }
@@ -141,6 +148,10 @@ func New(cfg Config) *Session {
 		}
 	}
 	s := &Session{cfg: cfg, jobs: map[string]*job{}, subs: map[chan Event]struct{}{}, waiversFile: cfg.WaiversFile}
+	if cfg.State != nil {
+		s.recent = append([]string{}, cfg.State.RecentPaths...)
+		s.lastPreset = cfg.State.LastPreset
+	}
 	for i, id := range []ir.Side{ir.SideA, ir.SideB} {
 		s.sides[i] = &side{id: id, letter: string("ab"[i]), ignored: map[string]bool{},
 			st: api.Side{State: api.SideEmpty, Paths: []string{}, IncludePaths: []string{}}}
@@ -367,10 +378,11 @@ func (s *Session) Wait(id string) api.Job {
 // Close cancels every running job.
 func (s *Session) Close() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for _, j := range s.jobs {
 		j.cancel()
 	}
+	s.mu.Unlock()
+	s.state.wg.Wait()
 }
 
 // errCancelled stops a comparison between stages.
