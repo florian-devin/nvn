@@ -496,6 +496,23 @@ func (s *Server) handleSideSub(w http.ResponseWriter, r *http.Request, a *sessio
 			return methodErr(r, "POST")
 		}
 		return s.handleUpload(w, r, a, side)
+	case "devices":
+		if r.Method != http.MethodGet {
+			return methodErr(r, "GET")
+		}
+		sq := session.SideDeviceQuery{Q: q.Get("q")}
+		sq.Offset, _ = strconv.Atoi(q.Get("offset"))
+		sq.Limit, _ = strconv.Atoi(q.Get("limit"))
+		if sortSpec := q.Get("sort"); sortSpec != "" {
+			k, dir, _ := strings.Cut(sortSpec, ":")
+			sq.Sort, sq.Desc = k, dir == "desc"
+		}
+		page, err := a.SideDevices(side, sq)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
 	case "includes":
 		if r.Method != http.MethodGet {
 			return methodErr(r, "GET")

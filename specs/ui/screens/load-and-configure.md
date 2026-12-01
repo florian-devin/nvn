@@ -97,8 +97,8 @@ type), per-side include search paths.
 
 ## Implementation notes (M5)
 
-- *Save as preset* and user presets: M7. *Browse devices* comes with
-  a later M7 step. *Per subcircuit* is enabled since M6 unless a side is flat (its top
+- *Save as preset*, user presets and *Browse devices*: M7
+  ([exploring one side](../../filtering/overview.md#exploring-one-side)). *Per subcircuit* is enabled since M6 unless a side is flat (its top
   cell instantiates no subcircuit); the reason names the flat side and is
   also shown under the control when the option is set.
 - The *Advanced* section has *Exclude from comparison* (one query per

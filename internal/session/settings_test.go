@@ -153,3 +153,39 @@ func TestStateFile(t *testing.T) {
 		t.Errorf("recent paths not restored: %v", r)
 	}
 }
+
+// Covers: Browse devices (specs/filtering/overview.md#exploring-one-side)
+func TestBrowseDevices(t *testing.T) {
+	s := newTestSession(t, 2)
+	if _, err := s.SideDevices("a", SideDeviceQuery{}); err == nil {
+		t.Error("listed an empty side")
+	}
+	load(t, s, "a", filepath.Join(fixtures, "param-tolerance/a/top.cir"))
+	page, err := s.SideDevices("a", SideDeviceQuery{})
+	if err != nil || page.Total != 4 || page.Rows[0].Path != "C1" || page.Error != nil {
+		t.Fatalf("all: %+v %v", page, err)
+	}
+	m1 := page.Rows[1]
+	if m1.Path != "M1" || m1.Type != "nmos" || m1.Model != "nch" || len(m1.Pins) != 4 || m1.Pins[0].Role != "d" || m1.Source != "top.cir:4" {
+		t.Errorf("M1: %+v", m1)
+	}
+	// Normalised parameters: the value of R1 is r.
+	page, _ = s.SideDevices("a", SideDeviceQuery{Q: "r>100", Sort: "type", Desc: true})
+	if page.Total != 1 || page.Rows[0].Path != "R1" {
+		t.Errorf("r>100: %+v", page)
+	}
+	page, _ = s.SideDevices("a", SideDeviceQuery{Q: "type:mos", Sort: "model"})
+	if page.Total != 2 {
+		t.Errorf("type:mos: %d", page.Total)
+	}
+	page, _ = s.SideDevices("a", SideDeviceQuery{Q: "status:mismatch"})
+	if page.Error == nil || page.Total != 4 {
+		t.Errorf("invalid query: %+v", page.Error)
+	}
+	if _, err := s.SideDevices("a", SideDeviceQuery{Sort: "delta"}); err == nil {
+		t.Error("unknown sort key accepted")
+	}
+	if _, err := s.SideDevices("c", SideDeviceQuery{}); err == nil {
+		t.Error("unknown side accepted")
+	}
+}

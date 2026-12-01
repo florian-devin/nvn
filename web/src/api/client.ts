@@ -28,6 +28,7 @@ import type {
   RunSummary,
   Session,
   Settings,
+  SideDevicePage,
   SettingsPatch,
   Side,
   SidePatch,
@@ -220,6 +221,14 @@ export const api = {
 
   validate: (view: string, q: string, run: string) =>
     request<QueryValidation>("POST", "/query/validate", { view, q, run }),
+  sideDevices: (
+    side: SideLetter,
+    l: { q: string; sort: string; offset: number; limit: number },
+    signal?: AbortSignal,
+  ) => {
+    const p = new URLSearchParams({ q: l.q, sort: l.sort, offset: String(l.offset), limit: String(l.limit) });
+    return request<SideDevicePage>("GET", `/sides/${side}/devices?${p.toString()}`, undefined, signal);
+  },
   complete: (view: string, q: string, cursor: number, run: string) =>
     request<QueryCompletion>(
       "GET",

@@ -121,6 +121,14 @@ Before comparing, each side card offers *Browse devices*: a Devices view over
 that side alone, with the same query language (side-specific fields only).
 This supports investigation without a second netlist.
 
+M7: *Browse devices* opens a drawer with a query box (the fields of scope
+filters, with completion), a table (instance, type, model, nets,
+parameters, `file:line`) sorted by instance, type or model, and pages of
+`page_size` rows. The side is elaborated and normalised as a comparison
+reads it (positional R/C/L values are named, parameters canonical), before
+scope filters and reduction, on the first request; the result is kept
+until the side changes (`GET /sides/{a|b}/devices`).
+
 ## Implementation notes (M5)
 
 Devices view facets: Status, Device type, Model, Hierarchy (first path

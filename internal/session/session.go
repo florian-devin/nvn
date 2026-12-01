@@ -120,6 +120,8 @@ type side struct {
 	// (load, patch, unload, swap): a comparison that re-read the side
 	// stores its netlist back only when the epoch did not change.
 	epoch int
+	// browse caches the elaborated side of Browse devices.
+	browse *sideBrowse
 	// parseKey is the reading options key the netlist was read with.
 	parseKey string
 	ignored  map[string]bool

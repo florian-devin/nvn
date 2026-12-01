@@ -514,6 +514,67 @@ export interface Preset {
 }
 
 /**
+ * SidePin is a pin of a device of one side.
+ */
+export interface SidePin {
+  role: string;
+  net: string;
+}
+
+/**
+ * SideParam is a parameter of a device of one side, as text.
+ */
+export interface SideParam {
+  name: string;
+  value: string;
+}
+
+/**
+ * SideDevice is a device of one side (Browse devices).
+ */
+export interface SideDevice {
+  id: number;
+  path: string;
+  type: string;
+  model: string;
+  pins: SidePin[];
+  params: SideParam[];
+  /**
+   * Source is "file:line" of the element.
+   */
+  source: string;
+}
+
+/**
+ * SideDevicePage answers GET /sides/{a|b}/devices: the devices of one
+ * loaded side, elaborated and normalised as a comparison reads them,
+ * filtered with the fields of scope filters.
+ */
+export interface SideDevicePage {
+  side: string;
+  generation: number;
+  total: number;
+  offset: number;
+  rows: SideDevice[];
+  /**
+   * Error is set when the query is invalid; Rows then list every
+   * device.
+   */
+  error: QueryError | null;
+  elapsed_us: number;
+}
+
+/**
+ * QueryError is a query error with its range in UTF-16 code units.
+ */
+export interface QueryError {
+  start: number;
+  end: number;
+  message: string;
+  suggestion: string;
+}
+
+/**
  * SavedFilter is a named query of a view (specs/filtering/overview.md).
  */
 export interface SavedFilter {
@@ -920,16 +981,6 @@ export interface DeviceEnd {
 export interface FacetValue {
   value: string;
   count: number;
-}
-
-/**
- * QueryError is a query error with its range in UTF-16 code units.
- */
-export interface QueryError {
-  start: number;
-  end: number;
-  message: string;
-  suggestion: string;
 }
 
 /**

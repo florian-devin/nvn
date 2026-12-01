@@ -137,7 +137,7 @@ var All = []any{
 	Error{}, ErrorDetail{}, QuitResponse{},
 	LoadRequest{}, PasteRequest{}, SidePatch{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
-	Preset{}, SavedFilter{}, Settings{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
+	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 }

@@ -204,10 +204,12 @@ export function Drawer({
   title,
   onClose,
   children,
+  wide,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  wide?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLElement>(null);
@@ -224,7 +226,7 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.drawer}
+        className={`${styles.drawer} ${wide ? styles.drawerWide : ""}`}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();

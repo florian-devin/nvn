@@ -10,6 +10,7 @@ import { bytes, count, plural, relativeTime } from "../../lib/format";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
 import { DiagnosticsDrawer, FileBrowserDialog, IncludeDrawer } from "./dialogs";
+import { SideDevicesDrawer } from "./SideDevices";
 import styles from "./LoadScreen.module.css";
 
 interface SideCardProps {
@@ -28,7 +29,7 @@ export function SideCard({ letter, role, side, job, onUpload, onPaste, onError, 
   const t = strings.load;
   const L = letter.toUpperCase();
   const [replacing, setReplacing] = useState(false);
-  const [drawer, setDrawer] = useState<"includes" | "diagnostics" | null>(null);
+  const [drawer, setDrawer] = useState<"includes" | "diagnostics" | "devices" | null>(null);
   const loading = side.state === "loading" || side.state === "pending";
   const showPicker = side.state === "empty" || (replacing && !loading);
 
@@ -95,6 +96,9 @@ export function SideCard({ letter, role, side, job, onUpload, onPaste, onError, 
         <IncludeDrawer letter={letter} side={side} onClose={() => setDrawer(null)} onError={onError} />
       )}
       {drawer === "diagnostics" && <DiagnosticsDrawer letter={letter} onClose={() => setDrawer(null)} />}
+      {drawer === "devices" && (
+        <SideDevicesDrawer letter={letter} generation={side.generation} onClose={() => setDrawer(null)} />
+      )}
     </section>
   );
 }
@@ -276,7 +280,7 @@ function Loaded({
   onPatch,
 }: {
   side: Side;
-  onDrawer: (d: "includes" | "diagnostics") => void;
+  onDrawer: (d: "includes" | "diagnostics" | "devices") => void;
   onPatch: (p: Parameters<typeof api.patchSide>[1]) => void;
 }) {
   const t = strings.load;
@@ -391,11 +395,9 @@ function Loaded({
           </select>
         </label>
       </div>
-      <span className={styles.hint} title={t.browseDevicesLater}>
-        <span aria-disabled="true" className={styles.disabledLink}>
-          {t.browseDevices}
-        </span>
-      </span>
+      <div>
+        <LinkButton onClick={() => onDrawer("devices")}>{t.browseDevices}</LinkButton>
+      </div>
     </>
   );
 }

@@ -364,3 +364,22 @@ func TestWaiversOverHTTP(t *testing.T) {
 		t.Errorf("PUT /waivers: %d", code)
 	}
 }
+
+func TestSideDevicesOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/param-tolerance/a/top.cir")
+	var js api.JobStarted
+	call(t, s, "PUT", "/api/v1/sides/a", `{"paths":["`+fx+`"]}`, &js)
+	app.Wait(js.Job)
+	var page api.SideDevicePage
+	if code := call(t, s, "GET", "/api/v1/sides/a/devices?q=type:mos&sort=instance:desc&limit=1", "", &page); code != 200 ||
+		page.Total != 2 || len(page.Rows) != 1 || page.Rows[0].Path != "M2" {
+		t.Errorf("devices: %d %+v", code, page)
+	}
+	if code := call(t, s, "GET", "/api/v1/sides/b/devices", "", nil); code != 409 {
+		t.Errorf("empty side: %d", code)
+	}
+	if code := call(t, s, "POST", "/api/v1/sides/a/devices", "{}", nil); code != 405 {
+		t.Errorf("POST: %d", code)
+	}
+}

@@ -120,7 +120,22 @@ export const strings = {
     parasiticRules: (section: string, naming: string, network: string) =>
       `Parasitic endpoints by rule: ${section} DSPF section, ${naming} naming, ${network} network`,
     browseDevices: "Browse devices",
-    browseDevicesLater: "Browsing one side comes with a later version",
+    sideDevices: {
+      title: (side: string) => `Devices of ${side}`,
+      lead: "Every device of this side, flattened and normalised as a comparison reads it.",
+      query: "Instance, net, model or query (e.g. type:mos w>1u)",
+      queryLabel: "Filter the devices",
+      instance: "Instance",
+      type: "Type",
+      model: "Model",
+      nets: "Nets",
+      params: "Parameters",
+      source: "Source",
+      shown: (from: string, to: string, total: string) => `${from}–${to} of ${total} devices`,
+      none: "No device matches this filter.",
+      previous: "Previous",
+      next: "Next",
+    },
     dialect: "Dialect",
     dialectAuto: "Detect automatically",
     confidenceHint: {
