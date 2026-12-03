@@ -300,6 +300,14 @@ type File struct {
 	Checkpoints []Checkpoint `json:"-"`
 }
 
+// ResolutionPrelude is the Resolution of a prelude file: text read before
+// the entry files (specs/input/sources.md#parameters).
+const ResolutionPrelude = "prelude"
+
+// IsEntry reports whether a file is an entry file of its side (not
+// included by another file, and not a prelude).
+func (f *File) IsEntry() bool { return f.IncludedAt == nil && f.Resolution != ResolutionPrelude }
+
 // DialectScore is the detection score of one dialect.
 type DialectScore struct {
 	Dialect Dialect

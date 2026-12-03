@@ -50,6 +50,25 @@ search directory and the side is read again.
 are evaluated with the netlist's parameters; numbers take SPICE suffixes
 (`420n`, `1.5u`, `5meg`; in Spectre, `M` is mega).
 
+### Parameters typed on the Load screen
+
+When a netlist uses parameters defined elsewhere (`C1 a b '1p*number'`),
+type their values in a *Parameters* box of the Load screen:
+
+- *Parameters for both sides*, under the two side cards;
+- *Parameters of A* / *Parameters of B*, in each side card.
+
+One `name = value` per line is enough (`number = 1`); netlist statements
+(`.param`, `.option scale`) are accepted as written. The text is read
+before the side's netlist, as if written at the start of its files: the
+side's own box wins over the box for both sides, and a definition in the
+netlist itself wins over both. *Apply* (or Ctrl+Enter) reads the loaded
+sides again.
+
+Without values, such parameters are reported as warnings and compared as
+text; when two values differ only by a factor (`1p*number` against
+`2p*number`) the difference is still shown in percent (+100 %).
+
 ## Extraction outputs
 
 Parasitic resistors and capacitors of an extraction are not compared one by

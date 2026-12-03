@@ -583,3 +583,40 @@
   gap: var(--space-8);
   flex-wrap: wrap;
 }
+
+/* Parameters boxes (specs/input/sources.md#parameters). */
+.parameters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.parametersLabel {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.parametersText {
+  font: 13px/1.5 var(--font-mono);
+  color: var(--text-code);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-8) var(--space-10);
+  resize: vertical;
+  min-height: 44px;
+}
+
+.parametersText:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.parametersFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.parametersFoot .hint {
+  flex: 1;
+}

@@ -105,6 +105,38 @@ is a file or a folder. Included files are found from there
 | **Swap A and B** | Exchange sides, including their dialect and top-cell choices. The previous result is invalidated. |
 | **Reload** | Triggered by *Re-run*: files whose size or modification time changed since loading are parsed again before comparing. |
 
+## Parameters
+
+Netlists are often given without the parameter values of their test
+bench (`C1 a b '1p*number'` with `number` defined elsewhere). The Load
+screen has a *Parameters* box for both sides (in the options card) and one
+per side (in each side card).
+
+- **REQ-IN-013** The text of the *Parameters* boxes MUST be read before the
+  side's netlist, as if written at the start of its entry files: first the
+  text for both sides, then the side's own text (its definitions win), then
+  the netlist, whose own definitions still win over the boxes. A line made
+  only of `name = value` assignments gets `.param` in front of it
+  (`number = 1` is enough), or `parameters` when the side's dialect is
+  forced to Spectre; other lines are netlist statements as written
+  (`.param`, `.option scale`, `.global`, Spectre `parameters`).
+- The text is written to a file of the private temporary directory
+  (`parameters-<side>-<n>.sp`), shown in the include tree with the resolution
+  `prelude` and shown in the source view; it is not an entry file (the
+  entry file stem, the side summary — files, size, dialects — and the
+  result's `entry` flags ignore it), and a side still needs an entry file
+  (a folder without netlist is `IN-E-NOT-FOUND`). Each new text writes a
+  new file, so that an earlier comparison keeps the text it was read with;
+  reading the side again with the same text reuses it. Without a private
+  temporary directory, the files go to a directory of their own, removed
+  when nvn stops. Read in the SPICE family (or Spectre when forced), a
+  prelude also defines the parameters of a Spectre netlist.
+- Changing a box reads the affected loaded sides again (the box for both
+  sides: `PUT /prelude`; a side's box: `PATCH /sides/{a|b}` with
+  `prelude`). The texts last for the session; on the command line, `-D`,
+  `--define-a` and `--define-b` play the same role (they override the
+  netlist's definitions instead).
+
 ## Side summary
 
 After loading, each side shows (see the Load screen):

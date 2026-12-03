@@ -30,6 +30,18 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, a.Sides())
 		return nil
 	})))
+	mux.HandleFunc(p+"/prelude", method(http.MethodPut, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.PreludeRequest
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		started, err := a.SetPrelude(req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusAccepted, started)
+		return nil
+	})))
 	mux.HandleFunc(p+"/sides/{side}", s.app(s.handleSide))
 	mux.HandleFunc(p+"/sides/{side}/{what}", s.app(s.handleSideSub))
 	mux.HandleFunc(p+"/jobs/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {

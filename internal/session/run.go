@@ -662,10 +662,10 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 		in.Files = []api.RunFile{}
 		for _, f := range d.Netlist.Files {
 			in.Files = append(in.Files, api.RunFile{Path: f.Path, Name: filepath.Base(f.Path), Dialect: string(f.Dialect),
-				Lines: f.Lines, Entry: f.IncludedAt == nil})
+				Lines: f.Lines, Entry: f.IsEntry()})
 		}
 		for _, f := range d.Netlist.Files {
-			if f.IncludedAt == nil {
+			if f.IsEntry() {
 				in.Entry, in.EntryName, in.Dialect = f.Path, filepath.Base(f.Path), string(f.Dialect)
 				break
 			}

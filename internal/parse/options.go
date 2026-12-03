@@ -30,6 +30,10 @@ type Define struct {
 type Options struct {
 	Side    ir.Side
 	Entries []string
+	// Prelude are files read before the entry files, as if their text were
+	// written at the start of the netlist (the Load screen's Parameters,
+	// specs/input/sources.md#parameters). They are not entry files.
+	Prelude []string
 	// Dialect forces the dialect of the entry files; "" detects it.
 	Dialect ir.Dialect
 	// IncludePaths are the user search directories, in order.

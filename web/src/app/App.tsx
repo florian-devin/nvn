@@ -40,6 +40,8 @@ export interface AppState {
   /** The options nvn started with and the layer that set each one (REQ-CFG-001). */
   initialOptions: CompareOptions;
   optionOrigins: Record<string, string>;
+  /** Parameters text for both sides when the page opened (REQ-IN-013). */
+  prelude: string;
 }
 
 /** Options differ from the run (classification fields compare too). */
@@ -271,6 +273,7 @@ export function App() {
         workers: load.session.resources.workers,
         initialOptions: load.session.options,
         optionOrigins: load.session.option_origins ?? {},
+        prelude: load.session.prelude ?? "",
       }
     : null;
 

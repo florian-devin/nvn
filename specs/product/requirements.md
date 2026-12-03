@@ -99,6 +99,7 @@ The initial request, and where each point is addressed:
 | REQ-IN-010 | Dialect detected per file. | [format detection](../input/format-detection.md) | M3 | Implemented |
 | REQ-IN-011 | Forced dialect scope. | [format detection](../input/format-detection.md) | M3 | Implemented |
 | REQ-IN-012 | Dialect confidence recorded and shown. | [format detection](../input/format-detection.md) | M3 | Implemented (IR, `nvn parse` and the side card) |
+| REQ-IN-013 | Parameters text (both sides, one side) read before the netlist. | [sources](../input/sources.md#parameters) | 1.1 | Implemented |
 | REQ-INC-001 | All include/library statements, also inside subcircuits. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-002 | Exact library section selection. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
 | REQ-INC-003 | Environment variable and `~` expansion. | [includes](../input/includes-and-libraries.md) | M2 | Implemented |
@@ -156,6 +157,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Implemented (partition refinement processing the smaller halves) |
 | REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Implemented |
+| REQ-CMP-052 | Relative difference of expressions that cannot be evaluated, when independent of the undefined names. | [parameter diff](../comparison/parameter-diff.md#expressions-that-cannot-be-evaluated) | 1.1 | Implemented |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Implemented (the re-scan reads the side twice; on a DSPF side, only the header and the two nets' sections since M8) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |

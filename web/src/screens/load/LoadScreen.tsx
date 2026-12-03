@@ -8,6 +8,7 @@ import { Icon } from "../../components/Icon";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
 import { OptionsCard } from "./OptionsCard";
+import { ParametersBox } from "./ParametersBox";
 import { SideCard } from "./SideCard";
 import { PasteDialog, SavePresetDialog } from "./dialogs";
 import styles from "./LoadScreen.module.css";
@@ -40,6 +41,7 @@ export function LoadScreen({
   const [paste, setPaste] = useState<SideLetter | null>(null);
   const [savingPreset, setSavingPreset] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [prelude, setPrelude] = useState(state.prelude);
   useEffect(() => {
     if (!savedNote) return;
     const id = window.setTimeout(() => setSavedNote(null), 6000);
@@ -174,6 +176,20 @@ export function LoadScreen({
           <span className={styles.mono}>{t.dropHint3}</span>.
         </span>
       </p>
+      <section className={styles.card} aria-label={t.parameters.both}>
+        <ParametersBox
+          label={t.parameters.both}
+          hint={t.parameters.bothHint}
+          value={prelude}
+          disabled={disabled}
+          onApply={(text) =>
+            api.setPrelude(text).then(
+              () => setPrelude(text),
+              (e: unknown) => onError(errorMessage(e)),
+            )
+          }
+        />
+      </section>
       <OptionsCard
         options={state.options}
         initial={state.initialOptions}

@@ -133,7 +133,9 @@ criteria pass in CI.
 - **No top cell** (REQ-CMP-022): a side whose subcircuits are not
   instantiated by a top cell (a cell library, flat cells) is compared cell
   by cell, every subcircuit with the one of the same name, automatically.
-- Undefined parameters are warnings (`EXPR-W-UNDEFINED`), not errors.
+- Undefined parameters are warnings (`EXPR-W-UNDEFINED`), not errors;
+  values that differ by a factor show their percentage (REQ-CMP-052);
+  *Parameters* boxes on the Load screen (REQ-IN-013).
 - Resizable drawers, detail panel, filter rail, source split and dialogs
   (REQ-UI-011).
 

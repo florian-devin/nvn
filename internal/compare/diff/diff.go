@@ -239,10 +239,24 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 			} else {
 				p.Delta = ptr(0.0)
 			}
-		case va.IsNum != vb.IsNum:
+		case va.IsNum != vb.IsNum && (va.Expr == nil && !va.IsNum || vb.Expr == nil && !vb.IsNum):
 			p.Equal = false
 		default:
 			p.Equal = reduce.Text(va) == reduce.Text(vb)
+			// Expressions that cannot be evaluated: their relative
+			// difference when it does not depend on the undefined names
+			// (1p*number → 2p*number is +100 %).
+			// (b − a) / |a| as for numbers when the sign of A does not
+			// depend on the names either; else B / A − 1 (for a positive A).
+			if r, sign, ok := symbolicRatio(va, vb); ok && !p.Equal {
+				d := r - 1
+				if sign < 0 {
+					d = -d
+				}
+				rel, _ := o.tol(n)
+				p.Delta = ptr(d)
+				p.Equal = math.Abs(d) <= rel
+			}
 		}
 		out = append(out, p)
 	}

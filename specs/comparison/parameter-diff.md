@@ -34,6 +34,28 @@ are still shown, struck through, in the detail panel.
 - Values that could not be evaluated compare by normalised expression text
   (case-folded in the SPICE family, white space removed).
 
+### Expressions that cannot be evaluated
+
+- **REQ-CMP-052** When two values that differ as text cannot both be
+  evaluated (an undefined name, `1p*number` against `2p*number`), their
+  relative difference MUST be computed when it does not depend on the
+  undefined names: both expressions are evaluated with every name given
+  the same sample value on both sides, for five samplings (positive,
+  negative, near zero on both sides of 0, and large, so that `abs()`,
+  `max()` and conditions on a name are not taken for a constant ratio);
+  when the ratio B / A is the same for all of them, the difference is
+  `(b − a) / |a|` as for numbers when the sign of A is the same for all
+  samplings too, and `B / A − 1` (the difference for a positive A) when
+  that sign depends on the names (`1p*number` → `2p*number` is +100 %).
+  It is shown and filtered like a numeric delta and compared with the
+  relative tolerance (`number*1p` and `1p*number` are then equal).
+  Otherwise the values stay a text difference without a percentage. A
+  number on one side and an expression on the other are compared the same
+  way (`2p` against `1p*number` depends on `number`: no percentage).
+- Defining the names on the Load screen (*Parameters*, see
+  [sources](../input/sources.md#parameters)) or with `-D` evaluates the
+  values instead; capacitance pairs only add values that can be evaluated.
+
 ## Statuses
 
 | Status | Badge | Condition |

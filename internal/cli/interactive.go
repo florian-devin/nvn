@@ -272,7 +272,7 @@ func runInteractive(env Env, o options) int {
 		Assets:      web.Dist(),
 		Session: func() api.Session {
 			return api.Session{Version: env.Version, SessionID: sessionID, Resources: res, Sides: app.Sides(),
-				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run,
+				LatestRun: app.LatestRun(), ConfigDir: cfgDir, Options: app.InitialOptions(), AutoRun: o.run, Prelude: app.Prelude(),
 				OptionOrigins: originText(origins)}
 		},
 		IdleTimeout: o.idleTimeout,
