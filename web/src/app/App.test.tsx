@@ -64,12 +64,16 @@ function options(): CompareOptions {
 }
 
 class FakeEventSource {
+  static readonly CLOSED = 2;
   static last: FakeEventSource | undefined;
+  static count = 0;
+  readyState = 0;
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   closed = false;
   constructor(readonly url: string) {
     FakeEventSource.last = this;
+    FakeEventSource.count++;
   }
   addEventListener() {}
   close() {
@@ -135,8 +139,27 @@ describe("App", () => {
   it("warns when the connection to nvn is lost", async () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    // nvn no longer answers.
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/v1/session") throw new TypeError("Failed to fetch");
+      return base(url, init);
+    });
     FakeEventSource.last?.onerror?.();
     expect(await screen.findByText("nvn is not running anymore.")).toBeInTheDocument();
+  });
+
+  it("does not say nvn stopped when only the event stream dropped", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    const first = FakeEventSource.last!;
+    const before = FakeEventSource.count;
+    // The browser gave up the stream, but nvn still answers: reconnect.
+    first.readyState = FakeEventSource.CLOSED;
+    first.onerror?.();
+    await waitFor(() => expect(FakeEventSource.count).toBe(before + 1), { timeout: 3000 });
+    expect(first.closed).toBe(true);
+    expect(screen.queryByText("nvn is not running anymore.")).toBeNull();
   });
 
   it("saves the options as a user preset, confirming a replacement", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ParamChip, SegmentedControl, Switch, UnitInput } from "./Controls";
 import { DeltaBadge, FacetGroup, StatusBadge, SummaryPill, Tabs } from "./Display";
 import { QueryBox } from "./QueryBox";
@@ -136,5 +136,46 @@ describe("QueryBox", () => {
     expect(field?.className).not.toBe("");
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
     expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  // A completion answer that arrives after the query was submitted must not
+  // open the list again: Enter would then accept one of its items instead
+  // of submitting the next query (an intermittent end-to-end failure).
+  it("ignores completion answers that arrive too late", async () => {
+    const onChange = vi.fn();
+    const pending: ((v: {
+      start: number;
+      end: number;
+      candidates: { text: string; kind: string }[];
+    }) => void)[] = [];
+    const complete = vi.fn(
+      () =>
+        new Promise<{ start: number; end: number; candidates: { text: string; kind: string }[] }>((r) =>
+          pending.push(r),
+        ),
+    );
+    render(
+      <QueryBox
+        value=""
+        label="Filter devices"
+        placeholder="query"
+        error={null}
+        onChange={onChange}
+        complete={complete as never}
+      />,
+    );
+    const box = screen.getByRole("combobox");
+    fireEvent.change(box, { target: { value: "type:nmos" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith("type:nmos");
+    // The answer to "type:nmos" arrives now.
+    await act(async () => pending[0]!({ start: 5, end: 9, candidates: [{ text: "nmos", kind: "value" }] }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.change(box, { target: { value: "modle:nch" } });
+    // The answer to the first request arrives after the second request.
+    await act(async () => pending[0]!({ start: 5, end: 9, candidates: [{ text: "nmos", kind: "value" }] }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith("modle:nch");
   });
 });

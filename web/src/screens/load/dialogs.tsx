@@ -41,6 +41,7 @@ export function FileBrowserDialog({
   // The folder field is not rewritten while the user is typing in it.
   const latest = useRef(0);
   const editing = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
   const open = useCallback((p: string) => {
     const n = ++latest.current;
     editing.current = false;
@@ -48,7 +49,9 @@ export function FileBrowserDialog({
       (l) => {
         if (n !== latest.current) return;
         setList(l);
-        if (!editing.current) setTyped(l.path);
+        // Never rewrite the field under the user's cursor: a listing that
+        // arrives while they type would merge with what they type.
+        if (!editing.current && document.activeElement !== field.current) setTyped(l.path);
         setError(null);
       },
       (e: unknown) => {
@@ -77,6 +80,7 @@ export function FileBrowserDialog({
             <Icon name="arrowLeft" size={16} />
           </Button>
           <input
+            ref={field}
             className={styles.pathInput}
             aria-label={t.pathLabel}
             value={typed}

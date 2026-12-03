@@ -85,6 +85,13 @@
 
 ## Connection to the server
 
-- The UI keeps an SSE connection; if it drops, a banner says "nvn is not
-  running anymore" with the command to restart it, and controls are disabled.
+- The UI keeps an SSE connection; if it drops and nvn no longer answers
+  `GET /session`, a banner says "nvn is not running anymore" with the
+  command to restart it, and controls are disabled. A dropped stream on a
+  busy machine while nvn still answers shows nothing: the stream is opened
+  again (by the browser, or by the UI after one second when the browser
+  gave up).
+- Answers that arrive late never replace newer state: query completion
+  lists are dropped once the query was submitted, cleared or edited, and
+  the file browser never rewrites its folder field while it has the focus.
 - *Quit nvn* (settings menu) stops the server after confirmation.
