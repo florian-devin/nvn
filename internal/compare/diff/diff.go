@@ -246,9 +246,11 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 			// Expressions that cannot be evaluated: their relative
 			// difference when it does not depend on the undefined names
 			// (1p*number → 2p*number is +100 %).
-			if r, neg, ok := symbolicRatio(va, vb); ok && !p.Equal {
+			// (b − a) / |a| as for numbers when the sign of A does not
+			// depend on the names either; else B / A − 1 (for a positive A).
+			if r, sign, ok := symbolicRatio(va, vb); ok && !p.Equal {
 				d := r - 1
-				if neg {
+				if sign < 0 {
 					d = -d
 				}
 				rel, _ := o.tol(n)

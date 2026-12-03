@@ -223,7 +223,14 @@ func (s *Session) read(j *job, po parse.Options, co compare.Options, top string,
 			return nil, nil, errorf(400, d.Code, "%s%s", where, d.Message)
 		}
 	}
-	if len(nl.Files) == 0 {
+	// The Parameters prelude is not a netlist: a side needs an entry file.
+	entries := 0
+	for _, f := range nl.Files {
+		if f.IsEntry() {
+			entries++
+		}
+	}
+	if entries == 0 {
 		return nil, nil, errorf(400, "IN-E-NOT-FOUND", "no netlist found")
 	}
 	j.stage("elaborating")
@@ -246,6 +253,10 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 		LoadedAt: s.cfg.Now().UTC().Format(time.RFC3339)}
 	dialects := map[string]bool{}
 	for _, f := range nl.Files {
+		if f.Resolution == ir.ResolutionPrelude {
+			continue // the Parameters text is not part of the netlist
+		}
+		sum.Files++
 		sum.Size += f.Size
 		dialects[string(f.Dialect)] = true
 		if f.IsEntry() {
@@ -260,7 +271,6 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 		sum.Dialects = append(sum.Dialects, k)
 	}
 	sort.Strings(sum.Dialects)
-	sum.Files = len(nl.Files)
 	for _, f := range nl.Folders {
 		for _, ff := range f.Files {
 			if ff.Role == "entry" {

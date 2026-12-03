@@ -10,13 +10,17 @@ import (
 )
 
 func TestPreludeText(t *testing.T) {
-	got := preludeText("number = 1\n\n.param w0=1u", "* B only\nnumber=2 k=3")
+	got := preludeText("number = 1\n\n.param w0=1u", "* B only\nnumber=2 k=3", false)
 	want := "* nvn: Parameters of the Load screen\n.param number = 1\n.param w0=1u\n* B only\n.param number=2 k=3\n"
 	if got != want {
 		t.Errorf("prelude:\n%q\nwant\n%q", got, want)
 	}
-	if preludeText("  \n", "") != "" {
+	if preludeText("  \n", "", false) != "" {
 		t.Error("empty text gives a prelude")
+	}
+	// A side forced to Spectre gets Spectre statements.
+	if got := preludeText("number = 1", "", true); got != "// nvn: Parameters of the Load screen\nparameters number = 1\n" {
+		t.Errorf("Spectre prelude: %q", got)
 	}
 }
 
@@ -91,5 +95,50 @@ func TestPreludeDefinesParameters(t *testing.T) {
 	// B (the netlist's own .param wins over the Parameters).
 	if got["C1"] != "c 1p → 6p F" || got["C2"] != "c 1p → 5p F" {
 		t.Errorf("rows: %v", got)
+	}
+}
+
+// The prelude file is written once per text, is not counted in the side
+// summary, never makes a side out of no netlist, and is removed with the
+// session when nvn has no private temporary directory.
+//
+// Covers: REQ-IN-013
+func TestPreludeFiles(t *testing.T) {
+	dir := t.TempDir()
+	a := filepath.Join(dir, "a.sp")
+	if err := os.WriteFile(a, []byte(".subckt top a b\nC1 a b '1p*number'\n.ends\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(Config{})
+	sum := load(t, s, "a", a).Summary
+	files, size := sum.Files, sum.Size
+	started, err := s.SetPrelude(api.PreludeRequest{Text: "number = 1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Wait(started.Jobs[0])
+	sd := s.sides[0]
+	first := sd.preludePath
+	if first == "" || s.Sides().A.Summary.Files != files || s.Sides().A.Summary.Size != size {
+		t.Fatalf("prelude %q, summary files %d size %d (want %d, %d)", first, s.Sides().A.Summary.Files, s.Sides().A.Summary.Size, files, size)
+	}
+	// Reading the side again with the same text reuses the file.
+	s.mu.Lock()
+	p, err := s.writePrelude(sd)
+	s.mu.Unlock()
+	if err != nil || p != first {
+		t.Errorf("same text: %q, want %q (%v)", p, first, err)
+	}
+	// A folder without netlist is still an error, Parameters or not.
+	empty := t.TempDir()
+	if job, err := s.Load("b", api.LoadRequest{Paths: []string{empty}}); err == nil {
+		if st := s.Wait(job); st.State != "failed" {
+			t.Errorf("empty folder with Parameters: %+v", st)
+		}
+	}
+	pd := s.preludeDir
+	s.Close()
+	if _, err := os.Stat(pd); pd == "" || !os.IsNotExist(err) {
+		t.Errorf("prelude directory %q left after Close (%v)", pd, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -136,7 +137,11 @@ type side struct {
 	entries  []string // selected entry files, nil = discovery
 	cancel   context.CancelFunc
 	loadedAt time.Time
-	modTimes map[string]time.Time
+	// preludeText and preludePath are the last prelude written for the
+	// side (Parameters of the Load screen).
+	preludeText string
+	preludePath string
+	modTimes    map[string]time.Time
 }
 
 // New creates a session.
@@ -391,8 +396,14 @@ func (s *Session) Close() {
 	for _, j := range s.jobs {
 		j.cancel()
 	}
+	dir := s.preludeDir
 	s.mu.Unlock()
 	s.state.wg.Wait()
+	// Prelude files without a private temporary directory (which the
+	// caller removes) live in a directory of their own.
+	if dir != "" {
+		_ = os.RemoveAll(dir)
+	}
 }
 
 // errCancelled stops a comparison between stages.

@@ -18,8 +18,13 @@ import (
 
 var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]*\s*=`)
 
-// preludeLines normalises the text of a Parameters box.
-func preludeLines(text string) []string {
+// preludeLines normalises the text of a Parameters box: an assignment
+// line gets the parameter keyword of the dialect.
+func preludeLines(text string, spectre bool) []string {
+	keyword := ".param "
+	if spectre {
+		keyword = "parameters "
+	}
 	var out []string
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
@@ -27,7 +32,7 @@ func preludeLines(text string) []string {
 		case t == "":
 			continue
 		case assignment.MatchString(t):
-			out = append(out, ".param "+t)
+			out = append(out, keyword+t)
 		default:
 			out = append(out, line)
 		}
@@ -37,24 +42,34 @@ func preludeLines(text string) []string {
 
 // preludeText is the prelude of a side: the common text, then the side's
 // own (its definitions come last and win). "" when both are empty.
-func preludeText(common, own string) string {
-	lines := append(preludeLines(common), preludeLines(own)...)
+func preludeText(common, own string, spectre bool) string {
+	lines := append(preludeLines(common, spectre), preludeLines(own, spectre)...)
 	if len(lines) == 0 {
 		return ""
 	}
-	// The first line of an entry file may be read as a title: start with
-	// a comment.
-	return "* nvn: Parameters of the Load screen\n" + strings.Join(lines, "\n") + "\n"
+	// The first line of a SPICE entry file may be read as a title: start
+	// with a comment (// in Spectre).
+	head := "* nvn: Parameters of the Load screen\n"
+	if spectre {
+		head = "// nvn: Parameters of the Load screen\n"
+	}
+	return head + strings.Join(lines, "\n") + "\n"
 }
 
-// writePrelude writes the prelude of a side to a new file of the private
-// temporary directory and returns its path ("" when there is none), s.mu
-// held. Each version gets its own file, so that an earlier comparison
-// keeps the text it was read with (re-scan, source view).
+// writePrelude returns the prelude file of a side, written to the private
+// temporary directory when its text changed ("" when there is none), s.mu
+// held. Each text gets its own file, so that an earlier comparison keeps
+// the text it was read with (re-scan, source view); reading the side
+// again with the same text reuses the file.
 func (s *Session) writePrelude(sd *side) (string, error) {
-	text := preludeText(s.prelude, sd.st.Prelude)
+	text := preludeText(s.prelude, sd.st.Prelude, preludeSpectre(sd))
 	if text == "" {
 		return "", nil
+	}
+	if text == sd.preludeText && sd.preludePath != "" {
+		if _, err := os.Stat(sd.preludePath); err == nil {
+			return sd.preludePath, nil
+		}
 	}
 	dir := s.cfg.TmpDir
 	if dir == "" {
@@ -72,7 +87,15 @@ func (s *Session) writePrelude(sd *side) (string, error) {
 	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
 		return "", errorf(500, "API-E-INTERNAL", "cannot write the parameters: %v", err)
 	}
+	sd.preludeText, sd.preludePath = text, p
 	return p, nil
+}
+
+// preludeSpectre reports whether the side's dialect is forced to Spectre:
+// its prelude is then read as Spectre and a name = value line gets
+// "parameters" instead of ".param".
+func preludeSpectre(sd *side) bool {
+	return strings.EqualFold(sd.st.Dialect, "spectre")
 }
 
 // SetPrelude sets the Parameters for both sides and reads the loaded
