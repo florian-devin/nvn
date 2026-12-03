@@ -58,15 +58,28 @@ export function QueryBox({ value, placeholder, label, error, onChange, complete 
     timer.current = setTimeout(() => onChange(q), 300);
   };
 
+  // Completion answers arrive late: only the answer to the latest request
+  // is shown, and none after the query was submitted, cleared or
+  // completed (a stale list would make Enter accept one of its items).
+  const request = useRef(0);
+  const dropSuggestions = () => {
+    request.current++;
+    setItems([]);
+  };
+
   const suggest = (q: string, cursor: number) => {
     if (!complete) return;
+    const id = ++request.current;
     complete(q, cursor).then(
       (c) => {
+        if (id !== request.current) return;
         setItems(c.candidates);
         setRange([c.start, c.end]);
         setActive(0);
       },
-      () => setItems([]),
+      () => {
+        if (id === request.current) setItems([]);
+      },
     );
   };
 
@@ -75,7 +88,7 @@ export function QueryBox({ value, placeholder, label, error, onChange, complete 
     const insert = c.text + (c.kind === "field" ? (c.text.endsWith(".") ? "" : ":") : " ");
     const q = text.slice(0, s) + insert + text.slice(e).replace(/^\S*/, "");
     setText(q);
-    setItems([]);
+    dropSuggestions();
     schedule(q);
     requestAnimationFrame(() => {
       const pos = s + insert.length;
@@ -107,13 +120,14 @@ export function QueryBox({ value, placeholder, label, error, onChange, complete 
     }
     if (e.key === "Enter") {
       clearTimeout(timer.current);
-      setItems([]);
+      dropSuggestions();
       onChange(text);
     } else if (e.key === "Escape") {
       e.stopPropagation();
       if (items.length) {
-        setItems([]);
+        dropSuggestions();
       } else {
+        dropSuggestions();
         setText("");
         clearTimeout(timer.current);
         onChange("");
@@ -163,7 +177,7 @@ export function QueryBox({ value, placeholder, label, error, onChange, complete 
               if (overlay.current) overlay.current.scrollLeft = e.currentTarget.scrollLeft;
             }}
             onKeyDown={onKeyDown}
-            onBlur={() => setTimeout(() => setItems([]), 150)}
+            onBlur={() => setTimeout(dropSuggestions, 150)}
           />
         </div>
         {text && (

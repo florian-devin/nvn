@@ -24,7 +24,7 @@ import (
 // the tools/gennetlist schematic is compared with its DSPF extraction at
 // four sizes, doubling the number of cells (3 parasitic sub-nodes per net),
 // up to NVN_SCALING_MAX_MB of input, schematic and DSPF together (the test
-// runs only when it is set: 64 in the pull-request job, 400 nightly, at
+// runs only when it is set: 64 in the pull-request job, 200 nightly, at
 // most 2047 so that no test input reaches 2 GB: REQ-GEN-029). They check
 // that peak memory follows the memory model and the memory pre-check; with
 // NVN_SCALING_TIMING=1 (nightly), that time grows linearly. They report

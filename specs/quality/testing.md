@@ -144,7 +144,7 @@ by measuring how cost grows on smaller inputs and checking it against the
   `internal/compare`) compares the `tools/gennetlist` schematic with its
   DSPF extraction (3 sub-nodes per net) at four design sizes doubling up
   to `NVN_SCALING_MAX_MB` of input, both files together; it runs only when
-  that variable is set (64 in the pull-request scaling job, 400 nightly on
+  that variable is set (64 in the pull-request scaling job, 200 nightly on
   hosted runners, whose 16 GB do not hold the 2 GB point; at most 2047, and
   every point is sized before it is written so that the two inputs stay
   below 2 GB, REQ-GEN-029). Each

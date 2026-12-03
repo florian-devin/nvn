@@ -30,6 +30,9 @@ test("load, compare, filter, reclassify and inspect a device pair", async ({ pag
     await expect(page.getByText(/Topology matches · \d+ differences/)).toBeVisible();
     await expect(page.getByText(/tolerance 1 %/)).toBeVisible();
     const rows = page.locator("tbody tr");
+    // The first page of rows arrives after the summary: wait for it before
+    // counting (count() does not wait).
+    await expect(rows.first()).toBeVisible();
     const before = await rows.count();
     expect(before).toBeGreaterThan(0);
     expect(before).toBeLessThanOrEqual(100); // one page of rows at most

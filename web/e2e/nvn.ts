@@ -71,9 +71,18 @@ export async function startNvn(args: string[] = []): Promise<Nvn> {
  */
 export const test = base.extend<{ nvn: Nvn; outside: string[] }>({
   // eslint-disable-next-line no-empty-pattern
-  nvn: async ({}, use) => {
+  nvn: async ({}, use, testInfo) => {
     const nvn = await startNvn();
     await use(nvn);
+    // A failed test carries what nvn printed, and how it ended if it
+    // stopped on its own.
+    if (testInfo.status !== testInfo.expectedStatus) {
+      const ended =
+        nvn.process.exitCode !== null || nvn.process.signalCode !== null
+          ? `\nnvn exited during the test: code ${nvn.process.exitCode}, signal ${nvn.process.signalCode}\n`
+          : "";
+      await testInfo.attach("nvn output", { body: nvn.output() + ended, contentType: "text/plain" });
+    }
     if (nvn.process.exitCode === null) nvn.process.kill("SIGTERM");
     await nvn.exited;
   },
