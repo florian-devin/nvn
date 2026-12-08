@@ -246,6 +246,12 @@ export interface CompareOptions {
   preset: string;
   ignore_instance_names: boolean;
   /**
+   * MatchModel keeps the model name in the device label, so that
+   * devices of different models never pair; when absent, the preset's
+   * value.
+   */
+  match_model?: boolean | null;
+  /**
    * NetNames is exact, ports or auto.
    */
   net_names: string;

@@ -56,6 +56,7 @@ Three columns, as in the design:
 | Column | Control | Option key |
 | --- | --- | --- |
 | **Matching** | Switch *Ignore instance names* — "Pair devices by type, model, nets and parameters" | `ignore_instance_names` |
+| | Switch *Match model names* — "Off: devices of different models (nch → nch_lvt) pair and the model shows as changed" *(added)* | `match_model` |
 | | Segmented *Net names*: Exact / Ports only / Fully auto, with a hint that changes with the choice (Ports only: "Ports and globals anchor the match; internal nets are mapped by graph isomorphism.") | `net_names` |
 | | Segmented *Hierarchy*: Flatten both / Per subcircuit (disabled with a reason when a side is flat) | `hierarchy` |
 | **Reduction** | Switch *Fold parasitic sub-nodes* — "Short parasitic R networks into their nets" *(added)* | `parasitic_resistors` |

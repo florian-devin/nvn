@@ -16,7 +16,9 @@ joins a device to the net on one of its pins and is labelled with the pin's
 
 - Device label: `(kind, model key, pin-class counts)`. With `match_model =
   false`, the model is left out (for migrations where models were renamed and
-  no `model_map` exists).
+  no `model_map` exists). A pair whose models differ then lists `model` as
+  a changed parameter ([parameter diff](parameter-diff.md)). The Load
+  screen sets it with the *Match model names* switch.
 - Parameters are **not** part of labels: a resized device still matches its
   counterpart. They are used only to break ties.
 

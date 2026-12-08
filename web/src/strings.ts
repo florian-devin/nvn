@@ -221,6 +221,8 @@ export const strings = {
       parameters: "Parameters",
       ignoreNames: "Ignore instance names",
       ignoreNamesHint: "Pair devices by type, model, nets and parameters",
+      matchModel: "Match model names",
+      matchModelHint: "Off: devices of different models (nch → nch_lvt) pair and the model shows as changed",
       netNames: "Net names",
       netNameChoices: { exact: "Exact", ports: "Ports only", auto: "Fully auto" },
       netNameHints: {

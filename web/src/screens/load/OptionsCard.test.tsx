@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { CompareOptions, Side } from "../../api/types.gen";
 import { OptionsCard } from "./OptionsCard";
 
@@ -22,7 +22,11 @@ const options = {
 
 const side = (summary: Record<string, unknown>) => ({ summary }) as unknown as Side;
 
-function card(a: Record<string, unknown>, b: Record<string, unknown>) {
+function card(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  onChange: (o: CompareOptions) => void = () => {},
+) {
   render(
     <OptionsCard
       options={options}
@@ -30,7 +34,7 @@ function card(a: Record<string, unknown>, b: Record<string, unknown>) {
       origins={{}}
       presets={[]}
       sides={{ a: side(a), b: side(b) }}
-      onChange={() => {}}
+      onChange={onChange}
     />,
   );
 }
@@ -49,5 +53,14 @@ describe("OptionsCard", () => {
   it("keeps the flat-side reason when every side has a top cell", () => {
     card({ flat: true, no_top: false, root_cells: [] }, { flat: false, no_top: false, root_cells: [] });
     expect(screen.queryByText(/no top cell/)).toBeNull();
+  });
+
+  it("turns model matching off with the Match model names switch", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o));
+    const sw = screen.getByRole("button", { name: "Match model names" });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sw);
+    expect(got?.match_model).toBe(false);
   });
 });

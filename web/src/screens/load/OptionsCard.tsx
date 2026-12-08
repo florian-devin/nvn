@@ -121,6 +121,14 @@ export function OptionsCard({
               onChange={(v) => set("ignore_instance_names", v)}
             />
           </div>
+          <div {...origin("match_model")}>
+            <Switch
+              label={t.matchModel}
+              hint={t.matchModelHint}
+              checked={options.match_model ?? true}
+              onChange={(v) => set("match_model", v)}
+            />
+          </div>
           <div className={styles.field} {...origin("net_names")}>
             <span className={styles.fieldLabel}>{t.netNames}</span>
             <SegmentedControl<NetNames>

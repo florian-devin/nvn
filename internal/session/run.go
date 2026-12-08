@@ -36,6 +36,7 @@ func APIOptions(o compare.Options) api.CompareOptions {
 		IgnoreParams: append([]string{}, o.IgnoreParams...), IgnoreParamsFor: []api.ModelIgnore{},
 		Exclude: append([]string{}, o.Exclude...), Extra: []string{},
 	}
+	out.MatchModel = &o.MatchModel
 	for _, m := range o.IgnoreParamsFor {
 		out.IgnoreParamsFor = append(out.IgnoreParamsFor, api.ModelIgnore{Model: m.Model, Params: append([]string{}, m.Params...)})
 	}
@@ -218,6 +219,9 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 		return o, errorf(400, "CFG-E-OPTION", "%v", err)
 	}
 	o.IgnoreInstanceNames = a.IgnoreInstanceNames
+	if a.MatchModel != nil {
+		o.MatchModel = *a.MatchModel
+	}
 	switch a.NetNames {
 	case "exact", "ports", "auto":
 		o.NetNames = a.NetNames

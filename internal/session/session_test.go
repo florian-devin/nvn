@@ -512,3 +512,23 @@ func TestUserPresetOptions(t *testing.T) {
 		t.Error("unknown preset accepted")
 	}
 }
+
+// match_model has a Load screen switch; a request without it keeps the
+// preset's value.
+func TestMatchModelOption(t *testing.T) {
+	o := compare.Defaults()
+	a := APIOptions(o)
+	if a.MatchModel == nil || !*a.MatchModel {
+		t.Fatalf("APIOptions match_model: %v", a.MatchModel)
+	}
+	off := false
+	a.MatchModel = &off
+	co, err := compareOptions(a, nil)
+	if err != nil || co.MatchModel {
+		t.Errorf("match_model = false: %v %v", co.MatchModel, err)
+	}
+	co, err = compareOptions(api.CompareOptions{}, nil)
+	if err != nil || !co.MatchModel {
+		t.Errorf("match_model absent: %v %v", co.MatchModel, err)
+	}
+}
