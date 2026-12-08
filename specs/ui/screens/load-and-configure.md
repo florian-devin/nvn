@@ -74,6 +74,11 @@ ground aliases, net map, model map, cell map, black-box cells, pin swaps,
 device type rules, parasitic rules, MOS width convention, apply scale,
 partial-match threshold, exclude-from-comparison queries (validated as you
 type), per-side include search paths.
+An *Other options* line that sets an option with its own switch
+(`ignore_instance_names`, `match_model`, `merge_caps`,
+`merge_parallel_mos`, `merge_series_r`) to `true` or `false` is moved into
+that switch when the field loses focus, with the note "Set with its switch
+above: match_model", so that no line overrides a switch out of sight.
 
 ## Footer bar
 

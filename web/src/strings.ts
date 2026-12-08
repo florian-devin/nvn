@@ -254,6 +254,7 @@ export const strings = {
       excludeHint: "One query per line, evaluated on each side before matching (e.g. cell:decap*).",
       extra: "Other options",
       extraHint: "KEY = VALUE lines, as with --set (e.g. ground_aliases = 0,gnd,vss).",
+      extraMoved: (keys: string) => `Set with its switch above: ${keys}`,
     },
     footer: {
       missing: (side: string) => `Load netlist ${side} to compare`,
