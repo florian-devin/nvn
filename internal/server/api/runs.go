@@ -6,6 +6,10 @@ package api
 type CompareOptions struct {
 	Preset              string `json:"preset"`
 	IgnoreInstanceNames bool   `json:"ignore_instance_names"`
+	// MatchModel keeps the model name in the device label, so that
+	// devices of different models never pair; when absent, the preset's
+	// value.
+	MatchModel *bool `json:"match_model,omitempty"`
 	// NetNames is exact, ports or auto.
 	NetNames string `json:"net_names"`
 	// Hierarchy is flatten or per_subckt.

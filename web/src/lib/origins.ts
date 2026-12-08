@@ -4,6 +4,7 @@ import { strings } from "../strings";
 /** Option keys of the configuration (REQ-CFG-001) for the Load screen controls. */
 export const optionKeys: Partial<Record<keyof CompareOptions, string>> = {
   ignore_instance_names: "ignore_instance_names",
+  match_model: "match_model",
   net_names: "net_names",
   hierarchy: "hierarchy",
   fold_parasitics: "parasitic_resistors",

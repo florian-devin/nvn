@@ -16,6 +16,52 @@ import { strings } from "../../strings";
 import styles from "./LoadScreen.module.css";
 
 type NetNames = "exact" | "ports" | "auto";
+
+/** Option keys of the boolean switches, so that Other options lines move into them. */
+const switchKeys = [
+  "ignore_instance_names",
+  "match_model",
+  "merge_caps",
+  "merge_parallel_mos",
+  "merge_series_r",
+] as const;
+
+// The values Go's strconv.ParseBool accepts (the --set syntax).
+const boolValues: Record<string, boolean> = {
+  "1": true,
+  t: true,
+  T: true,
+  true: true,
+  TRUE: true,
+  True: true,
+  "0": false,
+  f: false,
+  F: false,
+  false: false,
+  FALSE: false,
+  False: false,
+};
+
+/**
+ * Applies the Other options lines that set an option with its own switch to
+ * that switch and drops them, so that a line never overrides a switch
+ * without the switch showing it. It returns the options and the keys moved.
+ */
+export function absorbExtra(options: CompareOptions, lines: string[]): [CompareOptions, string[]] {
+  const out: CompareOptions = { ...options };
+  const moved: string[] = [];
+  const extra = lines.filter((line) => {
+    const i = line.indexOf("=");
+    if (i < 0) return true;
+    const key = line.slice(0, i).trim() as (typeof switchKeys)[number];
+    const value = boolValues[line.slice(i + 1).trim()];
+    if (!switchKeys.includes(key) || value === undefined) return true;
+    out[key] = value;
+    if (!moved.includes(key)) moved.push(key);
+    return false;
+  });
+  return [{ ...out, extra }, moved];
+}
 type Hierarchy = "flatten" | "per_subckt";
 
 /** Comparison options card (specs/ui/screens/load-and-configure.md#comparison-options). */
@@ -119,6 +165,14 @@ export function OptionsCard({
               hint={t.ignoreNamesHint}
               checked={options.ignore_instance_names}
               onChange={(v) => set("ignore_instance_names", v)}
+            />
+          </div>
+          <div {...origin("match_model")}>
+            <Switch
+              label={t.matchModel}
+              hint={t.matchModelHint}
+              checked={options.match_model ?? true}
+              onChange={(v) => set("match_model", v)}
             />
           </div>
           <div className={styles.field} {...origin("net_names")}>
@@ -253,6 +307,7 @@ function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o
   const [exclude, setExclude] = useState(options.exclude.join("\n"));
   const [extra, setExtra] = useState(options.extra.join("\n"));
   const [errors, setErrors] = useState<string[]>([]);
+  const [moved, setMoved] = useState<string[]>([]);
   const [prev, setPrev] = useState(options);
   if (prev.exclude !== options.exclude || prev.extra !== options.extra) {
     setPrev(options);
@@ -306,9 +361,17 @@ function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o
             spellCheck={false}
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
-            onBlur={() => onChange({ ...options, extra: extra.split("\n").filter((l) => l.trim()) })}
+            onBlur={() => {
+              const [next, keys] = absorbExtra(
+                options,
+                extra.split("\n").filter((l) => l.trim()),
+              );
+              setMoved(keys);
+              onChange(next);
+            }}
           />
         </label>
+        {moved.length > 0 && <p className={styles.hint}>{t.extraMoved(moved.join(", "))}</p>}
       </div>
     </details>
   );

@@ -93,8 +93,9 @@ statuses and counts are recomputed from stored values without re-matching
   `Compare.Classify` can run again after the options change (REQ-CMP-002).
 - A pair is `conn` when any pin is not on the counterpart net, whatever
   the pairing method; otherwise `mismatch` or `identical`.
-- `model` is listed as a parameter only when the model keys differ (with
-  `match_model = false` or `model_map`).
+- `model` is listed as a parameter only when the model keys differ, which
+  needs `match_model = false`: names that `model_map` declares equivalent
+  have the same key and are not listed.
 - Summaries format values with `units.Format` and add ` Ω` (`r`), ` F`
   (`c`) and ` H` (`l` of an inductor); `Σ` and `(N merged)` are added when
   either device is the result of a merge.

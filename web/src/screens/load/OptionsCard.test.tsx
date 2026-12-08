@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
-import type { CompareOptions, Side } from "../../api/types.gen";
-import { OptionsCard } from "./OptionsCard";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { CompareOptions, Preset, Side } from "../../api/types.gen";
+import { OptionsCard, absorbExtra } from "./OptionsCard";
 
 const options = {
   preset: "",
   ignore_instance_names: true,
+  match_model: true,
   net_names: "ports",
   hierarchy: "flatten",
   fold_parasitics: true,
@@ -22,15 +23,21 @@ const options = {
 
 const side = (summary: Record<string, unknown>) => ({ summary }) as unknown as Side;
 
-function card(a: Record<string, unknown>, b: Record<string, unknown>) {
+function card(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  onChange: (o: CompareOptions) => void = () => {},
+  opts: CompareOptions = options,
+  presets: Preset[] = [],
+) {
   render(
     <OptionsCard
-      options={options}
-      initial={options}
+      options={opts}
+      initial={opts}
       origins={{}}
-      presets={[]}
+      presets={presets}
       sides={{ a: side(a), b: side(b) }}
-      onChange={() => {}}
+      onChange={onChange}
     />,
   );
 }
@@ -49,5 +56,66 @@ describe("OptionsCard", () => {
   it("keeps the flat-side reason when every side has a top cell", () => {
     card({ flat: true, no_top: false, root_cells: [] }, { flat: false, no_top: false, root_cells: [] });
     expect(screen.queryByText(/no top cell/)).toBeNull();
+  });
+
+  it("turns model matching off with the Match model names switch", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o));
+    const sw = screen.getByRole("button", { name: "Match model names" });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sw);
+    expect(got?.match_model).toBe(false);
+  });
+
+  it("shows match_model off and turns it back on", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o), { ...options, match_model: false });
+    const sw = screen.getByRole("button", { name: "Match model names" });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(sw);
+    expect(got?.match_model).toBe(true);
+  });
+
+  it("takes match_model from the preset that is picked", () => {
+    let got: CompareOptions | undefined;
+    const presets: Preset[] = [
+      { name: "Default", user: false, options: { ...options, preset: "Default" } },
+      {
+        name: "Renamed models",
+        user: true,
+        options: { ...options, preset: "Renamed models", match_model: false },
+      },
+    ];
+    card({}, {}, (o) => (got = o), { ...options, preset: "Default" }, presets);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Renamed models" } });
+    expect(got?.match_model).toBe(false);
+    expect(got?.preset).toBe("Renamed models");
+  });
+
+  it("moves an Other options line that has a switch into the switch", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o));
+    fireEvent.click(screen.getByText("Advanced"));
+    const box = screen.getByRole("textbox", { name: /Other options/ });
+    fireEvent.change(box, { target: { value: "match_model = false\nground_aliases = 0,gnd" } });
+    fireEvent.blur(box);
+    expect(got?.match_model).toBe(false);
+    expect(got?.extra).toEqual(["ground_aliases = 0,gnd"]);
+    expect(screen.getByText("Set with its switch above: match_model")).toBeTruthy();
+  });
+});
+
+describe("absorbExtra", () => {
+  it("keeps lines without a switch or with a value that is not a boolean", () => {
+    const [o, moved] = absorbExtra(options, [
+      "merge_caps=0",
+      "match_model = maybe",
+      "tolerance = 1%",
+      "# match_model = false",
+    ]);
+    expect(o.merge_caps).toBe(false);
+    expect(o.match_model).toBe(true);
+    expect(o.extra).toEqual(["match_model = maybe", "tolerance = 1%", "# match_model = false"]);
+    expect(moved).toEqual(["merge_caps"]);
   });
 });
