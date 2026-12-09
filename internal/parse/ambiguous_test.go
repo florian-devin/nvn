@@ -76,6 +76,52 @@ func TestAmbiguousNameVote(t *testing.T) {
 }
 
 // Covers: REQ-PAR-032
+// The vote counts the devices of the design once per instance: an
+// included library of transistor-level cells that the design does not
+// use does not make a cell-level design look transistor-level, and a
+// transistor-level cell instantiated many times counts many times.
+func TestAmbiguousNameVotePerInstance(t *testing.T) {
+	var lib strings.Builder
+	for i := 0; i < 50; i++ {
+		fmt.Fprintf(&lib, ".subckt LIBCELL%d a y vdd vss\nMN y a vss vss nch_lvt\nMP y a vdd vdd pch_lvt\n.ends\n", i)
+	}
+	top := "XC1 a b y vdd vss NAND2X1\nXC2 a b y vdd vss NOR2X1\nXC3 a y vdd vss INVX1_NLVT\n"
+	nl := loadText(t, lib.String()+top, 1, nil)
+	if e := elem(t, nl.Top, "XC3"); e.Kind != ir.KindBlackBox {
+		t.Errorf("unused library: XC3 is %s, want blackbox", e.Kind)
+	}
+	if got := nl.AmbiguousNames["invx1_nlvt"]; got.MOS || got.Kind != ir.KindNMOS {
+		t.Errorf("recorded decision %+v", got)
+	}
+
+	// One two-transistor cell, instantiated 10 times, against 15 other
+	// cells and 3 ambiguous instances: 20 transistors out of 38.
+	cell := ".subckt TINV a y vdd vss\nMN y a vss vss nch_lvt\nMP y a vdd vdd pch_lvt\n.ends\n"
+	var b strings.Builder
+	b.WriteString(cell)
+	for i := 0; i < 10; i++ {
+		fmt.Fprintf(&b, "XT%d a y vdd vss TINV\n", i)
+	}
+	for i := 0; i < 15; i++ {
+		fmt.Fprintf(&b, "XO%d a b y vdd vss NAND2X1\n", i)
+	}
+	for i := 0; i < 3; i++ {
+		fmt.Fprintf(&b, "XA%d y a vss vss nch_or_mac\n", i)
+	}
+	nl = loadText(t, b.String(), 1, nil)
+	if e := elem(t, nl.Top, "XA0"); e.Kind != ir.KindNMOS {
+		t.Errorf("per instance: XA0 is %s, want nmos", e.Kind)
+	}
+
+	// Without top-level elements, the design is the largest cell that no
+	// other instantiates.
+	nl = loadText(t, lib.String()+".subckt TOP a b y vdd vss\n"+top+".ends\n", 1, nil)
+	if got := nl.AmbiguousNames["invx1_nlvt"]; got.MOS {
+		t.Errorf("no top level: %+v, want a cell", got)
+	}
+}
+
+// Covers: REQ-PAR-032
 // A defined cell is flattened whatever its name says: its content tells
 // what it is. An M element is a MOS by its prefix, so an ambiguous model
 // name still gives its polarity.

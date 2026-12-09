@@ -90,7 +90,7 @@ func (a *assembler) resolve() {
 			}
 		}
 	}
-	amb := a.ambiguities(refs, families)
+	amb := a.ambiguities(scopes, refs, families)
 	shards := parallel.Shards(len(refs), shardSize)
 	out := make([]ir.Diags, len(shards))
 	bangs := make([][]string, len(shards))

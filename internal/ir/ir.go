@@ -370,6 +370,17 @@ type Netlist struct {
 	// DiagOverflow counts diagnostics not stored because their code
 	// reached the limit (REQ-PAR-040).
 	DiagOverflow map[string]int `json:"diagnostics_not_stored,omitempty"`
+	// AmbiguousNames are the names without definition that look like a
+	// transistor and a logic cell, by Key, with the reading parsing chose
+	// (specs/parsing/device-classification.md#ambiguous-names).
+	AmbiguousNames map[string]AmbiguousName `json:"ambiguous_names,omitempty"`
+}
+
+// AmbiguousName is the reading of an ambiguous name on one side.
+type AmbiguousName struct {
+	Name string     `json:"name"` // as first written
+	Kind DeviceKind `json:"kind"` // the kind its name gives
+	MOS  bool       `json:"mos"`  // read as a transistor of that kind
 }
 
 // Key returns the identity key of a SPICE family name: lower case.
