@@ -44,9 +44,14 @@ func TestClassesDoNotMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := Classes(rules, "cell", []string{"a", "b", "c"})
+	got, unused := Classes(rules, "cell", []string{"a", "b", "c"})
 	if got[0] != got[1] || got[2] == got[0] {
 		t.Errorf("classes %v: c must not join a/b", got)
+	}
+	// The second rule only gives its class to c, which swaps with
+	// nothing: it does nothing and says so.
+	if len(unused) != 1 || unused[0] != 1 {
+		t.Errorf("unused %v, want [1]", unused)
 	}
 	rules, _ = ParsePinSwap([]string{"nch_*:d/s", "nch_mac:d/b"})
 	got, _ = Classes(rules, "nch_mac", []string{"d", "g", "s", "b"})

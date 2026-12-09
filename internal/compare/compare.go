@@ -166,12 +166,24 @@ func ElabOptions(o Options, pool *parallel.Pool, top string, po *parse.Options) 
 // pinSwapItems are the pin_swap items of a side: in a comparison, the
 // union of both sides' items (A's first), so that the pins of a cell get
 // the same classes on both sides and devices still pair up when only one
-// side sets the option (REQ-PAR-037).
-func pinSwapItems(env Env, po *parse.Options) []string {
+// side sets the option (REQ-PAR-037). own marks the items of the union
+// that this side declared. Elaborating one side alone (side summary,
+// capacitance re-scan) uses that side's items: pin classes only matter
+// to matching.
+func pinSwapItems(env Env, po *parse.Options) (items []string, own []bool) {
 	if env.ParseA == nil || env.ParseB == nil {
-		return po.PinSwap
+		return po.PinSwap, nil
 	}
-	return classify.Union(env.ParseA.PinSwap, env.ParseB.PinSwap)
+	items = classify.Union(env.ParseA.PinSwap, env.ParseB.PinSwap)
+	mine := map[string]bool{}
+	for _, it := range classify.Union(po.PinSwap) {
+		mine[classify.ItemKey(it)] = true
+	}
+	own = make([]bool, len(items))
+	for i, it := range items {
+		own[i] = mine[classify.ItemKey(it)]
+	}
+	return items, own
 }
 
 // elabOptions are the elaboration options of a side.
@@ -182,7 +194,9 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	x.TopContrib = o.TopContributors
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
-		x.PinSwap, _ = classify.ParsePinSwap(pinSwapItems(env, po)) // validated when set
+		items, own := pinSwapItems(env, po)
+		x.PinSwap, _ = classify.ParsePinSwap(items) // validated when set
+		x.PinSwapOwn = own
 		x.Rules = po.TypeRules()
 	}
 	return x

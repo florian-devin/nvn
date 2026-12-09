@@ -150,7 +150,11 @@ type Options struct {
 	ExcludeSources bool
 	BlackboxCells  []string
 	// PinSwap declares permutable pins of black-box cells.
-	PinSwap    []classify.PinSwap
+	PinSwap []classify.PinSwap
+	// PinSwapOwn marks the PinSwap items this side declared (nil: all).
+	// A comparison gives both sides the union of their items; only the
+	// side that declared an item reports it when it does nothing.
+	PinSwapOwn []bool
 	Rules      []classify.Rule
 	TopContrib int
 	Pool       *parallel.Pool
@@ -778,6 +782,9 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 			dev.Pins[i].Class = cl[i]
 		}
 		for _, ri := range unused {
+			if own := sh.e.o.PinSwapOwn; own != nil && !own[ri] {
+				continue
+			}
 			k := unusedSwap{ri, strings.ToLower(dev.Model)}
 			if _, ok := sh.unusedSwap[k]; !ok {
 				if sh.unusedSwap == nil {

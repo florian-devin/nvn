@@ -146,3 +146,30 @@ func TestPinSwapUnusedWarning(t *testing.T) {
 		t.Errorf("%d ELAB-W-PIN-SWAP, want 1 (rule d/s on an undefined cell)", n)
 	}
 }
+
+// Covers: REQ-PAR-037
+// Both sides use the union of the items, but only the side that declared
+// an item that does nothing reports it.
+func TestPinSwapUnusedOwnSide(t *testing.T) {
+	a := ".subckt top vdd g n vdds sub\nXMM3 vdd g n vdds sub MYCELL\n.ends\n"
+	o := compare.Defaults()
+	pa, pb := parse.DefaultOptions(), parse.DefaultOptions()
+	if err := pb.SetList("pin_swap", []string{"MYCELL:d/s"}); err != nil {
+		t.Fatal(err)
+	}
+	na := load(t, "a.cir", a, ir.SideA, 1)
+	nb := load(t, "b.cir", a, ir.SideB, 1)
+	c := compare.Run(na, nb, o, compare.Env{Pool: parallel.New(1), ParseA: &pa, ParseB: &pb})
+	count := func(d *ir.Diags) int {
+		n := 0
+		for _, x := range d.List {
+			if x.Code == "ELAB-W-PIN-SWAP" {
+				n++
+			}
+		}
+		return n
+	}
+	if na, nb := count(&c.A.Design.Diags), count(&c.B.Design.Diags); na != 0 || nb != 1 {
+		t.Errorf("ELAB-W-PIN-SWAP on A %d, on B %d; want 0 and 1", na, nb)
+	}
+}

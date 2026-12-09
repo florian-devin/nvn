@@ -61,8 +61,9 @@ func ParsePinSwap(items []string) ([]PinSwap, error) {
 // matching class of each pin: "" for a pin that is not permutable, else
 // a class shared by the pins that may be swapped. Each rule has a class
 // of its own, and a role that several rules claim belongs to the first
-// one. unused lists the rules that name the cell but find fewer than two
-// of their roles among the pins (indexes in rules): they do nothing.
+// one. unused lists the rules that name the cell but give their class to
+// fewer than two pins (indexes in rules), because the roles are not pins
+// of the cell or an earlier rule claimed them: they do nothing.
 func Classes(rules []PinSwap, cell string, roles []string) (classes []string, unused []int) {
 	cell = strings.ToLower(cell)
 	for ri, r := range rules {
@@ -70,23 +71,23 @@ func Classes(rules []PinSwap, cell string, roles []string) (classes []string, un
 			continue
 		}
 		class := "~" + strconv.Itoa(ri) + ":" + r.Roles[0]
-		found := 0
+		given := 0
 		for i, role := range roles {
 			role = strings.ToLower(role)
 			for _, x := range r.Roles {
 				if x != role {
 					continue
 				}
-				found++
 				if classes == nil {
 					classes = make([]string, len(roles))
 				}
 				if classes[i] == "" {
 					classes[i] = class
+					given++
 				}
 			}
 		}
-		if found < 2 {
+		if given < 2 {
 			unused = append(unused, ri)
 		}
 	}
@@ -101,7 +102,7 @@ func Union(lists ...[]string) []string {
 	seen := map[string]bool{}
 	for _, l := range lists {
 		for _, it := range l {
-			k := strings.ToLower(strings.Join(strings.Fields(it), ""))
+			k := ItemKey(it)
 			if !seen[k] {
 				seen[k] = true
 				out = append(out, it)
@@ -109,4 +110,9 @@ func Union(lists ...[]string) []string {
 		}
 	}
 	return out
+}
+
+// ItemKey identifies a pin_swap item regardless of case and spaces.
+func ItemKey(item string) string {
+	return strings.ToLower(strings.Join(strings.Fields(item), ""))
 }
