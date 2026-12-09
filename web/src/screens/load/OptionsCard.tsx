@@ -42,10 +42,21 @@ const boolValues: Record<string, boolean> = {
   False: false,
 };
 
+/** The separators offered when adding one (specs/comparison/normalization.md#names). */
+const separatorSuggestions = [".", "/", "_", ":", "|", "$"];
+
+/** Reads a separator list as the --set syntax does (commas or spaces). */
+function parseList(v: string): string[] {
+  const out: string[] = [];
+  for (const x of v.split(/[, ]+/)) if (x && !out.includes(x)) out.push(x);
+  return out;
+}
+
 /**
- * Applies the Other options lines that set an option with its own switch to
- * that switch and drops them, so that a line never overrides a switch
- * without the switch showing it. It returns the options and the keys moved.
+ * Applies the Other options lines that set an option with its own control
+ * (a switch, or the hierarchy separators) to that control and drops them,
+ * so that a line never overrides a control without the control showing
+ * it. It returns the options and the keys moved.
  */
 export function absorbExtra(options: CompareOptions, lines: string[]): [CompareOptions, string[]] {
   const out: CompareOptions = { ...options };
@@ -54,6 +65,11 @@ export function absorbExtra(options: CompareOptions, lines: string[]): [CompareO
     const i = line.indexOf("=");
     if (i < 0) return true;
     const key = line.slice(0, i).trim() as (typeof switchKeys)[number];
+    if ((key as string) === "path_separators") {
+      out.path_separators = parseList(line.slice(i + 1));
+      if (!moved.includes(key)) moved.push(key);
+      return false;
+    }
     const value = boolValues[line.slice(i + 1).trim()];
     if (!switchKeys.includes(key) || value === undefined) return true;
     out[key] = value;
@@ -105,6 +121,7 @@ export function OptionsCard({
   const flatReason = flatSides.length
     ? t.perSubcktFlat(flatSides.length === 2 ? "A and B are" : `${flatSides[0]} is`)
     : undefined;
+  const separators = options.path_separators ?? [".", "/"];
   const paramSuggestions = [
     "w",
     "l",
@@ -187,6 +204,33 @@ export function OptionsCard({
               onChange={(v) => set("net_names", v)}
             />
             <span className={styles.hint}>{t.netNameHints[options.net_names as NetNames]}</span>
+          </div>
+          <div className={styles.field} {...origin("path_separators")}>
+            <span className={styles.fieldLabel}>{t.separators}</span>
+            <div className={styles.chipRow}>
+              {separators.map((p) => (
+                <RemovableChip
+                  key={p}
+                  label={p}
+                  onRemove={() =>
+                    set(
+                      "path_separators",
+                      separators.filter((x) => x !== p),
+                    )
+                  }
+                />
+              ))}
+              <AddChip
+                label={t.addSeparator}
+                inputLabel={t.addSeparatorLabel}
+                suggestions={separatorSuggestions.filter((p) => !separators.includes(p))}
+                onAdd={(v) => {
+                  const add = parseList(v).filter((p) => !separators.includes(p));
+                  if (add.length) set("path_separators", [...separators, ...add]);
+                }}
+              />
+            </div>
+            <span className={styles.hint}>{t.separatorsHint}</span>
           </div>
           <div className={styles.field} {...origin("hierarchy")}>
             <span className={styles.fieldLabel}>{t.hierarchy}</span>

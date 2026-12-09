@@ -17,6 +17,13 @@ Original names and values are always kept for display.
 | Spectre escapes | `net\<0\>` → `net<0>` | — |
 | CDL global marker | `vdd!` ≡ `vdd` | `strip_bang` (on) |
 
+- `path_separators` applies to device paths and net names alike: every
+  separator listed is read as `.` on both sides. A flat netlist that joins
+  hierarchy levels with `_` (`XI289_XXM12`, net `XI289_out`) pairs by name
+  with the flattened hierarchy of the other side (`XI289.XXM12`,
+  `XI289.out`) once `_` is listed. Names that only differ by a separator
+  on one side are not merged: they raise the name-collision warning. The
+  Load screen edits the list as chips (*Hierarchy separators*).
 - **REQ-CMP-010** Name normalisation MUST be applied identically on both sides
   and MUST NOT merge two nets of the same side unless a rule says so (shorts,
   ground aliases). Accidental merges caused by case folding are reported.

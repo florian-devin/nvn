@@ -230,6 +230,11 @@ export const strings = {
         ports: "Ports and globals anchor the match; internal nets are mapped by graph isomorphism.",
         auto: "No name is trusted: every net is mapped by graph isomorphism.",
       },
+      separators: "Hierarchy separators",
+      separatorsHint:
+        "Each one reads as “.” in device and net names: add _ to pair XI289.XXM12 with XI289_XXM12.",
+      addSeparator: "Add",
+      addSeparatorLabel: "Separator",
       hierarchy: "Hierarchy",
       hierarchyChoices: { flatten: "Flatten both", per_subckt: "Per subcircuit" },
       perSubcktFlat: (sides: string) => `${sides} flat: only Flatten both is available`,
@@ -254,7 +259,7 @@ export const strings = {
       excludeHint: "One query per line, evaluated on each side before matching (e.g. cell:decap*).",
       extra: "Other options",
       extraHint: "KEY = VALUE lines, as with --set (e.g. ground_aliases = 0,gnd,vss).",
-      extraMoved: (keys: string) => `Set with its switch above: ${keys}`,
+      extraMoved: (keys: string) => `Set with its control above: ${keys}`,
     },
     footer: {
       missing: (side: string) => `Load netlist ${side} to compare`,
@@ -492,6 +497,13 @@ export const strings = {
     previous: "Previous difference",
     next: "Next difference",
     sync: "Sync scroll",
+    usedOnly: "Used hierarchy only",
+    usedOnlyHint: "Fold the subcircuit definitions that the top cell does not use",
+    folded: (cell: string, cells: number, n: string) =>
+      cells > 1
+        ? `⋯ ${cells} subckts ${cell}: not used from the top cell (${n} lines)`
+        : `⋯ subckt ${cell}: not used from the top cell (${n} lines)`,
+    unfold: "Show these lines",
     file: (side: string) => `File of ${side}`,
     goTo: "Go to line",
     find: "Find",

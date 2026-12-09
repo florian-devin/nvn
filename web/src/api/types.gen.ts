@@ -252,6 +252,13 @@ export interface CompareOptions {
    */
   match_model?: boolean | null;
   /**
+   * PathSeparators are the characters that separate hierarchy levels
+   * in device and net names; each is read as "." on both sides, so
+   * XI1.M0 and XI1_M0 pair by name when "_" is listed. When absent, the
+   * preset's value.
+   */
+  path_separators?: string[];
+  /**
    * NetNames is exact, ports or auto.
    */
   net_names: string;
@@ -962,6 +969,24 @@ export interface RunFile {
   dialect: string;
   lines: number;
   entry: boolean;
+  /**
+   * Unused are the subcircuit definitions of the file that the top
+   * cell does not reach, in line order; the side-by-side source folds
+   * them. Empty when every cell is compared (no top cell).
+   */
+  unused: LineRange[];
+}
+
+/**
+ * LineRange is a range of lines of a file (both ends included) holding
+ * the definitions of Cells cells that only blank or comment lines
+ * separate; Cell names the first and the last ("a … z").
+ */
+export interface LineRange {
+  from: number;
+  to: number;
+  cell: string;
+  cells: number;
 }
 
 /**

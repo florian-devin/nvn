@@ -269,6 +269,9 @@ type Subckt struct {
 	// (REQ-CMP-033); nil when there are none.
 	Parasitics *Parasitics `json:"parasitics,omitempty"`
 	Loc        Loc         `json:"loc"`
+	// End is the location of the closing .ends (or "}" in Spectre); not
+	// valid when the file ended first.
+	End Loc `json:"-"`
 	// Parent is the enclosing subcircuit for a nested definition.
 	Parent *Subckt `json:"-"`
 }

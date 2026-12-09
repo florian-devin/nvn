@@ -53,6 +53,7 @@ function normalise(o: CompareOptions) {
   return {
     ...o,
     ignore_params: [...o.ignore_params].sort(),
+    path_separators: o.path_separators ? [...o.path_separators].sort() : undefined,
     exclude: o.exclude.filter((x) => x.trim() !== ""),
     extra: o.extra.filter((x) => x.trim() !== "" && !x.trim().startsWith("#")),
   };

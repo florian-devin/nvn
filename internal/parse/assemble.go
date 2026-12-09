@@ -507,6 +507,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return
 		}
 		f.dspfNet = -1
+		a.scope().End = it.Loc
 		a.endSubckt(f)
 	case item.Model:
 		m := *it.Model

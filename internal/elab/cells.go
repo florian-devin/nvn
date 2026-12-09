@@ -1,6 +1,8 @@
 package elab
 
 import (
+	"sort"
+
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 )
@@ -120,4 +122,54 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 		}
 	}
 	return h
+}
+
+// Unreached lists the top-level definitions that the top cell of d does
+// not reach, in file and line order, for the side-by-side source
+// (specs/ui/screens/source.md). top is the design's top cell ("" with
+// reason "implicit" for the top level); with no single top cell (every
+// cell compared, REQ-CMP-022) it returns nil.
+func Unreached(nl *ir.Netlist, top, reason string) []*ir.Subckt {
+	e := &elaborator{nl: nl, d: &Design{Side: nl.Side, Netlist: nl}}
+	var start *ir.Subckt
+	switch {
+	case reason == "implicit":
+		start = nl.Top
+	case top != "":
+		if start = lookupSub(nl.Subckts, top, false); start == nil {
+			start = lookupSub(nl.Subckts, top, true)
+		}
+	}
+	if start == nil {
+		return nil
+	}
+	seen := map[*ir.Subckt]bool{start: true}
+	stack := []*ir.Subckt{start}
+	for len(stack) > 0 {
+		s := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for i := range s.Elements {
+			el := &s.Elements[i]
+			if el.Master == "" {
+				continue
+			}
+			if c := e.child(s, el); c != nil && !seen[c] {
+				seen[c] = true
+				stack = append(stack, c)
+			}
+		}
+	}
+	var out []*ir.Subckt
+	for _, s := range nl.Subckts {
+		if s.Parent == nil && !seen[s] && s.Loc.Valid() && s.End.Valid() && s.End.File == s.Loc.File {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Loc.File != out[j].Loc.File {
+			return out[i].Loc.File < out[j].Loc.File
+		}
+		return out[i].Loc.Line < out[j].Loc.Line
+	})
+	return out
 }
