@@ -125,27 +125,45 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 
 A name such as `inv_nlvt_buf` may be a cell or an in-house transistor.
 Test PDKs cannot cover every private naming scheme, so the context
-decides, once per side, after every file is merged:
+decides, once per side after every file is merged, then across the two
+sides of a comparison:
 
 - **A defined cell with a body** is a cell: it is flattened, and its
   content tells what it is (OpenRAM writes one-transistor cells such as
   `inv_nmos11`; flattening keeps the geometry of the transistor inside).
 - **A name without definition** (or with an empty definition) is a
   transistor of the kind its name gives when certain transistors are more
-  than half of the *active devices* of the side, and every instance of the
-  name has 3 to 6 nodes; otherwise it is a black box. Active devices are
-  `M` elements, instances of transistor names (wrappers and names without
-  definition), `D`, `Q` and `J` elements, instances of cells kept as black
-  boxes, and the ambiguous instances themselves; passive elements, sources
-  and instances of defined cells (whose content is counted) are not. A
-  transistor-level netlist is made mostly of transistors, a netlist of
-  standard cells is not.
+  than half of the *active devices* of the design, and every instance of
+  the name has 3 to 6 nodes; otherwise it is a black box. Active devices
+  are `M` elements, instances of transistor names (wrappers and names
+  without definition), `D`, `Q` and `J` elements, instances of cells kept
+  as black boxes, and the ambiguous instances themselves; passive
+  elements and sources are not. A transistor-level netlist is made mostly
+  of transistors, a netlist of standard cells is not.
+- Devices are counted **per instance** in the design: the elements written
+  at the top level of the netlist when there are any, else the subcircuit
+  that no other instantiates and holds the most active devices (ties: the
+  first in source order). The devices of a defined cell count once per
+  instance of it, so a cell library included but not used (thousands of
+  `M` lines in cells the design never instantiates) does not count, and a
+  transistor-level cell used many times counts many times. A cell that
+  instantiates itself counts once (`ELAB-E-RECURSION` reports it at
+  elaboration). Counts saturate at 2⁶⁴−1.
 - Each ambiguous name without definition raises one
   `PAR-W-AMBIGUOUS-NAME`, at its first instance, with the decision and the
   counts; `nmos_cells`, `pmos_cells` or `not_mos_cells` decide instead.
+  The parsed netlist records the decisions (`ambiguous_names` in
+  `nvn parse --json`).
 - Elements are counted in parallel over fixed shards and the counts are
   summed, so the decision does not depend on the number of workers
   (REQ-GEN-038).
+- **Both sides of a comparison read a name the same way.** A cell-level
+  schematic and a transistor-level extraction may decide differently;
+  their devices would then never pair. When one side reads an ambiguous
+  name as a transistor and the other as a cell, both read it as the
+  transistor (the black boxes of that name become transistors at
+  elaboration), with `CMP-W-AMBIGUOUS-NAME`. `not_mos_cells` on both sides
+  makes it a cell on both.
 
 ## Macro-models and black boxes
 
@@ -226,10 +244,13 @@ device subcircuit, and IHP SG13G2 test netlists define
   `a`, `b` swappable, and not `c` with them (`a` belongs to the first
   item). In a comparison both sides use the union of their items (A's
   first), so an item given for one side only (`netlist.a.pin_swap`) still
-  applies to the pins of both. An item that names a cell but finds fewer
-  than two of its pins on a device does nothing and raises
-  `ELAB-W-PIN-SWAP` once per item and cell (for example `MYCELL:1/3` on a
-  defined cell, whose pins are its port names).
+  applies to the pins of both; elaborating one side alone (side summary,
+  capacitance re-scan) uses that side's items, as pin classes only matter
+  to matching. An item that names a cell but gives its class to fewer than
+  two pins of a device (its roles are not pins of the cell, or an earlier
+  item claimed them) does nothing and raises `ELAB-W-PIN-SWAP` once per
+  item and cell, on the side that declared the item (for example
+  `MYCELL:1/3` on a defined cell, whose pins are its port names).
 
 ## Parasitic elements
 

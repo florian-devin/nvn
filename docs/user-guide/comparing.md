@@ -105,9 +105,12 @@ when its name looks like one. nvn recognises `nmos`, `nch_svt`, `nlvt`,
 with a logic-gate word (`inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
 `xnor`, `mux`, `aoi`, `oai`, `dff`…) is ambiguous: `inv_nlvt_buf`,
 `nch_nand2`. A defined cell of that name is flattened. A name without
-definition is read as a transistor when most active devices of the netlist
-are transistors (a transistor-level netlist), and as a black box otherwise
-(a netlist of standard cells); nvn says which with `PAR-W-AMBIGUOUS-NAME`.
+definition is read as a transistor when most active devices of the design,
+counted per instance, are transistors (a transistor-level netlist), and as
+a black box otherwise (a netlist of standard cells); nvn says which with
+`PAR-W-AMBIGUOUS-NAME`. Cells the design does not use do not count. When
+the two sides decide differently, both read the name as a transistor
+(`CMP-W-AMBIGUOUS-NAME`).
 
 Two kinds of correction, both in *Settings* (one name or glob pattern per
 line, case-insensitive) or in a config file:

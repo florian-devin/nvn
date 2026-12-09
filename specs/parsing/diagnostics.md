@@ -65,7 +65,7 @@ New codes are added here in the pull request that introduces them.
 | `PAR-W-UNDEFINED-SUBCKT` | warning | Instance of an undefined subcircuit; treated as a black box. |
 | `PAR-W-UNKNOWN-MASTER` | warning | Spectre master is not a subckt, model or primitive. |
 | `PAR-W-UNKNOWN-POLARITY` | warning | MOS model type unknown; kind `mos`. |
-| `PAR-W-AMBIGUOUS-NAME` | warning | A name without definition looks like a transistor and has a logic-gate word; read as a transistor or a black box by the share of transistors among the active devices ([ambiguous names](device-classification.md#ambiguous-names)). Once per name. |
+| `PAR-W-AMBIGUOUS-NAME` | warning | A name without definition looks like a transistor and has a logic-gate word; read as a transistor or a black box by the share of transistors among the active devices of the design, counted per instance ([ambiguous names](device-classification.md#ambiguous-names)). Once per name. |
 | `PAR-W-AMBIGUOUS-VALUE` | warning | R/C/L token could be a model or a value. |
 | `PAR-W-DUPLICATE-VALUE` | warning | Positional and named value both given. |
 | `PAR-W-PORT-COUNT` | warning | Instance node count differs from the subcircuit port count. |
@@ -80,7 +80,7 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
 | `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen to stand for the side where one cell is needed (side summary). A comparison compares every cell instead (REQ-CMP-022). |
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
-| `ELAB-W-PIN-SWAP` | warning | A `pin_swap` item names a cell but finds fewer than two of its pins: it does nothing for that cell (REQ-PAR-037). Once per item and cell. |
+| `ELAB-W-PIN-SWAP` | warning | A `pin_swap` item names a cell but finds fewer than two of its pins: it does nothing for that cell (REQ-PAR-037). Once per item and cell, on the side that declared the item. |
 | `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
 | `CMP-W-FOLD-MERGES-NETS` | warning | A parasitic resistor joins two distinct named nets; it is kept as a device. |
@@ -91,6 +91,7 @@ New codes are added here in the pull request that introduces them.
 | `RES-W-MEMORY` | warning | Estimated peak memory exceeds 90 % of the memory limit. |
 | `IN-I-GZIP-SERIAL` | info | Gzip file decompressed in a single stream; parsing is parallel but throughput is limited by decompression. |
 | `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
+| `CMP-W-AMBIGUOUS-NAME` | warning | One side read an ambiguous name as a transistor and the other as a cell; both read it as the transistor ([ambiguous names](device-classification.md#ambiguous-names)). |
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
 | `CMP-I-ALL-CELLS` | info | A side has no top cell: every subcircuit is compared with the subcircuit of the same name (REQ-CMP-022). |
 | `CMP-W-NAME-COLLISION` | warning | Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010). |
