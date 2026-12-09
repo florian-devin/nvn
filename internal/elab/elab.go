@@ -51,6 +51,18 @@ type Net struct {
 type Pin struct {
 	Role string
 	Net  NetID
+	// Class is the matching class of a black-box pin declared permutable
+	// by pin_swap; "" otherwise (see ClassOf).
+	Class string
+}
+
+// ClassOf returns the matching class of the pin of a device of kind k:
+// permutable pins share one class.
+func (p Pin) ClassOf(k ir.DeviceKind) string {
+	if p.Class != "" {
+		return p.Class
+	}
+	return PinClass(k, p.Role)
 }
 
 // Origin is a source element of a device.
@@ -137,9 +149,19 @@ type Options struct {
 	ApplyScale     bool
 	ExcludeSources bool
 	BlackboxCells  []string
-	Rules          []classify.Rule
-	TopContrib     int
-	Pool           *parallel.Pool
+	// PinSwap declares permutable pins of black-box cells.
+	PinSwap []classify.PinSwap
+	// PinSwapOwn marks the PinSwap items this side declared (nil: all).
+	// A comparison gives both sides the union of their items; only the
+	// side that declared an item reports it when it does nothing.
+	PinSwapOwn []bool
+	// MOSNames reads the black boxes of these masters (by ir.Key) as
+	// transistors of the given kind: ambiguous names that the other side
+	// of a comparison reads as transistors.
+	MOSNames   map[string]ir.DeviceKind
+	Rules      []classify.Rule
+	TopContrib int
+	Pool       *parallel.Pool
 	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
 	Cell *ir.Subckt
 	// Leaves keeps the subcircuit instances of the top cell as black-box
@@ -573,6 +595,15 @@ type shard struct {
 	stats     Stats
 	diags     ir.Diags
 	work      int // elements expanded, for cancellation polls
+	// unusedSwap records, per pin_swap rule and cell (lower case), the
+	// first device whose pins the rule does not find; reported once.
+	unusedSwap map[unusedSwap]ir.Loc
+	swapOrder  []unusedSwap
+}
+
+type unusedSwap struct {
+	rule int
+	cell string
 }
 
 // stopped reports whether elaboration was cancelled, polling the
@@ -708,6 +739,11 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	if dev.Kind == ir.KindNone {
 		dev.Kind = ir.KindOther
 	}
+	if el.Kind == ir.KindBlackBox {
+		if k, ok := sh.e.o.MOSNames[ir.Key(el.Master)]; ok {
+			dev.Kind = k
+		}
+	}
 	env := &paramEnv{params: el.Params, scope: f.scope}
 	if el.Value != nil {
 		dev.Params = append(dev.Params, Param{Name: "", Value: sh.eval(*el.Value, env, el.Loc, el.Name)})
@@ -736,7 +772,7 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		scaleGeometry(dev.Params, sh.e.scale)
 	}
 	var ports []string
-	if el.Kind == ir.KindBlackBox {
+	if dev.Kind == ir.KindBlackBox {
 		if c := sh.e.child(f.cell, el); c != nil {
 			ports = c.Ports
 		}
@@ -748,6 +784,25 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	roles := Roles(dev.Kind, len(nodes), ports)
 	for i, n := range nodes {
 		dev.Pins = append(dev.Pins, Pin{Role: roles[i], Net: sh.net(f, n, el.Spectre)})
+	}
+	if dev.Kind == ir.KindBlackBox && len(sh.e.o.PinSwap) > 0 {
+		cl, unused := classify.Classes(sh.e.o.PinSwap, dev.Model, roles)
+		for i := range cl {
+			dev.Pins[i].Class = cl[i]
+		}
+		for _, ri := range unused {
+			if own := sh.e.o.PinSwapOwn; own != nil && !own[ri] {
+				continue
+			}
+			k := unusedSwap{ri, strings.ToLower(dev.Model)}
+			if _, ok := sh.unusedSwap[k]; !ok {
+				if sh.unusedSwap == nil {
+					sh.unusedSwap = map[unusedSwap]ir.Loc{}
+				}
+				sh.unusedSwap[k] = el.Loc
+				sh.swapOrder = append(sh.swapOrder, k)
+			}
+		}
 	}
 	if el.Sub != "" && el.Kind == ir.KindBJT && len(nodes) == 3 {
 		dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})
@@ -943,7 +998,18 @@ func (e *elaborator) merge(outs []*shard) {
 	d := e.d
 	idx := map[string]NetID{}
 	caps := map[[2]NetID]int{}
+	swapSeen := map[unusedSwap]bool{}
 	for _, sh := range outs {
+		for _, k := range sh.swapOrder {
+			if swapSeen[k] {
+				continue
+			}
+			swapSeen[k] = true
+			l := sh.unusedSwap[k]
+			r := e.o.PinSwap[k.rule]
+			d.Diags.Addf("ELAB-W-PIN-SWAP", &l, "pin_swap %s:%s names cell %s but fewer than two of its pins: the rule does nothing for this cell (pins are named by the port names of a defined cell, by number 1…n otherwise)",
+				r.Cell, strings.Join(r.Roles, "/"), k.cell)
+		}
 		remap := make([]NetID, len(sh.nets))
 		for i, n := range sh.nets {
 			id, ok := idx[n.Key]

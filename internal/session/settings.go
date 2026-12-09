@@ -61,7 +61,7 @@ func (s *Session) Settings() api.Settings {
 		}
 	}
 	out.IncludePaths = api.IncludePaths{Common: []string{}, A: []string{}, B: []string{}}
-	out.NetlistRules = api.NetlistRules{BlackboxCells: []string{}, DuplicateSubckt: "last", TitleLine: "auto",
+	out.NetlistRules = api.NetlistRules{BlackboxCells: []string{}, PinSwap: []string{}, NMOSCells: []string{}, PMOSCells: []string{}, NotMOSCells: []string{}, DuplicateSubckt: "last", TitleLine: "auto",
 		ModelLibraries: "declarations", ModelLibraryGlobs: []string{}, ParasiticNamePatterns: []string{},
 		GroundAliases: append([]string{}, compare.Defaults().GroundAliases...)}
 	if f != nil {
@@ -76,6 +76,14 @@ func (s *Session) Settings() api.Settings {
 				out.IncludePaths.B = settingList(x)
 			case "netlist.blackbox_cells":
 				r.BlackboxCells = settingList(x)
+			case "netlist.nmos_cells":
+				r.NMOSCells = settingList(x)
+			case "netlist.pmos_cells":
+				r.PMOSCells = settingList(x)
+			case "netlist.not_mos_cells":
+				r.NotMOSCells = settingList(x)
+			case "netlist.pin_swap":
+				r.PinSwap = settingList(x)
 			case "netlist.duplicate_subckt":
 				r.DuplicateSubckt = x.Value
 			case "netlist.title_line":
@@ -150,7 +158,8 @@ func (s *Session) UpdateSettings(p api.SettingsPatch) (api.Settings, error) {
 	if r := p.NetlistRules; r != nil {
 		po := parse.DefaultOptions()
 		// Lists keep their items whole: a pattern may contain commas.
-		for k, list := range map[string][]string{"blackbox_cells": r.BlackboxCells,
+		for k, list := range map[string][]string{"blackbox_cells": r.BlackboxCells, "pin_swap": r.PinSwap,
+			"nmos_cells": r.NMOSCells, "pmos_cells": r.PMOSCells, "not_mos_cells": r.NotMOSCells,
 			"model_library_globs": r.ModelLibraryGlobs, "parasitic_name_patterns": r.ParasiticNamePatterns} {
 			if err := po.SetList(k, list); err != nil {
 				return api.Settings{}, errorf(400, "CFG-E-OPTION", "%s: %v", k, err)
@@ -171,6 +180,10 @@ func (s *Session) UpdateSettings(p api.SettingsPatch) (api.Settings, error) {
 			return api.Settings{}, errorf(400, "CFG-E-OPTION", "%v", err)
 		}
 		set["netlist.blackbox_cells"] = listValue(r.BlackboxCells)
+		set["netlist.pin_swap"] = listValue(r.PinSwap)
+		set["netlist.nmos_cells"] = listValue(r.NMOSCells)
+		set["netlist.pmos_cells"] = listValue(r.PMOSCells)
+		set["netlist.not_mos_cells"] = listValue(r.NotMOSCells)
 		set["netlist.model_library_globs"] = listValue(r.ModelLibraryGlobs)
 		set["netlist.parasitic_name_patterns"] = listValue(r.ParasiticNamePatterns)
 		// Values equal to the default are removed, so that a later change

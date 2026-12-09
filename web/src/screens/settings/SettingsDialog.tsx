@@ -300,6 +300,10 @@ function NetlistRulesSection({
   const t = strings.settings;
   const r = settings.netlist_rules;
   const [blackbox, setBlackbox] = useState(r.blackbox_cells.join("\n"));
+  const [nmos, setNmos] = useState(r.nmos_cells.join("\n"));
+  const [pmos, setPmos] = useState(r.pmos_cells.join("\n"));
+  const [notMos, setNotMos] = useState(r.not_mos_cells.join("\n"));
+  const [pinSwap, setPinSwap] = useState(r.pin_swap.join("\n"));
   const [duplicate, setDuplicate] = useState(r.duplicate_subckt);
   const [title, setTitle] = useState(r.title_line);
   const [models, setModels] = useState(r.model_libraries);
@@ -309,6 +313,10 @@ function NetlistRulesSection({
   const [ground, setGround] = useState(r.ground_aliases.join("\n"));
   const next: NetlistRules = {
     blackbox_cells: lines(blackbox),
+    pin_swap: lines(pinSwap),
+    nmos_cells: lines(nmos),
+    pmos_cells: lines(pmos),
+    not_mos_cells: lines(notMos),
     duplicate_subckt: duplicate,
     title_line: title,
     model_libraries: models,
@@ -351,6 +359,34 @@ function NetlistRulesSection({
         value={blackbox}
         disabled={disabled}
         onChange={setBlackbox}
+      />
+      <ListField
+        label={t.nmosCells}
+        hint={t.mosCellsHint}
+        value={nmos}
+        disabled={disabled}
+        onChange={setNmos}
+      />
+      <ListField
+        label={t.pmosCells}
+        hint={t.mosCellsHint}
+        value={pmos}
+        disabled={disabled}
+        onChange={setPmos}
+      />
+      <ListField
+        label={t.notMosCells}
+        hint={t.notMosCellsHint}
+        value={notMos}
+        disabled={disabled}
+        onChange={setNotMos}
+      />
+      <ListField
+        label={t.pinSwap}
+        hint={t.pinSwapHint}
+        value={pinSwap}
+        disabled={disabled}
+        onChange={setPinSwap}
       />
       {select(t.duplicate, duplicate, t.duplicateChoices, setDuplicate)}
       {select(t.titleLine, title, t.titleChoices, setTitle)}

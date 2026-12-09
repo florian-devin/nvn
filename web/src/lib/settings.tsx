@@ -17,6 +17,10 @@ export const defaultSettings: Settings = {
   include_paths: { common: [], a: [], b: [] },
   netlist_rules: {
     blackbox_cells: [],
+    pin_swap: [],
+    nmos_cells: [],
+    pmos_cells: [],
+    not_mos_cells: [],
     duplicate_subckt: "last",
     title_line: "auto",
     model_libraries: "declarations",

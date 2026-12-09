@@ -3,6 +3,7 @@
 package classify
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -10,28 +11,127 @@ import (
 )
 
 // Rule maps model or subcircuit names to a device kind (device_type_rules).
+// A rule matches by regular expression or, for the rules the user writes
+// (nmos_cells, pmos_cells, not_mos_cells), by case-insensitive glob. A rule
+// of kind KindNone excludes the names it matches from every later rule;
+// a Soft one only makes them ambiguous (see Lookup).
 type Rule struct {
 	Match *regexp.Regexp
+	Glob  string
 	Kind  ir.DeviceKind
+	// Soft marks an exclusion that the context may overrule: a name it
+	// matches that a later rule gives a MOS kind is ambiguous.
+	Soft bool
 }
+
+func (r Rule) matches(name string) bool {
+	if r.Match != nil && r.Match.MatchString(name) {
+		return true
+	}
+	if r.Glob != "" {
+		ok, _ := path.Match(strings.ToLower(r.Glob), strings.ToLower(name))
+		return ok
+	}
+	return false
+}
+
+// mosToken matches one separator-delimited word of a name that is a
+// transistor: a polarity letter, up to three flavour letters (u, l, h, s,
+// e, i, m, g, x: "ull" is ultra-low-leakage), a keyword (mos, fet, ch or a
+// threshold flavour lvt, svt, hvt, rvt) and a short suffix (digits, or one
+// or two letters such as pg, pd, pu). It matches nmos, nch_svt, nlvt,
+// NUHVT, NLLMOS4, PULLMOS, cmos090a_puhvt, NULLMOSPG, PULLMOSPU but not
+// nand2, nor2, ndio, pwell_tap, pad or pvt.
+const mosToken = `[ulhseimgx]{0,3}(?:mosfet|mos|fet|ch|lvt|svt|hvt|rvt)(?:[0-9][a-z0-9]*|[a-z]{1,2}[0-9]*)?`
+
+// gateWord matches a word that names a logic gate or a sequential cell
+// (inv, nand2, nor3x1, xor2, buf, mux4, aoi21, dffr…), optionally
+// followed by a drive, size or variant: a number with up to two letters
+// before it (2, x4, d2, 2b), or one or two variant letters among r, s, n,
+// b, x, z (dffr, dffrs, invx). ao and oa are only words with a number
+// (ao21, oa22). A name that has such a word and also looks like a
+// transistor (inv_nlvt_buf, nch_nand2, dff_nlvt) is ambiguous.
+const gateWord = `(?:(?:inv|buf|nand|nor|and|or|xor|xnor|mux|aoi|oai|tgate|dff)(?:[a-z]{0,2}[0-9][a-z0-9]*|[rsnbxz]{1,2})?|(?:ao|oa)[a-z]{0,2}[0-9][a-z0-9]*)`
 
 // DefaultRules are the default device_type_rules (REQ-PAR-032). The first
-// alternative matches PDK device names (sky130_fd_pr__nfet_01v8,
-// sg13_lv_nmos); the second matches short model names (nch, nch_svt, n,
-// nlvt) but not cell names that merely start with the letter (nand2).
+// rule makes names with a logic-gate word ambiguous; then the
+// first alternative of each MOS rule matches PDK device names
+// (sky130_fd_pr__nfet_01v8, sg13_lv_nmos, cmos090a_puhvt) as one word and
+// the second matches the short names n and p, with an optional number (n,
+// p18). The rules the user writes (UserRules) come before these.
 var DefaultRules = []Rule{
-	{regexp.MustCompile(`(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)([_.0-9]|$)`), ir.KindNMOS},
-	{regexp.MustCompile(`(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)([_.0-9]|$)`), ir.KindPMOS},
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])` + gateWord + `(?:[_.]|$)`), Kind: ir.KindNone, Soft: true},
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])n` + mosToken + `(?:[_.]|$)|^n(?:[_.0-9]|$)`), Kind: ir.KindNMOS},
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])p` + mosToken + `(?:[_.]|$)|^p(?:[_.0-9]|$)`), Kind: ir.KindPMOS},
 }
 
-// KindFromName applies rules in order; the first match wins.
-func KindFromName(rules []Rule, name string) (ir.DeviceKind, bool) {
-	for _, r := range rules {
-		if r.Match.MatchString(name) {
-			return r.Kind, true
-		}
+// UserRules builds the rules written by the user, to put before the
+// built-in ones: names to exclude (never a MOS), then names to treat as
+// NMOS, then as PMOS. Every item is a glob on the whole name, without
+// regard to case.
+func UserRules(notMOS, nmos, pmos []string) []Rule {
+	var out []Rule
+	for _, g := range notMOS {
+		out = append(out, Rule{Glob: g, Kind: ir.KindNone})
 	}
-	return ir.KindNone, false
+	for _, g := range nmos {
+		out = append(out, Rule{Glob: g, Kind: ir.KindNMOS})
+	}
+	for _, g := range pmos {
+		out = append(out, Rule{Glob: g, Kind: ir.KindPMOS})
+	}
+	return out
+}
+
+// ValidGlob reports whether g is a usable pattern.
+func ValidGlob(g string) bool {
+	_, err := path.Match(g, "")
+	return err == nil && strings.TrimSpace(g) != ""
+}
+
+// NameResult is what the rules say about a name.
+type NameResult struct {
+	// Kind is the kind the rules give, or the kind the name would have if
+	// it were not ambiguous.
+	Kind ir.DeviceKind
+	// OK is set when the rules give Kind without doubt.
+	OK bool
+	// Ambiguous is set when a soft exclusion (a logic-gate word) and a
+	// later rule both match: the name may be a transistor of kind Kind or
+	// a cell, and the context decides.
+	Ambiguous bool
+}
+
+// Lookup applies rules in order; the first match wins. A match of an
+// exclusion rule (kind KindNone) stops the search: not a MOS. A match of a
+// soft exclusion goes on: a later match makes the name ambiguous.
+func Lookup(rules []Rule, name string) NameResult {
+	soft := false
+	for _, r := range rules {
+		if !r.matches(name) {
+			continue
+		}
+		if r.Kind == ir.KindNone {
+			if r.Soft {
+				soft = true
+				continue
+			}
+			return NameResult{}
+		}
+		return NameResult{Kind: r.Kind, OK: !soft, Ambiguous: soft}
+	}
+	return NameResult{}
+}
+
+// KindFromName applies rules in order; the first match wins. An exclusion
+// rule (kind KindNone) stops the search, and an ambiguous name (Lookup) is
+// not a MOS here: callers that know the context use Lookup.
+func KindFromName(rules []Rule, name string) (ir.DeviceKind, bool) {
+	r := Lookup(rules, name)
+	if !r.OK {
+		return ir.KindNone, false
+	}
+	return r.Kind, true
 }
 
 // spectreMOS are Spectre MOS model families whose polarity comes from

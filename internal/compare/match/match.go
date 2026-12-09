@@ -159,7 +159,7 @@ func Label(dev *elab.Device, matchModel bool) string {
 	var buf [8]string
 	classes := buf[:0]
 	for _, p := range dev.Pins {
-		classes = append(classes, elab.PinClass(dev.Kind, p.Role))
+		classes = append(classes, p.ClassOf(dev.Kind))
 	}
 	sort.Strings(classes)
 	var b strings.Builder
@@ -308,7 +308,7 @@ func (m *matcher) build() {
 				if p.Net < 0 {
 					continue
 				}
-				edges[k] = pinEdge{net0 + p.Net, splitmix(hashString(elab.PinClass(dev.Kind, p.Role))) | 1}
+				edges[k] = pinEdge{net0 + p.Net, splitmix(hashString(p.ClassOf(dev.Kind))) | 1}
 				k++
 			}
 		}
@@ -916,7 +916,7 @@ func Correspondence(a, b *elab.Device, partner func(elab.NetID) elab.NetID) []in
 		out[i] = -1
 	}
 	for i, p := range a.Pins {
-		ca := elab.PinClass(a.Kind, p.Role)
+		ca := p.ClassOf(a.Kind)
 		pn := elab.NetID(-1)
 		if p.Net >= 0 {
 			pn = partner(p.Net)
@@ -925,7 +925,7 @@ func Correspondence(a, b *elab.Device, partner func(elab.NetID) elab.NetID) []in
 			continue
 		}
 		for j, q := range b.Pins {
-			if !used[j] && q.Net == pn && elab.PinClass(b.Kind, q.Role) == ca {
+			if !used[j] && q.Net == pn && q.ClassOf(b.Kind) == ca {
 				out[i], used[j] = j, true
 				break
 			}
@@ -935,11 +935,11 @@ func Correspondence(a, b *elab.Device, partner func(elab.NetID) elab.NetID) []in
 		if out[i] >= 0 {
 			continue
 		}
-		ca := elab.PinClass(a.Kind, p.Role)
+		ca := p.ClassOf(a.Kind)
 		// Same role first, then any pin of the class.
 		for pass := 0; pass < 2 && out[i] < 0; pass++ {
 			for j, q := range b.Pins {
-				if used[j] || elab.PinClass(b.Kind, q.Role) != ca || pass == 0 && q.Role != p.Role {
+				if used[j] || q.ClassOf(b.Kind) != ca || pass == 0 && q.Role != p.Role {
 					continue
 				}
 				out[i], used[j] = j, true

@@ -400,6 +400,11 @@ func TestBrowserLaunched(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("browser not started")
 	}
+	// The line is printed once the browser has started: wait for it.
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.Contains(r.out.String(), "Opening Firefox… press Ctrl+C to stop.") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if !strings.Contains(r.out.String(), "Opening Firefox… press Ctrl+C to stop.") {
 		t.Fatalf("output:\n%s", r.out.String())
 	}

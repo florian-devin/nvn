@@ -41,6 +41,10 @@ type IncludePaths struct {
 // and the ground aliases ([options]).
 type NetlistRules struct {
 	BlackboxCells         []string `json:"blackbox_cells"`
+	PinSwap               []string `json:"pin_swap"`
+	NMOSCells             []string `json:"nmos_cells"`
+	PMOSCells             []string `json:"pmos_cells"`
+	NotMOSCells           []string `json:"not_mos_cells"`
 	DuplicateSubckt       string   `json:"duplicate_subckt"`
 	TitleLine             string   `json:"title_line"`
 	ModelLibraries        string   `json:"model_libraries"`

@@ -32,9 +32,9 @@ Options:
 	b.WriteString(`
 Netlist options for --set (netlist.KEY or netlist.a.KEY): title_line,
 include_once, max_include_depth, model_libraries, model_library_globs,
-duplicate_subckt, blackbox_cells, cdl_bang_is_global, scale,
-parasitic_resistors, min_cap, top_contributors, subnode_pattern,
-parasitic_name_patterns.
+duplicate_subckt, blackbox_cells, pin_swap, nmos_cells, pmos_cells,
+not_mos_cells, cdl_bang_is_global, scale, parasitic_resistors, min_cap,
+top_contributors, subnode_pattern, parasitic_name_patterns.
 
 Exit codes: 0 success, 2 usage error, 3 input error (entry file not
 readable, or any warning or error with --strict), 4 internal error.

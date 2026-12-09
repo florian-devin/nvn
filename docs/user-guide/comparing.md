@@ -71,6 +71,61 @@ alike:
 | `min_cap` | `0` (`0.01f` in the default preset) | Ignore parasitic capacitors below this value. |
 | `exclude_sources` | `true` | Leave voltage and current sources out. |
 
+## Drain and source swapped
+
+Layout extraction often writes a transistor with drain and source the other
+way round. nvn never reports that for MOS devices (`M…` elements and
+recognised PDK wrappers): `d` and `s` are interchangeable, and so are the
+two pins of resistors and capacitors. The parameters that follow the swap
+(`ad`/`as`, `pd`/`ps`, …) are ignored by the layout presets.
+
+A cell that nvn does not recognise as a transistor (its name matches no
+device type rule) is a black box whose pins are not interchangeable, so a
+swap shows as `≠ Nets`. Declare the pins that may be swapped with
+`pin_swap`, as `CELL:ROLE/ROLE` (pins by port name, or by number when the
+cell is not defined):
+
+```bash
+nvn compare --set netlist.pin_swap=MYCELL:1/3 schematic.cdl layout.spice
+```
+
+In a config file: `[netlist]` `pin_swap = ["MYCELL:1/3"]`. *Settings* edits
+the same list, one rule per line. A rule given for one side applies to
+both. Pins are numbered only for a cell without definition; a defined cell
+names its pins by port name (`MYCELL:d/s`): `ELAB-W-PIN-SWAP` warns about a
+rule that finds fewer than two pins.
+
+## Which names are transistors
+
+An `M` element is a transistor by its prefix. A cell or model without a
+definition (`X1 … PULLMOS`), or a PDK wrapper subcircuit, is a transistor
+when its name looks like one. nvn recognises `nmos`, `nch_svt`, `nlvt`,
+`NUHVT`, `NULLMOS`, `NLLMOS4`, `PULLMOS`, `cmos090a_puhvt`, `NULLMOSPG`,
+`sky130_fd_pr__nfet_01v8`… and not `nand2`, `nor2`, `ndio`, `pad_io`. A name
+with a logic-gate word (`inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
+`xnor`, `mux`, `aoi`, `oai`, `dff`…) is ambiguous: `inv_nlvt_buf`,
+`nch_nand2`. A defined cell of that name is flattened. A name without
+definition is read as a transistor when most active devices of the design,
+counted per instance, are transistors (a transistor-level netlist), and as
+a black box otherwise (a netlist of standard cells); nvn says which with
+`PAR-W-AMBIGUOUS-NAME`. Cells the design does not use do not count. When
+the two sides decide differently, both read the name as a transistor
+(`CMP-W-AMBIGUOUS-NAME`).
+
+Two kinds of correction, both in *Settings* (one name or glob pattern per
+line, case-insensitive) or in a config file:
+
+```toml
+[netlist]
+nmos_cells = ["MYN_*"]       # also NMOS
+pmos_cells = ["MYP_*"]       # also PMOS
+not_mos_cells = ["inv_nlvt_buf"]   # looks like a MOS but is a cell
+```
+
+`not_mos_cells` wins over everything else that is based on a name: the cell
+is then flattened (or kept as a black box if it is not defined) like any
+other.
+
 ## Parameters and tolerance
 
 A parameter differs when its relative difference exceeds `tolerance`
