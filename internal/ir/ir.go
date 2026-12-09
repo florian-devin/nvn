@@ -269,6 +269,9 @@ type Subckt struct {
 	// (REQ-CMP-033); nil when there are none.
 	Parasitics *Parasitics `json:"parasitics,omitempty"`
 	Loc        Loc         `json:"loc"`
+	// End is the location of the closing .ends (or "}" in Spectre); not
+	// valid when the file ended first.
+	End Loc `json:"-"`
 	// Parent is the enclosing subcircuit for a nested definition.
 	Parent *Subckt `json:"-"`
 }
@@ -354,12 +357,15 @@ type Netlist struct {
 	Includes []Include          `json:"includes,omitempty"`
 	Top      *Subckt            `json:"top"`
 	Subckts  map[string]*Subckt `json:"subckts"`
-	Models   map[string]*Model  `json:"models"`
-	Funcs    []FuncDef          `json:"funcs,omitempty"`
-	Globals  []string           `json:"globals,omitempty"`
-	Shorts   [][2]string        `json:"shorts,omitempty"`
-	Options  map[string]Value   `json:"options,omitempty"`
-	Params   []ParamDef         `json:"params,omitempty"`
+	// Superseded are the top-level definitions that another definition of
+	// the same name replaced (or that repeat one): nothing reaches them.
+	Superseded []*Subckt         `json:"-"`
+	Models     map[string]*Model `json:"models"`
+	Funcs      []FuncDef         `json:"funcs,omitempty"`
+	Globals    []string          `json:"globals,omitempty"`
+	Shorts     [][2]string       `json:"shorts,omitempty"`
+	Options    map[string]Value  `json:"options,omitempty"`
+	Params     []ParamDef        `json:"params,omitempty"`
 	// DSPF holds the DSPF header and net sections; nil unless a DSPF file
 	// was read.
 	DSPF *DSPFInfo `json:"dspf,omitempty"`

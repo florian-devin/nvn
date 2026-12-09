@@ -10,6 +10,11 @@ type CompareOptions struct {
 	// devices of different models never pair; when absent, the preset's
 	// value.
 	MatchModel *bool `json:"match_model,omitempty"`
+	// PathSeparators are the characters that separate hierarchy levels
+	// in device and net names; each is read as "." on both sides, so
+	// XI1.M0 and XI1_M0 pair by name when "_" is listed. When absent, the
+	// preset's value; an empty list maps no separator.
+	PathSeparators []string `json:"path_separators"`
 	// NetNames is exact, ports or auto.
 	NetNames string `json:"net_names"`
 	// Hierarchy is flatten or per_subckt.
@@ -96,6 +101,20 @@ type RunFile struct {
 	Dialect string `json:"dialect"`
 	Lines   int64  `json:"lines"`
 	Entry   bool   `json:"entry"`
+	// Unused are the subcircuit definitions of the file that the top
+	// cell does not reach, in line order; the side-by-side source folds
+	// them. Empty when every cell is compared (no top cell).
+	Unused []LineRange `json:"unused"`
+}
+
+// LineRange is a range of lines of a file (both ends included) holding
+// the definitions of Cells cells that only blank or comment lines
+// separate; Cell names the first and the last ("a … z").
+type LineRange struct {
+	From  int64  `json:"from"`
+	To    int64  `json:"to"`
+	Cell  string `json:"cell"`
+	Cells int    `json:"cells"`
 }
 
 // ScopeRule is what one exclusion query removed (REQ-FLT-001).

@@ -57,6 +57,7 @@ Three columns, as in the design:
 | --- | --- | --- |
 | **Matching** | Switch *Ignore instance names* — "Pair devices by type, model, nets and parameters" | `ignore_instance_names` |
 | | Switch *Match model names* — "Off: devices of different models (nch → nch_lvt) pair and the model shows as changed" *(added)* | `match_model` |
+| | Chips *Hierarchy separators* with *+ Add* (suggests `.` `/` `_` `:` `\|` `$`) — "Each one reads as “.” in device and net names: add _ to pair XI289.XXM12 with XI289_XXM12." *(added)* | `path_separators` |
 | | Segmented *Net names*: Exact / Ports only / Fully auto, with a hint that changes with the choice (Ports only: "Ports and globals anchor the match; internal nets are mapped by graph isomorphism.") | `net_names` |
 | | Segmented *Hierarchy*: Flatten both / Per subcircuit (disabled with a reason when a side is flat) | `hierarchy` |
 | **Reduction** | Switch *Fold parasitic sub-nodes* — "Short parasitic R networks into their nets" *(added)* | `parasitic_resistors` |
@@ -76,9 +77,10 @@ partial-match threshold, exclude-from-comparison queries (validated as you
 type), per-side include search paths.
 An *Other options* line that sets an option with its own switch
 (`ignore_instance_names`, `match_model`, `merge_caps`,
-`merge_parallel_mos`, `merge_series_r`) to `true` or `false` is moved into
-that switch when the field loses focus, with the note "Set with its switch
-above: match_model", so that no line overrides a switch out of sight.
+`merge_parallel_mos`, `merge_series_r`) to `true` or `false`, or that sets
+`path_separators`, is moved into that control when the field loses focus,
+with the note "Set with its control above: match_model", so that no line
+overrides a control out of sight.
 
 ## Footer bar
 

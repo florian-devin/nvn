@@ -394,6 +394,30 @@
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+.fold {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.fold .lineText {
+  color: var(--text-muted);
+}
+
+.fold:hover {
+  background: var(--bg-control-active);
+}
+
+.fold:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .found {
   background: var(--warning-bg);
 }

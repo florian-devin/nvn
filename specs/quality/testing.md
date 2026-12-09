@@ -117,7 +117,7 @@ by measuring how cost grows on smaller inputs and checking it against the
 
   | Check | Sizes | Requirement |
   | --- | --- | --- |
-  | Time grows linearly with input size (linear fit R² ≥ 0.95, slope within the throughput target) | 50 MB → 400 MB per PR; up to 2 GB nightly | REQ-GEN-020, REQ-GEN-028 |
+  | Time grows linearly with input size (linear fit R² ≥ 0.95, slope within the throughput target) | up to 64 MB per PR (temporarily; was 50 MB → 400 MB); up to 2 GB nightly | REQ-GEN-020, REQ-GEN-028 |
   | Memory does not grow when only parasitic density grows (retained ≤ 5 % between the smallest and largest input; peak within a budget independent of the input size) | same | REQ-GEN-022, REQ-CMP-033 |
   | Peak memory matches the memory model within ×1.2 when the design grows | same | REQ-GEN-022 |
   | Parallel efficiency ≥ 70 % from 1 worker to the runner's core count (max 16), inputs in the page cache | class M | REQ-GEN-027 |
@@ -129,7 +129,8 @@ by measuring how cost grows on smaller inputs and checking it against the
 - Implementation notes (M3): `TestScalingFlatParasiticMemory` parses the
   `tools/gennetlist` family (DSPF and HSPICE-style extraction, 300
   inverters) at four parasitic densities up to `NVN_SCALING_MAX_MB`
-  (16 MB by default, 400 MB in the CI scaling job, at most 2047, below 2 GB), with
+  (16 MB by default, 64 MB in the CI scaling job — temporarily, to keep
+  pull-request CI cheap; it was 400 MB — at most 2047, below 2 GB), with
   1 MiB chunks on 2 workers. It measures the heap retained by the result,
   without the line checkpoints, which grow with the file size (must not
   grow by more than 5 %) and the peak live heap marked by the garbage
@@ -204,7 +205,8 @@ Runs on every pull request:
 3. Front-end unit tests and build.
 4. Offline bundle check (REQ-GEN-007).
 5. End-to-end tests with Firefox ESR.
-6. Benchmarks S and M against `main`; scaling tests up to 400 MB.
+6. Benchmarks S and M against `main`; scaling tests up to 64 MB
+   (temporarily lowered from 400 MB; the nightly job covers the larger sizes).
 
 Nightly: fuzzing (10 minutes per target), class L benchmark, scaling tests up
 to 2 GB.

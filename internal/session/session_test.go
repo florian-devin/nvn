@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -530,5 +531,54 @@ func TestMatchModelOption(t *testing.T) {
 	co, err = compareOptions(api.CompareOptions{}, nil)
 	if err != nil || !co.MatchModel {
 		t.Errorf("match_model absent: %v %v", co.MatchModel, err)
+	}
+}
+
+// path_separators has a Load screen control; a request without it keeps
+// the preset's value, and blanks and repeats are dropped.
+func TestPathSeparatorsOption(t *testing.T) {
+	a := APIOptions(compare.Defaults())
+	if !slices.Equal(a.PathSeparators, []string{".", "/"}) {
+		t.Fatalf("APIOptions path_separators: %v", a.PathSeparators)
+	}
+	a.PathSeparators = []string{".", "/", " _ ", "_", ""}
+	co, err := compareOptions(a, nil)
+	if err != nil || !slices.Equal(co.PathSeparators, []string{".", "/", "_"}) {
+		t.Errorf("path_separators: %v %v", co.PathSeparators, err)
+	}
+	co, err = compareOptions(api.CompareOptions{}, nil)
+	if err != nil || !slices.Equal(co.PathSeparators, []string{".", "/"}) {
+		t.Errorf("path_separators absent: %v %v", co.PathSeparators, err)
+	}
+	// An empty list is kept through JSON (no separator mapped).
+	var back api.CompareOptions
+	raw, _ := json.Marshal(api.CompareOptions{PathSeparators: []string{}})
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	co, err = compareOptions(back, nil)
+	if err != nil || co.PathSeparators == nil || len(co.PathSeparators) != 0 {
+		t.Errorf("path_separators empty: %q %v (%s)", co.PathSeparators, err, raw)
+	}
+}
+
+// Unused definitions separated by blank or comment lines fold into one
+// row of the side-by-side source.
+func TestMergeUnused(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "lib.sp")
+	text := "* lib\n.subckt a\n.ends\n\n* spare cells\n.subckt b\n.ends\n.subckt c\n.ends\n.param x=1\n.subckt d\n.ends\n"
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := &ir.File{Path: p}
+	got := mergeUnused(f, []api.LineRange{
+		{From: 2, To: 3, Cell: "a", Cells: 1},
+		{From: 6, To: 7, Cell: "b", Cells: 1},
+		{From: 8, To: 9, Cell: "c", Cells: 1},
+		{From: 11, To: 12, Cell: "d", Cells: 1},
+	})
+	want := []api.LineRange{{From: 2, To: 9, Cell: "a … c", Cells: 3}, {From: 11, To: 12, Cell: "d", Cells: 1}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

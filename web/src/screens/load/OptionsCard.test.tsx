@@ -7,6 +7,7 @@ const options = {
   preset: "",
   ignore_instance_names: true,
   match_model: true,
+  path_separators: [".", "/"],
   net_names: "ports",
   hierarchy: "flatten",
   fold_parasitics: true,
@@ -101,11 +102,35 @@ describe("OptionsCard", () => {
     fireEvent.blur(box);
     expect(got?.match_model).toBe(false);
     expect(got?.extra).toEqual(["ground_aliases = 0,gnd"]);
-    expect(screen.getByText("Set with its switch above: match_model")).toBeTruthy();
+    expect(screen.getByText("Set with its control above: match_model")).toBeTruthy();
+  });
+
+  it("adds a hierarchy separator so that XI1.M0 and XI1_M0 pair by name", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o));
+    fireEvent.click(screen.getAllByRole("button", { name: /Add/ })[0]!);
+    const input = screen.getByRole("combobox", { name: "Separator" });
+    fireEvent.change(input, { target: { value: "_" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(got?.path_separators).toEqual([".", "/", "_"]);
+  });
+
+  it("removes a hierarchy separator", () => {
+    let got: CompareOptions | undefined;
+    card({}, {}, (o) => (got = o), { ...options, path_separators: [".", "/", "_"] });
+    fireEvent.click(screen.getByRole("button", { name: "Remove /" }));
+    expect(got?.path_separators).toEqual([".", "_"]);
   });
 });
 
 describe("absorbExtra", () => {
+  it("moves a path_separators line into the separators", () => {
+    const [o, moved] = absorbExtra(options, ["path_separators = ., /, _", "strip_bang = false"]);
+    expect(o.path_separators).toEqual([".", "/", "_"]);
+    expect(o.extra).toEqual(["strip_bang = false"]);
+    expect(moved).toEqual(["path_separators"]);
+  });
+
   it("keeps lines without a switch or with a value that is not a boolean", () => {
     const [o, moved] = absorbExtra(options, [
       "merge_caps=0",

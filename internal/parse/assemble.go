@@ -507,6 +507,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return
 		}
 		f.dspfNet = -1
+		a.scope().End = it.Loc
 		a.endSubckt(f)
 	case item.Model:
 		m := *it.Model
@@ -719,13 +720,23 @@ func (a *assembler) endSubckt(f *frame) {
 		reg[key] = s
 		return
 	}
+	// The definition that is not kept is listed, so that the side-by-side
+	// source can fold it.
+	drop := func(x *ir.Subckt) {
+		if len(a.scopes) == 1 {
+			a.nl.Superseded = append(a.nl.Superseded, x)
+		}
+	}
 	switch {
 	case old.Body == ir.BodyDeclarations && s.Body == ir.BodyFull:
 		reg[key] = s // a definition replaces a declaration
+		drop(old)
 		return
 	case s.Body == ir.BodyDeclarations:
+		drop(s)
 		return // a declaration never replaces a definition
 	case sameContent(old, s):
+		drop(s)
 		return // identical: kept once silently
 	}
 	l := s.Loc
@@ -735,10 +746,13 @@ func (a *assembler) endSubckt(f *frame) {
 	}
 	switch a.o.DuplicateSubckt {
 	case "first":
+		drop(s)
 	case "error":
 		a.diags.Addf("PAR-E-SYNTAX", &l, "duplicate subcircuit %s (duplicate_subckt = error)", s.Name)
+		drop(s)
 	default:
 		reg[key] = s
+		drop(old)
 	}
 }
 

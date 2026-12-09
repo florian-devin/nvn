@@ -242,3 +242,32 @@ func TestNoTop(t *testing.T) {
 		t.Errorf("cells: %v, unused %d, top %q", got, len(h.Unused), h.Top)
 	}
 }
+
+// The side-by-side source folds the definitions the top cell does not
+// reach (specs/ui/screens/source.md).
+func TestUnreached(t *testing.T) {
+	text := "* lib\n" +
+		".subckt inv a y\nM1 y a 0 0 nch\n.ends\n" + // 2-4
+		".subckt spare a y\n+ extra=1\nM1 y a 0 0 nch\n.ends spare\n" + // 5-8
+		".subckt buf a y\nX1 a m inv\nX2 m y inv\n.ends\n" + // 9-12
+		".subckt bb a y\n.ends\n" + // 13-14
+		".subckt top a y\nX1 a y buf\n.ends\n" + // 15-17
+		".subckt inv a y\nM1 y a 0 0 pch\n.ends\n" // 18-20: replaces 2-4
+	ranges := func(top string) string {
+		d := design(t, "lib.sp", text, elab.Options{Top: top})
+		var out []string
+		for _, s := range elab.Unreached(d.Netlist, d.Top, d.TopReason, parallel.New(2)) {
+			out = append(out, fmt.Sprintf("%s:%d-%d", s.Name, s.Loc.Line, max(s.End.Line, s.End.EndLine)))
+		}
+		return strings.Join(out, " ")
+	}
+	if got, want := ranges("top"), "inv:2-4 spare:5-8 bb:13-14"; got != want {
+		t.Errorf("top: %q, want %q", got, want)
+	}
+	if got, want := ranges("buf"), "inv:2-4 spare:5-8 bb:13-14 top:15-17"; got != want {
+		t.Errorf("buf: %q, want %q", got, want)
+	}
+	if got := elab.Unreached(design(t, "lib.sp", text, elab.Options{}).Netlist, "", "all-cells", nil); got != nil {
+		t.Errorf("all cells: %v", got)
+	}
+}

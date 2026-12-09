@@ -13,6 +13,7 @@ import type { DeviceDetail, RunFile } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { ResizeHandle, useStoredSize } from "../../components/Resize";
 import { SideBadge } from "../../components/SideBadge";
+import { LineMap, type Fold } from "../../lib/folds";
 import { count } from "../../lib/format";
 import { highlightLine, isContinuation, type SpanKind } from "../../lib/highlight";
 import { parseSort, type ViewState } from "../../lib/nav";
@@ -53,6 +54,8 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
   const [loaded, setLoaded] = useState<{ id: number; d: DeviceDetail } | null>(null);
   const detail = loaded && loaded.id === sel ? loaded.d : null;
   const [sync, setSync] = useState(false);
+  // Fold the definitions the top cell does not reach.
+  const [usedOnly, setUsedOnly] = useState(true);
   const paneA = useRef<HTMLDivElement>(null);
   const paneB = useRef<HTMLDivElement>(null);
   // Share of the width given to side A, in percent, set with the splitter.
@@ -206,6 +209,10 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
           <input type="checkbox" checked={sync} onChange={() => setSync(!sync)} />
           {t.sync}
         </label>
+        <label className={styles.check} title={t.usedOnlyHint}>
+          <input type="checkbox" checked={usedOnly} onChange={() => setUsedOnly(!usedOnly)} />
+          {t.usedOnly}
+        </label>
       </div>
       <div
         ref={panes}
@@ -218,6 +225,7 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
           files={run.a.files}
           target={ta}
           highlight={!!view.fa || !!detail}
+          usedOnly={usedOnly}
           marks={differing}
           onFile={(f) => onView({ ...view, fa: f, la: "1" })}
           onScroll={(d) => onScroll(paneA, d)}
@@ -239,6 +247,7 @@ export function SourceView({ run, view, onView, devices, onError }: SourceViewPr
           files={run.b.files}
           target={tb}
           highlight={!!view.fb || !!detail}
+          usedOnly={usedOnly}
           marks={differing}
           onFile={(f) => onView({ ...view, fb: f, lb: "1" })}
           onScroll={(d) => onScroll(paneB, d)}
@@ -258,6 +267,7 @@ function CodePane({
   files,
   target,
   highlight,
+  usedOnly,
   marks,
   onFile,
   onScroll,
@@ -269,6 +279,8 @@ function CodePane({
   target: Target | null;
   /** Highlight the target statement (a selected pair). */
   highlight: boolean;
+  /** Fold the definitions the top cell does not reach. */
+  usedOnly: boolean;
   /** Parameter names whose values are highlighted as differing. */
   marks: string[];
   onFile: (f: string) => void;
@@ -292,39 +304,71 @@ function CodePane({
   const dialect = file?.dialect ?? "";
 
   // A new file starts empty.
+  // Folds opened by a click, by their first line.
+  const [opened, setOpened] = useState<Set<number>>(new Set());
   const [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) {
     setSeenPath(path);
     setBlocks(new Map());
     setTotal(file?.lines ?? 0);
     setFound(null);
+    setOpened(new Set());
   }
+
+  // Unused definitions fold into one row each, except the ones holding
+  // the selected statement or the last match of Find.
+  const targetLine = target?.line ?? 0;
+  const targetFile = target?.file ?? "";
+  const onTarget = targetFile === path;
+  const keep = (f: Fold) =>
+    !opened.has(f.from) &&
+    !(onTarget && targetLine >= f.from && targetLine <= f.to) &&
+    !(found !== null && found >= f.from && found <= f.to);
+  const map = new LineMap(usedOnly ? (file?.unused ?? []).filter(keep) : []);
   useEffect(() => {
     pending.current.clear();
   }, [path]);
 
+  // Go to line and Find open the fold that holds the line, then scroll
+  // once the fold is open (the row comes from the next render's map).
+  const [scrollReq, setScrollReq] = useState<{ line: number; seq: number } | null>(null);
   const scrollTo = (line: number) => {
-    const el = paneRef.current;
-    if (!el || line < 1) return;
-    el.scrollTop = Math.max(0, (line - 1) * lineHeight - el.clientHeight / 3);
-    setView({ top: el.scrollTop, height: el.clientHeight });
+    if (line < 1) return;
+    const f = (file?.unused ?? []).find((x) => line >= x.from && line <= x.to);
+    if (f) setOpened((cur) => new Set(cur).add(f.from));
+    setScrollReq((cur) => ({ line, seq: (cur?.seq ?? 0) + 1 }));
   };
+  const reqRow = scrollReq ? map.row(scrollReq.line) : 0;
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el || reqRow < 1) return;
+    el.scrollTop = Math.max(0, (reqRow - 1) * lineHeight - el.clientHeight / 3);
+  }, [scrollReq, reqRow, paneRef]);
 
   // Scrolling fires the scroll event, which updates the visible range.
-  const targetLine = target?.line ?? 0;
-  const targetFile = target?.file ?? "";
+  const targetRow = targetLine > 0 ? map.row(targetLine) : 0;
   useEffect(() => {
     const el = paneRef.current;
     if (!el) return;
-    el.scrollTop = targetLine > 0 ? Math.max(0, (targetLine - 1) * lineHeight - el.clientHeight / 3) : 0;
-  }, [targetFile, targetLine, paneRef]);
+    el.scrollTop = targetRow > 0 ? Math.max(0, (targetRow - 1) * lineHeight - el.clientHeight / 3) : 0;
+  }, [targetFile, targetLine, targetRow, paneRef]);
 
-  // Fetch the blocks of lines around the visible range (REQ-UI-010).
+  // Fetch the blocks of lines around the visible rows (REQ-UI-010).
   const first = Math.max(1, Math.floor(view.top / lineHeight) + 1 - overscan);
   const last = Math.floor((view.top + view.height) / lineHeight) + 1 + overscan;
+  const rows = total > 0 ? map.rows(total) : 0;
+  const lastRow = rows > 0 ? Math.min(last, rows) : last;
+  // Blocks of the lines shown, and of the lines after a statement start
+  // (its continuations); a fold reads nothing.
+  const wanted = new Set<number>();
+  for (let r = first; r <= lastRow; r++) {
+    const line = map.at(r).line;
+    if (line !== undefined) wanted.add(Math.floor((line - 1) / block));
+  }
+  const wantedKey = [...wanted].join(",");
   useEffect(() => {
     if (!path) return;
-    for (let b = Math.floor((first - 1) / block); b <= Math.floor((last - 1) / block); b++) {
+    for (const b of wantedKey ? wantedKey.split(",").map(Number) : []) {
       if (blocks.has(b) || pending.current.has(b)) continue;
       if (total > 0 && b * block >= total) break;
       pending.current.add(b);
@@ -342,7 +386,7 @@ function CodePane({
         },
       );
     }
-  }, [path, first, last, blocks, total, side, onError]);
+  }, [path, wantedKey, blocks, total, side, onError]);
 
   const lineAt = (n: number): string | undefined =>
     blocks.get(Math.floor((n - 1) / block))?.[(n - 1) % block];
@@ -364,7 +408,8 @@ function CodePane({
 
   const find = async () => {
     if (!findText || !path) return;
-    const from = (found ?? Math.floor(view.top / lineHeight)) + 1;
+    const top = map.at(Math.floor(view.top / lineHeight) + 1);
+    const from = found !== null ? found + 1 : (top.line ?? top.fold?.from ?? 1);
     try {
       const r = await api.find(side, path, findText, from);
       if (r.line === 0) {
@@ -387,13 +432,31 @@ function CodePane({
   };
 
   const lines = [];
-  const end = total > 0 ? Math.min(last, total) : last;
-  for (let n = first; n <= end; n++) {
+  for (let r = first; r <= lastRow; r++) {
+    const at = map.at(r);
+    if (at.fold) {
+      const f = at.fold;
+      lines.push(
+        <button
+          type="button"
+          key={`fold${f.from}`}
+          className={`${styles.codeLine} ${styles.fold}`}
+          style={{ top: (r - 1) * lineHeight }}
+          title={t.unfold}
+          onClick={() => setOpened((cur) => new Set(cur).add(f.from))}
+        >
+          <span className={styles.lineNo}>{f.from}</span>
+          <span className={styles.lineText}>{t.folded(f.cell, f.cells ?? 1, count(f.to - f.from + 1))}</span>
+        </button>,
+      );
+      continue;
+    }
+    const n = at.line;
     const text = lineAt(n);
     if (text === undefined && total === 0) break;
     const cls = [styles.codeLine, hl.has(n) ? styles.hl : "", found === n ? styles.found : ""].join(" ");
     lines.push(
-      <div key={n} className={cls} style={{ top: (n - 1) * lineHeight }}>
+      <div key={n} className={cls} style={{ top: (r - 1) * lineHeight }}>
         <span className={styles.lineNo}>{n}</span>
         <span className={styles.lineText}>
           {text === undefined ? "" : renderLine(text, dialect, hl.has(n) ? markRe : null)}
@@ -461,9 +524,7 @@ function CodePane({
           setView({ top: el.scrollTop, height: el.clientHeight });
         }}
       >
-        <div style={{ height: Math.max(total, lines.length) * lineHeight, position: "relative" }}>
-          {lines}
-        </div>
+        <div style={{ height: Math.max(rows, lines.length) * lineHeight, position: "relative" }}>{lines}</div>
       </div>
     </section>
   );

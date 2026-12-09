@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/config"
+	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -37,6 +39,7 @@ func APIOptions(o compare.Options) api.CompareOptions {
 		Exclude: append([]string{}, o.Exclude...), Extra: []string{},
 	}
 	out.MatchModel = &o.MatchModel
+	out.PathSeparators = append([]string{}, o.PathSeparators...)
 	for _, m := range o.IgnoreParamsFor {
 		out.IgnoreParamsFor = append(out.IgnoreParamsFor, api.ModelIgnore{Model: m.Model, Params: append([]string{}, m.Params...)})
 	}
@@ -222,6 +225,14 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 	if a.MatchModel != nil {
 		o.MatchModel = *a.MatchModel
 	}
+	if a.PathSeparators != nil {
+		o.PathSeparators = []string{}
+		for _, sep := range a.PathSeparators {
+			if sep = strings.TrimSpace(sep); sep != "" && !slices.Contains(o.PathSeparators, sep) {
+				o.PathSeparators = append(o.PathSeparators, sep)
+			}
+		}
+	}
 	switch a.NetNames {
 	case "exact", "ports", "auto":
 		o.NetNames = a.NetNames
@@ -339,6 +350,10 @@ type run struct {
 	po    [2]parse.Options
 	scans rescans
 	nls   [2]*ir.Netlist
+	// files are the files of each side with their unused cells, worked
+	// out once (it walks the whole netlist).
+	filesOnce sync.Once
+	files     [2][]api.RunFile
 }
 
 // Run starts a comparison of the loaded sides.
@@ -663,11 +678,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 			in = &out.B
 		}
 		in.Top, in.Devices, in.Nets = d.Top, len(d.Devices), len(d.Nets)
-		in.Files = []api.RunFile{}
-		for _, f := range d.Netlist.Files {
-			in.Files = append(in.Files, api.RunFile{Path: f.Path, Name: filepath.Base(f.Path), Dialect: string(f.Dialect),
-				Lines: f.Lines, Entry: f.IsEntry()})
-		}
+		in.Files = r.runFiles(s.cfg.Pool)[i]
 		for _, f := range d.Netlist.Files {
 			if f.IsEntry() {
 				in.Entry, in.EntryName, in.Dialect = f.Path, filepath.Base(f.Path), string(f.Dialect)
@@ -676,6 +687,63 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 		}
 	}
 	return out, nil
+}
+
+// runFiles returns the files of both sides, each with the line ranges of
+// the definitions the top cell does not reach (specs/ui/screens/source.md).
+func (r *run) runFiles(pool *parallel.Pool) [2][]api.RunFile {
+	r.filesOnce.Do(func() {
+		for i, d := range [2]*elabDesign{r.cmp.A.Design, r.cmp.B.Design} {
+			unused := map[ir.FileID][]api.LineRange{}
+			for _, s := range elab.Unreached(d.Netlist, d.Top, d.TopReason, pool) {
+				end := max(s.End.EndLine, s.End.Line)
+				unused[s.Loc.File] = append(unused[s.Loc.File], api.LineRange{From: int64(s.Loc.Line), To: int64(end), Cell: s.Name, Cells: 1})
+			}
+			r.files[i] = []api.RunFile{}
+			for _, f := range d.Netlist.Files {
+				u := mergeUnused(f, unused[f.ID])
+				r.files[i] = append(r.files[i], api.RunFile{Path: f.Path, Name: filepath.Base(f.Path), Dialect: string(f.Dialect),
+					Lines: f.Lines, Entry: f.IsEntry(), Unused: u})
+			}
+		}
+	})
+	return r.files
+}
+
+// mergeUnused joins consecutive unused definitions of a file that only
+// blank or comment lines separate (at most 20), so that a library of
+// unused cells folds into one row. Gaps of a compressed file are not read
+// (each read would decompress it from the start).
+func mergeUnused(f *ir.File, rs []api.LineRange) []api.LineRange {
+	out := []api.LineRange{}
+	for _, x := range rs {
+		if n := len(out); n > 0 {
+			last := &out[n-1]
+			gap := x.From - last.To - 1
+			if gap >= 0 && gap <= 20 && (gap == 0 || !f.Gzip && onlyComments(readLines(f, last.To+1, int(gap)))) {
+				if last.Cells == 1 {
+					last.Cell += " … "
+				} else {
+					last.Cell = last.Cell[:strings.LastIndex(last.Cell, " … ")+len(" … ")]
+				}
+				last.To, last.Cell, last.Cells = x.To, last.Cell+x.Cell, last.Cells+x.Cells
+				continue
+			}
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
+// onlyComments reports whether every line is blank or a comment.
+func onlyComments(lines []string) bool {
+	for _, l := range lines {
+		l = strings.TrimSpace(l)
+		if l != "" && l[0] != '*' && l[0] != '$' && !strings.HasPrefix(l, "//") {
+			return false
+		}
+	}
+	return lines != nil
 }
 
 // Reclassify changes the tolerance or the ignored parameters of a run and

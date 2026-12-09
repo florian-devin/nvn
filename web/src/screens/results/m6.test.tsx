@@ -385,3 +385,56 @@ describe("Side-by-side source tab, splitter", () => {
     localStorage.clear();
   });
 });
+
+describe("Side-by-side source tab, used hierarchy", () => {
+  const file = {
+    path: "/x/lib.sp",
+    name: "lib.sp",
+    dialect: "spice",
+    lines: 5000,
+    entry: true,
+    unused: [{ from: 10, to: 3000, cell: "spare", cells: 1 }],
+  };
+  const other = { ...file, path: "/x/b.sp", name: "b.sp", unused: [] };
+  const r = { ...run, a: { files: [file] }, b: { files: [other] } } as unknown as RunSummary;
+  const mock = () =>
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/find")) return respond({ line: 2500, wrapped: false });
+      const u = new URLSearchParams(url.split("?")[1]);
+      const from = Number(u.get("from"));
+      const to = Number(u.get("to"));
+      return respond({
+        file: file.path,
+        from,
+        lines: Array.from({ length: to - from + 1 }, () => "R1 a b 1"),
+        total: 5000,
+      });
+    });
+  const paneA = (c: HTMLElement) => c.querySelectorAll<HTMLElement>("[tabindex='0']")[0]!;
+
+  it("folds an unused cell, and Go to line inside it opens it and scrolls to the line", async () => {
+    mock();
+    const { container } = render(
+      <SourceView run={r} view={{}} devices={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    expect(await screen.findByText(/subckt spare: not used from the top cell \(2,991 lines\)/)).toBeTruthy();
+    const goTo = screen.getAllByLabelText("Go to line")[0]!;
+    fireEvent.change(goTo, { target: { value: "2500" } });
+    fireEvent.keyDown(goTo, { key: "Enter" });
+    await waitFor(() => expect(paneA(container).scrollTop).toBe(2499 * 18));
+    expect(screen.queryByText(/subckt spare/)).toBeNull();
+  });
+
+  it("Find scrolls to a match inside a fold, not to the fold", async () => {
+    mock();
+    const { container } = render(
+      <SourceView run={r} view={{}} devices={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    await screen.findByText(/subckt spare/);
+    const find = screen.getAllByLabelText("Find")[0]!;
+    fireEvent.change(find, { target: { value: "R1" } });
+    fireEvent.keyDown(find, { key: "Enter" });
+    await waitFor(() => expect(paneA(container).scrollTop).toBe(2499 * 18));
+  });
+});

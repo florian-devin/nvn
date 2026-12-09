@@ -5,6 +5,7 @@ import { strings } from "../strings";
 export const optionKeys: Partial<Record<keyof CompareOptions, string>> = {
   ignore_instance_names: "ignore_instance_names",
   match_model: "match_model",
+  path_separators: "path_separators",
   net_names: "net_names",
   hierarchy: "hierarchy",
   fold_parasitics: "parasitic_resistors",
