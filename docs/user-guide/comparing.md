@@ -100,7 +100,7 @@ when its name looks like one. nvn recognises `nmos`, `nch_svt`, `nlvt`,
 `NUHVT`, `NULLMOS`, `NLLMOS4`, `PULLMOS`, `cmos090a_puhvt`, `NULLMOSPG`,
 `sky130_fd_pr__nfet_01v8`… and not `nand2`, `nor2`, `ndio`, `pad_io`. A name
 with a logic-gate word (`inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
-`xnor`, `mux`, `aoi`, `oai`, `dff`, `latch`…) is never taken for a
+`xnor`, `mux`, `aoi`, `oai`, `dff`…) is never taken for a
 transistor: `inv_nlvt_buf` and `nch_nand2` are cells.
 
 Two kinds of correction, both in *Settings* (one name or glob pattern per

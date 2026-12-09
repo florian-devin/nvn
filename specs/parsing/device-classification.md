@@ -106,7 +106,7 @@ its **pins with roles**, which pins are **permutable**, and whether it is
   `pad_io`, `pvt_corner`, `pmoscap` (a suffix has at most two letters).
   A word that names a logic gate or a sequential cell keeps the whole name
   out of these rules: `inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
-  `xnor`, `mux`, `aoi`, `oai`, `ao`, `oa`, `tgate`, `dff`, `latch`, `flop`,
+  `xnor`, `mux`, `aoi`, `oai`, `ao`, `oa`, `tgate`, `dff`,
   each optionally followed by a size or variant (`nand2`, `nor3x1`, `invx4`,
   `dffr`). So `inv_nlvt_buf`, `nch_nand2` and `dffr_nlvt` are cells, while
   `nmos_inverter` is a transistor (`inverter` is not the word `inv`). This
