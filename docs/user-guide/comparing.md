@@ -86,11 +86,33 @@ swap shows as `≠ Nets`. Declare the pins that may be swapped with
 cell is not defined):
 
 ```bash
-nvn compare --set netlist.pin_swap=PULLMOS:1/3 schematic.cdl layout.spice
+nvn compare --set netlist.pin_swap=MYCELL:1/3 schematic.cdl layout.spice
 ```
 
-In a config file: `[netlist]` `pin_swap = ["PULLMOS:1/3"]`. *Settings* edits
+In a config file: `[netlist]` `pin_swap = ["MYCELL:1/3"]`. *Settings* edits
 the same list, one rule per line.
+
+## Which names are transistors
+
+An `M` element is a transistor by its prefix. A cell or model without a
+definition (`X1 … PULLMOS`), or a PDK wrapper subcircuit, is a transistor
+when its name looks like one. nvn recognises `nmos`, `nch_svt`, `nlvt`,
+`NUHVT`, `NULLMOS`, `NLLMOS4`, `PULLMOS`, `cmos090a_puhvt`, `NULLMOSPG`,
+`sky130_fd_pr__nfet_01v8`… and not `nand2`, `nor2`, `ndio`, `pad_io`.
+
+Two kinds of correction, both in *Settings* (one name or glob pattern per
+line, case-insensitive) or in a config file:
+
+```toml
+[netlist]
+nmos_cells = ["MYN_*"]       # also NMOS
+pmos_cells = ["MYP_*"]       # also PMOS
+not_mos_cells = ["inv_nlvt_buf"]   # looks like a MOS but is a cell
+```
+
+`not_mos_cells` wins over everything else that is based on a name: the cell
+is then flattened (or kept as a black box if it is not defined) like any
+other.
 
 ## Parameters and tolerance
 

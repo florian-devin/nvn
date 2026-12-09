@@ -172,9 +172,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
 		x.PinSwap, _ = classify.ParsePinSwap(po.PinSwap) // validated when set
-		if po.DeviceTypeRules != nil {
-			x.Rules = po.DeviceTypeRules
-		}
+		x.Rules = po.TypeRules()
 	}
 	return x
 }

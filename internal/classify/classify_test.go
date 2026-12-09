@@ -23,7 +23,29 @@ func TestDefaultRules(t *testing.T) {
 		"nlvt":                            ir.KindNMOS,
 		"pch_mac":                         ir.KindPMOS,
 		"p18":                             ir.KindPMOS,
+		"NUHVT":                           ir.KindNMOS,
+		"PUHVT":                           ir.KindPMOS,
+		"NULLMOS":                         ir.KindNMOS,
+		"NLLMOS4":                         ir.KindNMOS,
+		"PLLMOS4":                         ir.KindPMOS,
+		"PULLMOS":                         ir.KindPMOS,
+		"cmos090a_puhvt":                  ir.KindPMOS,
+		"cmos090a_nuhvt":                  ir.KindNMOS,
+		"NULLMOSPG":                       ir.KindNMOS,
+		"NULLMOSPD":                       ir.KindNMOS,
+		"PULLMOSPU":                       ir.KindPMOS,
+		"nch18":                           ir.KindNMOS,
+		"pmos1v8":                         ir.KindPMOS,
+		"tsmc_nulvt":                      ir.KindNMOS,
 		"nand2_x0":                        ir.KindNone,
+		"nand3":                           ir.KindNone,
+		"nbuf_x2":                         ir.KindNone,
+		"pad_io":                          ir.KindNone,
+		"pvt_corner":                      ir.KindNone,
+		"pullup_cell":                     ir.KindNone,
+		"nullcheck":                       ir.KindNone,
+		"pmoscap":                         ir.KindNone,
+		"cmos090a":                        ir.KindNone,
 		"nor2":                            ir.KindNone,
 		"ndio":                            ir.KindNone,
 		"pwell_tap":                       ir.KindNone,
@@ -54,5 +76,27 @@ func TestModelKind(t *testing.T) {
 		if got := ModelKind(c.typ, c.tp); got != c.want {
 			t.Errorf("ModelKind(%s, %s) = %s, want %s", c.typ, c.tp, got, c.want)
 		}
+	}
+}
+
+// Covers: REQ-PAR-038
+func TestUserRules(t *testing.T) {
+	rules := append(UserRules([]string{"NMOS_cap*", "pullmos"}, []string{"my_n*"}, []string{"MYP_??"}), DefaultRules...)
+	cases := map[string]ir.DeviceKind{
+		"my_nfoo":      ir.KindNMOS, // declared
+		"myp_ab":       ir.KindPMOS,
+		"nmos_cap_big": ir.KindNone, // excluded, although the built-in rule matches
+		"PULLMOS":      ir.KindNone, // excluded, case-insensitive, exact
+		"pullmos4":     ir.KindPMOS, // the exclusion is on the whole name
+		"nch":          ir.KindNMOS, // built-in rules still apply
+	}
+	for name, want := range cases {
+		got, ok := KindFromName(rules, name)
+		if got != want || ok != (want != ir.KindNone) {
+			t.Errorf("%s: %q %v, want %q", name, got, ok, want)
+		}
+	}
+	if !ValidGlob("a*") || ValidGlob("[") || ValidGlob(" ") {
+		t.Error("ValidGlob")
 	}
 }

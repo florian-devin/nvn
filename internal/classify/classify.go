@@ -3,6 +3,7 @@
 package classify
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -10,24 +11,76 @@ import (
 )
 
 // Rule maps model or subcircuit names to a device kind (device_type_rules).
+// A rule matches by regular expression or, for the rules the user writes
+// (nmos_cells, pmos_cells, not_mos_cells), by case-insensitive glob. A rule
+// of kind KindNone excludes the names it matches from every later rule.
 type Rule struct {
 	Match *regexp.Regexp
+	Glob  string
 	Kind  ir.DeviceKind
 }
 
-// DefaultRules are the default device_type_rules (REQ-PAR-032). The first
-// alternative matches PDK device names (sky130_fd_pr__nfet_01v8,
-// sg13_lv_nmos); the second matches short model names (nch, nch_svt, n,
-// nlvt) but not cell names that merely start with the letter (nand2).
-var DefaultRules = []Rule{
-	{regexp.MustCompile(`(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)([_.0-9]|$)`), ir.KindNMOS},
-	{regexp.MustCompile(`(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)([_.0-9]|$)`), ir.KindPMOS},
+func (r Rule) matches(name string) bool {
+	if r.Match != nil && r.Match.MatchString(name) {
+		return true
+	}
+	if r.Glob != "" {
+		ok, _ := path.Match(strings.ToLower(r.Glob), strings.ToLower(name))
+		return ok
+	}
+	return false
 }
 
-// KindFromName applies rules in order; the first match wins.
+// mosToken matches one separator-delimited word of a name that is a
+// transistor: a polarity letter, up to three flavour letters (u, l, h, s,
+// e, i, m, g, x: "ull" is ultra-low-leakage), a keyword (mos, fet, ch or a
+// threshold flavour lvt, svt, hvt, rvt) and a short suffix (digits, or one
+// or two letters such as pg, pd, pu). It matches nmos, nch_svt, nlvt,
+// NUHVT, NLLMOS4, PULLMOS, cmos090a_puhvt, NULLMOSPG, PULLMOSPU but not
+// nand2, nor2, ndio, pwell_tap, pad or pvt.
+const mosToken = `[ulhseimgx]{0,3}(?:mosfet|mos|fet|ch|lvt|svt|hvt|rvt)(?:[0-9][a-z0-9]*|[a-z]{1,2}[0-9]*)?`
+
+// DefaultRules are the default device_type_rules (REQ-PAR-032). The first
+// alternative matches PDK device names (sky130_fd_pr__nfet_01v8,
+// sg13_lv_nmos, cmos090a_puhvt) as one word; the second matches the short
+// names n and p, with an optional number (n, p18).
+var DefaultRules = []Rule{
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])n` + mosToken + `(?:[_.]|$)|^n(?:[_.0-9]|$)`), Kind: ir.KindNMOS},
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])p` + mosToken + `(?:[_.]|$)|^p(?:[_.0-9]|$)`), Kind: ir.KindPMOS},
+}
+
+// UserRules builds the rules written by the user, to put before the
+// built-in ones: names to exclude (never a MOS), then names to treat as
+// NMOS, then as PMOS. Every item is a glob on the whole name, without
+// regard to case.
+func UserRules(notMOS, nmos, pmos []string) []Rule {
+	var out []Rule
+	for _, g := range notMOS {
+		out = append(out, Rule{Glob: g, Kind: ir.KindNone})
+	}
+	for _, g := range nmos {
+		out = append(out, Rule{Glob: g, Kind: ir.KindNMOS})
+	}
+	for _, g := range pmos {
+		out = append(out, Rule{Glob: g, Kind: ir.KindPMOS})
+	}
+	return out
+}
+
+// ValidGlob reports whether g is a usable pattern.
+func ValidGlob(g string) bool {
+	_, err := path.Match(g, "")
+	return err == nil && strings.TrimSpace(g) != ""
+}
+
+// KindFromName applies rules in order; the first match wins. A match of
+// an exclusion rule (kind KindNone) stops the search: not a MOS.
 func KindFromName(rules []Rule, name string) (ir.DeviceKind, bool) {
 	for _, r := range rules {
-		if r.Match.MatchString(name) {
+		if r.matches(name) {
+			if r.Kind == ir.KindNone {
+				return ir.KindNone, false
+			}
 			return r.Kind, true
 		}
 	}

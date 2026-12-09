@@ -86,21 +86,28 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 
   ```toml
   [[device_type_rules]]   # first match wins
-  match = '(?i)(^|[_.])(nfet|nmos|nch)([_.]|$)|^(n|nch|nmos|nfet|nlvt|nsvt|nhvt)([_.0-9]|$)'
+  match = '(?i)(^|[_.])n[ulhseimgx]{0,3}(mosfet|mos|fet|ch|lvt|svt|hvt|rvt)([0-9][a-z0-9]*|[a-z]{1,2}[0-9]*)?([_.]|$)|^n([_.0-9]|$)'
   kind  = "nmos"
   [[device_type_rules]]
-  match = '(?i)(^|[_.])(pfet|pmos|pch)([_.]|$)|^(p|pch|pmos|pfet|plvt|psvt|phvt)([_.0-9]|$)'
+  match = '(?i)(^|[_.])p[ulhseimgx]{0,3}(mosfet|mos|fet|ch|lvt|svt|hvt|rvt)([0-9][a-z0-9]*|[a-z]{1,2}[0-9]*)?([_.]|$)|^p([_.0-9]|$)'
   kind  = "pmos"
   ```
 
-  The first alternative matches PDK device names found in the
-  [test corpus](../quality/test-corpus.md): `sky130_fd_pr__nfet_01v8`,
-  `sky130_fd_pr__pfet_g5v0d10v5`, `sg13_lv_nmos`, `sg13_hv_pmos`. The second
-  matches short model names (`n`, `nch`, `nch_svt`, `nch.3`, `p18`); it must
-  be followed by a separator, a digit or the end of the name, so that cells
-  such as `nand2_x0` or `nor2` are not taken for transistors.
+  A name is cut into words at `_` and `.`. A word is a transistor when it
+  is a polarity letter (`n`, `p`), up to three flavour letters
+  (`u l h s e i m g x`: `ull` is ultra-low-leakage), a keyword (`mos`,
+  `mosfet`, `fet`, `ch`, or a threshold flavour `lvt svt hvt rvt`) and an
+  optional suffix (digits, or one or two letters). The word may be anywhere
+  in the name; the short names `n` and `p`, with an optional number, only at
+  the start. This detects `nmos`, `nch_svt`, `nlvt`, `NUHVT`, `PUHVT`,
+  `NULLMOS`, `NLLMOS4`, `PLLMOS4`, `PULLMOS`, `cmos090a_puhvt`, `NULLMOSPG`,
+  `NULLMOSPD`, `PULLMOSPU`, `sky130_fd_pr__nfet_01v8`, `sg13_lv_nmos`,
+  `p18`, and not cell names such as `nand2`, `nor2`, `ndio`, `pwell_tap`,
+  `pad_io`, `pvt_corner`, `pmoscap` (a suffix has at most two letters).
+  Because any word counts, a cell of your own such as `inv_nlvt_buf` is also
+  taken for a transistor: exclude it with `not_mos_cells` (REQ-PAR-038).
 
-  For an `M` element with no matching rule the kind is `mos` (polarity
+For an `M` element with no matching rule the kind is `mos` (polarity
   unknown) and `PAR-W-UNKNOWN-POLARITY` is raised.
 
 ## Macro-models and black boxes
@@ -142,13 +149,30 @@ device subcircuit, and IHP SG13G2 test netlists define
 | `jfet` | `d g s` | `{d, s}` |
 | `vsrc`, `isrc` | `p n` | — |
 | `ctrl` | `p n cp cn` | — |
-| `blackbox`, subckt instance | port names of the cell (or `1…n`) | from the `pin_swap` option, e.g. `PULLMOS:1/3` |
+| `blackbox`, subckt instance | port names of the cell (or `1…n`) | from the `pin_swap` option, e.g. `MYCELL:1/3` |
 | `other` | `1…n` | — |
 
 - **REQ-PAR-034** A 3-terminal MOS gets an implicit bulk role `b` connected to
   a placeholder net `<unconnected>`; the difference to a 4-terminal device is
   reported as a pin difference, not as a different device kind.
 
+- **REQ-PAR-038** The user controls name-based detection with three lists of
+  case-insensitive glob patterns on the whole name (`*`, `?`, `[…]`), options
+  `netlist.not_mos_cells`, `netlist.nmos_cells` and `netlist.pmos_cells`
+  (also per side as `netlist.a.…`, `netlist.b.…`), edited in *Settings* one
+  pattern per line:
+  - `nmos_cells`, `pmos_cells`: names to treat as NMOS or PMOS, in addition
+    to the built-in rules (for example `NULLMOS*`, `my_pdk_n*`);
+  - `not_mos_cells`: names that are **not** transistors, even when a rule
+    or one of the two lists matches. A defined cell of that name is then
+    flattened like any subcircuit (or is a black box when undefined or
+    empty); a model of that name on an `M` element has an unknown polarity
+    (`PAR-W-UNKNOWN-POLARITY`).
+
+  Order: `not_mos_cells`, then `nmos_cells`, then `pmos_cells`, then the
+  built-in `device_type_rules`. The lists only act where the kind comes from
+  a name (cells and models without a definition, PDK wrappers, macro-models);
+  a model defined with a type (`.model x nmos`) keeps that type.
 - **REQ-PAR-037** `pin_swap` declares permutable pins of **black-box cells**
   that are not recognised as MOS (a PDK or in-house wrapper whose name matches
   no `device_type_rules` entry, so its pins are not `d`/`s`). Each item is
@@ -158,8 +182,8 @@ device subcircuit, and IHP SG13G2 test netlists define
   class, like MOS `d`/`s`: matching and the device comparison do not report
   swapped nets on them as a difference. Several items may name one cell
   (`nand2:a/b`, `nand2:c/d`); a role belongs to the first item that names it.
-  Items are written `netlist.pin_swap = ["PULLMOS:1/3"]` in a config file,
-  `--set netlist.pin_swap=PULLMOS:1/3` (comma-separated) or one per line in
+  Items are written `netlist.pin_swap = ["MYCELL:1/3"]` in a config file,
+  `--set netlist.pin_swap=MYCELL:1/3` (comma-separated) or one per line in
   *Settings*. MOS devices need no option: `d`/`s` are always permutable.
 
 ## Parasitic elements

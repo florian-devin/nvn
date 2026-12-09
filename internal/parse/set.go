@@ -94,6 +94,9 @@ var setters = map[string]func(o *Options, v string) error{
 	},
 	"model_library_globs": func(o *Options, v string) error { o.ModelLibraryGlobs = splitList(v); return nil },
 	"blackbox_cells":      func(o *Options, v string) error { o.BlackboxCells = splitList(v); return nil },
+	"nmos_cells":          func(o *Options, v string) error { return o.SetList("nmos_cells", splitList(v)) },
+	"pmos_cells":          func(o *Options, v string) error { return o.SetList("pmos_cells", splitList(v)) },
+	"not_mos_cells":       func(o *Options, v string) error { return o.SetList("not_mos_cells", splitList(v)) },
 	"pin_swap": func(o *Options, v string) error {
 		l := splitList(v)
 		if _, err := classify.ParsePinSwap(l); err != nil {
@@ -159,7 +162,7 @@ func parseBool(v string) (bool, error) {
 // in configuration files).
 func IsListKey(key string) bool {
 	switch key {
-	case "include_paths", "model_library_globs", "blackbox_cells", "pin_swap", "parasitic_name_patterns":
+	case "include_paths", "model_library_globs", "blackbox_cells", "pin_swap", "nmos_cells", "pmos_cells", "not_mos_cells", "parasitic_name_patterns":
 		return true
 	}
 	return false
@@ -182,6 +185,20 @@ func (o *Options) SetList(key string, items []string) error {
 		o.ModelLibraryGlobs = clean
 	case "blackbox_cells":
 		o.BlackboxCells = clean
+	case "nmos_cells", "pmos_cells", "not_mos_cells":
+		for _, g := range clean {
+			if !classify.ValidGlob(g) {
+				return fmt.Errorf("invalid pattern %q", g)
+			}
+		}
+		switch key {
+		case "nmos_cells":
+			o.NMOSCells = clean
+		case "pmos_cells":
+			o.PMOSCells = clean
+		default:
+			o.NotMOSCells = clean
+		}
 	case "pin_swap":
 		if _, err := classify.ParsePinSwap(clean); err != nil {
 			return err

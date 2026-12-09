@@ -1,6 +1,8 @@
 package compare_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
@@ -34,20 +36,64 @@ func runPinSwap(t *testing.T, a, b string, items ...string) *compare.Result {
 // one side is a connectivity difference, unless pin_swap declares them
 // permutable.
 func TestPinSwapBlackBox(t *testing.T) {
-	a := ".subckt top vdd g n vdds sub\nXMM3 vdd g n vdds sub PULLMOS\n.ends\n"
-	b := ".subckt top vdd g n vdds sub\nXMM3 n g vdd vdds sub PULLMOS\n.ends\n"
+	a := ".subckt top vdd g n vdds sub\nXMM3 vdd g n vdds sub MYCELL\n.ends\n"
+	b := ".subckt top vdd g n vdds sub\nXMM3 n g vdd vdds sub MYCELL\n.ends\n"
 	if r := run(t, a, b, 1); statuses(r)["conn"] != 1 {
 		t.Fatalf("without pin_swap: %v", differences(r))
 	}
-	if r := runPinSwap(t, a, b, "PULLMOS:1/3"); len(differences(r)) > 0 || r.Summary.Topology != "matches" {
+	if r := runPinSwap(t, a, b, "MYCELL:1/3"); len(differences(r)) > 0 || r.Summary.Topology != "matches" {
 		t.Errorf("with pin_swap: %v", differences(r))
 	}
 	// Other pins stay distinct: swapping 1 and 2 is still a difference.
-	if r := runPinSwap(t, a, b, "PULLMOS:1/2"); statuses(r)["conn"] != 1 {
+	if r := runPinSwap(t, a, b, "MYCELL:1/2"); statuses(r)["conn"] != 1 {
 		t.Errorf("pin_swap on other pins: %v", differences(r))
 	}
 	// A rule for another cell does not apply.
 	if r := runPinSwap(t, a, b, "OTHER:1/3"); statuses(r)["conn"] != 1 {
 		t.Errorf("pin_swap on another cell: %v", differences(r))
+	}
+}
+
+// Covers: REQ-PAR-038
+func TestUserMOSNames(t *testing.T) {
+	wrapper := ".subckt nch_mac d g s b\nM1 d g s b nch w=1u l=100n\n.ends\n"
+	a := header + wrapper + ".subckt top in out vss\nX1 out in vss vss nch_mac\nX2 out in vss vss FOOCELL\n.ends\n"
+	kinds := func(items map[string][]string) map[string]ir.DeviceKind {
+		o := compare.Defaults()
+		po := parse.DefaultOptions()
+		for k, v := range items {
+			if err := po.SetList(k, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		loadWith := func(side ir.Side) *ir.Netlist {
+			p := filepath.Join(t.TempDir(), "a.cir")
+			if err := os.WriteFile(p, []byte(a), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			o := po
+			o.Side, o.Entries, o.Pool = side, []string{p}, parallel.New(1)
+			return parse.Load(o)
+		}
+		na, nb := loadWith(ir.SideA), loadWith(ir.SideB)
+		c := compare.Run(na, nb, o, compare.Env{Pool: parallel.New(1), ParseA: &po, ParseB: &po})
+		out := map[string]ir.DeviceKind{}
+		for _, d := range c.Classify("t").Devices {
+			out[d.A.Path] = d.A.Kind
+		}
+		return out
+	}
+	if k := kinds(nil); k["X1"] != ir.KindNMOS || k["X2"] != ir.KindBlackBox {
+		t.Errorf("default: %v", k)
+	}
+	if k := kinds(map[string][]string{"nmos_cells": {"foo*"}}); k["X2"] != ir.KindNMOS {
+		t.Errorf("nmos_cells: %v", k)
+	}
+	if k := kinds(map[string][]string{"pmos_cells": {"FOOCELL"}}); k["X2"] != ir.KindPMOS {
+		t.Errorf("pmos_cells: %v", k)
+	}
+	// Excluded from the MOS: the wrapper is flattened like any cell.
+	if k := kinds(map[string][]string{"not_mos_cells": {"nch_mac"}}); k["X1"] != "" || k["X1.M1"] != ir.KindNMOS {
+		t.Errorf("not_mos_cells: %v", k)
 	}
 }

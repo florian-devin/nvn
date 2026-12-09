@@ -57,6 +57,10 @@ type Options struct {
 	// PinSwap declares permutable pins of black-box cells, as
 	// "CELL:ROLE/ROLE" items (classify.ParsePinSwapItem).
 	PinSwap []string
+	// NMOSCells, PMOSCells and NotMOSCells are glob patterns of cell and
+	// model names the user declares as NMOS, as PMOS, or as not a MOS.
+	// They come before DeviceTypeRules (see TypeRules).
+	NMOSCells, PMOSCells, NotMOSCells []string
 	// DeviceTypeRules default to classify.DefaultRules.
 	DeviceTypeRules []classify.Rule
 	// CDLBangIsGlobal makes names ending in '!' global in CDL files.
@@ -120,6 +124,20 @@ type Progress struct {
 // Cancelled reports whether loading was cancelled.
 func (o *Options) Cancelled() bool { return o.Ctx != nil && o.Ctx.Err() != nil }
 
+// TypeRules returns the device type rules to apply to names: the user's
+// exclusions and declarations first, then DeviceTypeRules.
+func (o *Options) TypeRules() []classify.Rule {
+	base := o.DeviceTypeRules
+	if base == nil {
+		base = classify.DefaultRules
+	}
+	u := classify.UserRules(o.NotMOSCells, o.NMOSCells, o.PMOSCells)
+	if len(u) == 0 {
+		return base
+	}
+	return append(u, base...)
+}
+
 // Validate checks the options that can be invalid: the regular
 // expressions and the parasitic mode.
 func (o *Options) Validate() error {
@@ -128,6 +146,13 @@ func (o *Options) Validate() error {
 	}
 	if _, err := para.NameMatcher(o.ParasiticNamePatterns); err != nil {
 		return fmt.Errorf("parasitic_name_patterns: %v", err)
+	}
+	for k, l := range map[string][]string{"nmos_cells": o.NMOSCells, "pmos_cells": o.PMOSCells, "not_mos_cells": o.NotMOSCells} {
+		for _, g := range l {
+			if !classify.ValidGlob(g) {
+				return fmt.Errorf("%s: invalid pattern %q", k, g)
+			}
+		}
 	}
 	if _, err := classify.ParsePinSwap(o.PinSwap); err != nil {
 		return fmt.Errorf("pin_swap: %v", err)

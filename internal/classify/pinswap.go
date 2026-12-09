@@ -17,7 +17,7 @@ type PinSwap struct {
 }
 
 // ParsePinSwapItem parses "CELL:ROLE/ROLE[/ROLE…]", for example
-// "PULLMOS:1/3" or "nch_mac:d/s".
+// "MYCELL:1/3" or "nch_mac:d/s".
 func ParsePinSwapItem(s string) (PinSwap, error) {
 	i := strings.LastIndex(s, ":")
 	if i < 0 {

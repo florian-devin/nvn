@@ -648,9 +648,16 @@ export const strings = {
       "Searched after the folders of the command line and NVN_INCLUDE_PATH. Paths may use environment variables ($PDK_ROOT/models).",
     blackbox: "Black-box cells",
     blackboxHint: "Glob patterns of subcircuits kept as black boxes, one per line.",
+    nmosCells: "NMOS names",
+    pmosCells: "PMOS names",
+    mosCellsHint:
+      "Names (or glob patterns such as NULLMOS*) of models and cells to treat as transistors, one per line, in addition to the names nvn recognises by itself.",
+    notMosCells: "Not transistors",
+    notMosCellsHint:
+      "Names (or globs) that must not be taken for a transistor although their name looks like one, one per line. This wins over the two lists above and over automatic detection; the cell is then flattened or kept as a black box like any other.",
     pinSwap: "Swappable pins of black-box cells",
     pinSwapHint:
-      "One rule per line, CELL:ROLE/ROLE (cell name or glob, pins by port name or number), e.g. PULLMOS:1/3. Pins that may be swapped are not reported as a difference.",
+      "One rule per line, CELL:ROLE/ROLE (cell name or glob, pins by port name or number), e.g. MYCELL:1/3. Pins that may be swapped are not reported as a difference.",
     duplicate: "Duplicate subcircuit definitions",
     duplicateChoices: { last: "Last one wins", first: "First one wins", error: "Error" } as Record<
       string,

@@ -7,11 +7,11 @@ import (
 
 // Covers: REQ-PAR-037
 func TestParsePinSwapItem(t *testing.T) {
-	p, err := ParsePinSwapItem(" PULLMOS : 1 / 3 ")
-	if err != nil || p.Cell != "pullmos" || !reflect.DeepEqual(p.Roles, []string{"1", "3"}) {
+	p, err := ParsePinSwapItem(" MYCELL : 1 / 3 ")
+	if err != nil || p.Cell != "mycell" || !reflect.DeepEqual(p.Roles, []string{"1", "3"}) {
 		t.Fatalf("got %+v, %v", p, err)
 	}
-	for _, bad := range []string{"PULLMOS", "PULLMOS:1", "PULLMOS:1/1", ":1/3", "x:1//3", "[:1/2"} {
+	for _, bad := range []string{"MYCELL", "MYCELL:1", "MYCELL:1/1", ":1/3", "x:1//3", "[:1/2"} {
 		if _, err := ParsePinSwapItem(bad); err == nil {
 			t.Errorf("%q: want an error", bad)
 		}

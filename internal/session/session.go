@@ -417,9 +417,7 @@ func elaborateOptions(o *compare.Options, po *parse.Options, top string, pool *p
 	x.TopContrib = o.TopContributors
 	x.BlackboxCells = po.BlackboxCells
 	x.PinSwap, _ = classify.ParsePinSwap(po.PinSwap) // validated when set
-	if po.DeviceTypeRules != nil {
-		x.Rules = po.DeviceTypeRules
-	}
+	x.Rules = po.TypeRules()
 	return x
 }
 

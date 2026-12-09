@@ -247,6 +247,7 @@ type resolver struct {
 	a        *assembler
 	diags    *ir.Diags
 	families map[string]ir.DeviceKind
+	rules    []classify.Rule       // user rules and device_type_rules, built on first use
 	byName   map[string]ruleResult // device_type_rules results per master
 	scale    float64               // geometry scale, set on first use
 }
@@ -261,7 +262,10 @@ func (r *resolver) ruleKind(name string) (ir.DeviceKind, bool) {
 	if v, ok := r.byName[name]; ok {
 		return v.kind, v.ok
 	}
-	k, ok := classify.KindFromName(r.a.o.DeviceTypeRules, name)
+	if r.rules == nil {
+		r.rules = r.a.o.TypeRules()
+	}
+	k, ok := classify.KindFromName(r.rules, name)
 	if r.byName == nil {
 		r.byName = map[string]ruleResult{}
 	}
