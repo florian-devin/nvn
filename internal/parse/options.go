@@ -147,10 +147,14 @@ func (o *Options) Validate() error {
 	if _, err := para.NameMatcher(o.ParasiticNamePatterns); err != nil {
 		return fmt.Errorf("parasitic_name_patterns: %v", err)
 	}
-	for k, l := range map[string][]string{"nmos_cells": o.NMOSCells, "pmos_cells": o.PMOSCells, "not_mos_cells": o.NotMOSCells} {
-		for _, g := range l {
+	// A fixed order, so that the same options always give the same error.
+	for _, l := range []struct {
+		key   string
+		globs []string
+	}{{"nmos_cells", o.NMOSCells}, {"pmos_cells", o.PMOSCells}, {"not_mos_cells", o.NotMOSCells}} {
+		for _, g := range l.globs {
 			if !classify.ValidGlob(g) {
-				return fmt.Errorf("%s: invalid pattern %q", k, g)
+				return fmt.Errorf("%s: invalid pattern %q", l.key, g)
 			}
 		}
 	}
