@@ -360,8 +360,20 @@ function NetlistRulesSection({
         disabled={disabled}
         onChange={setBlackbox}
       />
-      <ListField label={t.nmosCells} hint={t.mosCellsHint} value={nmos} disabled={disabled} onChange={setNmos} />
-      <ListField label={t.pmosCells} hint={t.mosCellsHint} value={pmos} disabled={disabled} onChange={setPmos} />
+      <ListField
+        label={t.nmosCells}
+        hint={t.mosCellsHint}
+        value={nmos}
+        disabled={disabled}
+        onChange={setNmos}
+      />
+      <ListField
+        label={t.pmosCells}
+        hint={t.mosCellsHint}
+        value={pmos}
+        disabled={disabled}
+        onChange={setPmos}
+      />
       <ListField
         label={t.notMosCells}
         hint={t.notMosCellsHint}
