@@ -3,6 +3,7 @@ package classify
 import (
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -58,28 +59,52 @@ func ParsePinSwap(items []string) ([]PinSwap, error) {
 
 // Classes returns, for the pins of a cell (their roles in order), the
 // matching class of each pin: "" for a pin that is not permutable, else
-// a class shared by the pins that may be swapped. A role that several
-// rules claim belongs to the first one.
-func Classes(rules []PinSwap, cell string, roles []string) []string {
-	var out []string
+// a class shared by the pins that may be swapped. Each rule has a class
+// of its own, and a role that several rules claim belongs to the first
+// one. unused lists the rules that name the cell but find fewer than two
+// of their roles among the pins (indexes in rules): they do nothing.
+func Classes(rules []PinSwap, cell string, roles []string) (classes []string, unused []int) {
 	cell = strings.ToLower(cell)
-	for _, r := range rules {
+	for ri, r := range rules {
 		if ok, _ := path.Match(r.Cell, cell); !ok {
 			continue
 		}
-		class := "~" + r.Roles[0]
+		class := "~" + strconv.Itoa(ri) + ":" + r.Roles[0]
+		found := 0
 		for i, role := range roles {
 			role = strings.ToLower(role)
 			for _, x := range r.Roles {
 				if x != role {
 					continue
 				}
-				if out == nil {
-					out = make([]string, len(roles))
+				found++
+				if classes == nil {
+					classes = make([]string, len(roles))
 				}
-				if out[i] == "" {
-					out[i] = class
+				if classes[i] == "" {
+					classes[i] = class
 				}
+			}
+		}
+		if found < 2 {
+			unused = append(unused, ri)
+		}
+	}
+	return classes, unused
+}
+
+// Union joins pin_swap item lists without repeating an item, in order.
+// Both sides of a comparison use the union of their items, so that a
+// cell's pins get the same classes on both sides.
+func Union(lists ...[]string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, l := range lists {
+		for _, it := range l {
+			k := strings.ToLower(strings.Join(strings.Fields(it), ""))
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, it)
 			}
 		}
 	}

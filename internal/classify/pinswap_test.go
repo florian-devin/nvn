@@ -18,18 +18,55 @@ func TestParsePinSwapItem(t *testing.T) {
 	}
 }
 
+// Covers: REQ-PAR-037
 func TestClasses(t *testing.T) {
 	rules, err := ParsePinSwap([]string{"nch_*:d/s", "nand2:a/b/c", "nch_mac:g/b"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := Classes(rules, "NCH_MAC", []string{"d", "g", "s", "b"})
+	got, unused := Classes(rules, "NCH_MAC", []string{"d", "g", "s", "b"})
 	// d/s from the first rule; g/b from the third.
-	want := []string{"~d", "~g", "~d", "~g"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	want := []string{"~0:d", "~2:g", "~0:d", "~2:g"}
+	if !reflect.DeepEqual(got, want) || unused != nil {
+		t.Errorf("got %v %v, want %v", got, unused, want)
 	}
-	if got := Classes(rules, "inv", []string{"a", "y"}); got != nil {
+	if got, _ := Classes(rules, "inv", []string{"a", "y"}); got != nil {
 		t.Errorf("unrelated cell: %v", got)
+	}
+}
+
+// Covers: REQ-PAR-037
+// Two rules that share a role do not merge: the role belongs to the
+// first rule, and the other pins of the second rule are not swappable
+// with the pins of the first.
+func TestClassesDoNotMerge(t *testing.T) {
+	rules, err := ParsePinSwap([]string{"CELL:a/b", "CELL:a/c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := Classes(rules, "cell", []string{"a", "b", "c"})
+	if got[0] != got[1] || got[2] == got[0] {
+		t.Errorf("classes %v: c must not join a/b", got)
+	}
+	rules, _ = ParsePinSwap([]string{"nch_*:d/s", "nch_mac:d/b"})
+	got, _ = Classes(rules, "nch_mac", []string{"d", "g", "s", "b"})
+	if got[3] == got[0] {
+		t.Errorf("classes %v: b must not join d/s", got)
+	}
+}
+
+// Covers: REQ-PAR-037
+func TestClassesUnused(t *testing.T) {
+	rules, _ := ParsePinSwap([]string{"MYCELL:1/3", "mycell:d/s", "other:1/2"})
+	_, unused := Classes(rules, "MYCELL", []string{"d", "g", "s", "b"})
+	if !reflect.DeepEqual(unused, []int{0}) {
+		t.Errorf("unused %v, want [0]", unused)
+	}
+}
+
+func TestUnion(t *testing.T) {
+	got := Union([]string{"A:1/3", "b:x/y"}, []string{"a : 1/3", "c:1/2"})
+	if !reflect.DeepEqual(got, []string{"A:1/3", "b:x/y", "c:1/2"}) {
+		t.Errorf("got %v", got)
 	}
 }

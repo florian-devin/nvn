@@ -587,6 +587,15 @@ type shard struct {
 	stats     Stats
 	diags     ir.Diags
 	work      int // elements expanded, for cancellation polls
+	// unusedSwap records, per pin_swap rule and cell (lower case), the
+	// first device whose pins the rule does not find; reported once.
+	unusedSwap map[unusedSwap]ir.Loc
+	swapOrder  []unusedSwap
+}
+
+type unusedSwap struct {
+	rule int
+	cell string
 }
 
 // stopped reports whether elaboration was cancelled, polling the
@@ -764,9 +773,18 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		dev.Pins = append(dev.Pins, Pin{Role: roles[i], Net: sh.net(f, n, el.Spectre)})
 	}
 	if el.Kind == ir.KindBlackBox && len(sh.e.o.PinSwap) > 0 {
-		if cl := classify.Classes(sh.e.o.PinSwap, dev.Model, roles[:len(nodes)]); cl != nil {
-			for i := range dev.Pins {
-				dev.Pins[i].Class = cl[i]
+		cl, unused := classify.Classes(sh.e.o.PinSwap, dev.Model, roles)
+		for i := range cl {
+			dev.Pins[i].Class = cl[i]
+		}
+		for _, ri := range unused {
+			k := unusedSwap{ri, strings.ToLower(dev.Model)}
+			if _, ok := sh.unusedSwap[k]; !ok {
+				if sh.unusedSwap == nil {
+					sh.unusedSwap = map[unusedSwap]ir.Loc{}
+				}
+				sh.unusedSwap[k] = el.Loc
+				sh.swapOrder = append(sh.swapOrder, k)
 			}
 		}
 	}
@@ -964,7 +982,18 @@ func (e *elaborator) merge(outs []*shard) {
 	d := e.d
 	idx := map[string]NetID{}
 	caps := map[[2]NetID]int{}
+	swapSeen := map[unusedSwap]bool{}
 	for _, sh := range outs {
+		for _, k := range sh.swapOrder {
+			if swapSeen[k] {
+				continue
+			}
+			swapSeen[k] = true
+			l := sh.unusedSwap[k]
+			r := e.o.PinSwap[k.rule]
+			d.Diags.Addf("ELAB-W-PIN-SWAP", &l, "pin_swap %s:%s names cell %s but fewer than two of its pins: the rule does nothing for this cell (pins are named by the port names of a defined cell, by number 1…n otherwise)",
+				r.Cell, strings.Join(r.Roles, "/"), k.cell)
+		}
 		remap := make([]NetID, len(sh.nets))
 		for i, n := range sh.nets {
 			id, ok := idx[n.Key]

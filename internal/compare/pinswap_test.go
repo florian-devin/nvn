@@ -97,3 +97,52 @@ func TestUserMOSNames(t *testing.T) {
 		t.Errorf("not_mos_cells: %v", k)
 	}
 }
+
+// Covers: REQ-PAR-037
+// pin_swap set on one side only applies to both: the devices still pair
+// up and the swap is not a difference.
+func TestPinSwapOneSide(t *testing.T) {
+	a := ".subckt top vdd g n vdds sub\nXMM3 vdd g n vdds sub MYCELL\n.ends\n"
+	b := ".subckt top vdd g n vdds sub\nXMM3 n g vdd vdds sub MYCELL\n.ends\n"
+	o := compare.Defaults()
+	if err := o.ApplyPreset(compare.DefaultPreset); err != nil {
+		t.Fatal(err)
+	}
+	pa, pb := parse.DefaultOptions(), parse.DefaultOptions()
+	if err := pa.SetList("pin_swap", []string{"MYCELL:1/3"}); err != nil {
+		t.Fatal(err)
+	}
+	na := load(t, "a.cir", a, ir.SideA, 1)
+	nb := load(t, "b.cir", b, ir.SideB, 1)
+	c := compare.Run(na, nb, o, compare.Env{Pool: parallel.New(1), ParseA: &pa, ParseB: &pb})
+	if c.Fatal {
+		t.Fatalf("comparison failed: %v", c.Diags.List)
+	}
+	if r := c.Classify("test"); len(differences(r)) > 0 || r.Summary.Topology != "matches" {
+		t.Errorf("pin_swap on A only: %v", differences(r))
+	}
+}
+
+// Covers: REQ-PAR-037
+// A rule that names a cell but finds fewer than two of its pins does
+// nothing, and says so once per rule and cell.
+func TestPinSwapUnusedWarning(t *testing.T) {
+	a := ".subckt top vdd g n vdds sub\nXMM3 vdd g n vdds sub MYCELL\nXMM4 vdd g n vdds sub MYCELL\n.ends\n"
+	o := compare.Defaults()
+	po := parse.DefaultOptions()
+	if err := po.SetList("pin_swap", []string{"MYCELL:d/s", "MYCELL:1/3"}); err != nil {
+		t.Fatal(err)
+	}
+	na := load(t, "a.cir", a, ir.SideA, 1)
+	nb := load(t, "b.cir", a, ir.SideB, 1)
+	c := compare.Run(na, nb, o, compare.Env{Pool: parallel.New(1), ParseA: &po, ParseB: &po})
+	n := 0
+	for _, d := range c.A.Design.Diags.List {
+		if d.Code == "ELAB-W-PIN-SWAP" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d ELAB-W-PIN-SWAP, want 1 (rule d/s on an undefined cell)", n)
+	}
+}

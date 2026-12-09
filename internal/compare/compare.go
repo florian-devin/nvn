@@ -163,6 +163,17 @@ func ElabOptions(o Options, pool *parallel.Pool, top string, po *parse.Options) 
 	return elabOptions(o, Env{Pool: pool}, top, po)
 }
 
+// pinSwapItems are the pin_swap items of a side: in a comparison, the
+// union of both sides' items (A's first), so that the pins of a cell get
+// the same classes on both sides and devices still pair up when only one
+// side sets the option (REQ-PAR-037).
+func pinSwapItems(env Env, po *parse.Options) []string {
+	if env.ParseA == nil || env.ParseB == nil {
+		return po.PinSwap
+	}
+	return classify.Union(env.ParseA.PinSwap, env.ParseB.PinSwap)
+}
+
 // elabOptions are the elaboration options of a side.
 func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options {
 	x := elab.DefaultOptions()
@@ -171,7 +182,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	x.TopContrib = o.TopContributors
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
-		x.PinSwap, _ = classify.ParsePinSwap(po.PinSwap) // validated when set
+		x.PinSwap, _ = classify.ParsePinSwap(pinSwapItems(env, po)) // validated when set
 		x.Rules = po.TypeRules()
 	}
 	return x
