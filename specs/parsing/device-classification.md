@@ -104,18 +104,48 @@ its **pins with roles**, which pins are **permutable**, and whether it is
   `NULLMOSPD`, `PULLMOSPU`, `sky130_fd_pr__nfet_01v8`, `sg13_lv_nmos`,
   `p18`, and not cell names such as `nand2`, `nor2`, `ndio`, `pwell_tap`,
   `pad_io`, `pvt_corner`, `pmoscap` (a suffix has at most two letters).
-  A word that names a logic gate or a sequential cell keeps the whole name
-  out of these rules: `inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
-  `xnor`, `mux`, `aoi`, `oai`, `ao`, `oa`, `tgate`, `dff`,
-  each optionally followed by a size or variant (`nand2`, `nor3x1`, `invx4`,
-  `dffr`). So `inv_nlvt_buf`, `nch_nand2` and `dffr_nlvt` are cells, while
-  `nmos_inverter` is a transistor (`inverter` is not the word `inv`). This
-  check is the first built-in rule: names the user lists in `nmos_cells` or
-  `pmos_cells` are still transistors, and `not_mos_cells` (REQ-PAR-038)
-  excludes any other name.
+  A word that names a logic gate or a sequential cell makes a name that
+  also looks like a transistor **ambiguous** (see below): `inv`, `buf`,
+  `nand`, `nor`, `and`, `or`, `xor`, `xnor`, `mux`, `aoi`, `oai`, `tgate`,
+  `dff`, each optionally followed by a number with up to two letters
+  before it (`nand2`, `nor3x1`, `invx4`, `2b`) or by one or two variant
+  letters among `r s n b x z` (`dffr`, `dffrs`); and `ao`, `oa` followed by
+  a number (`ao21`, `oa22`). So `inv_nlvt_buf`, `nch_nand2` and
+  `dffr_nlvt` are ambiguous, while `nmos_inverter`, `nch_ore` and
+  `nch_hv_oa` are transistors (`inverter`, `ore`, `oa` are not gate
+  words). This check is the first built-in rule: names the user lists in
+  `nmos_cells` or `pmos_cells` are transistors, and names in
+  `not_mos_cells` (REQ-PAR-038) are not, without ambiguity.
 
-For an `M` element with no matching rule the kind is `mos` (polarity
-  unknown) and `PAR-W-UNKNOWN-POLARITY` is raised.
+  For an `M` element with no matching rule the kind is `mos` (polarity
+  unknown) and `PAR-W-UNKNOWN-POLARITY` is raised. An `M` element is a MOS
+  by its prefix, so an ambiguous model name gives its polarity.
+
+### Ambiguous names
+
+A name such as `inv_nlvt_buf` may be a cell or an in-house transistor.
+Test PDKs cannot cover every private naming scheme, so the context
+decides, once per side, after every file is merged:
+
+- **A defined cell with a body** is a cell: it is flattened, and its
+  content tells what it is (OpenRAM writes one-transistor cells such as
+  `inv_nmos11`; flattening keeps the geometry of the transistor inside).
+- **A name without definition** (or with an empty definition) is a
+  transistor of the kind its name gives when certain transistors are more
+  than half of the *active devices* of the side, and every instance of the
+  name has 3 to 6 nodes; otherwise it is a black box. Active devices are
+  `M` elements, instances of transistor names (wrappers and names without
+  definition), `D`, `Q` and `J` elements, instances of cells kept as black
+  boxes, and the ambiguous instances themselves; passive elements, sources
+  and instances of defined cells (whose content is counted) are not. A
+  transistor-level netlist is made mostly of transistors, a netlist of
+  standard cells is not.
+- Each ambiguous name without definition raises one
+  `PAR-W-AMBIGUOUS-NAME`, at its first instance, with the decision and the
+  counts; `nmos_cells`, `pmos_cells` or `not_mos_cells` decide instead.
+- Elements are counted in parallel over fixed shards and the counts are
+  summed, so the decision does not depend on the number of workers
+  (REQ-GEN-038).
 
 ## Macro-models and black boxes
 
@@ -192,6 +222,14 @@ device subcircuit, and IHP SG13G2 test netlists define
   Items are written `netlist.pin_swap = ["MYCELL:1/3"]` in a config file,
   `--set netlist.pin_swap=MYCELL:1/3` (comma-separated) or one per line in
   *Settings*. MOS devices need no option: `d`/`s` are always permutable.
+  Each item has a pin class of its own: `CELL:a/b` and `CELL:a/c` make
+  `a`, `b` swappable, and not `c` with them (`a` belongs to the first
+  item). In a comparison both sides use the union of their items (A's
+  first), so an item given for one side only (`netlist.a.pin_swap`) still
+  applies to the pins of both. An item that names a cell but finds fewer
+  than two of its pins on a device does nothing and raises
+  `ELAB-W-PIN-SWAP` once per item and cell (for example `MYCELL:1/3` on a
+  defined cell, whose pins are its port names).
 
 ## Parasitic elements
 

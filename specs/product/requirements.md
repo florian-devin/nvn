@@ -124,13 +124,13 @@ The initial request, and where each point is addressed:
 | REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
-| REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
+| REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented (ambiguous names, with a logic-gate word, decided by the share of transistors since 1.1) |
 | REQ-PAR-033 | Black-box rules. | [device classification](../parsing/device-classification.md) | M2 | Implemented (parse-level kinds in M2; elaboration since M4) |
 | REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Implemented (3 to 6 nodes accepted; implicit bulk on a placeholder net at elaboration since M4) |
 | REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Implemented (counts per rule in the side summary since M5) |
 | REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
-| REQ-PAR-038 | User lists of MOS names (`nmos_cells`, `pmos_cells`) and exclusions (`not_mos_cells`); wider built-in detection. | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
 | REQ-PAR-037 | `pin_swap`: permutable pins of black-box cells (e.g. drain/source of an unrecognised MOS wrapper). | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
+| REQ-PAR-038 | User lists of MOS names (`nmos_cells`, `pmos_cells`) and exclusions (`not_mos_cells`); wider built-in detection. | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |

@@ -90,7 +90,10 @@ nvn compare --set netlist.pin_swap=MYCELL:1/3 schematic.cdl layout.spice
 ```
 
 In a config file: `[netlist]` `pin_swap = ["MYCELL:1/3"]`. *Settings* edits
-the same list, one rule per line.
+the same list, one rule per line. A rule given for one side applies to
+both. Pins are numbered only for a cell without definition; a defined cell
+names its pins by port name (`MYCELL:d/s`): `ELAB-W-PIN-SWAP` warns about a
+rule that finds fewer than two pins.
 
 ## Which names are transistors
 
@@ -100,8 +103,11 @@ when its name looks like one. nvn recognises `nmos`, `nch_svt`, `nlvt`,
 `NUHVT`, `NULLMOS`, `NLLMOS4`, `PULLMOS`, `cmos090a_puhvt`, `NULLMOSPG`,
 `sky130_fd_pr__nfet_01v8`… and not `nand2`, `nor2`, `ndio`, `pad_io`. A name
 with a logic-gate word (`inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
-`xnor`, `mux`, `aoi`, `oai`, `dff`…) is never taken for a
-transistor: `inv_nlvt_buf` and `nch_nand2` are cells.
+`xnor`, `mux`, `aoi`, `oai`, `dff`…) is ambiguous: `inv_nlvt_buf`,
+`nch_nand2`. A defined cell of that name is flattened. A name without
+definition is read as a transistor when most active devices of the netlist
+are transistors (a transistor-level netlist), and as a black box otherwise
+(a netlist of standard cells); nvn says which with `PAR-W-AMBIGUOUS-NAME`.
 
 Two kinds of correction, both in *Settings* (one name or glob pattern per
 line, case-insensitive) or in a config file:
