@@ -144,8 +144,32 @@ func TestParallelMOS(t *testing.T) {
 	}
 	// A parameter present on one device only prevents the merge.
 	d = build(mos("M1", 1, 2, 3, 1e-6, 1e-7), mos("M2", 1, 2, 3, 1e-6, 1e-7))
-	normalize.Set(&d.Devices[1], "sa", 1e-7)
+	normalize.Set(&d.Devices[1], "delvto", 0.01)
 	if st := Run(d, Options{MergeParallelMOS: true}); st.MergedMOS != 0 {
-		t.Error("merged despite sa on one device")
+		t.Error("merged despite delvto on one device")
+	}
+	// Per-finger layout parameters never prevent the merge; the merged
+	// device keeps one only when all fingers agree.
+	d = build(mos("M1", 1, 2, 3, 1e-6, 1e-7), mos("M2", 3, 2, 1, 1e-6, 1e-7), mos("M3", 1, 2, 3, 1e-6, 1e-7))
+	for i, nrd := range []float64{0.1, 0.2, 0.1} {
+		normalize.Set(&d.Devices[i], "nrd", nrd)
+		normalize.Set(&d.Devices[i], "nrs", 0.3)
+	}
+	normalize.Set(&d.Devices[1], "sa", 1e-7)
+	if st := Run(d, Options{MergeParallelMOS: true, Tolerance: 0.005}); st.MergedMOS != 2 || get(&d.Devices[0], "w") < 2.99e-6 {
+		t.Fatalf("layout parameters prevented the merge: %+v", st)
+	}
+	h = &d.Devices[0]
+	for p, want := range map[string]bool{"nrd": false, "sa": false, "nrs": true} {
+		if _, ok := normalize.Get(h, p); ok != want {
+			t.Errorf("merged %s present %v, want %v", p, ok, want)
+		}
+	}
+	// Any other parameter that differs still prevents it.
+	d = build(mos("M1", 1, 2, 3, 1e-6, 1e-7), mos("M2", 1, 2, 3, 1e-6, 1e-7))
+	normalize.Set(&d.Devices[0], "sca", 0.1)
+	normalize.Set(&d.Devices[1], "sca", 0.2)
+	if st := Run(d, Options{MergeParallelMOS: true}); st.MergedMOS != 0 {
+		t.Error("merged despite a different sca")
 	}
 }
