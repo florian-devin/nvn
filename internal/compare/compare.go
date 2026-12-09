@@ -37,6 +37,44 @@ type Env struct {
 	// returns a Compare with Cancelled set, which must be discarded
 	// (REQ-GEN-025).
 	Cancelled func() bool
+
+	// mosNames are the ambiguous names both sides read as transistors
+	// (see agreeAmbiguous); set by Run.
+	mosNames map[string]ir.DeviceKind
+}
+
+// agreeAmbiguous makes both sides read an ambiguous name the same way
+// (specs/parsing/device-classification.md#ambiguous-names): parsing
+// decides each side by its own devices, so a cell-level side and a
+// transistor-level side can disagree, and the devices would then never
+// pair. When one side reads a name as a transistor and the other as a
+// cell, both read it as the transistor, with CMP-W-AMBIGUOUS-NAME.
+func agreeAmbiguous(a, b *ir.Netlist, diags *ir.Diags) map[string]ir.DeviceKind {
+	var keys []string
+	for k := range a.AmbiguousNames {
+		if _, ok := b.AmbiguousNames[k]; ok {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	var out map[string]ir.DeviceKind
+	for _, k := range keys {
+		x, y := a.AmbiguousNames[k], b.AmbiguousNames[k]
+		if x.MOS == y.MOS || x.Kind != y.Kind {
+			continue
+		}
+		if out == nil {
+			out = map[string]ir.DeviceKind{}
+		}
+		out[k] = x.Kind
+		mos, cell := "A", "B"
+		if y.MOS {
+			mos, cell = "B", "A"
+		}
+		diags.Addf("CMP-W-AMBIGUOUS-NAME", nil, "%s was read as %s on %s and as a cell on %s (PAR-W-AMBIGUOUS-NAME): it is read as %s on both sides. Set netlist.not_mos_cells to read it as a cell on both",
+			x.Name, x.Kind, mos, cell, x.Kind)
+	}
+	return out
 }
 
 // ApplyToParse copies the comparison options that act while parsing
@@ -89,6 +127,8 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 			env.Progress(s)
 		}
 	}
+	var agreed ir.Diags
+	env.mosNames = agreeAmbiguous(a, b, &agreed)
 	// A side without a top cell: compare every subcircuit with the one of
 	// the same name (REQ-CMP-022).
 	var noTop [2][]string
@@ -98,6 +138,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		o.Hierarchy, o.AllCells = "per_subckt", true
 	}
 	c := &Compare{Options: o, pool: env.Pool}
+	c.Diags.Append(&agreed)
 	for i, roots := range noTop {
 		if roots != nil {
 			c.Diags.Addf("CMP-I-ALL-CELLS", nil, "%s has no top cell (%d subcircuits are not instantiated: %s): every subcircuit is compared with the subcircuit of the same name; choose a top cell to compare one cell",
@@ -197,6 +238,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 		items, own := pinSwapItems(env, po)
 		x.PinSwap, _ = classify.ParsePinSwap(items) // validated when set
 		x.PinSwapOwn = own
+		x.MOSNames = env.mosNames
 		x.Rules = po.TypeRules()
 	}
 	return x

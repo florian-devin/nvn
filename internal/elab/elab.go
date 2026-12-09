@@ -155,6 +155,10 @@ type Options struct {
 	// A comparison gives both sides the union of their items; only the
 	// side that declared an item reports it when it does nothing.
 	PinSwapOwn []bool
+	// MOSNames reads the black boxes of these masters (by ir.Key) as
+	// transistors of the given kind: ambiguous names that the other side
+	// of a comparison reads as transistors.
+	MOSNames   map[string]ir.DeviceKind
 	Rules      []classify.Rule
 	TopContrib int
 	Pool       *parallel.Pool
@@ -735,6 +739,11 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	if dev.Kind == ir.KindNone {
 		dev.Kind = ir.KindOther
 	}
+	if el.Kind == ir.KindBlackBox {
+		if k, ok := sh.e.o.MOSNames[ir.Key(el.Master)]; ok {
+			dev.Kind = k
+		}
+	}
 	env := &paramEnv{params: el.Params, scope: f.scope}
 	if el.Value != nil {
 		dev.Params = append(dev.Params, Param{Name: "", Value: sh.eval(*el.Value, env, el.Loc, el.Name)})
@@ -763,7 +772,7 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		scaleGeometry(dev.Params, sh.e.scale)
 	}
 	var ports []string
-	if el.Kind == ir.KindBlackBox {
+	if dev.Kind == ir.KindBlackBox {
 		if c := sh.e.child(f.cell, el); c != nil {
 			ports = c.Ports
 		}
@@ -776,7 +785,7 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	for i, n := range nodes {
 		dev.Pins = append(dev.Pins, Pin{Role: roles[i], Net: sh.net(f, n, el.Spectre)})
 	}
-	if el.Kind == ir.KindBlackBox && len(sh.e.o.PinSwap) > 0 {
+	if dev.Kind == ir.KindBlackBox && len(sh.e.o.PinSwap) > 0 {
 		cl, unused := classify.Classes(sh.e.o.PinSwap, dev.Model, roles)
 		for i := range cl {
 			dev.Pins[i].Class = cl[i]

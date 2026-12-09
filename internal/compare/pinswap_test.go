@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -171,5 +172,40 @@ func TestPinSwapUnusedOwnSide(t *testing.T) {
 	}
 	if na, nb := count(&c.A.Design.Diags), count(&c.B.Design.Diags); na != 0 || nb != 1 {
 		t.Errorf("ELAB-W-PIN-SWAP on A %d, on B %d; want 0 and 1", na, nb)
+	}
+}
+
+// Covers: REQ-PAR-032
+// Each side decides an ambiguous name by its own devices; when one side
+// reads it as a transistor and the other as a cell, both read it as the
+// transistor, so that the devices still pair up.
+func TestAmbiguousNameAgree(t *testing.T) {
+	a := ".subckt top a b y vdd vss\nXC1 a b y vdd vss NAND2X1\nXC2 a b y vdd vss NOR2X1\nXA1 y a vss vss nch_or_mac\n.ends\n"
+	b := ".subckt top a b y vdd vss\nXN1 y a vss vss nch_lvt\nXN2 y b vss vss nch_lvt\nXN3 y a vdd vdd pch_lvt\nXA1 y a vss vss nch_or_mac\n.ends\n"
+	na := load(t, "a.cir", a, ir.SideA, 1)
+	nb := load(t, "b.cir", b, ir.SideB, 1)
+	if na.AmbiguousNames["nch_or_mac"].MOS || !nb.AmbiguousNames["nch_or_mac"].MOS {
+		t.Fatalf("parsing: A %+v, B %+v; want a cell on A, a transistor on B", na.AmbiguousNames, nb.AmbiguousNames)
+	}
+	po := parse.DefaultOptions()
+	c := compare.Run(na, nb, compare.Defaults(), compare.Env{Pool: parallel.New(1), ParseA: &po, ParseB: &po})
+	if c.Fatal {
+		t.Fatalf("comparison failed: %v", c.Diags.List)
+	}
+	for _, d := range []*elab.Design{c.A.Design, c.B.Design} {
+		for _, dev := range d.Devices {
+			if dev.Model == "nch_or_mac" && dev.Kind != ir.KindNMOS {
+				t.Errorf("side %v: %s is %s, want nmos", d.Side, dev.Path, dev.Kind)
+			}
+		}
+	}
+	n := 0
+	for _, d := range c.Diags.List {
+		if d.Code == "CMP-W-AMBIGUOUS-NAME" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d CMP-W-AMBIGUOUS-NAME, want 1", n)
 	}
 }
