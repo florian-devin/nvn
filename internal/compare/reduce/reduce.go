@@ -28,7 +28,11 @@ type Options struct {
 	// Tolerance is the relative tolerance used to decide that parameters
 	// of parallel MOS devices are equal.
 	Tolerance float64
-	Pool      *parallel.Pool
+	// Ignored reports whether a parameter of a device of the given model
+	// is left out of the comparison; such a parameter does not prevent a
+	// parallel MOS merge. Nil ignores none.
+	Ignored func(param, model string) bool
+	Pool    *parallel.Pool
 }
 
 // Stats counts the reductions of one side.
@@ -348,14 +352,18 @@ func Text(v ir.Value) string {
 	return strings.ToLower(strings.Join(strings.Fields(s), ""))
 }
 
-func compatible(a, b *elab.Device, rel float64) bool {
+func compatible(a, b *elab.Device, o Options) bool {
+	skip := func(dev *elab.Device, name string) bool {
+		return mosFixed[name] || (o.Ignored != nil && o.Ignored(name, dev.Model))
+	}
+	rel := o.Tolerance
 	i, j := 0, 0
 	pa, pb := a.Params, b.Params
 	for i < len(pa) || j < len(pb) {
 		switch {
-		case i < len(pa) && mosFixed[pa[i].Name]:
+		case i < len(pa) && skip(a, pa[i].Name):
 			i++
-		case j < len(pb) && mosFixed[pb[j].Name]:
+		case j < len(pb) && skip(b, pb[j].Name):
 			j++
 		case i < len(pa) && j < len(pb) && pa[i].Name == pb[j].Name:
 			if !Equal(pa[i].Value, pb[j].Value, rel) {
@@ -404,7 +412,7 @@ func mergeMOS(d *elab.Design, o Options) int {
 	next:
 		for _, i := range g {
 			for c := range clusters {
-				if compatible(&d.Devices[clusters[c][0]], &d.Devices[i], o.Tolerance) {
+				if compatible(&d.Devices[clusters[c][0]], &d.Devices[i], o) {
 					clusters[c] = append(clusters[c], i)
 					continue next
 				}

@@ -273,9 +273,11 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 		}
 	}
 	progress("reduce")
+	do := o.diffOptions()
 	ro := reduce.Options{
 		DropShorted: o.DropShortedDevices, MergeCaps: o.MergeCaps, MergeSeriesR: o.MergeSeriesR,
 		MergeParallelR: o.MergeParallelR, MergeParallelMOS: o.MergeParallelMOS, Tolerance: o.Tolerance, Pool: env.Pool,
+		Ignored: func(param, model string) bool { return do.Ignored(param, model, model) },
 	}
 	for _, s := range []*Side{&c.A, &c.B} {
 		s.Reduction = reduce.Run(s.Design, ro)

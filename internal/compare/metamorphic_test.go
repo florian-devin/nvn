@@ -195,6 +195,17 @@ func TestFingerSplit(t *testing.T) {
 	if d := differences(r); len(d) > 0 {
 		t.Errorf("finger split: %v", d)
 	}
+	// Extracted fingers with their own layout parameters (ignored by the
+	// preset) and coordinates still merge.
+	a3 := header + ".subckt top d g s\nMP1 d g s vdd pch w=10u l=0.5u nf=4\n.ends\n"
+	b3 := header + ".subckt top d g s\n" +
+		"MP1 d g s vdd pch w=2.5u l=0.5u nrd=0.1 sa=0.2u sb=1u $X=10 $Y=3\n" +
+		"MP1_2 s g d vdd pch w=2.5u l=0.5u nrd=0.2 sa=0.5u sb=0.7u $X=12 $Y=3\n" +
+		"MP1_3 d g s vdd pch w=2.5u l=0.5u nrd=0.2 sa=0.7u sb=0.5u $X=14 $Y=3\n" +
+		"MP1_4 s g d vdd pch w=2.5u l=0.5u nrd=0.1 sa=1u sb=0.2u $X=16 $Y=3\n.ends\n"
+	if d := differences(run(t, a3, b3, 1)); len(d) > 0 {
+		t.Errorf("extracted fingers: %v", d)
+	}
 	// The example of the spec: 2 × 0.76u against 0.8u with m=2.
 	b2 := header + ".subckt top d g s\nMN41 d g s 0 nch w=0.76u l=0.1u\nMN42 d g s 0 nch w=0.76u l=0.1u\n.ends\n"
 	a2 := header + ".subckt top d g s\nMN_sa3 d g s 0 nch w=0.8u l=0.1u m=2\n.ends\n"

@@ -148,4 +148,22 @@ func TestParallelMOS(t *testing.T) {
 	if st := Run(d, Options{MergeParallelMOS: true}); st.MergedMOS != 0 {
 		t.Error("merged despite sa on one device")
 	}
+	// Parameters left out of the comparison (ignore_params) never prevent
+	// the merge: extracted fingers have their own nrd, sa, sb.
+	d = build(mos("M1", 1, 2, 3, 1e-6, 1e-7), mos("M2", 3, 2, 1, 1e-6, 1e-7), mos("M3", 1, 2, 3, 1e-6, 1e-7))
+	normalize.Set(&d.Devices[0], "nrd", 0.1)
+	normalize.Set(&d.Devices[1], "nrd", 0.2)
+	normalize.Set(&d.Devices[1], "sa", 1e-7)
+	normalize.Set(&d.Devices[2], "sb", 2e-7)
+	ign := func(p, _ string) bool { return p == "nrd" || p == "sa" || p == "sb" }
+	if st := Run(d, Options{MergeParallelMOS: true, Ignored: ign}); st.MergedMOS != 2 || get(&d.Devices[0], "w") < 2.99e-6 {
+		t.Errorf("ignored parameters prevented the merge: %+v", st)
+	}
+	// A parameter that is compared still prevents it.
+	d = build(mos("M1", 1, 2, 3, 1e-6, 1e-7), mos("M2", 1, 2, 3, 1e-6, 1e-7))
+	normalize.Set(&d.Devices[0], "nrd", 0.1)
+	normalize.Set(&d.Devices[1], "nrd", 0.2)
+	if st := Run(d, Options{MergeParallelMOS: true, Ignored: func(p, _ string) bool { return p == "sa" }}); st.MergedMOS != 0 {
+		t.Error("merged despite a compared nrd that differs")
+	}
 }
