@@ -129,6 +129,7 @@ The initial request, and where each point is addressed:
 | REQ-PAR-034 | 3-terminal MOS handling. | [device classification](../parsing/device-classification.md) | M2 | Implemented (3 to 6 nodes accepted; implicit bulk on a placeholder net at elaboration since M4) |
 | REQ-PAR-035 | Parasitic element rules. | [device classification](../parsing/device-classification.md) | M3 | Implemented (counts per rule in the side summary since M5) |
 | REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
+| REQ-PAR-037 | `pin_swap`: permutable pins of black-box cells (e.g. drain/source of an unrecognised MOS wrapper). | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |

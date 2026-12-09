@@ -190,7 +190,7 @@ with `parse` until the other modes read netlists:
 | `--dialect D`, `--dialect-a D` | Force the dialect of the entry files. |
 | `-I DIR`, `--include-path DIR`, `--include-path-a DIR` | User search directories, before `NVN_INCLUDE_PATH`. |
 | `-D NAME=VALUE`, `--define-a NAME=VALUE` | Override a top-level parameter. |
-| `--set netlist.KEY=VALUE` | Netlist reading option ([config](../config/presets-and-config.md#netlist-reading-options)): `title_line`, `include_once`, `max_include_depth`, `model_libraries`, `model_library_globs`, `duplicate_subckt`, `blackbox_cells`, `cdl_bang_is_global`, `scale`, `parasitic_resistors`, `min_cap`, `top_contributors`, `subnode_pattern`, `parasitic_name_patterns` (comma-separated) (also as `netlist.a.KEY`). |
+| `--set netlist.KEY=VALUE` | Netlist reading option ([config](../config/presets-and-config.md#netlist-reading-options)): `title_line`, `include_once`, `max_include_depth`, `model_libraries`, `model_library_globs`, `duplicate_subckt`, `blackbox_cells`, `pin_swap`, `cdl_bang_is_global`, `scale`, `parasitic_resistors`, `min_cap`, `top_contributors`, `subnode_pattern`, `parasitic_name_patterns` (comma-separated) (also as `netlist.a.KEY`). |
 | `-r`, `--recursive` | Scan folder paths recursively. |
 | `--strict` | Exit code 3 when any warning or error is reported. |
 

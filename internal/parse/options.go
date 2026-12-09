@@ -54,6 +54,9 @@ type Options struct {
 	DuplicateSubckt string
 	// BlackboxCells are glob patterns of subcircuits kept as black boxes.
 	BlackboxCells []string
+	// PinSwap declares permutable pins of black-box cells, as
+	// "CELL:ROLE/ROLE" items (classify.ParsePinSwapItem).
+	PinSwap []string
 	// DeviceTypeRules default to classify.DefaultRules.
 	DeviceTypeRules []classify.Rule
 	// CDLBangIsGlobal makes names ending in '!' global in CDL files.
@@ -125,6 +128,9 @@ func (o *Options) Validate() error {
 	}
 	if _, err := para.NameMatcher(o.ParasiticNamePatterns); err != nil {
 		return fmt.Errorf("parasitic_name_patterns: %v", err)
+	}
+	if _, err := classify.ParsePinSwap(o.PinSwap); err != nil {
+		return fmt.Errorf("pin_swap: %v", err)
 	}
 	switch o.ParasiticResistors {
 	case "", "fold", "keep":

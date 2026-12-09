@@ -71,6 +71,27 @@ alike:
 | `min_cap` | `0` (`0.01f` in the default preset) | Ignore parasitic capacitors below this value. |
 | `exclude_sources` | `true` | Leave voltage and current sources out. |
 
+## Drain and source swapped
+
+Layout extraction often writes a transistor with drain and source the other
+way round. nvn never reports that for MOS devices (`M…` elements and
+recognised PDK wrappers): `d` and `s` are interchangeable, and so are the
+two pins of resistors and capacitors. The parameters that follow the swap
+(`ad`/`as`, `pd`/`ps`, …) are ignored by the layout presets.
+
+A cell that nvn does not recognise as a transistor (its name matches no
+device type rule) is a black box whose pins are not interchangeable, so a
+swap shows as `≠ Nets`. Declare the pins that may be swapped with
+`pin_swap`, as `CELL:ROLE/ROLE` (pins by port name, or by number when the
+cell is not defined):
+
+```bash
+nvn compare --set netlist.pin_swap=PULLMOS:1/3 schematic.cdl layout.spice
+```
+
+In a config file: `[netlist]` `pin_swap = ["PULLMOS:1/3"]`. *Settings* edits
+the same list, one rule per line.
+
 ## Parameters and tolerance
 
 A parameter differs when its relative difference exceeds `tolerance`

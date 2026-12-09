@@ -300,6 +300,7 @@ function NetlistRulesSection({
   const t = strings.settings;
   const r = settings.netlist_rules;
   const [blackbox, setBlackbox] = useState(r.blackbox_cells.join("\n"));
+  const [pinSwap, setPinSwap] = useState(r.pin_swap.join("\n"));
   const [duplicate, setDuplicate] = useState(r.duplicate_subckt);
   const [title, setTitle] = useState(r.title_line);
   const [models, setModels] = useState(r.model_libraries);
@@ -309,6 +310,7 @@ function NetlistRulesSection({
   const [ground, setGround] = useState(r.ground_aliases.join("\n"));
   const next: NetlistRules = {
     blackbox_cells: lines(blackbox),
+    pin_swap: lines(pinSwap),
     duplicate_subckt: duplicate,
     title_line: title,
     model_libraries: models,
@@ -351,6 +353,13 @@ function NetlistRulesSection({
         value={blackbox}
         disabled={disabled}
         onChange={setBlackbox}
+      />
+      <ListField
+        label={t.pinSwap}
+        hint={t.pinSwapHint}
+        value={pinSwap}
+        disabled={disabled}
+        onChange={setPinSwap}
       />
       {select(t.duplicate, duplicate, t.duplicateChoices, setDuplicate)}
       {select(t.titleLine, title, t.titleChoices, setTitle)}

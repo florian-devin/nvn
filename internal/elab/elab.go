@@ -51,6 +51,18 @@ type Net struct {
 type Pin struct {
 	Role string
 	Net  NetID
+	// Class is the matching class of a black-box pin declared permutable
+	// by pin_swap; "" otherwise (see ClassOf).
+	Class string
+}
+
+// ClassOf returns the matching class of the pin of a device of kind k:
+// permutable pins share one class.
+func (p Pin) ClassOf(k ir.DeviceKind) string {
+	if p.Class != "" {
+		return p.Class
+	}
+	return PinClass(k, p.Role)
 }
 
 // Origin is a source element of a device.
@@ -137,9 +149,11 @@ type Options struct {
 	ApplyScale     bool
 	ExcludeSources bool
 	BlackboxCells  []string
-	Rules          []classify.Rule
-	TopContrib     int
-	Pool           *parallel.Pool
+	// PinSwap declares permutable pins of black-box cells.
+	PinSwap    []classify.PinSwap
+	Rules      []classify.Rule
+	TopContrib int
+	Pool       *parallel.Pool
 	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
 	Cell *ir.Subckt
 	// Leaves keeps the subcircuit instances of the top cell as black-box
@@ -748,6 +762,13 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	roles := Roles(dev.Kind, len(nodes), ports)
 	for i, n := range nodes {
 		dev.Pins = append(dev.Pins, Pin{Role: roles[i], Net: sh.net(f, n, el.Spectre)})
+	}
+	if el.Kind == ir.KindBlackBox && len(sh.e.o.PinSwap) > 0 {
+		if cl := classify.Classes(sh.e.o.PinSwap, dev.Model, roles[:len(nodes)]); cl != nil {
+			for i := range dev.Pins {
+				dev.Pins[i].Class = cl[i]
+			}
+		}
 	}
 	if el.Sub != "" && el.Kind == ir.KindBJT && len(nodes) == 3 {
 		dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})

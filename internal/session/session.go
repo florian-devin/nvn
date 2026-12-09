@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/elab"
@@ -415,6 +416,7 @@ func elaborateOptions(o *compare.Options, po *parse.Options, top string, pool *p
 	x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, pool
 	x.TopContrib = o.TopContributors
 	x.BlackboxCells = po.BlackboxCells
+	x.PinSwap, _ = classify.ParsePinSwap(po.PinSwap) // validated when set
 	if po.DeviceTypeRules != nil {
 		x.Rules = po.DeviceTypeRules
 	}

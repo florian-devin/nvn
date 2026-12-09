@@ -53,7 +53,7 @@
   the preset overrides the options it sets (see the table below), and the
   user config's other options stay.
 - List options of `[netlist]` (`include_paths`, `model_library_globs`,
-  `blackbox_cells`, `parasitic_name_patterns`) written as TOML arrays
+  `blackbox_cells`, `pin_swap`, `parasitic_name_patterns`) written as TOML arrays
   keep their items whole, commas included (`'^r[0-9]{1,3}$'`); with
   `--set` they are comma-separated.
 - `include_paths` and `defines` of every layer add up: include
@@ -130,7 +130,7 @@ Under `[netlist]`, with optional per-side overrides in `[netlist.a]` and
 | `model_library_globs` | `[]` | includes |
 | `duplicate_subckt` | `last` | [sources](../input/sources.md#several-entry-files-on-one-side) |
 | `blackbox_cells` | `[]` | [device classification](../parsing/device-classification.md#macro-models-and-black-boxes) |
-| `pin_swap` | `{}` | device classification |
+| `pin_swap` | `[]` | [device classification](../parsing/device-classification.md#pin-roles-and-permutability) (`CELL:ROLE/ROLE` items) |
 | `device_type_rules` | built-in list | device classification |
 | `parasitic_name_patterns`, `subnode_pattern` | built-in | [device classification](../parsing/device-classification.md#parasitic-elements) |
 | `cdl_bang_is_global` | `true` | [CDL](../parsing/dialects/cdl.md) |

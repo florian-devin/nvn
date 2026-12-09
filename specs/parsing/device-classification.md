@@ -142,12 +142,25 @@ device subcircuit, and IHP SG13G2 test netlists define
 | `jfet` | `d g s` | `{d, s}` |
 | `vsrc`, `isrc` | `p n` | — |
 | `ctrl` | `p n cp cn` | — |
-| `blackbox`, subckt instance | port names of the cell (or `1…n`) | from `pin_swap` config, e.g. `nand2 = [["a","b"]]` |
+| `blackbox`, subckt instance | port names of the cell (or `1…n`) | from the `pin_swap` option, e.g. `PULLMOS:1/3` |
 | `other` | `1…n` | — |
 
 - **REQ-PAR-034** A 3-terminal MOS gets an implicit bulk role `b` connected to
   a placeholder net `<unconnected>`; the difference to a 4-terminal device is
   reported as a pin difference, not as a different device kind.
+
+- **REQ-PAR-037** `pin_swap` declares permutable pins of **black-box cells**
+  that are not recognised as MOS (a PDK or in-house wrapper whose name matches
+  no `device_type_rules` entry, so its pins are not `d`/`s`). Each item is
+  `CELL:ROLE/ROLE[/ROLE…]`: `CELL` is a cell name or glob (case-insensitive),
+  the roles are the cell's port names, or `1…n` when the ports are unknown
+  (undefined cell). The listed pins of a device of that cell share one pin
+  class, like MOS `d`/`s`: matching and the device comparison do not report
+  swapped nets on them as a difference. Several items may name one cell
+  (`nand2:a/b`, `nand2:c/d`); a role belongs to the first item that names it.
+  Items are written `netlist.pin_swap = ["PULLMOS:1/3"]` in a config file,
+  `--set netlist.pin_swap=PULLMOS:1/3` (comma-separated) or one per line in
+  *Settings*. MOS devices need no option: `d`/`s` are always permutable.
 
 ## Parasitic elements
 

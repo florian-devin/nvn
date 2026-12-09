@@ -12,7 +12,8 @@ names are used only as configured.
 Each side is a bipartite graph: device vertices and net vertices. An edge
 joins a device to the net on one of its pins and is labelled with the pin's
 **class**: permutable pins share one class (MOS `d`/`s` → `sd`, R/C/L `p`/`n`
-→ `pn`), other pins keep their role.
+→ `pn`), other pins keep their role. Black-box pins declared by `pin_swap`
+share a class too ([REQ-PAR-037](../parsing/device-classification.md#pin-roles-and-permutability)).
 
 - Device label: `(kind, model key, pin-class counts)`. With `match_model =
   false`, the model is left out (for migrations where models were renamed and

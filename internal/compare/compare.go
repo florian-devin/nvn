@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/compare/normalize"
@@ -170,6 +171,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	x.TopContrib = o.TopContributors
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
+		x.PinSwap, _ = classify.ParsePinSwap(po.PinSwap) // validated when set
 		if po.DeviceTypeRules != nil {
 			x.Rules = po.DeviceTypeRules
 		}

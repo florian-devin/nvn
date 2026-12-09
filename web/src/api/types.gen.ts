@@ -678,6 +678,7 @@ export interface IncludePaths {
  */
 export interface NetlistRules {
   blackbox_cells: string[];
+  pin_swap: string[];
   duplicate_subckt: string;
   title_line: string;
   model_libraries: string;

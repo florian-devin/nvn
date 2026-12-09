@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/units"
 )
@@ -93,6 +94,14 @@ var setters = map[string]func(o *Options, v string) error{
 	},
 	"model_library_globs": func(o *Options, v string) error { o.ModelLibraryGlobs = splitList(v); return nil },
 	"blackbox_cells":      func(o *Options, v string) error { o.BlackboxCells = splitList(v); return nil },
+	"pin_swap": func(o *Options, v string) error {
+		l := splitList(v)
+		if _, err := classify.ParsePinSwap(l); err != nil {
+			return err
+		}
+		o.PinSwap = l
+		return nil
+	},
 	"duplicate_subckt": func(o *Options, v string) error {
 		if v != "last" && v != "first" && v != "error" {
 			return fmt.Errorf("expected last, first or error")
@@ -150,7 +159,7 @@ func parseBool(v string) (bool, error) {
 // in configuration files).
 func IsListKey(key string) bool {
 	switch key {
-	case "include_paths", "model_library_globs", "blackbox_cells", "parasitic_name_patterns":
+	case "include_paths", "model_library_globs", "blackbox_cells", "pin_swap", "parasitic_name_patterns":
 		return true
 	}
 	return false
@@ -173,6 +182,11 @@ func (o *Options) SetList(key string, items []string) error {
 		o.ModelLibraryGlobs = clean
 	case "blackbox_cells":
 		o.BlackboxCells = clean
+	case "pin_swap":
+		if _, err := classify.ParsePinSwap(clean); err != nil {
+			return err
+		}
+		o.PinSwap = clean
 	case "parasitic_name_patterns":
 		o.ParasiticNamePatterns = clean
 	default:

@@ -648,6 +648,9 @@ export const strings = {
       "Searched after the folders of the command line and NVN_INCLUDE_PATH. Paths may use environment variables ($PDK_ROOT/models).",
     blackbox: "Black-box cells",
     blackboxHint: "Glob patterns of subcircuits kept as black boxes, one per line.",
+    pinSwap: "Swappable pins of black-box cells",
+    pinSwapHint:
+      "One rule per line, CELL:ROLE/ROLE (cell name or glob, pins by port name or number), e.g. PULLMOS:1/3. Pins that may be swapped are not reported as a difference.",
     duplicate: "Duplicate subcircuit definitions",
     duplicateChoices: { last: "Last one wins", first: "First one wins", error: "Error" } as Record<
       string,
