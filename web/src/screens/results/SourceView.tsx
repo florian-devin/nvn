@@ -319,21 +319,31 @@ function CodePane({
   // the selected statement or the last match of Find.
   const targetLine = target?.line ?? 0;
   const targetFile = target?.file ?? "";
+  const onTarget = targetFile === path;
   const keep = (f: Fold) =>
     !opened.has(f.from) &&
-    !(targetLine >= f.from && targetLine <= f.to) &&
+    !(onTarget && targetLine >= f.from && targetLine <= f.to) &&
     !(found !== null && found >= f.from && found <= f.to);
   const map = new LineMap(usedOnly ? (file?.unused ?? []).filter(keep) : []);
   useEffect(() => {
     pending.current.clear();
   }, [path]);
 
+  // Go to line and Find open the fold that holds the line, then scroll
+  // once the fold is open (the row comes from the next render's map).
+  const [scrollReq, setScrollReq] = useState<{ line: number; seq: number } | null>(null);
   const scrollTo = (line: number) => {
-    const el = paneRef.current;
-    if (!el || line < 1) return;
-    el.scrollTop = Math.max(0, (map.row(line) - 1) * lineHeight - el.clientHeight / 3);
-    setView({ top: el.scrollTop, height: el.clientHeight });
+    if (line < 1) return;
+    const f = (file?.unused ?? []).find((x) => line >= x.from && line <= x.to);
+    if (f) setOpened((cur) => new Set(cur).add(f.from));
+    setScrollReq((cur) => ({ line, seq: (cur?.seq ?? 0) + 1 }));
   };
+  const reqRow = scrollReq ? map.row(scrollReq.line) : 0;
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el || reqRow < 1) return;
+    el.scrollTop = Math.max(0, (reqRow - 1) * lineHeight - el.clientHeight / 3);
+  }, [scrollReq, reqRow, paneRef]);
 
   // Scrolling fires the scroll event, which updates the visible range.
   const targetRow = targetLine > 0 ? map.row(targetLine) : 0;
@@ -398,7 +408,8 @@ function CodePane({
 
   const find = async () => {
     if (!findText || !path) return;
-    const from = (found ?? (map.at(Math.floor(view.top / lineHeight) + 1).line ?? 1) - 1) + 1;
+    const top = map.at(Math.floor(view.top / lineHeight) + 1);
+    const from = found !== null ? found + 1 : (top.line ?? top.fold?.from ?? 1);
     try {
       const r = await api.find(side, path, findText, from);
       if (r.line === 0) {

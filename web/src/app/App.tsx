@@ -53,7 +53,7 @@ function normalise(o: CompareOptions) {
   return {
     ...o,
     ignore_params: [...o.ignore_params].sort(),
-    path_separators: o.path_separators ? [...o.path_separators].sort() : undefined,
+    path_separators: o.path_separators ? [...o.path_separators].sort() : null,
     exclude: o.exclude.filter((x) => x.trim() !== ""),
     extra: o.extra.filter((x) => x.trim() !== "" && !x.trim().startsWith("#")),
   };

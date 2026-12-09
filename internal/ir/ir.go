@@ -357,12 +357,15 @@ type Netlist struct {
 	Includes []Include          `json:"includes,omitempty"`
 	Top      *Subckt            `json:"top"`
 	Subckts  map[string]*Subckt `json:"subckts"`
-	Models   map[string]*Model  `json:"models"`
-	Funcs    []FuncDef          `json:"funcs,omitempty"`
-	Globals  []string           `json:"globals,omitempty"`
-	Shorts   [][2]string        `json:"shorts,omitempty"`
-	Options  map[string]Value   `json:"options,omitempty"`
-	Params   []ParamDef         `json:"params,omitempty"`
+	// Superseded are the top-level definitions that another definition of
+	// the same name replaced (or that repeat one): nothing reaches them.
+	Superseded []*Subckt         `json:"-"`
+	Models     map[string]*Model `json:"models"`
+	Funcs      []FuncDef         `json:"funcs,omitempty"`
+	Globals    []string          `json:"globals,omitempty"`
+	Shorts     [][2]string       `json:"shorts,omitempty"`
+	Options    map[string]Value  `json:"options,omitempty"`
+	Params     []ParamDef        `json:"params,omitempty"`
 	// DSPF holds the DSPF header and net sections; nil unless a DSPF file
 	// was read.
 	DSPF *DSPFInfo `json:"dspf,omitempty"`

@@ -255,9 +255,9 @@ export interface CompareOptions {
    * PathSeparators are the characters that separate hierarchy levels
    * in device and net names; each is read as "." on both sides, so
    * XI1.M0 and XI1_M0 pair by name when "_" is listed. When absent, the
-   * preset's value.
+   * preset's value; an empty list maps no separator.
    */
-  path_separators?: string[];
+  path_separators: string[];
   /**
    * NetNames is exact, ports or auto.
    */

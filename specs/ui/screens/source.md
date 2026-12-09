@@ -37,7 +37,9 @@ device pair.
   from the top cell (12 lines)"; consecutive unused definitions that only
   blank or comment lines separate fold into one row ("⋯ 30 subckts
   spare0 … spare29: …"). Clicking a fold shows its lines. A fold that
-  holds the selected statement or a *Find* match opens by itself. Nothing
+  holds the selected statement (in the file shown), a *Find* match or the
+  line asked with *Go to line* opens by itself, and the pane scrolls to
+  that line. Nothing
   is folded when every cell is compared (no top cell, REQ-CMP-022).
 - **REQ-UI-010** Files of any size MUST open quickly: lines are fetched by
   range from the server and rendered virtually; the client never loads a
@@ -66,7 +68,9 @@ device pair.
 - `RunFile.unused` lists, per file, the line ranges (`from`, `to`, the
   `.ends` line included) of the top-level definitions the top cell does
   not reach (`elab.Unreached`: a walk over every element with a master,
-  from the top cell or the implicit top level). Ranges that only blank or
+  from the top cell or the implicit top level, each cell's elements in
+  parallel shards). Definitions that another of the same name replaced
+  (or that repeat one) are listed too. Ranges that only blank or
   comment lines (at most 20) separate are merged on the server; the gaps
   of a gzip file are not read. The list is worked out once per run.
 - The pane maps rows to file lines through the folds (`lib/folds.ts`):

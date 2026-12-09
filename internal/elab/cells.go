@@ -128,8 +128,13 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 // not reach, in file and line order, for the side-by-side source
 // (specs/ui/screens/source.md). top is the design's top cell ("" with
 // reason "implicit" for the top level); with no single top cell (every
-// cell compared, REQ-CMP-022) it returns nil.
-func Unreached(nl *ir.Netlist, top, reason string) []*ir.Subckt {
+// cell compared, REQ-CMP-022) it returns nil. Definitions replaced by
+// another of the same name are listed too. The elements of a cell are
+// scanned in parallel shards on pool.
+func Unreached(nl *ir.Netlist, top, reason string, pool *parallel.Pool) []*ir.Subckt {
+	if pool == nil {
+		pool = parallel.New(1)
+	}
 	e := &elaborator{nl: nl, d: &Design{Side: nl.Side, Netlist: nl}}
 	var start *ir.Subckt
 	switch {
@@ -148,20 +153,43 @@ func Unreached(nl *ir.Netlist, top, reason string) []*ir.Subckt {
 	for len(stack) > 0 {
 		s := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		for i := range s.Elements {
-			el := &s.Elements[i]
-			if el.Master == "" {
-				continue
+		// Each shard lists the distinct cells its elements instantiate;
+		// they are merged in shard order.
+		shards := parallel.Shards(len(s.Elements), 1<<14)
+		found := make([][]*ir.Subckt, len(shards))
+		pool.For(len(shards), func(si int) {
+			local := map[*ir.Subckt]bool{}
+			for i := shards[si][0]; i < shards[si][1]; i++ {
+				el := &s.Elements[i]
+				if el.Master == "" {
+					continue
+				}
+				if c := e.child(s, el); c != nil && !local[c] {
+					local[c] = true
+					found[si] = append(found[si], c)
+				}
 			}
-			if c := e.child(s, el); c != nil && !seen[c] {
-				seen[c] = true
-				stack = append(stack, c)
+		})
+		for _, cs := range found {
+			for _, c := range cs {
+				if !seen[c] {
+					seen[c] = true
+					stack = append(stack, c)
+				}
 			}
 		}
 	}
 	var out []*ir.Subckt
+	folded := func(s *ir.Subckt) bool {
+		return s.Parent == nil && !seen[s] && s.Loc.Valid() && s.End.Valid() && s.End.File == s.Loc.File
+	}
 	for _, s := range nl.Subckts {
-		if s.Parent == nil && !seen[s] && s.Loc.Valid() && s.End.Valid() && s.End.File == s.Loc.File {
+		if folded(s) {
+			out = append(out, s)
+		}
+	}
+	for _, s := range nl.Superseded {
+		if folded(s) {
 			out = append(out, s)
 		}
 	}

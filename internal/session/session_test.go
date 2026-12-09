@@ -550,6 +550,16 @@ func TestPathSeparatorsOption(t *testing.T) {
 	if err != nil || !slices.Equal(co.PathSeparators, []string{".", "/"}) {
 		t.Errorf("path_separators absent: %v %v", co.PathSeparators, err)
 	}
+	// An empty list is kept through JSON (no separator mapped).
+	var back api.CompareOptions
+	raw, _ := json.Marshal(api.CompareOptions{PathSeparators: []string{}})
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	co, err = compareOptions(back, nil)
+	if err != nil || co.PathSeparators == nil || len(co.PathSeparators) != 0 {
+		t.Errorf("path_separators empty: %q %v (%s)", co.PathSeparators, err, raw)
+	}
 }
 
 // Unused definitions separated by blank or comment lines fold into one

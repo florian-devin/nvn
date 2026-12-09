@@ -49,6 +49,7 @@ function options(): CompareOptions {
     preset: "Schematic vs post-layout",
     ignore_instance_names: true,
     match_model: true,
+    path_separators: [".", "/"],
     net_names: "ports",
     hierarchy: "flatten",
     fold_parasitics: true,

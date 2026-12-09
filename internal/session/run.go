@@ -678,7 +678,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 			in = &out.B
 		}
 		in.Top, in.Devices, in.Nets = d.Top, len(d.Devices), len(d.Nets)
-		in.Files = r.runFiles()[i]
+		in.Files = r.runFiles(s.cfg.Pool)[i]
 		for _, f := range d.Netlist.Files {
 			if f.IsEntry() {
 				in.Entry, in.EntryName, in.Dialect = f.Path, filepath.Base(f.Path), string(f.Dialect)
@@ -691,11 +691,11 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 
 // runFiles returns the files of both sides, each with the line ranges of
 // the definitions the top cell does not reach (specs/ui/screens/source.md).
-func (r *run) runFiles() [2][]api.RunFile {
+func (r *run) runFiles(pool *parallel.Pool) [2][]api.RunFile {
 	r.filesOnce.Do(func() {
 		for i, d := range [2]*elabDesign{r.cmp.A.Design, r.cmp.B.Design} {
 			unused := map[ir.FileID][]api.LineRange{}
-			for _, s := range elab.Unreached(d.Netlist, d.Top, d.TopReason) {
+			for _, s := range elab.Unreached(d.Netlist, d.Top, d.TopReason, pool) {
 				end := max(s.End.EndLine, s.End.Line)
 				unused[s.Loc.File] = append(unused[s.Loc.File], api.LineRange{From: int64(s.Loc.Line), To: int64(end), Cell: s.Name, Cells: 1})
 			}
