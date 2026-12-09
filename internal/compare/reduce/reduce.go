@@ -28,11 +28,7 @@ type Options struct {
 	// Tolerance is the relative tolerance used to decide that parameters
 	// of parallel MOS devices are equal.
 	Tolerance float64
-	// Ignored reports whether a parameter of a device of the given model
-	// is left out of the comparison; such a parameter does not prevent a
-	// parallel MOS merge. Nil ignores none.
-	Ignored func(param, model string) bool
-	Pool    *parallel.Pool
+	Pool      *parallel.Pool
 }
 
 // Stats counts the reductions of one side.
@@ -305,6 +301,20 @@ func mergeSeries(d *elab.Design) int {
 // specially; every other parameter must be equal (REQ-CMP-032).
 var mosFixed = map[string]bool{"w": true, "m": true, "nf": true, "ad": true, "as": true, "pd": true, "ps": true}
 
+// mosLayout are the per-finger extraction parameters: they never prevent
+// a parallel MOS merge, and the merged device keeps one only when every
+// finger has the same value (REQ-CMP-032).
+var mosLayout = []string{"nrd", "nrs", "sa", "sb", "sd"}
+
+func isLayout(name string) bool {
+	for _, p := range mosLayout {
+		if p == name {
+			return true
+		}
+	}
+	return false
+}
+
 func mosKey(dev *elab.Device) (string, bool) {
 	var g, b, e string
 	var sd []int
@@ -352,18 +362,15 @@ func Text(v ir.Value) string {
 	return strings.ToLower(strings.Join(strings.Fields(s), ""))
 }
 
-func compatible(a, b *elab.Device, o Options) bool {
-	skip := func(dev *elab.Device, name string) bool {
-		return mosFixed[name] || (o.Ignored != nil && o.Ignored(name, dev.Model))
-	}
-	rel := o.Tolerance
+func compatible(a, b *elab.Device, rel float64) bool {
+	skip := func(name string) bool { return mosFixed[name] || isLayout(name) }
 	i, j := 0, 0
 	pa, pb := a.Params, b.Params
 	for i < len(pa) || j < len(pb) {
 		switch {
-		case i < len(pa) && skip(a, pa[i].Name):
+		case i < len(pa) && skip(pa[i].Name):
 			i++
-		case j < len(pb) && skip(b, pb[j].Name):
+		case j < len(pb) && skip(pb[j].Name):
 			j++
 		case i < len(pa) && j < len(pb) && pa[i].Name == pb[j].Name:
 			if !Equal(pa[i].Value, pb[j].Value, rel) {
@@ -412,7 +419,7 @@ func mergeMOS(d *elab.Design, o Options) int {
 	next:
 		for _, i := range g {
 			for c := range clusters {
-				if compatible(&d.Devices[clusters[c][0]], &d.Devices[i], o) {
+				if compatible(&d.Devices[clusters[c][0]], &d.Devices[i], o.Tolerance) {
 					clusters[c] = append(clusters[c], i)
 					continue next
 				}
@@ -420,7 +427,7 @@ func mergeMOS(d *elab.Design, o Options) int {
 			clusters = append(clusters, []int{i})
 		}
 		for _, c := range clusters {
-			if len(c) < 2 || !sumMOS(d, c) {
+			if len(c) < 2 || !sumMOS(d, c, o.Tolerance) {
 				continue
 			}
 			for _, i := range c[1:] {
@@ -435,7 +442,7 @@ func mergeMOS(d *elab.Design, o Options) int {
 }
 
 // sumMOS writes the merged totals into the first device of c.
-func sumMOS(d *elab.Design, c []int) bool {
+func sumMOS(d *elab.Design, c []int, rel float64) bool {
 	sums := map[string]float64{}
 	present := map[string]int{}
 	for _, i := range c {
@@ -476,5 +483,28 @@ func sumMOS(d *elab.Design, c []int) bool {
 			normalize.Set(head, p, sums[p])
 		}
 	}
+	// A layout parameter stays only when all fingers agree, so that the
+	// merged device does not depend on which finger comes first.
+	for _, p := range mosLayout {
+		v, ok := normalize.Get(head, p)
+		same := true
+		for _, i := range c[1:] {
+			w, okw := normalize.Get(&d.Devices[i], p)
+			same = same && ok == okw && (!ok || Equal(v, w, rel))
+		}
+		if !same {
+			drop(head, p)
+		}
+	}
 	return true
+}
+
+// drop removes a parameter from a device.
+func drop(dev *elab.Device, name string) {
+	for i, p := range dev.Params {
+		if p.Name == name {
+			dev.Params = append(dev.Params[:i], dev.Params[i+1:]...)
+			return
+		}
+	}
 }

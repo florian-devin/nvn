@@ -119,10 +119,7 @@ func display(v any) string {
 
 func ptr[T any](v T) *T { return &v }
 
-// Ignored reports whether parameter name is left out of the comparison
-// of a pair whose models are modelA and modelB (compare_params,
-// ignore_params, ignore_params_for).
-func (o *Options) Ignored(name, modelA, modelB string) bool {
+func (o *Options) ignored(name, modelA, modelB string) bool {
 	if len(o.CompareParams) > 0 {
 		in := false
 		for _, p := range o.CompareParams {
@@ -196,10 +193,10 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 		modelB = b.Model
 	}
 	if a != nil && b != nil && a.ModelKey != b.ModelKey {
-		out = append(out, Param{Name: "model", A: a.Model, B: b.Model, Ignored: o.Ignored("model", modelA, modelB)})
+		out = append(out, Param{Name: "model", A: a.Model, B: b.Model, Ignored: o.ignored("model", modelA, modelB)})
 	}
 	for _, n := range list {
-		p := Param{Name: n, Ignored: o.Ignored(n, modelA, modelB)}
+		p := Param{Name: n, Ignored: o.ignored(n, modelA, modelB)}
 		var va, vb ir.Value
 		var oka, okb bool
 		if a != nil {

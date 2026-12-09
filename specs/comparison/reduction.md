@@ -140,11 +140,11 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   - `nf` = Σ `nf × m`;
   - `ad`, `as`, `pd`, `ps` are summed;
   - any other parameter must be equal (within tolerance) on all merged
-    devices, otherwise they are not merged. Parameters left out of the
-    comparison (`compare_params`, `ignore_params`, `ignore_params_for`,
-    see [parameter diff](parameter-diff.md#which-parameters-are-compared))
-    are not checked: extracted fingers carry their own `nrd`, `nrs`, `sa`,
-    `sb`, `sd`, and the merged device keeps the values of its first finger.
+    devices, otherwise they are not merged. The per-finger extraction
+    parameters `nrd`, `nrs`, `sa`, `sb`, `sd` are not checked, whatever
+    the comparison options: the merged device keeps one only when every
+    merged device has the same value (within tolerance), and drops it
+    otherwise.
 - A single device with `m = k` is compared through its effective totals, so
   `MN_sa3 (m=2, w=0.8u)` on side A matches `MN41 + MN42` (0.76u each) on side B
   as `Σw 1.6u → 1.52u (2 merged)`.
@@ -164,8 +164,8 @@ Series resistors merge per connected chain whose two end nets are the
 nets used once in the chain; the internal nets are left without pins.
 Parallel MOS devices are grouped by kind, model, `g`, `b`, the unordered
 `{d, s}` pair and any other pin; within a group a device joins the first
-cluster whose first device has every other compared parameter equal
-within `tolerance` (a compared parameter present on one device only
-prevents the merge). `ignore_params_for` rules are matched against the
-device's own model name.
+cluster whose first device has every other parameter equal within
+`tolerance` (a parameter present on one device only prevents the merge),
+`nrd`, `nrs`, `sa`, `sb` and `sd` excepted. The merge does not depend on
+`ignore_params` or `compare_params`, so reclassification keeps it valid.
 The keys are computed in parallel over fixed shards.
