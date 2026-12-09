@@ -65,6 +65,8 @@ function options(): CompareOptions {
 }
 
 class FakeEventSource {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
   static readonly CLOSED = 2;
   static last: FakeEventSource | undefined;
   static count = 0;
@@ -148,6 +150,24 @@ describe("App", () => {
     });
     FakeEventSource.last?.onerror?.();
     expect(await screen.findByText("nvn is not running anymore.")).toBeInTheDocument();
+  });
+
+  it("warns soon when nvn answers once while it shuts down", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    const base = fetchMock.getMockImplementation()!;
+    let answers = 1;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/v1/session" && answers-- <= 0) throw new TypeError("Failed to fetch");
+      return base(url, init);
+    });
+    // The stream ended and the browser will retry later on its own; the
+    // server still answers the first check, then is gone.
+    FakeEventSource.last!.readyState = FakeEventSource.CONNECTING;
+    FakeEventSource.last?.onerror?.();
+    expect(
+      await screen.findByText("nvn is not running anymore.", undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   it("does not say nvn stopped when only the event stream dropped", async () => {

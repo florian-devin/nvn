@@ -90,7 +90,10 @@
   command to restart it, and controls are disabled. A dropped stream on a
   busy machine while nvn still answers shows nothing: the stream is opened
   again (by the browser, or by the UI after one second when the browser
-  gave up).
+  gave up). Until it is open again the UI asks `GET /session` every
+  second: a server that is stopping ends the stream and may answer once
+  more, and the browser itself retries only after several seconds (5 s in
+  Firefox), so the banner shows within about a second of nvn stopping.
 - Answers that arrive late never replace newer state: query completion
   lists are dropped once the query was submitted, cleared or edited, and
   the file browser never rewrites its folder field while it has the focus.

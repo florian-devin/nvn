@@ -28,6 +28,7 @@ export function useConnection(
     let source: EventSource | null = null;
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let recheck: ReturnType<typeof setTimeout> | undefined;
     const connect = () => {
       source = new EventSource(api.eventsUrl);
       source.onopen = () => setState("open");
@@ -43,26 +44,34 @@ export function useConnection(
       }
       // A stream error is not proof that nvn stopped (a busy machine, a
       // dropped connection): ask the server before saying so. While it
-      // answers, the stream is opened again (the browser retries by itself
-      // unless it gave up).
-      source.onerror = () => {
-        const s = source;
+      // answers, the stream is opened again: by us when the browser gave
+      // up, else by the browser. A server that is shutting down ends the
+      // stream and may still answer for a moment, and the browser waits
+      // several seconds (5 s in Firefox) before it tries again: so ask
+      // again every second until the stream is open.
+      const check = (s: EventSource) => {
         api.session().then(
           () => {
-            if (closed || !s) return;
+            if (closed || s !== source) return;
             if (s.readyState === EventSource.CLOSED) {
               s.close();
               retry = setTimeout(() => !closed && connect(), 1000);
+            } else if (s.readyState !== EventSource.OPEN) {
+              clearTimeout(recheck);
+              recheck = setTimeout(() => !closed && s === source && check(s), 1000);
             }
           },
           () => !closed && setState("lost"),
         );
       };
+      const s = source;
+      source.onerror = () => check(s);
     };
     connect();
     return () => {
       closed = true;
       clearTimeout(retry);
+      clearTimeout(recheck);
       source?.close();
     };
   }, [enabled]);
