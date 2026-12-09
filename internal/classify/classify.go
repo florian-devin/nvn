@@ -40,11 +40,20 @@ func (r Rule) matches(name string) bool {
 // nand2, nor2, ndio, pwell_tap, pad or pvt.
 const mosToken = `[ulhseimgx]{0,3}(?:mosfet|mos|fet|ch|lvt|svt|hvt|rvt)(?:[0-9][a-z0-9]*|[a-z]{1,2}[0-9]*)?`
 
+// gateWord matches a word that names a logic gate or a sequential cell
+// (inv, nand2, nor3x1, xor2, buf, mux4, aoi21, dffr, latch…), optionally
+// followed by a drive, size or variant such as 2, x4, d2, 2b, r. A name that has such a
+// word is a cell, not a transistor: inv_nlvt_buf, nch_nand2, dff_nlvt.
+const gateWord = `(?:inv|buf|nand|nor|and|or|xor|xnor|mux|aoi|oai|ao|oa|tgate|dff|latch|flop)(?:[a-z]{0,2}[0-9][a-z0-9]*|[a-z]{1,2})?`
+
 // DefaultRules are the default device_type_rules (REQ-PAR-032). The first
-// alternative matches PDK device names (sky130_fd_pr__nfet_01v8,
-// sg13_lv_nmos, cmos090a_puhvt) as one word; the second matches the short
-// names n and p, with an optional number (n, p18).
+// rule keeps names with a logic-gate word out of the MOS rules; then the
+// first alternative of each MOS rule matches PDK device names
+// (sky130_fd_pr__nfet_01v8, sg13_lv_nmos, cmos090a_puhvt) as one word and
+// the second matches the short names n and p, with an optional number (n,
+// p18). The rules the user writes (UserRules) come before these.
 var DefaultRules = []Rule{
+	{Match: regexp.MustCompile(`(?i)(?:^|[_.])` + gateWord + `(?:[_.]|$)`), Kind: ir.KindNone},
 	{Match: regexp.MustCompile(`(?i)(?:^|[_.])n` + mosToken + `(?:[_.]|$)|^n(?:[_.0-9]|$)`), Kind: ir.KindNMOS},
 	{Match: regexp.MustCompile(`(?i)(?:^|[_.])p` + mosToken + `(?:[_.]|$)|^p(?:[_.0-9]|$)`), Kind: ir.KindPMOS},
 }

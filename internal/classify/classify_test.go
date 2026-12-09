@@ -46,6 +46,19 @@ func TestDefaultRules(t *testing.T) {
 		"nullcheck":                       ir.KindNone,
 		"pmoscap":                         ir.KindNone,
 		"cmos090a":                        ir.KindNone,
+		"inv_nlvt_buf":                    ir.KindNone,
+		"nlvt_inv":                        ir.KindNone,
+		"INVX1_NLVT":                      ir.KindNone,
+		"nch_nand2":                       ir.KindNone,
+		"pmos_nor3x1":                     ir.KindNone,
+		"xor2_nch":                        ir.KindNone,
+		"xnor_puhvt":                      ir.KindNone,
+		"mux4_nullmos":                    ir.KindNone,
+		"dffr_nlvt":                       ir.KindNone,
+		"nlvt_aoi21":                      ir.KindNone,
+		"nch_orx2":                        ir.KindNone,
+		"nch_android":                     ir.KindNMOS, // "and" is a word, not a prefix of one
+		"nmos_inverter":                   ir.KindNMOS, // idem for "inv"
 		"nor2":                            ir.KindNone,
 		"ndio":                            ir.KindNone,
 		"pwell_tap":                       ir.KindNone,
@@ -95,6 +108,11 @@ func TestUserRules(t *testing.T) {
 		if got != want || ok != (want != ir.KindNone) {
 			t.Errorf("%s: %q %v, want %q", name, got, ok, want)
 		}
+	}
+	// The user's declarations come before the logic-gate exclusion.
+	decl := append(UserRules(nil, []string{"inv_nlvt_buf"}, nil), DefaultRules...)
+	if k, ok := KindFromName(decl, "inv_nlvt_buf"); k != ir.KindNMOS || !ok {
+		t.Errorf("declared name: %q %v", k, ok)
 	}
 	if !ValidGlob("a*") || ValidGlob("[") || ValidGlob(" ") {
 		t.Error("ValidGlob")

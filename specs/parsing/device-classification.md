@@ -104,8 +104,15 @@ its **pins with roles**, which pins are **permutable**, and whether it is
   `NULLMOSPD`, `PULLMOSPU`, `sky130_fd_pr__nfet_01v8`, `sg13_lv_nmos`,
   `p18`, and not cell names such as `nand2`, `nor2`, `ndio`, `pwell_tap`,
   `pad_io`, `pvt_corner`, `pmoscap` (a suffix has at most two letters).
-  Because any word counts, a cell of your own such as `inv_nlvt_buf` is also
-  taken for a transistor: exclude it with `not_mos_cells` (REQ-PAR-038).
+  A word that names a logic gate or a sequential cell keeps the whole name
+  out of these rules: `inv`, `buf`, `nand`, `nor`, `and`, `or`, `xor`,
+  `xnor`, `mux`, `aoi`, `oai`, `ao`, `oa`, `tgate`, `dff`, `latch`, `flop`,
+  each optionally followed by a size or variant (`nand2`, `nor3x1`, `invx4`,
+  `dffr`). So `inv_nlvt_buf`, `nch_nand2` and `dffr_nlvt` are cells, while
+  `nmos_inverter` is a transistor (`inverter` is not the word `inv`). This
+  check is the first built-in rule: names the user lists in `nmos_cells` or
+  `pmos_cells` are still transistors, and `not_mos_cells` (REQ-PAR-038)
+  excludes any other name.
 
 For an `M` element with no matching rule the kind is `mos` (polarity
   unknown) and `PAR-W-UNKNOWN-POLARITY` is raised.
