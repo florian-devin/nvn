@@ -90,11 +90,12 @@ func (a *assembler) resolve() {
 			}
 		}
 	}
+	amb := a.ambiguities(refs, families)
 	shards := parallel.Shards(len(refs), shardSize)
 	out := make([]ir.Diags, len(shards))
 	bangs := make([][]string, len(shards))
 	a.o.Pool.For(len(shards), func(si int) {
-		r := resolver{a: a, diags: &out[si], families: families}
+		r := resolver{a: a, diags: &out[si], families: families, amb: amb}
 		for _, ref := range refs[shards[si][0]:shards[si][1]] {
 			r.element(ref.s, &ref.s.Elements[ref.i])
 			if a.o.CDLBangIsGlobal {
@@ -247,30 +248,41 @@ type resolver struct {
 	a        *assembler
 	diags    *ir.Diags
 	families map[string]ir.DeviceKind
-	rules    []classify.Rule       // user rules and device_type_rules, built on first use
-	byName   map[string]ruleResult // device_type_rules results per master
-	scale    float64               // geometry scale, set on first use
-}
-
-type ruleResult struct {
-	kind ir.DeviceKind
-	ok   bool
+	amb      *ambiguity                     // decisions on ambiguous names; read only
+	rules    []classify.Rule                // user rules and device_type_rules, built on first use
+	byName   map[string]classify.NameResult // device_type_rules results per master
+	scale    float64                        // geometry scale, set on first use
 }
 
 // ruleKind applies device_type_rules with a per-shard cache.
-func (r *resolver) ruleKind(name string) (ir.DeviceKind, bool) {
+func (r *resolver) ruleKind(name string) classify.NameResult {
 	if v, ok := r.byName[name]; ok {
-		return v.kind, v.ok
+		return v
 	}
 	if r.rules == nil {
 		r.rules = r.a.o.TypeRules()
 	}
-	k, ok := classify.KindFromName(r.rules, name)
+	v := classify.Lookup(r.rules, name)
 	if r.byName == nil {
-		r.byName = map[string]ruleResult{}
+		r.byName = map[string]classify.NameResult{}
 	}
-	r.byName[name] = ruleResult{k, ok}
-	return k, ok
+	r.byName[name] = v
+	return v
+}
+
+// deviceByName reports whether an instance of master, with definition d
+// (nil when it has none), is a device by its name (REQ-PAR-036). An
+// ambiguous name is a cell when it is defined with a body, else as the
+// side's devices decide (see ambiguity).
+func (r *resolver) deviceByName(master string, d *ir.Subckt) (ir.DeviceKind, bool) {
+	res := r.ruleKind(master)
+	switch {
+	case res.OK:
+		return res.Kind, true
+	case !res.Ambiguous, d != nil && r.a.hasBody(d):
+		return ir.KindNone, false
+	}
+	return res.Kind, r.amb.name(master)
 }
 
 // localDefines reports whether a subcircuit scope (or an enclosing one)
@@ -445,7 +457,7 @@ func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
 	switch d := r.subcktIn(s, e.Master, true); {
 	case d != nil:
 		r.portCount(e, d)
-		if k, ok := r.ruleKind(e.Master); ok {
+		if k, ok := r.deviceByName(e.Master, d); ok {
 			e.Kind = k // PDK device wrapper (REQ-PAR-036)
 			break
 		}
@@ -470,7 +482,7 @@ func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
 			}
 			break
 		}
-		if k, ok := r.ruleKind(e.Master); ok {
+		if k, ok := r.deviceByName(e.Master, nil); ok {
 			e.Kind = k
 			break
 		}
@@ -623,11 +635,13 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 			return k
 		}
 		d := r.subckt(s, e.Master)
-		if k, ok := r.ruleKind(e.Master); ok {
+		// An M element is a MOS by its prefix: an ambiguous name still
+		// gives the polarity.
+		if res := r.ruleKind(e.Master); res.OK || res.Ambiguous {
 			if d != nil {
 				r.portCount(e, d)
 			}
-			return k
+			return res.Kind
 		}
 		if d != nil {
 			r.portCount(e, d) // macro-model of unknown polarity
@@ -639,7 +653,7 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 		if d != nil {
 			r.portCount(e, d)
 		}
-		if k, ok := r.ruleKind(e.Master); ok {
+		if k, ok := r.deviceByName(e.Master, d); ok {
 			return k // PDK device wrapper (REQ-PAR-036)
 		}
 		switch {

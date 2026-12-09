@@ -119,3 +119,45 @@ func TestUserRules(t *testing.T) {
 		t.Error("ValidGlob")
 	}
 }
+
+// Covers: REQ-PAR-032
+// A name with a logic-gate word that also looks like a transistor is
+// ambiguous: Lookup gives the kind it would have, and the context decides.
+func TestLookupAmbiguous(t *testing.T) {
+	cases := []struct {
+		name    string
+		kind    ir.DeviceKind
+		ok, amb bool
+	}{
+		{"inv_nlvt_buf", ir.KindNMOS, false, true},
+		{"nch_nand2", ir.KindNMOS, false, true},
+		{"xnor_puhvt", ir.KindPMOS, false, true},
+		{"nch", ir.KindNMOS, true, false},
+		{"nand2", ir.KindNone, false, false},
+		// Variant letters are few, and ao/oa need a number: these words
+		// are not gate words, so the names are plain transistors.
+		{"nch_hv_oa", ir.KindNMOS, true, false},
+		{"nch_ore", ir.KindNMOS, true, false},
+		{"pch_ao", ir.KindPMOS, true, false},
+		{"nch_invt", ir.KindNMOS, true, false},
+		{"nch_bufe", ir.KindNMOS, true, false},
+		// Real variants still are gate words.
+		{"nch_ao21", ir.KindNMOS, false, true},
+		{"dffrs_nlvt", ir.KindNMOS, false, true},
+		{"invx_plvt", ir.KindPMOS, false, true},
+	}
+	for _, c := range cases {
+		r := Lookup(DefaultRules, c.name)
+		if r.Kind != c.kind || r.OK != c.ok || r.Ambiguous != c.amb {
+			t.Errorf("%s: %+v, want kind %q ok %v ambiguous %v", c.name, r, c.kind, c.ok, c.amb)
+		}
+	}
+	// A user exclusion is final, a user declaration wins over ambiguity.
+	rules := append(UserRules([]string{"nch_nand2"}, []string{"inv_*"}, nil), DefaultRules...)
+	if r := Lookup(rules, "nch_nand2"); r.OK || r.Ambiguous {
+		t.Errorf("excluded: %+v", r)
+	}
+	if r := Lookup(rules, "inv_nlvt_buf"); !r.OK || r.Ambiguous || r.Kind != ir.KindNMOS {
+		t.Errorf("declared: %+v", r)
+	}
+}
