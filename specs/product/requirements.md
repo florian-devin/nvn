@@ -166,16 +166,16 @@ The initial request, and where each point is addressed:
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
-| REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Draft (library detection and its reason in `nvn parse --sections` since 1.2 step 2; `compare_mode`, `--libraries`/`--netlists` and `LIB-I-MODE` come with the library comparison, step 3) |
-| REQ-CMP-081 | Each library section read like `.lib file section`; files parsed once per side. | [model libraries](../comparison/model-libraries.md#reading-a-library-side) | 1.2 | Implemented (reading and `nvn parse --sections`; the `sections` option, which limits a comparison, comes with step 3) |
-| REQ-CMP-082 | Sections paired by name and `section_map`. | [model libraries](../comparison/model-libraries.md#pairing-sections) | 1.2 | Draft |
-| REQ-CMP-083 | Model and section parameters evaluated in their section; compared by value. | [model libraries](../comparison/model-libraries.md#evaluating-values) | 1.2 | Draft |
-| REQ-CMP-084 | Models paired by name; structural fields, then parameters with tolerances. | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) | 1.2 | Draft |
-| REQ-CMP-085 | Bins paired by range, not number; coverage compared per family. | [model libraries](../comparison/model-libraries.md#bins) | 1.2 | Draft |
-| REQ-CMP-086 | Section parameters compared. | [model libraries](../comparison/model-libraries.md#section-parameters) | 1.2 | Draft |
+| REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Implemented (`compare_mode`, `--libraries`/`--netlists`, `LIB-I-MODE` in `nvn compare`; a model file's `.subckt` counts as a macro-model wrapper only when it has parameters or a model card of its own, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-3); Load screen switch in step 5) |
+| REQ-CMP-081 | Each library section read like `.lib file section`; files parsed once per side. | [model libraries](../comparison/model-libraries.md#reading-a-library-side) | 1.2 | Implemented (reading, `nvn parse --sections`, the `sections` option and `--section`) |
+| REQ-CMP-082 | Sections paired by name and `section_map`. | [model libraries](../comparison/model-libraries.md#pairing-sections) | 1.2 | Implemented |
+| REQ-CMP-083 | Model and section parameters evaluated in their section; compared by value. | [model libraries](../comparison/model-libraries.md#evaluating-values) | 1.2 | Implemented |
+| REQ-CMP-084 | Models paired by name; structural fields, then parameters with tolerances. | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) | 1.2 | Implemented |
+| REQ-CMP-085 | Bins paired by range, not number; coverage compared per family. | [model libraries](../comparison/model-libraries.md#bins) | 1.2 | Implemented |
+| REQ-CMP-086 | Section parameters compared. | [model libraries](../comparison/model-libraries.md#section-parameters) | 1.2 | Implemented |
 | REQ-CMP-087 | Macro-model subcircuits compared cell by cell per section. | [model libraries](../comparison/model-libraries.md#macro-model-subcircuits) | 1.2 | Draft |
 | REQ-CMP-088 | Encrypted blocks and Verilog-A files compared by SHA-256. | [model libraries](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) | 1.2 | Draft |
-| REQ-CMP-089 | Deterministic, parallel library comparison; shared section-independent values. | [model libraries](../comparison/model-libraries.md#determinism-parallelism-and-memory) | 1.2 | Draft |
+| REQ-CMP-089 | Deterministic, parallel library comparison; shared section-independent values. | [model libraries](../comparison/model-libraries.md#determinism-parallelism-and-memory) | 1.2 | Implemented (card values that depend on no parameter are evaluated once per side; the memory pre-check does not count library values yet) |
 | REQ-CMP-090 | Netlist mode: `model_changed` flag when the cards of a paired device differ. | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) | 1.2 | Draft |
 
 ### Filtering

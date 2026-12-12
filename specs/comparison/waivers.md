@@ -76,6 +76,11 @@ reason = "Fast corner tightened"
   stops matching rather than matching several bins.
 - `param` and `expect` apply to `model` targets (one card parameter) and
   `expect` alone to `param` targets.
+- Implementation notes (1.2 step 3): `section`, `param`, `model` and
+  `family` targets are applied by `nvn compare --libraries`. `subckt`,
+  `encrypted` and `ahdl` targets (step 4) and query waivers on library
+  rows are rejected as not supported yet; a library target in a netlist
+  comparison is invalid.
 
 ## Semantics
 
