@@ -410,7 +410,7 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 		switch {
 		case len(t.A) > 0 || len(t.B) > 0:
 			return nil, errf(line, "target: a %s target takes name and section, not a and b", t.Kind)
-		case t.Name == "" && !(t.Kind == "section" && t.Section != ""):
+		case t.Name == "" && (t.Kind != "section" || t.Section == ""):
 			return nil, errf(line, "target: a %s target needs a name", t.Kind)
 		case len(t.Range) > 0 && t.Kind != "model", t.Ordinal > 0 && t.Kind != "model" && t.Kind != "encrypted":
 			return nil, errf(line, "target: range and ordinal apply to model targets only (ordinal also to encrypted targets)")

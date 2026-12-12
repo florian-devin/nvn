@@ -28,8 +28,6 @@ const (
 	KindFamily  = "family"
 )
 
-var kindOrder = map[string]int{KindSection: 0, KindParam: 1, KindModel: 2, KindFamily: 3}
-
 // ModelDefaults are the default values of card parameters for the models
 // or families matching a glob (model_param_defaults).
 type ModelDefaults struct {
