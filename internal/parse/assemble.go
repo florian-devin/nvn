@@ -920,7 +920,9 @@ func (a *assembler) include(it *item.Item, f *frame) {
 			if res, err := a.resolvePath(it.Path, f); err == nil {
 				inc.Target, inc.LibPath = res.Path, a.libPath(res)
 			} else {
-				a.diags.Addf("LIB-W-AHDL-NOT-FOUND", &l, "Verilog-A file %s not found: it is compared as missing", it.Path)
+				// The cause may be a variable that is not set ($PDK), not
+				// a missing file: the error says which.
+				a.diags.Addf("LIB-W-AHDL-NOT-FOUND", &l, "Verilog-A file %s: %v; it is compared as missing", it.Path, err)
 			}
 		}
 		done(ir.IncAHDL)

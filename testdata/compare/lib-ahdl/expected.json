@@ -249,7 +249,7 @@
       "code": "LIB-W-AHDL-NOT-FOUND",
       "severity": "warning",
       "side": "A",
-      "message": "Verilog-A file va/extra.va not found: it is compared as missing",
+      "message": "Verilog-A file va/extra.va: file not found; it is compared as missing",
       "loc": "0:7:1"
     },
     {

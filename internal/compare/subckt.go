@@ -534,22 +534,26 @@ func (c *Compare) cellRows(r *Result) []CellRow {
 			}
 		}
 	})
+	// Unpaired nets, one cell pair per task.
 	m := c.Match
-	for i, p := range c.Cells {
-		if p.State == CellUnused {
-			continue
+	pool.For(len(c.Cells), func(i int) {
+		p := &c.Cells[i]
+		if p.State == CellUnused || topo[i].Load() {
+			return
 		}
-		for n := p.netA[0]; n < p.netA[1] && !topo[i].Load(); n++ {
+		for n := p.netA[0]; n < p.netA[1]; n++ {
 			if m.ActiveA[n] && !c.A.Design.Nets[n].Placeholder && m.NetA[n] < 0 {
 				topo[i].Store(true)
+				return
 			}
 		}
-		for n := p.netB[0]; n < p.netB[1] && !topo[i].Load(); n++ {
+		for n := p.netB[0]; n < p.netB[1]; n++ {
 			if m.ActiveB[n] && !c.B.Design.Nets[n].Placeholder && m.NetB[n] < 0 {
 				topo[i].Store(true)
+				return
 			}
 		}
-	}
+	})
 	for i := range out {
 		out[i].Differences = int(diffs[i].Load())
 		out[i].Topology = topo[i].Load()
