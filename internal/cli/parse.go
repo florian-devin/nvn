@@ -20,7 +20,8 @@ func parseUsage() string {
 
 Parse the netlist of one side (the PATHs are its entry files, read in
 order) and print its files, include tree, subcircuits, device counts and
-diagnostics.
+diagnostics. With --sections, list the library sections of the entry
+files instead, each read as in a library comparison.
 
 Options:
 `)
@@ -181,6 +182,12 @@ func runParse(env Env, o options) int {
 			return ExitInput
 		}
 	}
+	if o.sections {
+		if o.tree {
+			return usageFail(env, usagef("--sections and --tree cannot be used together"))
+		}
+		return runSections(env, o, alloc, po)
+	}
 	nl := parse.Load(po)
 
 	toStdout := o.jsonOut == "-"
@@ -227,6 +234,155 @@ func runParse(env Env, o options) int {
 		return ExitInput
 	}
 	return ExitOK
+}
+
+// runSections implements nvn parse --sections: the library sections of
+// the entry files, each read as in a library comparison
+// (specs/comparison/model-libraries.md#reading-a-library-side).
+func runSections(env Env, o options, alloc resources.Allocation, po parse.Options) int {
+	lib := parse.LoadLibrary(po)
+	toStdout := o.jsonOut == "-"
+	if o.jsonOut != "" {
+		w := env.Stdout
+		var f *os.File
+		var err error
+		if !toStdout {
+			if f, err = os.Create(o.jsonOut); err != nil {
+				fmt.Fprintf(env.Stderr, "nvn: cannot write %s: %v\n", o.jsonOut, err)
+				return ExitInput
+			}
+			w = f
+		}
+		err = lib.Summary().WriteJSON(w)
+		if f != nil {
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+		}
+		if err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write %s: %v\n", o.jsonOut, err)
+			return ExitInput
+		}
+	}
+	if !toStdout {
+		printSections(newTerm(env), env.Version, alloc, lib)
+	}
+	errs, warns := 0, 0
+	count := func(ds []ir.Diagnostic) {
+		for _, d := range ds {
+			switch d.Severity {
+			case ir.SevError:
+				errs++
+			case ir.SevWarning:
+				warns++
+			}
+		}
+	}
+	count(lib.Diags)
+	for _, d := range lib.Diags {
+		if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
+			return ExitInput
+		}
+	}
+	for _, s := range lib.Sections {
+		count(s.Netlist.Diags)
+	}
+	if len(lib.Files) == 0 {
+		return ExitInput // no entry file (an empty folder)
+	}
+	if o.strict && errs+warns > 0 {
+		return ExitInput
+	}
+	return ExitOK
+}
+
+func printSections(t term, version string, a resources.Allocation, lib *parse.Library) {
+	t.line(t.style("1", "nvn "+version))
+	t.field("CPU", a.CPULine())
+	t.field("Memory", a.MemoryLine())
+	t.line("")
+	det := lib.Detect()
+	verdict := "no"
+	if det.Library {
+		verdict = "yes"
+	}
+	t.line(t.style("1", "Library: "+verdict) + " (" + det.Reason + ")")
+	t.line("")
+	path := func(id ir.FileID) string {
+		if id >= 0 && int(id) < len(lib.Files) {
+			return lib.Files[id].Path
+		}
+		return "-"
+	}
+	t.line(t.style("1", fmt.Sprintf("Sections (%d)", len(lib.Sections))))
+	if len(lib.Sections) > 0 {
+		t.line(fmt.Sprintf("  %-20s %7s %7s %6s %9s %8s %10s %10s  %s", "Section", "Params", "Models", "Bins", "Families", "Subckts", "Encrypted", "Verilog-A", "Defined at"))
+	}
+	for _, s := range lib.Sections {
+		c := s.Counts()
+		where := "entry files without sections"
+		if s.Loc != nil {
+			where = fmt.Sprintf("%s:%d", path(s.Loc.File), s.Loc.Line)
+		}
+		t.line(fmt.Sprintf("  %-20s %7d %7d %6d %9d %8d %10d %10d  %s", s.Name, c.Params, c.Models, c.Bins, c.Families, c.Subckts, c.Encrypted, c.AHDL, where))
+	}
+	t.line("")
+	t.line(t.style("1", fmt.Sprintf("Files (%d)", len(lib.Files))))
+	for _, f := range lib.Files {
+		extra := ""
+		if len(f.Sections) > 0 {
+			extra = ", section " + strings.Join(f.Sections, ", ")
+		}
+		t.line(fmt.Sprintf("  %s", f.Path))
+		t.line(fmt.Sprintf("      %s · %s · %d lines · %s%s", f.Dialect, byteSize(f.Size), f.Lines, f.Resolution, extra))
+	}
+	t.line("")
+	type sectionDiag struct {
+		section string
+		d       ir.Diagnostic
+	}
+	var all []sectionDiag
+	overflow := map[string]int{}
+	for _, d := range lib.Diags {
+		all = append(all, sectionDiag{"", d})
+	}
+	for c, n := range lib.DiagOverflow {
+		overflow[c] += n
+	}
+	for _, s := range lib.Sections {
+		for _, d := range s.Netlist.Diags {
+			all = append(all, sectionDiag{s.Name, d})
+		}
+		for c, n := range s.Netlist.DiagOverflow {
+			overflow[c] += n
+		}
+	}
+	c := map[ir.Severity]int{}
+	for _, x := range all {
+		c[x.d.Severity]++
+	}
+	t.line(t.style("1", fmt.Sprintf("Diagnostics: %d errors, %d warnings, %d info", c[ir.SevError], c[ir.SevWarning], c[ir.SevInfo])))
+	for _, x := range all {
+		where := "-"
+		if x.d.Loc != nil {
+			where = fmt.Sprintf("%s:%d:%d", path(x.d.Loc.File), x.d.Loc.Line, x.d.Loc.Col)
+		}
+		sev := string(x.d.Severity)
+		switch x.d.Severity {
+		case ir.SevError:
+			sev = t.style("31", sev)
+		case ir.SevWarning:
+			sev = t.style("33", sev)
+		}
+		prefix := ""
+		if x.section != "" {
+			prefix = "section " + x.section + ": "
+		}
+		t.line(fmt.Sprintf("%s%s: %s: %s [%s]", prefix, where, sev, x.d.Message, x.d.Code))
+	}
+	for _, code := range sortedKeys(overflow) {
+		t.line(fmt.Sprintf("... and %d more [%s]", overflow[code], code))
+	}
 }
 
 func printReport(t term, version string, a resources.Allocation, nl *ir.Netlist) {
