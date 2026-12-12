@@ -1,0 +1,77 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 2 library sections and no element outside them",
+  "files": [
+    "./top.lib",
+    "./other.lib"
+  ],
+  "sections": [
+    {
+      "name": "tt",
+      "defined": "./top.lib:2",
+      "files": [
+        "./top.lib"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 0,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "corner_id = 1"
+      ],
+      "models": [],
+      "subckts": [],
+      "diagnostics": []
+    },
+    {
+      "name": "ss",
+      "defined": "./top.lib:10",
+      "files": [
+        "./top.lib"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 0,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "corner_id = 3"
+      ],
+      "models": [],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "LIB-E-DUPLICATE-SECTION",
+      "severity": "error",
+      "side": "A",
+      "message": "library section TT is defined more than once; the first definition (./top.lib:2) is used",
+      "loc": "0:6:1",
+      "related": [
+        "0:2:1"
+      ]
+    },
+    {
+      "code": "LIB-E-DUPLICATE-SECTION",
+      "severity": "error",
+      "side": "A",
+      "message": "library section ss is defined more than once; the first definition (./top.lib:10) is used",
+      "loc": "1:2:1",
+      "related": [
+        "0:10:1"
+      ]
+    }
+  ]
+}

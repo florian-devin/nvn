@@ -1,0 +1,17 @@
+* Section definitions inside conditionals, chosen with -D mode=2
+.if (mode == 1)
+.lib tt
+.param x=1
+.endl tt
+m1 d g 0 0 nch
+.else
+.lib tt
+.param x=2
+.endl tt
+.endif
+
+.if (1)
+.lib ff
+.param x=3
+.endl ff
+.endif

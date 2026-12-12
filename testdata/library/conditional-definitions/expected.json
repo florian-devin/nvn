@@ -1,0 +1,55 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 2 library sections and no element outside them",
+  "files": [
+    "./top.lib"
+  ],
+  "sections": [
+    {
+      "name": "tt",
+      "defined": "./top.lib:8",
+      "files": [
+        "./top.lib"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 0,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "x = 2"
+      ],
+      "models": [],
+      "subckts": [],
+      "diagnostics": []
+    },
+    {
+      "name": "ff",
+      "defined": "./top.lib:14",
+      "files": [
+        "./top.lib"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 0,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "x = 3"
+      ],
+      "models": [],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

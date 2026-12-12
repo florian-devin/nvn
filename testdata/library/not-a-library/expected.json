@@ -1,0 +1,33 @@
+{
+  "side": "A",
+  "library": false,
+  "reason": "the entry files define library sections but also 1 element outside them",
+  "files": [
+    "./top.sp"
+  ],
+  "sections": [
+    {
+      "name": "tt",
+      "defined": "./top.sp:2",
+      "files": [
+        "./top.sp"
+      ],
+      "counts": {
+        "params": 0,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

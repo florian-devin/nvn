@@ -2,7 +2,9 @@
 # One [[file]] per corpus file. The file is parsed with the manifest
 # dialect forced; "section" reads it through `.lib path section`, "scale"
 # sets netlist.scale. "diagnostics" lists "CODE count" for every code
-# raised: any other code, or another count, fails the test.
+# raised: any other code, or another count, fails the test. "sections"
+# lists, in order, the library sections the file gives when read in
+# library mode (nvn parse --sections).
 version = 1
 
 [[file]]
@@ -21,6 +23,7 @@ diagnostics = ["PAR-I-EMPTY-SUBCKT 4"]
 [[file]]
 path = "ihp-open-pdk/cornerMOSlv.lib"
 section = "mos_tt"
+sections = ["mos_tt", "mos_tt_mismatch", "mos_tt_stat", "mos_ss", "mos_ss_mismatch", "mos_ff", "mos_ff_mismatch", "mos_sf", "mos_sf_mismatch", "mos_fs", "mos_fs_mismatch"]
 # The section includes a model file that is not part of the corpus.
 diagnostics = ["INC-E-NOT-FOUND 1"]
 
@@ -31,6 +34,7 @@ diagnostics = []
 [[file]]
 path = "skywater-sky130-fd-pr/sky130.lib.spice"
 section = "tt"
+sections = ["tt", "sf", "ff", "ss", "fs", "ll", "hh", "hl", "lh"]
 # The corner includes model files that are not part of the corpus.
 diagnostics = ["INC-E-NOT-FOUND 29"]
 

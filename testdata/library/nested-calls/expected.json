@@ -1,0 +1,114 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 3 library sections and no element outside them",
+  "files": [
+    "./top.lib",
+    "./base.inc"
+  ],
+  "sections": [
+    {
+      "name": "common",
+      "defined": "./top.lib:2",
+      "files": [
+        "./top.lib",
+        "./base.inc"
+      ],
+      "counts": {
+        "params": 0,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 1,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [
+        "res2"
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "tt",
+      "defined": "./top.lib:6",
+      "files": [
+        "./top.lib",
+        "./base.inc"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 1,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "corner = 0"
+      ],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [
+        "res2"
+      ],
+      "diagnostics": [
+        {
+          "code": "INC-I-DUPLICATE",
+          "severity": "info",
+          "side": "A",
+          "message": "./base.inc already included; not read again",
+          "loc": "0:8:1"
+        }
+      ]
+    },
+    {
+      "name": "ff",
+      "defined": "./top.lib:12",
+      "files": [
+        "./top.lib",
+        "./base.inc"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 1,
+        "encrypted": 1,
+        "ahdl": 1
+      },
+      "params": [
+        "corner = 1"
+      ],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [
+        "res2"
+      ],
+      "diagnostics": [
+        {
+          "code": "INC-W-ENCRYPTED",
+          "severity": "warning",
+          "side": "A",
+          "message": "encrypted block skipped",
+          "loc": "0:15:1"
+        },
+        {
+          "code": "INC-I-AHDL",
+          "severity": "info",
+          "side": "A",
+          "message": "Verilog-A file diode.va recorded, not parsed",
+          "loc": "0:18:1"
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

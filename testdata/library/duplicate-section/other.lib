@@ -1,0 +1,4 @@
+* ss is already defined by the first entry file
+.lib ss
+.param corner_id=4
+.endl ss

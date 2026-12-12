@@ -166,8 +166,8 @@ The initial request, and where each point is addressed:
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
-| REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Draft |
-| REQ-CMP-081 | Each library section read like `.lib file section`; files parsed once per side. | [model libraries](../comparison/model-libraries.md#reading-a-library-side) | 1.2 | Draft |
+| REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Draft (library detection and its reason in `nvn parse --sections` since 1.2 step 2; `compare_mode`, `--libraries`/`--netlists` and `LIB-I-MODE` come with the library comparison, step 3) |
+| REQ-CMP-081 | Each library section read like `.lib file section`; files parsed once per side. | [model libraries](../comparison/model-libraries.md#reading-a-library-side) | 1.2 | Implemented (reading and `nvn parse --sections`; the `sections` option, which limits a comparison, comes with step 3) |
 | REQ-CMP-082 | Sections paired by name and `section_map`. | [model libraries](../comparison/model-libraries.md#pairing-sections) | 1.2 | Draft |
 | REQ-CMP-083 | Model and section parameters evaluated in their section; compared by value. | [model libraries](../comparison/model-libraries.md#evaluating-values) | 1.2 | Draft |
 | REQ-CMP-084 | Models paired by name; structural fields, then parameters with tolerances. | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) | 1.2 | Draft |

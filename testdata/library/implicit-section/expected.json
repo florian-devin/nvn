@@ -1,0 +1,37 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "it defines 1 model and no element outside subcircuit definitions",
+  "files": [
+    "./top.mdl"
+  ],
+  "sections": [
+    {
+      "name": "(file)",
+      "implicit": true,
+      "files": [
+        "./top.mdl"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 1,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "toxn = 1.8n"
+      ],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [
+        "nmos_rf"
+      ],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

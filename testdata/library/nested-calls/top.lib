@@ -1,0 +1,19 @@
+* Sections calling a common section of the same file
+.lib common
+.include 'base.inc'
+.endl common
+
+.lib tt
+.lib 'top.lib' common
+.include 'base.inc'
+.param corner=0
+.endl tt
+
+.lib ff
+.lib 'top.lib' common
+.param corner=1
+.prot
+xyzzy encrypted text
+.unprot
+.hdl 'diode.va'
+.endl ff

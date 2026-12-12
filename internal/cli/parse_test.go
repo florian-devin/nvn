@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -180,3 +181,55 @@ func TestParseHelp(t *testing.T) {
 		t.Error("hidden option listed")
 	}
 }
+
+// nvn parse --sections lists the sections of a library, each read as in
+// a library comparison; a duplicate section is an input error only with
+// --strict.
+//
+// Covers: REQ-CMP-080, REQ-CMP-081
+func TestParseSections(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "models.lib"), []byte("* lib\n.lib tt\n.param dvth=0\n.include 'cards.mdl'\n.endl tt\n.lib ff\n.param dvth=-0.03\n.include 'cards.mdl'\n.endl ff\n.lib tt\n.endl tt\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "cards.mdl"), []byte(".model nch.1 nmos lmin=0 lmax=1u\n.model nch.2 nmos lmin=1u lmax=1\n.model pch pmos\n"), 0o644)
+	lib := filepath.Join(dir, "models.lib")
+	e, out, errb := parseEnv(t, []string{"--sections", lib}, nil)
+	if code := Main(e); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	s := out.String()
+	for _, want := range []string{
+		"Library: yes (the entry files define 2 library sections and no element outside them)",
+		"Sections (2)", "Params  Models", "Files (2)", "cards.mdl", "[LIB-E-DUPLICATE-SECTION]",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("output lacks %q:\n%s", want, s)
+		}
+	}
+	if !regexpMatch(`(?m)^  tt +1 +3 +2 +1 +0 +0 +0  .*models\.lib:2$`, s) || !regexpMatch(`(?m)^  ff +1 +3 +2 +1 `, s) {
+		t.Errorf("section rows:\n%s", s)
+	}
+	if e, _, _ := parseEnv(t, []string{"--sections", "--strict", lib}, nil); Main(e) != ExitInput {
+		t.Errorf("--strict with a duplicate section: want exit %d", ExitInput)
+	}
+	if e, _, _ := parseEnv(t, []string{"--sections", "--tree", lib}, nil); Main(e) != ExitUsage {
+		t.Errorf("--sections --tree: want exit %d", ExitUsage)
+	}
+	if e, _, _ := parseEnv(t, []string{"--sections", filepath.Join(dir, "nope.lib")}, nil); Main(e) != ExitInput {
+		t.Errorf("missing entry: want exit %d", ExitInput)
+	}
+	e, out, _ = parseEnv(t, []string{"--sections", "--json", "-", lib}, nil)
+	if code := Main(e); code != ExitOK {
+		t.Fatalf("--json -: exit %d", code)
+	}
+	var sum struct {
+		Library  bool `json:"library"`
+		Sections []struct {
+			Name string `json:"name"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal([]byte(out.String()), &sum); err != nil || !sum.Library || len(sum.Sections) != 2 || sum.Sections[1].Name != "ff" {
+		t.Errorf("JSON summary: %v %+v\n%s", err, sum, out.String())
+	}
+}
+
+func regexpMatch(re, s string) bool { return regexp.MustCompile(re).MatchString(s) }

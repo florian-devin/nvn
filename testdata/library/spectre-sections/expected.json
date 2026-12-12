@@ -1,0 +1,64 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 2 library sections and no element outside them",
+  "files": [
+    "./top.scs",
+    "./models.scs"
+  ],
+  "sections": [
+    {
+      "name": "tt",
+      "defined": "./top.scs:4",
+      "files": [
+        "./top.scs",
+        "./models.scs"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 2,
+        "bins": 1,
+        "families": 1,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "dvth = 0"
+      ],
+      "models": [
+        "nch bsim4",
+        "nch.1 bsim4"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    },
+    {
+      "name": "TT",
+      "defined": "./top.scs:8",
+      "files": [
+        "./top.scs",
+        "./models.scs"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 2,
+        "bins": 1,
+        "families": 1,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "dvth = 0.01"
+      ],
+      "models": [
+        "nch bsim4",
+        "nch.1 bsim4"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

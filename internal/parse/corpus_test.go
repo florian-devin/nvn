@@ -201,3 +201,47 @@ func TestCorpusSmoke(t *testing.T) {
 		})
 	}
 }
+
+// Corpus libraries list their sections (specs/roadmap.md, 1.2 step 2):
+// every corpus file with "sections" in expectations.toml, read in
+// library mode, gives those sections in order, is detected as a library,
+// and gives the same result with 64-byte chunks on 4 workers.
+//
+// Covers: REQ-CMP-080, REQ-CMP-081
+func TestCorpusLibrarySections(t *testing.T) {
+	n := 0
+	for _, e := range readTables(t, filepath.Join(corpusDir, "expectations.toml")) {
+		want, ok := e["sections"].([]string)
+		if !ok {
+			continue
+		}
+		n++
+		path := e["path"].(string)
+		t.Run(path, func(t *testing.T) {
+			abs, _ := filepath.Abs(filepath.Join(corpusDir, path))
+			o := DefaultOptions()
+			o.Entries = []string{abs}
+			lib := LoadLibrary(o)
+			var got []string
+			for _, s := range lib.Sections {
+				got = append(got, s.Name)
+			}
+			if strings.Join(got, " ") != strings.Join(want, " ") {
+				t.Errorf("sections:\n  got  %v\n  want %v", got, want)
+			}
+			if d := lib.Detect(); !d.Library {
+				t.Errorf("not detected as a library: %s", d.Reason)
+			}
+			var a, b bytes.Buffer
+			lib.Summary().WriteJSON(&a)
+			o.ChunkSize, o.Pool = 64, parallel.New(4)
+			LoadLibrary(o).Summary().WriteJSON(&b)
+			if !bytes.Equal(a.Bytes(), b.Bytes()) {
+				t.Errorf("64-byte chunks on 4 workers give another result:\n%s", firstDiff(a.Bytes(), b.Bytes()))
+			}
+		})
+	}
+	if n == 0 {
+		t.Fatal("no corpus library in expectations.toml")
+	}
+}
