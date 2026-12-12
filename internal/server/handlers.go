@@ -348,6 +348,46 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, page)
 		return nil
 	})))
+	mux.HandleFunc(p+"/runs/{run}/library/rows", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		lq := listQuery(q)
+		parent := -1
+		if v := q.Get("parent"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "parent: expected an item number"}
+			}
+			parent = n
+		}
+		page, err := a.LibraryRows(r.PathValue("run"), session.LibraryQuery{Q: lq.q, Group: q.Get("group"), Parent: parent, Sort: lq.sort,
+			Desc: lq.desc, Offset: lq.offset, Limit: lq.limit, Facets: lq.facets})
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/library/rows/{row}", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		row, err := strconv.Atoi(r.PathValue("row"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no library row " + r.PathValue("row")}
+		}
+		d, err := a.LibraryDetail(r.PathValue("run"), row)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, d)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/library/matrix", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		lq := listQuery(r.URL.Query())
+		m, err := a.LibraryMatrix(r.PathValue("run"), lq.q, lq.offset, lq.limit)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, m)
+		return nil
+	})))
 	mux.HandleFunc(p+"/query/validate", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		var req api.QueryRequest
 		if err := readJSON(r, &req); err != nil {
@@ -547,6 +587,15 @@ func (s *Server) handleSideSub(w http.ResponseWriter, r *http.Request, a *sessio
 		}
 		writeJSON(w, http.StatusOK, page)
 		return nil
+	case "sections":
+		if r.Method != http.MethodGet {
+			return methodErr(r, "GET")
+		}
+		secs, err := a.Sections(side)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, secs)
 	case "includes":
 		if r.Method != http.MethodGet {
 			return methodErr(r, "GET")

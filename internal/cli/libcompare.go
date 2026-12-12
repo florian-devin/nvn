@@ -14,6 +14,7 @@ import (
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/resources"
+	"github.com/florian-devin/nvn/internal/session"
 	"github.com/florian-devin/nvn/internal/waiver"
 )
 
@@ -23,12 +24,6 @@ import (
 // was chosen automatically (LIB-I-MODE).
 func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options, libs [2]*parse.Library, reason string,
 	wf *waiver.File, origins map[string]config.Origin, alloc resources.Allocation, pool *parallel.Pool) int {
-	if o.report != "" {
-		return usageFail(env, usagef("--report: the HTML report of a library comparison is not available yet; use --json or --csv"))
-	}
-	if o.view != "" {
-		return usageFail(env, usagef("--view: queries on library rows are not available yet"))
-	}
 	for i := range libs {
 		if libs[i] == nil {
 			libs[i] = parse.LoadLibrary(sides[i])
@@ -54,7 +49,7 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 	if wf != nil {
 		waiver.Apply(res, wf, nil, pool)
 	}
-	info := &compare.RunInfo{OptionOrigins: map[string]string{}}
+	info := &compare.RunInfo{OptionOrigins: map[string]string{}, View: o.view}
 	for k, v := range origins {
 		info.OptionOrigins[k] = v.String()
 	}
@@ -66,12 +61,26 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 		}
 	}
 	res.Run = info
-	if o.jsonOut != "" || o.csvDir != "" {
+	if o.jsonOut != "" || o.csvDir != "" || o.report != "" {
 		export.HashInputs(res, pool, o.timestamps, nil)
 	}
+	var keep func(int) bool
+	if o.view != "" {
+		var err error
+		if keep, err = session.LibraryMatcher(res, pool)(o.view); err != nil {
+			return usageFail(env, usagef("--view: %v", err))
+		}
+	}
 	if o.csvDir != "" {
-		if err := export.WriteCSVDir(o.csvDir, res, nil, nil); err != nil {
+		if err := export.WriteCSVDir(o.csvDir, res, keep, nil); err != nil {
 			fmt.Fprintf(env.Stderr, "nvn: cannot write the CSV files: %v\n", err)
+			return ExitInput
+		}
+	}
+	if o.report != "" {
+		nls := [2]*ir.Netlist{{Side: ir.SideA, Files: libs[0].Files}, {Side: ir.SideB, Files: libs[1].Files}}
+		if err := writeReport(o.report, res, export.ReportOptions{Keep: keep, Netlists: nls}); err != nil {
+			fmt.Fprintf(env.Stderr, "nvn: cannot write the report: %v\n", err)
 			return ExitInput
 		}
 	}

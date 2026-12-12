@@ -69,7 +69,7 @@ func (r *run) rescanOf(key string) *rescan {
 // Rescan starts the re-scan of one side of a capacitance pair, or returns
 // the running or finished one (POST /runs/{run}/caps/{pair}/rescan).
 func (s *Session) Rescan(id string, pair int, side string, ground bool) (api.JobStarted, error) {
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.JobStarted{}, err
 	}

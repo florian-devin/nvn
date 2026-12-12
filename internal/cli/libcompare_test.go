@@ -104,8 +104,18 @@ func TestLibraryCSV(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "devices.csv")); err == nil {
 		t.Error("devices.csv written in library mode")
 	}
-	if code, _, errb := libCase(t, "lib-corner-param", "--report", filepath.Join(dir, "r.html")); code != ExitUsage || !strings.Contains(errb, "library comparison") {
+	// The HTML report of a library comparison (step 5), filtered by a
+	// query of the Models view.
+	report := filepath.Join(dir, "r.html")
+	if code, _, errb := libCase(t, "lib-corner-param", "--report", report, "--view", "kind:param"); code != 1 {
 		t.Errorf("--report: exit %d: %s", code, errb)
+	}
+	if data, err := os.ReadFile(report); err != nil || !strings.Contains(string(data), "Section parameters changed") ||
+		!strings.Contains(string(data), "kind:param") || strings.Contains(string(data), "http://") || strings.Contains(string(data), "https://") {
+		t.Errorf("report: %v", err)
+	}
+	if code, _, errb := libCase(t, "lib-corner-param", "--report", report, "--view", "modle:x"); code != ExitUsage || !strings.Contains(errb, "--view") {
+		t.Errorf("--view error: exit %d: %s", code, errb)
 	}
 	// --netlists forces the netlist comparison of the same inputs.
 	if code, out, _ := libCase(t, "lib-corner-param", "--netlists", "--json", "-"); code == ExitUsage || strings.Contains(out, `"mode":"libraries"`) {

@@ -37,6 +37,21 @@ type CompareOptions struct {
 	Exclude []string `json:"exclude"`
 	// Extra are other options as KEY=VALUE lines (the --set syntax).
 	Extra []string `json:"extra"`
+	// CompareMode is auto, netlists or libraries (REQ-CMP-080); "" is
+	// the preset's value.
+	CompareMode string `json:"compare_mode"`
+	// Sections limits a library comparison to these A sections (empty =
+	// all); SectionMap pairs A sections with B sections, ModelMap A
+	// model or family names with B names.
+	Sections   []string          `json:"sections"`
+	SectionMap map[string]string `json:"section_map"`
+	ModelMap   map[string]string `json:"model_map"`
+	// BinRangeParams are the bin range parameters; empty is the
+	// preset's value.
+	BinRangeParams []string `json:"bin_range_params"`
+	// CompareSectionParams compares section parameters; absent is the
+	// preset's value.
+	CompareSectionParams *bool `json:"compare_section_params,omitempty"`
 }
 
 // ModelIgnore ignores parameters for the models matching a glob.
@@ -179,6 +194,10 @@ type RunSummary struct {
 	Diagnostics []string    `json:"diagnostics"`
 	// CaseSensitive is set when names compare with case (name_case).
 	CaseSensitive bool `json:"case_sensitive"`
+	// Mode is the comparison that ran: netlists or libraries.
+	Mode string `json:"mode"`
+	// Library summarises a library comparison (nil for netlists).
+	Library *LibrarySummary `json:"library"`
 }
 
 // ClassificationPatch is the body of PATCH /runs/{run}/classification;

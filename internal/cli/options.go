@@ -207,7 +207,7 @@ var parseOptions = []option{
 			}
 			return nil
 		}},
-	{long: "view", arg: "QUERY", command: "compare", help: "Export only the device rows QUERY matches (CSV and HTML report).",
+	{long: "view", arg: "QUERY", command: "compare", help: "Export only the device rows (library mode: the library rows) QUERY matches (CSV and HTML report).",
 		set: func(o *options, v string) error { o.view = v; return nil }},
 	{long: "timestamps", command: "compare", help: "Record the date, file times and resources in the exports (not reproducible).",
 		set: func(o *options, _ string) error { o.timestamps = true; return nil }},
@@ -223,13 +223,13 @@ var parseOptions = []option{
 			o.failOn = v
 			return nil
 		}},
-	{long: "libraries", command: "compare", help: "Compare two model libraries (compare_mode = libraries); by default the mode is chosen automatically.",
+	{long: "libraries", command: "compare,interactive", help: "Compare two model libraries (compare_mode = libraries); by default the mode is chosen automatically.",
 		set: func(o *options, _ string) error { o.compareMode = "libraries"; return nil }},
-	{long: "netlists", command: "compare", help: "Compare two netlists, even when both sides are model libraries (compare_mode = netlists).",
+	{long: "netlists", command: "compare,interactive", help: "Compare two netlists, even when both sides are model libraries (compare_mode = netlists).",
 		set: func(o *options, _ string) error { o.compareMode = "netlists"; return nil }},
-	{long: "section", arg: "NAME", command: "compare", help: "Library mode: compare only this A section and its counterpart (repeatable).",
+	{long: "section", arg: "NAME", command: "compare,interactive", help: "Library mode: compare only this A section and its counterpart (repeatable).",
 		set: func(o *options, v string) error { o.sectionNames = append(o.sectionNames, v); return nil }},
-	{long: "section-map", arg: "A=B", command: "compare", help: "Library mode: pair A section A with B section B (repeatable; (file) names a side without sections).",
+	{long: "section-map", arg: "A=B", command: "compare,interactive", help: "Library mode: pair A section A with B section B (repeatable; (file) names a side without sections).",
 		set: func(o *options, v string) error {
 			if a, b, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(a) == "" || strings.TrimSpace(b) == "" {
 				return fmt.Errorf("invalid --section-map %q (expected A=B)", v)

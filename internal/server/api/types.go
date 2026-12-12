@@ -144,4 +144,5 @@ var All = []any{
 	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, IncludePaths{}, NetlistRules{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, PresetImport{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
+	SideSections{}, LibraryPage{}, LibraryDetail{}, LibraryMatrix{},
 }

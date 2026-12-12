@@ -1,0 +1,172 @@
+package session
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/florian-devin/nvn/internal/server/api"
+)
+
+func libraryRun(t *testing.T, workers int, fixture string, o func(*api.CompareOptions)) (*Session, string) {
+	t.Helper()
+	s := newTestSession(t, workers)
+	s.cfg.WaiversDir = t.TempDir()
+	load(t, s, "a", filepath.Join(fixtures, fixture, "a/models.lib"))
+	load(t, s, "b", filepath.Join(fixtures, fixture, "b/models.lib"))
+	opts := s.InitialOptions()
+	if o != nil {
+		o(&opts)
+	}
+	return s, runCompare(t, s, opts)
+}
+
+// Covers: REQ-UI-012, REQ-CMP-080
+func TestLibraryRunInSession(t *testing.T) {
+	for _, workers := range []int{1, 4} {
+		s, id := libraryRun(t, workers, "lib-corner-param", nil)
+		secs, err := s.Sections("a")
+		if err != nil || !secs.Library || len(secs.Sections) != 2 || secs.Sections[0].Name != "tt" || secs.Sections[1].Models != 2 {
+			t.Fatalf("sections = %+v, %v", secs, err)
+		}
+		sum, err := s.RunSummary(id)
+		if err != nil || sum.Mode != "libraries" || sum.Library == nil {
+			t.Fatalf("summary = %+v, %v", sum, err)
+		}
+		if len(sum.Library.Columns) != 2 || sum.Library.Columns[1].Label != "ff" || sum.Library.Columns[1].ParamsChanged != 1 ||
+			sum.Library.SectionsDiffering != 1 || sum.A.EntryName != "models.lib" {
+			t.Errorf("library summary = %+v", sum.Library)
+		}
+		// Grouped by item: the parameter and the two bins, each in ff.
+		page, err := s.LibraryRows(id, LibraryQuery{Parent: -1, Facets: []string{"status", "kind", "section"}})
+		if err != nil || page.Error != nil {
+			t.Fatalf("rows = %+v, %v", page, err)
+		}
+		if page.Total != 3 || !page.DefaultStatus || page.Sections != 1 {
+			t.Fatalf("grouped rows = %+v", page.Rows)
+		}
+		var bin api.LibraryRow
+		for _, r := range page.Rows {
+			if strings.Join(r.Sections, ",") != "ff" || r.Rows != 2 || r.Group < 0 {
+				t.Errorf("row %+v", r)
+			}
+			if r.Kind == "model" && bin.Label == "" {
+				bin = r
+			}
+		}
+		if !strings.HasPrefix(bin.Label, "nch L [") || bin.Changed[0] != "vth0" {
+			t.Errorf("bin = %+v", bin)
+		}
+		if len(page.Facets["kind"]) != 2 {
+			t.Errorf("facets = %+v", page.Facets)
+		}
+		// The per-section rows of an item, and a query.
+		kids, _ := s.LibraryRows(id, LibraryQuery{Parent: bin.Group})
+		if kids.Total != 1 || kids.Rows[0].SectionA != "ff" || kids.Rows[0].Index != bin.Detail {
+			t.Errorf("children = %+v", kids.Rows)
+		}
+		if q, _ := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "kind:param dvth_n"}); q.Total != 1 {
+			t.Errorf("kind:param = %+v", q)
+		}
+		if q, _ := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "vth0>0.41"}); q.Total != 1 {
+			t.Errorf("vth0>0.41 = %d rows", q.Total)
+		}
+		if q, _ := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "status:identical"}); q.Total != 1 {
+			t.Errorf("status:identical = %d rows", q.Total)
+		}
+		if q, _ := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "modle:x"}); q.Error == nil {
+			t.Errorf("no query error")
+		}
+		// Detail of the bin: vth0 with its expressions.
+		d, err := s.LibraryDetail(id, bin.Detail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var vth0 api.LibraryParam
+		for _, p := range d.Params {
+			if p.Name == "vth0" {
+				vth0 = p
+			}
+		}
+		if vth0.Equal || vth0.ExprA == "" || vth0.ANum == nil || len(d.Items) != 2 || !d.Params[0].Structural || d.Params[0].Name != "type" {
+			t.Errorf("detail = %+v", d)
+		}
+		// The section parameter moves vth0 of both bins.
+		var param api.LibraryRow
+		for _, r := range page.Rows {
+			if r.Kind == "param" {
+				param = r
+			}
+		}
+		pd, _ := s.LibraryDetail(id, param.Detail)
+		if len(pd.Moves) != 2 || pd.Moves[0].Param != "vth0" {
+			t.Errorf("moves = %+v", pd.Moves)
+		}
+		m, err := s.LibraryMatrix(id, "", 0, 100)
+		if err != nil || m.Total != 3 || len(m.Rows[0].Cells) != 2 || m.Rows[0].Cells[0].Status != "identical" ||
+			m.Rows[0].Cells[1].Status != "mismatch" || len(m.Params) != 1 || m.Params[0].Name != "dvth_n" {
+			t.Errorf("matrix = %+v, %v", m, err)
+		}
+		// Netlist views are refused.
+		if _, err := s.Nets(id, NetQuery{}); err == nil {
+			t.Errorf("nets of a library run")
+		}
+		// Mark as expected on the card parameter of the bin.
+		wl, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: bin.Detail, Library: true, Param: "vth0", Reason: "shift"})
+		if err != nil || len(wl.Waivers) != 1 || wl.Waivers[0].Status != "applied" || wl.Waivers[0].Target.Section != "ff" ||
+			wl.Waivers[0].Param != "vth0" || wl.Waivers[0].Target.Range == "" {
+			t.Fatalf("waivers = %+v, %v", wl, err)
+		}
+		after, _ := s.LibraryRows(id, LibraryQuery{Parent: -1})
+		if after.Total != 2 {
+			t.Errorf("after waiver: %d rows", after.Total)
+		}
+		w, _ := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "status:waived"})
+		if w.Total != 1 || w.Rows[0].Label != bin.Label {
+			t.Errorf("waived = %+v", w.Rows)
+		}
+		// Reclassification keeps the mode.
+		tol := 0.5
+		if sum, err := s.Reclassify(id, api.ClassificationPatch{Tolerance: &tol}); err != nil || sum.Library.Differences != 0 {
+			t.Errorf("reclassify = %+v, %v", sum.Library, err)
+		}
+		// Exports.
+		var html, csv bytes.Buffer
+		if err := s.Export(id, ExportRequest{Format: "html"}, func(string, string) {}, &html); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(html.String(), "Section parameters changed") || !strings.Contains(html.String(), "dvth_n") {
+			t.Errorf("html report lacks the library tables")
+		}
+		if err := s.Export(id, ExportRequest{Format: "csv", View: "sections"}, func(string, string) {}, &csv); err != nil ||
+			!strings.HasPrefix(csv.String(), "section_a,section_b,status") {
+			t.Errorf("sections.csv = %q, %v", csv.String(), err)
+		}
+	}
+}
+
+// Covers: REQ-CMP-080
+func TestLibraryModeForcedAndNetlists(t *testing.T) {
+	// Forced netlist mode on two model libraries: no top cell, the run
+	// fails rather than comparing as libraries.
+	s := newTestSession(t, 1)
+	load(t, s, "a", filepath.Join(fixtures, "lib-corner-param/a/models.lib"))
+	load(t, s, "b", filepath.Join(fixtures, "lib-corner-param/b/models.lib"))
+	o := s.InitialOptions()
+	o.CompareMode = "netlists"
+	started, err := s.Run(api.RunRequest{Options: o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := s.Wait(started.Job); j.State != "failed" {
+		t.Errorf("forced netlists = %+v", j)
+	}
+	s2, id2 := libraryRun(t, 1, "lib-section-renamed", func(o *api.CompareOptions) {
+		o.SectionMap = map[string]string{"tt": "typical"}
+	})
+	sum2, _ := s2.RunSummary(id2)
+	if sum2.Library == nil || sum2.Library.Columns[0].Label != "tt ↔ typical" {
+		t.Errorf("section map = %+v", sum2.Library)
+	}
+}

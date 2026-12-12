@@ -17,10 +17,10 @@
 </header>
 <main>
   <section class="run" aria-label="Run">
-    {{range .Sides}}<div class="side"><span class="badge s{{.Letter}}">{{.Letter}}</span><span class="mono">{{.Entry}}</span><span class="faint">{{.Dialects}} · {{.Files}} files · top {{if .Top}}{{.Top}}{{else}}(top level){{end}} · {{count .Devices}} devices · {{count .Nets}} nets</span></div>
+    {{range .Sides}}<div class="side"><span class="badge s{{.Letter}}">{{.Letter}}</span><span class="mono">{{.Entry}}</span>{{if .Stats}}<span class="faint">{{.Stats}}</span>{{else}}<span class="faint">{{.Dialects}} · {{.Files}} files · top {{if .Top}}{{.Top}}{{else}}(top level){{end}} · {{count .Devices}} devices · {{count .Nets}} nets</span>{{end}}</div>
     {{end}}
     <div class="verdict"><span class="pill {{.PillTone}}">{{.Pill}}</span><span class="faint">{{.Meta}}</span></div>
-    {{if .View}}<p class="note">Device rows filtered by the view query <code>{{.View}}</code>.</p>{{end}}
+    {{if .View}}<p class="note">Rows filtered by the view query <code>{{.View}}</code>.</p>{{end}}
   </section>
   <section class="cards" aria-label="Summary">
     {{range .Cards}}<div class="card {{.Tone}}"><div class="label">{{.Label}}</div><div class="value">{{.Value}}</div>{{if .Sub}}<div class="sub">{{.Sub}}</div>{{end}}</div>

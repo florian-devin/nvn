@@ -146,3 +146,39 @@ func SubcktSchema() *Schema {
 		{Name: "instances", Type: Number, Sided: true, Doc: "number of instances"},
 	}}
 }
+
+// LibraryStatuses are the statuses of library rows (conn never occurs).
+var LibraryStatuses = []string{"identical", "mismatch", "a-only", "b-only", "waived"}
+
+// LibraryKinds are the kinds of library rows.
+var LibraryKinds = []string{"section", "param", "model", "family", "subckt", "encrypted", "ahdl"}
+
+// ModelSchema is the schema of the Models view of a library comparison
+// (specs/filtering/query-language.md#fields--models-view); params are
+// the card and section parameter names present in the result.
+func ModelSchema(params map[string]bool) *Schema {
+	fields := []*Field{
+		{Name: "status", Type: Enum, Values: LibraryStatuses, Aliases: map[string]string{
+			"same": "identical", "changed": "mismatch", "missing": "a-only", "extra": "b-only", "new": "b-only",
+		}, Doc: "identical, mismatch, a-only, b-only, waived"},
+		{Name: "kind", Type: Enum, Values: LibraryKinds, Aliases: map[string]string{"bin": "model", "cell": "subckt", "veriloga": "ahdl"},
+			Doc: "section, param, model, family, subckt, encrypted, ahdl"},
+		{Name: "section", Type: Text, Sided: true, Doc: "section name; grouped rows: any section where the item differs"},
+		{Name: "name", Type: Text, Sided: true, Doc: "model, bin, parameter, cell or file name"},
+		{Name: "family", Type: Text, Doc: "bin family (a model that is not a bin is its own family)"},
+		typeField(),
+		{Name: "mtype", Type: Text, Sided: true, Doc: "raw model type (nmos, bsim4, psp103, …)"},
+		{Name: "structural", Type: Bool, Doc: "type, level or version differs"},
+		{Name: "exprchanged", Type: Bool, Doc: "an expression changed while its value did not"},
+		{Name: "changed", Type: List, Doc: "names of differing parameters"},
+		{Name: "delta", Type: Number, Doc: "largest relative difference (delta>5%)"},
+		{Name: "delta", Type: Number, Arg: true, Doc: "relative difference of one parameter"},
+		{Name: "absdelta", Type: Number, Arg: true, Doc: "absolute difference of one parameter"},
+		{Name: "has", Type: Text, Sided: true, Doc: "card has the parameter"},
+		{Name: "sections", Type: Number, Doc: "grouped rows: number of sections where the item differs"},
+		{Name: "waived", Type: Bool, Doc: "covered by a waiver"},
+		{Name: "file", Type: Text, Sided: true, Doc: "source file"},
+		{Name: "line", Type: Number, Sided: true, Doc: "source line"},
+	}
+	return &Schema{Name: "models", Fields: fields, Params: params, ParamSided: true}
+}

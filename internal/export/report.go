@@ -42,7 +42,8 @@ var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 
 // ReportOptions control the HTML report.
 type ReportOptions struct {
-	// Keep filters the device rows (the view query); nil keeps all.
+	// Keep filters the device rows (the view query), or the library rows
+	// of a library comparison; nil keeps all.
 	Keep func(int) bool
 	// Diags are the netlists of the sides, to locate diagnostics; nil
 	// prints them without a location.
@@ -50,8 +51,9 @@ type ReportOptions struct {
 }
 
 type reportSide struct {
-	Letter, Entry, Dialects, Top string
-	Devices, Nets, Files         int
+	// Stats replaces the netlist statistics (library mode).
+	Letter, Entry, Dialects, Top, Stats string
+	Devices, Nets, Files                int
 }
 
 type reportCard struct {
@@ -213,6 +215,9 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 	}
 	d.DiagCounts = fmt.Sprintf("%d errors, %d warnings", errs, warns)
 	d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
+	if r.Library != nil {
+		libraryReport(&d, r, o)
+	}
 	return tmpl.Execute(w, d)
 }
 
