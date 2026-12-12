@@ -67,6 +67,15 @@ A [library comparison](../comparison/model-libraries.md) exports:
   the macro-model cells, each with its `section`; nets and capacitance
   stay empty. `models.csv` also lists the `subckt`, `encrypted` and
   `ahdl` rows (`summary` carries their result).
+- Implementation notes (1.2 step 5): the HTML report of a library run
+  replaces the device tables with *Section parameters changed*,
+  *Sections* (matrix glyphs `=`, `≠`, `A`, `B`, `~` for waived), *Models*
+  (grouped by item, identical items behind the *include identical*
+  toggle), *Macro-model subcircuits* and the digests; the side line shows
+  sections, models and subcircuits. `--view` (and the export query of
+  the UI) filters library rows with the Models query fields; the report
+  then lists the matching rows. The UI's *Export CSV* gives `models.csv`
+  on the Models tab and `sections.csv` on the Sections tab.
 
 ## JSON
 

@@ -152,7 +152,7 @@ step:
 | 2 | `feat/lib-read` | Section enumeration, per-section reading over files parsed once, library detection (REQ-CMP-080, 081); `nvn parse --sections`; `tools/gennetlist -library`. | Parser golden cases; corpus libraries list their sections. |
 | 3 | `feat/lib-compare` (done) | Section pairing, per-section evaluation, models, bins and coverage, section parameters, statuses and summary, reclassification (REQ-CMP-082…086, 089); `nvn compare --libraries` with JSON and CSV; library waivers. | Compare golden cases and library metamorphic properties pass; library Rosetta case gives zero differences. |
 | 4 | `feat/lib-cells` (done) | Macro-model subcircuits, encrypted blocks and Verilog-A digests (REQ-CMP-087, 088). | Golden cases for each. |
-| 5 | `feat/ui-models` | API, Load screen in library mode, Models and Sections tabs, HTML report (REQ-UI-012). | End-to-end scenario 9 passes in Firefox. |
+| 5 | `feat/ui-models` (done) | API, Load screen in library mode, Models and Sections tabs, HTML report (REQ-UI-012). | End-to-end scenario 9 passes in Firefox. |
 | 6 | `feat/model-card-flag` | `model_changed` in netlist comparisons (REQ-CMP-090). | Golden case: same netlist, one card parameter changed. |
 
 ## After 1.0 (candidates)

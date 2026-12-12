@@ -94,3 +94,47 @@ Capacitance and Net mapping:
   *Bin range parameters* chips (`bin_range_params`), switch *Compare
   section parameters* (`compare_section_params`); **Parameters** — the
   same controls as in netlist mode.
+
+## Implementation notes (1.2 step 5)
+
+- **Detection on the Load screen.** The screen reads
+  `GET /sides/{a|b}/sections` for each loaded side; library mode applies
+  when `compare_mode` is `libraries`, or is `auto` and both sides are
+  libraries. The *Compare as model libraries* switch is in the Advanced
+  section in both modes and sets `compare_mode` to `libraries` or
+  `netlists`. In library mode the side card hides the top cell selector
+  and *Browse devices*; its Sections list shows each section's models and
+  parameters.
+- **Section mapping.** Each A section row has a *Compare* checkbox
+  (`sections`; all checked is the empty list) and a B select pre-filled
+  with the B section of the same name, or "— not in B —". Choosing
+  another B section writes `section_map`; choosing the same name removes
+  the entry. B sections that no A section pairs with are listed below.
+  *Model map* is a text area of `A = B` lines; an empty *Bin range
+  parameters* list keeps the preset's value.
+- **Models tab.** Rows come from `GET /runs/{run}/library/rows`:
+  `group=item` (default) or `group=none` (*Item × section*). A grouped
+  row with more than one per-section row has a chevron that lists the
+  non-identical children (`parent=`). Selection (`sel` in the fragment) is
+  a per-section row; a grouped row selects its worst row. The *Kind* facet
+  checks every kind but `section` when the query has no `kind` clause.
+  Saved filters are not offered on the Models tab yet.
+- **Subcircuits tab** of a library run is the Models view fixed to
+  `kind:subckt`.
+- **Detail panel.** The parameter table shows, per side, the value with
+  the expression as written below it (rather than separate expression
+  columns, so that it fits the panel width); structural fields come first
+  in their own table, identical parameters behind a toggle. A model or
+  bin that differs offers *Mark as expected* per differing parameter
+  (a value-locked waiver of that parameter, `param` in the request) and
+  for the whole row (one waiver per changed parameter). The section chips
+  switch between the per-section rows of the item. The coverage sketch
+  uses a log scale when an axis spans more than a factor 20; open upper
+  bounds are drawn to the edge. A cell shows its ports; the link to a
+  Devices view of the cell is not offered, since library mode has no
+  Devices tab.
+- **Sections tab.** The matrix comes from `GET /runs/{run}/library/matrix`
+  (500 items per page, *Show more*); a column header opens the Models tab
+  with `section:<A section>` (the B section for a B-only column).
+- **Tests.** End-to-end scenario 9 (`web/e2e/library.spec.ts`) and unit
+  tests of the Load screen pieces (`web/src/screens/load/library.test.tsx`).

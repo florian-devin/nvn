@@ -243,7 +243,8 @@ by measuring how cost grows on smaller inputs and checking it against the
 9. Two model libraries → load screen switches to library mode and pre-fills
    the section mapping → compare → Models tab grouped by item → Sections
    matrix cell opens the detail panel → *Mark as expected* on a card
-   parameter.
+   parameter. (`web/e2e/library.spec.ts`, on `lib-corner-param`, since
+   1.2 step 5.)
 
 ## Requirement traceability
 
