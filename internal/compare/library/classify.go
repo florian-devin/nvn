@@ -501,20 +501,22 @@ func (c *Compare) modelRow(p *pair, mp *modelPair, o Classification) Row {
 		}
 	}
 	row.ID = c.id(p, KindModel, key)
-	paramsA, paramsB := mp.paramsA, mp.paramsB
+	var paramsA, paramsB []value
 	names := []string{row.Name, row.Family}
 	if mp.a != nil {
 		row.NameA, row.TypeA, row.DevA, row.SourceA = mp.a.name, mp.a.m.Type, mp.a.m.Kind, mp.a.src
 		names = append(names, mp.a.name)
-		if mp.fam == nil {
-			paramsA = mp.a.params
+		paramsA = mp.a.values()
+		if mp.fam != nil {
+			paramsA = cardParams(mp.a, mp.fam.dims)
 		}
 	}
 	if mp.b != nil {
 		row.NameB, row.TypeB, row.DevB, row.SourceB = mp.b.name, mp.b.m.Type, mp.b.m.Kind, mp.b.src
 		names = append(names, mp.b.name)
-		if mp.fam == nil {
-			paramsB = mp.b.params
+		paramsB = mp.b.values()
+		if mp.fam != nil {
+			paramsB = cardParams(mp.b, mp.fam.dims)
 		}
 	}
 	nStructural := 0

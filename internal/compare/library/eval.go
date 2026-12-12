@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -19,8 +20,103 @@ type value struct {
 	Loc  ir.Loc
 }
 
-// model is a model card of a section, its parameters evaluated in the
-// section's scope.
+// card is what a model card gives whatever the section reading it: its
+// parameters by normalised name, sorted, the last definition of a name
+// kept, and structural fields (type, level, version) apart. Values that
+// do not depend on parameters are evaluated once; dep lists the others.
+// Sections reaching the same card share it (REQ-CMP-089).
+type card struct {
+	params              []value
+	dep                 []int32
+	typ, level, version *ir.Value
+	depStructural       bool
+}
+
+// cards are the cards of a side by the parameters they were read with:
+// sections reaching one statement share its parameter list.
+type cards struct {
+	mu sync.Mutex
+	m  map[*ir.Param]*card
+}
+
+func constant(v ir.Value) (ir.Value, bool) {
+	if v.IsNum || v.Expr == nil {
+		return v, true
+	}
+	x, err := expr.Eval(v.Expr, emptyEnv{})
+	if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+		return v, false
+	}
+	v.Num, v.IsNum = x, true
+	return v, true
+}
+
+// emptyEnv defines no name and no function.
+type emptyEnv struct{}
+
+func (emptyEnv) Param(name string) (float64, error) { return 0, &expr.UndefinedError{Name: name} }
+func (emptyEnv) Func(string) (*expr.Func, bool)     { return nil, false }
+
+// get returns the card of a model, built on first use.
+func (cs *cards) get(m *ir.Model, fold bool) *card {
+	var key *ir.Param
+	if len(m.Params) > 0 {
+		key = &m.Params[0]
+		cs.mu.Lock()
+		c := cs.m[key]
+		cs.mu.Unlock()
+		if c != nil {
+			return c
+		}
+	}
+	c := &card{}
+	byName := map[string]int{}
+	for _, p := range m.Params {
+		n := p.Name
+		if fold {
+			n = strings.ToLower(n)
+		}
+		v, ok := constant(p.Value)
+		if structural[strings.ToLower(n)] {
+			x := v
+			c.depStructural = c.depStructural || !ok
+			switch strings.ToLower(n) {
+			case "type":
+				c.typ = &x
+			case "level":
+				c.level = &x
+			case "version":
+				c.version = &x
+			}
+			continue
+		}
+		if i, ok := byName[n]; ok {
+			c.params[i] = value{Name: n, V: v, Loc: p.Loc}
+			continue
+		}
+		byName[n] = len(c.params)
+		c.params = append(c.params, value{Name: n, V: v, Loc: p.Loc})
+	}
+	sort.Slice(c.params, func(i, j int) bool { return c.params[i].Name < c.params[j].Name })
+	for i, p := range c.params {
+		if p.V.Expr != nil && !p.V.IsNum {
+			c.dep = append(c.dep, int32(i))
+		}
+	}
+	if key != nil {
+		cs.mu.Lock()
+		if prev := cs.m[key]; prev != nil {
+			c = prev
+		} else {
+			cs.m[key] = c
+		}
+		cs.mu.Unlock()
+	}
+	return c
+}
+
+// model is a model card read by a section: the shared card, and the
+// values of its parameters that depend on the section.
 type model struct {
 	m    *ir.Model
 	name string
@@ -30,12 +126,35 @@ type model struct {
 	family     string
 	familyName string
 	bin        int
-	// params are the card parameters by normalised name, sorted, the
-	// last definition of a name kept; structural fields (type, level,
-	// version) are left out.
-	params              []value
+	card       *card
+	// vals are the values of card.dep in the section; NaN when a value
+	// cannot be evaluated (it is then compared as written).
+	vals                []float64
 	typ, level, version *ir.Value
 	src                 string
+}
+
+// at returns parameter i of the card as the section sees it.
+func (m *model) at(i int) value {
+	v := m.card.params[i]
+	if len(m.vals) > 0 {
+		if k := sort.Search(len(m.card.dep), func(k int) bool { return int(m.card.dep[k]) >= i }); k < len(m.card.dep) && int(m.card.dep[k]) == i {
+			if x := m.vals[k]; !math.IsNaN(x) {
+				v.V.Num, v.V.IsNum = x, true
+			}
+		}
+	}
+	return v
+}
+
+// values returns the card parameters as the section sees them, in name
+// order (a new slice: it is not kept).
+func (m *model) values() []value {
+	out := make([]value, len(m.card.params))
+	for i := range out {
+		out[i] = m.at(i)
+	}
+	return out
 }
 
 // section is one section of a side, read and evaluated.
@@ -123,7 +242,7 @@ func eval(v ir.Value, sc *expr.Scope) ir.Value {
 }
 
 // readSection evaluates a section of a side.
-func readSection(lib *parse.Library, s *parse.Section, order int, fold bool) *section {
+func readSection(lib *parse.Library, s *parse.Section, order int, fold bool, cs *cards) *section {
 	nl := s.Netlist
 	out := &section{s: s, name: s.Name, key: nameKey(s.Name, fold), order: order,
 		params: map[string]value{}, models: map[string]*model{}, families: map[string][]*model{}}
@@ -157,40 +276,32 @@ func readSection(lib *parse.Library, s *parse.Section, order int, fold bool) *se
 	sort.Strings(keys)
 	for _, k := range keys {
 		m := nl.Models[k]
-		md := &model{m: m, name: m.Name, key: nameKey(m.Name, fold),
-			src: srcText(nl, m.Loc)}
+		md := &model{m: m, name: m.Name, key: nameKey(m.Name, fold), src: srcText(nl, m.Loc)}
 		if m.BinOf != "" {
 			md.family = nameKey(m.BinOf, fold)
 			md.familyName = m.BinOf
 			md.bin, _ = strconv.Atoi(m.Name[len(m.BinOf)+1:])
 		}
-		byName := map[string]int{}
-		for _, p := range m.Params {
-			n := p.Name
-			if fold {
-				n = strings.ToLower(n)
-			}
-			ev := eval(p.Value, sc)
-			if structural[strings.ToLower(n)] {
-				x := ev
-				switch strings.ToLower(n) {
-				case "type":
-					md.typ = &x
-				case "level":
-					md.level = &x
-				case "version":
-					md.version = &x
+		c := cs.get(m, fold)
+		md.card = c
+		md.typ, md.level, md.version = c.typ, c.level, c.version
+		if c.depStructural {
+			for _, f := range []**ir.Value{&md.typ, &md.level, &md.version} {
+				if *f != nil {
+					x := eval(**f, sc)
+					*f = &x
 				}
-				continue
 			}
-			if i, ok := byName[n]; ok {
-				md.params[i] = value{Name: n, V: ev, Loc: p.Loc}
-				continue
-			}
-			byName[n] = len(md.params)
-			md.params = append(md.params, value{Name: n, V: ev, Loc: p.Loc})
 		}
-		sort.Slice(md.params, func(i, j int) bool { return md.params[i].Name < md.params[j].Name })
+		if len(c.dep) > 0 {
+			md.vals = make([]float64, len(c.dep))
+			for k, i := range c.dep {
+				md.vals[k] = math.NaN()
+				if e := eval(c.params[i].V, sc); e.IsNum {
+					md.vals[k] = e.Num
+				}
+			}
+		}
 		out.models[md.key] = md
 		if md.family != "" {
 			out.families[md.family] = append(out.families[md.family], md)
@@ -217,9 +328,10 @@ func srcText(nl *ir.Netlist, l ir.Loc) string {
 
 // param returns the value of a card parameter.
 func (m *model) param(name string) (value, bool) {
-	i := sort.Search(len(m.params), func(i int) bool { return m.params[i].Name >= name })
-	if i < len(m.params) && m.params[i].Name == name {
-		return m.params[i], true
+	ps := m.card.params
+	i := sort.Search(len(ps), func(i int) bool { return ps[i].Name >= name })
+	if i < len(ps) && ps[i].Name == name {
+		return m.at(i), true
 	}
 	return value{}, false
 }

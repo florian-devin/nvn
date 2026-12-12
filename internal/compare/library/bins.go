@@ -130,8 +130,9 @@ func cardParams(m *model, ds []dim) []value {
 	for _, d := range ds {
 		skip[d.min], skip[d.max] = true, true
 	}
-	out := make([]value, 0, len(m.params))
-	for _, p := range m.params {
+	all := m.values()
+	out := all[:0]
+	for _, p := range all {
 		if !skip[strings.ToLower(p.Name)] {
 			out = append(out, p)
 		}
@@ -328,32 +329,66 @@ func (g *grid) cellBox(k int) box {
 	return b
 }
 
-// areas lists the cells marked in only, cells adjacent in the last
-// dimension merged, at most limit of them.
+// areas lists the cells marked in only as boxes: adjacent cells that
+// together form a box are merged (when there are not too many of them),
+// at most limit boxes.
 func (g *grid) areas(only []bool, ds []dim, limit int) []string {
+	var bs []box
+	for k := range only {
+		if only[k] {
+			bs = append(bs, g.cellBox(k))
+		}
+	}
+	if len(bs) <= 512 {
+		bs = mergeBoxes(bs)
+	}
 	var out []string
-	n := len(g.size)
-	extra := 0
-	for k := 0; k < len(only); k++ {
-		if !only[k] {
-			continue
-		}
-		b := g.cellBox(k)
-		// Merge the following cells of the same row.
-		for n > 0 && k+1 < len(only) && only[k+1] && g.unflat(k + 1)[n-1] != 0 {
-			k++
-			b.hi[n-1] = g.cellBox(k).hi[n-1]
-		}
-		if len(out) == limit {
-			extra++
-			continue
+	for i, b := range bs {
+		if i == limit {
+			out = append(out, fmt.Sprintf("… %d more", len(bs)-limit))
+			break
 		}
 		out = append(out, b.text(ds))
 	}
-	if extra > 0 {
-		out = append(out, fmt.Sprintf("… %d more", extra))
-	}
 	return out
+}
+
+// mergeBoxes merges, until none is left, two boxes equal in every
+// dimension but one where they touch. The order of the result follows
+// the first box of each merge.
+func mergeBoxes(bs []box) []box {
+	for {
+		merged := false
+		for i := 0; i < len(bs) && !merged; i++ {
+			for j := i + 1; j < len(bs) && !merged; j++ {
+				if d, ok := touching(bs[i], bs[j]); ok {
+					bs[i].lo[d] = min(bs[i].lo[d], bs[j].lo[d])
+					bs[i].hi[d] = max(bs[i].hi[d], bs[j].hi[d])
+					bs = append(bs[:j], bs[j+1:]...)
+					merged = true
+				}
+			}
+		}
+		if !merged {
+			return bs
+		}
+	}
+}
+
+// touching returns the dimension in which two boxes touch when they are
+// equal in every other one.
+func touching(a, b box) (int, bool) {
+	d := -1
+	for i := range a.lo {
+		if a.lo[i] == b.lo[i] && a.hi[i] == b.hi[i] {
+			continue
+		}
+		if d >= 0 || a.hi[i] != b.lo[i] && b.hi[i] != a.lo[i] {
+			return 0, false
+		}
+		d = i
+	}
+	return d, d >= 0
 }
 
 // holes lists the cells inside the bounding box of the boxes that none

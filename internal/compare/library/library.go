@@ -83,8 +83,6 @@ type modelPair struct {
 	rangeA, rangeB string
 	ordinal        int
 	showOrdinal    bool
-	paramsA        []value
-	paramsB        []value
 }
 
 // familyPair is a pair of bin families, or a family of one side.
@@ -127,8 +125,9 @@ func Run(a, b *parse.Library, o Options) *Compare {
 	var secs [2][]*section
 	for i, lib := range []*parse.Library{a, b} {
 		secs[i] = make([]*section, len(lib.Sections))
+		cs := &cards{m: map[*ir.Param]*card{}}
 		pool.For(len(lib.Sections), func(k int) {
-			secs[i][k] = readSection(lib, lib.Sections[k], k, o.Fold)
+			secs[i][k] = readSection(lib, lib.Sections[k], k, o.Fold, cs)
 		})
 	}
 	c.pairs = c.pairSections(secs[0], secs[1], o)
@@ -486,12 +485,10 @@ func (c *Compare) pairBins(p *pair, as, bs []*model, all []dim, diags *ir.Diags)
 			if k < len(g[0]) {
 				e := g[0][k]
 				mp.a, mp.box, mp.rangeA = e.m, e.b, e.raw
-				mp.paramsA = cardParams(e.m, fp.dims)
 			}
 			if k < len(g[1]) {
 				e := g[1][k]
 				mp.b, mp.box, mp.rangeB = e.m, e.b, e.raw
-				mp.paramsB = cardParams(e.m, fp.dims)
 			}
 			if mp.a != nil && mp.b != nil {
 				paired++

@@ -62,3 +62,33 @@ func codes(ds []ir.Diagnostic) string {
 	}
 	return strings.Join(s, " ")
 }
+
+// Covers: REQ-CMP-080, REQ-CMP-089
+//
+// The model libraries of the corpus compare with themselves in library
+// mode without difference; their missing includes are reported.
+func TestCorpusLibrarySelfCompare(t *testing.T) {
+	pool := parallel.New(2)
+	for _, f := range []string{"skywater-sky130-fd-pr/sky130.lib.spice", "ihp-open-pdk/cornerMOSlv.lib"} {
+		path := filepath.Join("../../testdata/external", f)
+		load := func(side ir.Side) *parse.Library {
+			po := parse.DefaultOptions()
+			po.Side, po.Entries, po.Pool = side, []string{path}, pool
+			return parse.LoadLibrary(po)
+		}
+		a, b := load(ir.SideA), load(ir.SideB)
+		if m := compare.ChooseMode(a, b); !m.Libraries {
+			t.Errorf("%s: not compared as libraries: %s", f, m.Reason)
+		}
+		o := compare.Defaults()
+		_ = o.ApplyPreset(compare.DefaultPreset)
+		r := compare.RunLibraries(a, b, o, pool).Classify("t")
+		s := r.Library.Summary
+		if s.Differences != 0 || r.Summary.Topology != "matches" || s.Sections.Identical < 9 {
+			t.Errorf("%s: %+v", f, s)
+		}
+		if !strings.Contains(codes(r.Diagnostics), "INC-E-NOT-FOUND") {
+			t.Errorf("%s: missing includes not reported: %s", f, codes(r.Diagnostics))
+		}
+	}
+}
