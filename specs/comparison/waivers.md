@@ -65,7 +65,14 @@ reason = "Fast corner tightened"
 
 - Kinds: `section`, `param`, `model` (a bin by `name` = family and
   `range` = the bounds the family uses), `family`, `subckt`,
-  `encrypted` (`name` = file base name, `ordinal`), `ahdl`.
+  `encrypted` (`name` = library path, `ordinal`), `ahdl` (`name` =
+  library path) ([library path](model-libraries.md#encrypted-blocks-and-verilog-a)).
+- The values of `range` are evaluated like card values and compared with
+  the bin-pairing rule of
+  [REQ-CMP-085](model-libraries.md#bins) (1e-9 relative); a bound of the
+  family that `range` leaves out is taken as its default (0, or
+  unbounded), so a waiver written before a family gained a dimension
+  stops matching rather than matching several bins.
 - `param` and `expect` apply to `model` targets (one card parameter) and
   `expect` alone to `param` targets.
 

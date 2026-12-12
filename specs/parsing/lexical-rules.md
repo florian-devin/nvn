@@ -65,7 +65,7 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 | `.alter` | Stop reading the current file (`LEX-I-ALTER`); later variants are ignored. |
 | `.control` … `.endc` | Skipped (ngspice scripts). |
 | `.prot` / `.protect` … `.unprot` / `.unprotect` | Skipped (`INC-W-ENCRYPTED`). |
-| `.if` / `.elseif` / `.else` / `.endif` | The branch is chosen by evaluating the condition with known parameters; if it cannot be evaluated, the first branch is used and `LEX-W-CONDITION` is raised. |
+| `.if` / `.elseif` / `.else` / `.endif` | The branch is chosen by evaluating the condition with known parameters; if it cannot be evaluated, the first branch is used and `LEX-W-CONDITION` is raised. In a [library comparison](../comparison/model-libraries.md#reading-a-library-side) every branch is kept and the choice is made per section. |
 | Analysis and output statements (`.tran`, `.ac`, `.dc`, `.op`, `.print`, `.plot`, `.probe`, `.meas`, `.ic`, `.nodeset`, `.temp`, `.save`, `.data` … `.enddata`) | Ignored; counted in `nvn parse` output. |
 
 ## Spectre

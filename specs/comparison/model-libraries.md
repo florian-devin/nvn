@@ -55,10 +55,12 @@ characterisation) are a different format and are not read
 .model nch.3 nmos level=54 version=4.5 lmin=5u  lmax=20u wmin=100n wmax=10u vth0='0.40+dvth_n' toxe=1.8n
 ```
 
-Result: section `tt` identical in its models; section `ff` has the section
-parameter `dvth_n` changed (−0.03 → −0.035) and, through it, `vth0` of every
-`nch` bin; in both sections the family `nch` is *re-binned* (A `nch.2` is
-`a-only`, B `nch.2` and `nch.3` are `b-only`) with the same coverage.
+Result: in both sections the family `nch` is *re-binned*: A `nch.2` is
+`a-only`, B `nch.2` and `nch.3` are `b-only`, and the `family` row is
+`identical` (same coverage); `nch.1` pairs with `nch.1`. Section `tt` has
+no other difference, but its one-sided bins make it `mismatch`. Section
+`ff` also has the section parameter `dvth_n` changed (−0.03 → −0.035) and,
+through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
 
 ## Choosing the mode
 
@@ -105,10 +107,19 @@ parameter `dvth_n` changed (−0.03 → −0.035) and, through it, `vth0` of eve
   reaches it; what differs between sections is which statements are
   reached and the parameter values they are evaluated with. Sections are
   read in parallel ([parallelism](#determinism-parallelism-and-memory)).
+- **Conditionals.** In library mode the parse keeps every branch of a
+  conditional block (`.if` … `.endif`, Spectre `if`); the branch is chosen
+  when a section is read, by evaluating the condition with that section's
+  parameters, so two sections reaching one file may take different
+  branches. A condition that cannot be evaluated in a section takes the
+  first branch and raises `LEX-W-CONDITION` for that section
+  ([lexical rules](../parsing/lexical-rules.md#control-statements)).
 - The **content of a section** is what reading it defines: global
-  parameters (`.param`, Spectre `parameters`; a later definition replaces
-  an earlier one, as in a simulator), models, subcircuit definitions,
-  encrypted blocks and Verilog-A includes.
+  parameters (`.param`, Spectre `parameters`), models, subcircuit
+  definitions, encrypted blocks and Verilog-A includes. A parameter
+  defined more than once in a section takes its **last** definition in
+  reading order, and that value is used everywhere in the section,
+  including by expressions read before it (as HSPICE does).
 - Defines given on the command line (`-D`) or in the *Parameters* boxes
   ([REQ-IN-013](../input/sources.md#parameters)) override section
   parameters of the same name, on the side they apply to.
@@ -182,21 +193,29 @@ libraries MUST work without configuration.
 - **REQ-CMP-085** Bins of a family MUST be paired by their **range**: the
   values of the range parameters, evaluated in the section. The
   candidates are the `…min`/`…max` pairs of `bin_range_params` (default
-  `lmin lmax wmin wmax nfinmin nfinmax nfmin nfmax`); a family uses the
-  pairs of which at least one bin of either side writes a bound, so a
-  planar family is binned in (L, W) and a FinFET family in (L, NFIN)
-  with the same defaults. Two bins pair when every used bound is equal
-  within 1e-9 relative; bin numbers are ignored (A `nch.3` may pair with
-  B `nch.7`).
-  - A bin missing a bound that its family uses is paired by bin number
-    with the bin of the same number, if that one also lacks it;
-    `LIB-W-BIN-NO-RANGE` is raised.
+  `lmin lmax wmin wmax nfinmin nfinmax nfmin nfmax`). The **dimensions of
+  a family pair** are the pairs of which at least one bin, on either
+  side, writes a bound; both sides of the pair therefore use the same
+  dimensions, so a planar family is binned in (L, W) and a FinFET family
+  in (L, NFIN) with the same defaults. Bin numbers are ignored (A `nch.3`
+  may pair with B `nch.7`).
+  - A bound that a bin does not write takes the simulator default: a
+    missing `…min` is 0 and a missing `…max` is unbounded. A written L or
+    W bound of 1 m or more (the BSIM default `lmax = wmax = 1`) is also
+    taken as unbounded. When other bins of the family write that bound,
+    `LIB-W-BIN-NO-RANGE` is raised; the bin is still paired by range.
+  - Two bins pair when every bound of the family's dimensions is equal:
+    0 and unbounded only with themselves, other values within 1e-9
+    relative (`|a − b| ≤ 1e-9 · max(|a|, |b|)`).
   - Unpaired bins are `model` rows with status `a-only` or `b-only`.
+  - Every name of `bin_range_params` must end in `min` or `max` and come
+    with its counterpart (`lmin` with `lmax`); otherwise the value is
+    invalid ([REQ-CFG-002](../config/presets-and-config.md)).
 - Each family pair also gives one `family` row comparing the **coverage**
-  of each side: the union of its bin boxes in the space of the used
+  of each side: the union of its bin boxes in the space of the family's
   dimensions (L, W; L, NFIN; plus NF when bounded), ranges being
-  half-open (`lmin ≤ L < lmax`). Families that use different dimensions
-  on the two sides have no bin pairs and a coverage `mismatch`. The row is `identical` when both
+  half-open (`lmin ≤ L < lmax`). A dimension that one side never bounds
+  spans [0, ∞) on that side. The row is `identical` when both
   coverages are the same, even when the bins differ (it then says
   *re-binned*), and `mismatch` with `coverage` in `changed` otherwise; its
   detail lists the areas covered by one side only.
@@ -229,13 +248,19 @@ libraries MUST work without configuration.
 
 - **REQ-CMP-088** Encrypted blocks (`.prot`/`.unprot`, `pragma protect`)
   are never decrypted. Each block reached by a section MUST give an
-  `encrypted` row keyed by the base name of its file and its ordinal in
-  that file, compared by the SHA-256 of its bytes (line endings
-  normalised): `identical` or `mismatch`. Models defined inside a block
-  are unknown to nvn; the row says so.
-- Each `ahdl_include` reached gives an `ahdl` row keyed by the base name
-  of the included file, compared by the SHA-256 of the file when it is
-  found, `mismatch` when it is found on one side only.
+  `encrypted` row keyed by the **library path** of its file and its
+  ordinal in that file, compared by the SHA-256 of its bytes (line
+  endings normalised): `identical` or `mismatch`. Models defined inside a
+  block are unknown to nvn; the row says so.
+- Each `ahdl_include` reached gives an `ahdl` row keyed by the library
+  path of the included file, compared by the SHA-256 of the file when it
+  is found, `mismatch` when it is found on one side only.
+- The **library path** of a file is its path relative to the directory it
+  was resolved from (the directory of the entry file, or the include
+  search path entry that found it), with `/` separators. Two files with
+  the same base name in different directories (`nmos/models.inc`,
+  `pmos/models.inc`) therefore have different keys, and a library moved
+  as a whole to another directory keeps its keys.
 
 ## Rows, statuses and summary
 
@@ -246,13 +271,16 @@ libraries MUST work without configuration.
 | `model` | section, model name (bins: family and range) | structural fields, parameters |
 | `family` | section, family name | bin coverage |
 | `subckt` | section, cell name | ports, devices |
-| `encrypted` | section, file base name, ordinal | SHA-256 |
-| `ahdl` | section, file base name | SHA-256 |
+| `encrypted` | section, library path, ordinal | SHA-256 |
+| `ahdl` | section, library path | SHA-256 |
 
 - Statuses are those of [parameter diff](parameter-diff.md#statuses):
   `identical`, `mismatch`, `a-only`, `b-only`, `waived` (`conn` does not
   occur). A `section` row is `mismatch` when any of its items is not
-  `identical`, waived items aside.
+  `identical`, waived items aside. A `subckt` row is `mismatch` when the
+  cell pair has at least one difference (the `differs` status of
+  [subcircuit statuses](hierarchy.md#subcircuit-statuses)); the
+  Subcircuits tab shows it with the same badge as in netlist mode.
 - Derived fields per row: `changed`, `delta_max`, `summary`
   (`vth0 0.39 → 0.385`, `type nmos → pmos`, `re-binned: 2 → 3 bins`,
   `Not found in B`), `structural`, `expr_changed`, `sections` (in grouped
@@ -263,7 +291,10 @@ libraries MUST work without configuration.
 - **Grouping across sections.** Most models are shared by every section,
   so a change in a common file appears once per section. Results can be
   grouped by item (kind and key without section): one row per item, with
-  the worst status, `sections` = the sections where it is not identical,
+  the worst status of its per-section rows (in the order `mismatch`,
+  `a-only`, `b-only`, `waived`, `identical`; an item `a-only` in some
+  sections and `b-only` in others is `mismatch`), `sections` = the
+  sections where it is not identical,
   and the per-section rows as children. Grouping is a view setting; the
   stored rows are per section.
 - Summary: sections paired / `a-only` / `b-only`; models identical /
@@ -273,8 +304,13 @@ libraries MUST work without configuration.
 - Waivers target library rows by kind, section (optional: all sections)
   and key ([waivers](waivers.md#library-targets)).
 - Batch mode: `--fail-on topology` counts unwaived `a-only` and `b-only`
-  rows, structural changes, coverage changes and subcircuit differences,
-  and ignores parameter value differences.
+  rows, structural changes, coverage changes and subcircuit pairs whose
+  topology differs (the `topology` verdict of the
+  [pipeline](pipeline.md#result-summary) inside the cell), and ignores
+  parameter value differences, in model cards and in cells alike. A
+  re-binned family counts through its one-sided bin rows even when its
+  coverage is identical: a re-cut changes which parameters some
+  geometries get, and nvn does not compare them geometry by geometry.
 
 ## Determinism, parallelism and memory
 
@@ -299,11 +335,22 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   paired device are loaded on both sides (`model_libraries = full`, or
   `.model` statements written in the netlist), and they differ under the
   rules of [REQ-CMP-084](#pairing-and-diffing-models) (evaluated in the
-  global scope of each side; for a binned family, the bin selected by the
-  device's `l` and `w`), the pair MUST get the flag `model_changed` and
-  the list of differing card parameters (`modelcard`). With `model_cards`
-  set to `flag` (default) the status is unchanged; with `mismatch` the
-  pair becomes `mismatch`; with `ignore` cards are not compared.
+  global scope of each side; for a binned family, the bin selected as
+  below), the pair MUST get the flag `model_changed` and the list of
+  differing card parameters (`modelcard`). With `model_cards` set to
+  `flag` (default) the status is unchanged; with `mismatch` the pair
+  becomes `mismatch`; with `ignore` cards are not compared.
+- **Bin selection.** On each side, the selected bin is the one whose
+  range contains the device's geometry in every dimension its family uses
+  (see [Bins](#bins), defaults for missing bounds included): L, W, NFIN
+  and NF taken from the instance after
+  [geometry scaling](../parsing/values-units-expressions.md#geometry-scaling),
+  W being the total width of the instance
+  ([OQ-19](../open-questions.md)). When that geometry cannot be
+  evaluated, or no bin or more than one bin contains it, the cards of
+  that pair are not compared: the pair gets no `model_changed` flag and
+  `modelcard` gives the reason (`geometry not evaluated`, `no bin`,
+  `bins overlap`).
 
 ## Not compared
 

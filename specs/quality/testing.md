@@ -55,6 +55,10 @@ one rule each: a corner parameter change seen on the section parameter and
 on the model parameters it moves; a structural change (`level`); a family
 re-binned with the same coverage; a FinFET family binned in L and fin
 count (`nfinmin`/`nfinmax`) with the default options; a coverage gap; bins re-numbered only; a
+bin that leaves out a bound its family writes (default bound, still paired
+by range); a `.if` on a section parameter taking different branches in two
+sections; two encrypted files with the same base name in different
+directories; a
 section renamed and paired by `section_map`; a model renamed and paired by
 `model_map`; a section on one side only; an expression changed with the
 same value; a macro-model subcircuit changed; an encrypted block changed;

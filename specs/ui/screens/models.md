@@ -33,8 +33,10 @@ Capacitance and Net mapping:
 
 ## Models tab
 
-- Filter rail (`FacetGroup`s) with facets: Status, Kind (`model`, `family`, `param`,
-  `subckt`, `encrypted`, `ahdl`), Section, Device type, Changed parameter.
+- Filter rail (`FacetGroup`s) with facets: Status, Kind (`section`,
+  `model`, `family`, `param`, `subckt`, `encrypted`, `ahdl`; every kind
+  but `section` checked by default, since sections have their own tab),
+  Section, Device type, Changed parameter.
   The *Tolerance* slider and *Parameters* chips are the reclassification
   controls of the Devices view, with the same behaviour.
 - `QueryBox` with the Models fields.

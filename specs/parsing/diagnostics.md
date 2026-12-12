@@ -101,7 +101,7 @@ New codes are added here in the pull request that introduces them.
 | `LIB-E-DUPLICATE-SECTION` | error | Library section defined twice on one side; the first definition is used (REQ-CMP-081). |
 | `LIB-W-SECTION-MAP` | warning | A `section_map` entry names a section that its side does not define (REQ-CMP-082). |
 | `LIB-W-SCALM` | warning | `.option scalm` present; model parameters are compared as written (REQ-CMP-083). |
-| `LIB-W-BIN-NO-RANGE` | warning | A bin lacks a range parameter; it is paired by bin number (REQ-CMP-085). |
+| `LIB-W-BIN-NO-RANGE` | warning | A bin does not write a range bound that other bins of its family write; the simulator default is used (0, or unbounded) and the bin is still paired by range (REQ-CMP-085). |
 | `LIB-W-BIN-OVERLAP` | warning | Two bins of a family overlap on one side (REQ-CMP-085). |
 | `LIB-W-BIN-GAP` | warning | A family's bins leave a hole inside their bounding box on one side (REQ-CMP-085). |
 | `FLT-E-QUERY` | error | A scope filter query (`exclude`, `--scope`) does not parse or check; the comparison does not run. |

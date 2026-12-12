@@ -148,7 +148,7 @@ step:
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
-| 1 | (this pull request) | This specification, ADR-0008. | Reviewed and merged; ADR-0008 accepted. |
+| 1 | [#20](https://github.com/florian-devin/nvn/pull/20) | This specification, ADR-0008. | Reviewed and merged; ADR-0008 accepted. |
 | 2 | `feat/lib-read` | Section enumeration, per-section reading over files parsed once, library detection (REQ-CMP-080, 081); `nvn parse --sections`; `tools/gennetlist -library`. | Parser golden cases; corpus libraries list their sections. |
 | 3 | `feat/lib-compare` | Section pairing, per-section evaluation, models, bins and coverage, section parameters, statuses and summary, reclassification (REQ-CMP-082…086, 089); `nvn compare --libraries` with JSON and CSV; library waivers. | Compare golden cases and library metamorphic properties pass; library Rosetta case gives zero differences. |
 | 4 | `feat/lib-cells` | Macro-model subcircuits, encrypted blocks and Verilog-A digests (REQ-CMP-087, 088). | Golden cases for each. |

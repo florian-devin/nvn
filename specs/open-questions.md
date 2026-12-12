@@ -6,8 +6,12 @@ Points that need a decision or input from users. When a question is answered,
 the relevant spec file is updated and the question is moved to *Resolved* with
 a link to the pull request.
 
-No open question at the moment. New questions are added here as
+New questions are added here as
 `| ID | Question | Default until decided | Affects |` rows.
+
+| ID | Question | Default until decided | Affects |
+| --- | --- | --- | --- |
+| OQ-19 | When a netlist device has fingers (`nf > 1`), do the simulators the team uses select its bin with the total width W or the width per finger W/NF? | Total width W. | [model cards in netlist comparisons](comparison/model-libraries.md#model-cards-in-netlist-comparisons) (REQ-CMP-090) |
 
 ## Resolved
 
