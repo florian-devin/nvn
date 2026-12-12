@@ -58,7 +58,7 @@ its states.
 | `TerminalGrid` | Role / A net / B net grid, `auto-mapped` badges, highlighted mismatching nets. |
 | `ParamTable` | Param / A / B / Δ; differing rows highlighted; ignored rows struck. Optional expression columns (A expression, B expression) and an *expression changed* tag for library results. |
 | `StatusMatrix` | Items × section pairs grid of status glyphs (`=`, `≠`, `A`, `B`, waived) with colour, sticky first column and header, keyboard navigation between cells; rows come page by page. ([Models screen](screens/models.md#sections-tab)) |
-| `CoverageSketch` | Small SVG of bin ranges in the (L, W) plane, log scales; areas covered by one side only hatched. ([Models screen](screens/models.md#detail-panel)) |
+| `CoverageSketch` | Small SVG of bin boxes in the plane of the family's first two dimensions (L × W, or L × NFIN for FinFET), log scale for lengths and widths, linear for counts; a third bounded dimension (NF) gives one sketch per range; areas covered by one side only hatched. ([Models screen](screens/models.md#detail-panel)) |
 | `IncludeTree` | Tree of files with dialect, size, status icon; actions for missing includes. |
 | `CodeView` | Virtualised, syntax-highlighted source with line numbers and highlighted ranges. |
 | `JobProgress` | Stage list with progress bars, throughput, *Cancel*. |

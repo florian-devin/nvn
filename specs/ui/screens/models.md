@@ -42,7 +42,7 @@ Capacitance and Net mapping:
   rows have an expand chevron showing one child row per section where the
   item is not identical.
 - Table columns: Status badge · Kind · Name (mono; a bin shows its family
-  and range, `nch [1u, 5u) × [100n, 10u)`) · Section (grouped: "ff, ss
+  and range, `nch L [1u, 5u) × W [100n, 10u)` or `nch L [16n, 20n) × NFIN [2, 8)`) · Section (grouped: "ff, ss
   (2 of 10)") · Type · Summary · Δ max. Default sort: status, then Δ max
   descending.
 - Footer: "Showing 22 items · 14 models changed in 2 sections".

@@ -52,7 +52,7 @@ applies in every section:
 ```toml
 [[waiver]]
 id = "w-0004"
-target = { kind = "model", name = "nch", range = ["1u", "5u", "100n", "10u"] }
+target = { kind = "model", name = "nch", range = { lmin = "1u", lmax = "5u", wmin = "100n", wmax = "10u" } }
 param = "vth0"
 reason = "Re-centred in v1.4 for every corner"
 
@@ -64,7 +64,7 @@ reason = "Fast corner tightened"
 ```
 
 - Kinds: `section`, `param`, `model` (a bin by `name` = family and
-  `range` = the values of `bin_range_params`), `family`, `subckt`,
+  `range` = the bounds the family uses), `family`, `subckt`,
   `encrypted` (`name` = file base name, `ordinal`), `ahdl`.
 - `param` and `expect` apply to `model` targets (one card parameter) and
   `expect` alone to `param` targets.

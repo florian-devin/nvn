@@ -113,7 +113,7 @@
 | `compare_mode` | `auto` \| `netlists` \| `libraries` | `auto` | [model libraries](../comparison/model-libraries.md#choosing-the-mode) |
 | `sections` | list (empty = all) | `[]` | [model libraries](../comparison/model-libraries.md#reading-a-library-side) |
 | `section_map` | table | `{}` | [model libraries](../comparison/model-libraries.md#pairing-sections) |
-| `bin_range_params` | list | `["lmin", "lmax", "wmin", "wmax"]` | [model libraries](../comparison/model-libraries.md#bins) |
+| `bin_range_params` | list | `["lmin", "lmax", "wmin", "wmax", "nfinmin", "nfinmax", "nfmin", "nfmax"]` | [model libraries](../comparison/model-libraries.md#bins) |
 | `compare_section_params` | bool | `true` | [model libraries](../comparison/model-libraries.md#section-parameters) |
 | `model_param_defaults` | list of `{model, params}` | `[]` | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) |
 | `model_cards` | `ignore` \| `flag` \| `mismatch` | `flag` | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) (netlist mode) |

@@ -172,18 +172,31 @@ HSPICE and Spectre bins `nch.1`, `nch.2`, … form the **family** `nch`
 ([device classification](../parsing/device-classification.md)). Releases
 often re-number or re-cut bins, so bin numbers are not a pairing key.
 
+A bin is valid for a box of device geometry. Planar technologies bound it
+in length and width (`lmin`/`lmax`, `wmin`/`wmax`); FinFET technologies,
+whose width is a number of fins, bound it in length and fin count
+(`nfinmin`/`nfinmax`); some libraries also bound the number of fingers
+(`nfmin`/`nfmax`). Most libraries compared with nvn are planar; FinFET
+libraries MUST work without configuration.
+
 - **REQ-CMP-085** Bins of a family MUST be paired by their **range**: the
-  values of `bin_range_params` (default `lmin`, `lmax`, `wmin`, `wmax`),
-  evaluated in the section. Two bins pair when every range parameter is
-  equal within 1e-9 relative; bin numbers are ignored (A `nch.3` may pair
-  with B `nch.7`).
-  - A bin missing a range parameter is paired by bin number with the bin
-    of the same number, if that one also lacks it; `LIB-W-BIN-NO-RANGE`
-    is raised.
+  values of the range parameters, evaluated in the section. The
+  candidates are the `…min`/`…max` pairs of `bin_range_params` (default
+  `lmin lmax wmin wmax nfinmin nfinmax nfmin nfmax`); a family uses the
+  pairs of which at least one bin of either side writes a bound, so a
+  planar family is binned in (L, W) and a FinFET family in (L, NFIN)
+  with the same defaults. Two bins pair when every used bound is equal
+  within 1e-9 relative; bin numbers are ignored (A `nch.3` may pair with
+  B `nch.7`).
+  - A bin missing a bound that its family uses is paired by bin number
+    with the bin of the same number, if that one also lacks it;
+    `LIB-W-BIN-NO-RANGE` is raised.
   - Unpaired bins are `model` rows with status `a-only` or `b-only`.
 - Each family pair also gives one `family` row comparing the **coverage**
-  of each side: the union of its bin ranges in the (L, W) plane, ranges
-  being half-open (`lmin ≤ L < lmax`). The row is `identical` when both
+  of each side: the union of its bin boxes in the space of the used
+  dimensions (L, W; L, NFIN; plus NF when bounded), ranges being
+  half-open (`lmin ≤ L < lmax`). Families that use different dimensions
+  on the two sides have no bin pairs and a coverage `mismatch`. The row is `identical` when both
   coverages are the same, even when the bins differ (it then says
   *re-binned*), and `mismatch` with `coverage` in `changed` otherwise; its
   detail lists the areas covered by one side only.

@@ -6,13 +6,8 @@ Points that need a decision or input from users. When a question is answered,
 the relevant spec file is updated and the question is moved to *Resolved* with
 a link to the pull request.
 
-New questions are added here as
+No open question at the moment. New questions are added here as
 `| ID | Question | Default until decided | Affects |` rows.
-
-| ID | Question | Default until decided | Affects |
-| --- | --- | --- | --- |
-| OQ-15 | Which parameters define bin ranges in the libraries used by the team (only `lmin`/`lmax`/`wmin`/`wmax`, or also `nfmin`/`nfmax`, `nfin`, …)? | `lmin lmax wmin wmax`, configurable with `bin_range_params`. | [model libraries](comparison/model-libraries.md#bins) |
-| OQ-16 | In netlist mode, should a changed model card make the device pair a `mismatch` by default, or only flag it? | Flag only (`model_cards = "flag"`). | [model libraries](comparison/model-libraries.md#model-cards-in-netlist-comparisons) |
 
 ## Resolved
 
@@ -35,5 +30,7 @@ Unanswered questions were resolved by accepting their proposed default
 | OQ-12 | Typical LSF jobs and display. | 1 core for small netlists; up to 64 cores and 500 GB on one host for large ones. Firefox is opened on the execution host with the job's display, no X11 forwarding — [parallelism](architecture/parallelism-and-resources.md#usage-with-lsf), [performance](architecture/performance.md#reference-conditions). |
 | OQ-13 | Read throughput of the project storage (NFS) for large files, which bounds the XL time target. | Assume ≥ 1 GB/s parallel reads for the XL target. |
 | OQ-14 | Are other schedulers (Slurm, Grid Engine, PBS) used anywhere? | Slurm, Grid Engine and PBS supported on a best-effort basis; LSF mandatory. |
+| OQ-15 | Which parameters define bin ranges? | FinFET libraries must work, most libraries are planar (product owner, 2026-12-12): default candidates `lmin lmax wmin wmax nfinmin nfinmax nfmin nfmax`, each family using the bounds its bins write — [model libraries](comparison/model-libraries.md#bins). |
+| OQ-16 | In netlist mode, does a changed model card make the device pair a `mismatch`? | No, flag only (product owner, 2026-12-12): `model_cards = "flag"` by default; `mismatch` on request — [model libraries](comparison/model-libraries.md#model-cards-in-netlist-comparisons). |
 | OQ-17 | Are built-in model parameter defaults per model family needed? | No (product owner, 2026-12-12): no built-in defaults; a parameter written on one side only is a difference unless the user sets `model_param_defaults` — [model libraries](comparison/model-libraries.md#pairing-and-diffing-models). |
 | OQ-18 | Does "`.lib` comparison" mean SPICE model libraries or Liberty timing libraries? | SPICE model libraries; Liberty stays out of scope (product owner, 2026-12-12) — [model libraries](comparison/model-libraries.md). |

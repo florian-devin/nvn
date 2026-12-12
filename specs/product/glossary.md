@@ -23,7 +23,7 @@ base. Code identifiers SHOULD use the same words.
 | **Model card** | The parameters of a model as written in its `.model`/`model` statement. |
 | **Model library** | A file or set of files defining models, usually organised in library sections. |
 | **Library section** (corner) | A named part of a model library (`.lib tt` … `.endl`, Spectre `section tt`), selected with `.lib path tt`. |
-| **Bin**, **bin family** | Models `nch.1`, `nch.2`, … each valid for a range of L and W (`lmin`…`wmax`); together they form the family `nch`. |
+| **Bin**, **bin family** | Models `nch.1`, `nch.2`, … each valid for a box of geometry: L and W (`lmin`…`wmax`) in planar technologies, L and fin count (`nfinmin`/`nfinmax`) in FinFET ones; together they form the family `nch`. |
 | **Library comparison** | Comparison mode for two model libraries ([model libraries](../comparison/model-libraries.md)); its result units are **library rows** (section, param, model, family, subckt, encrypted, ahdl). |
 | **Device kind** | Normalised classification of a device: `nmos`, `pmos`, `res`, `cap`, `ind`, `diode`, `bjt`, `jfet`, `vsrc`, `isrc`, `ctrl`, `mutual`, `blackbox`, `other`. See [device classification](../parsing/device-classification.md). |
 | **Terminal** (pin) | A connection point of a device or instance. |
