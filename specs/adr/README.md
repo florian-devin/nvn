@@ -15,7 +15,7 @@ accepted; a later ADR may supersede an earlier one.
 | [0005](0005-matching-by-partition-refinement.md) | Topology matching by iterative partition refinement | Accepted |
 | [0006](0006-toml-configuration.md) | TOML for human-edited configuration | Accepted |
 | [0007](0007-streaming-parasitic-reduction.md) | Reduce parasitic elements while parsing instead of storing them | Accepted |
-| [0008](0008-model-library-comparison.md) | Model libraries compared by key, in a mode of their own | Proposed |
+| [0008](0008-model-library-comparison.md) | Model libraries compared by key, in a mode of their own | Accepted |
 
 ## Template
 

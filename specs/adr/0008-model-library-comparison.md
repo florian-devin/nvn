@@ -1,6 +1,6 @@
 # 0008. Model libraries compared by key, in a mode of their own
 
-> Status: Proposed
+> Status: Accepted
 > Date: 2026-12-12
 
 ## Context
