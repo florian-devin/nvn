@@ -25,7 +25,7 @@ Unanswered questions were resolved by accepting their proposed default
 | OQ-07 | Oldest supported platform. | **RHEL 8** minimum — [offline and packaging](architecture/offline-and-packaging.md#supported-platforms). |
 | OQ-08 | Default waiver file location. | `~/.local/nvn/` (one file per comparison under `waivers/`) — [waivers](comparison/waivers.md#ui). |
 | OQ-09 | Is manual device pairing needed in v1? | Manual device pairing after 1.0. |
-| OQ-10 | Project licence (proprietary/internal or open source)? | No licence chosen for now; no LICENSE file. |
+| OQ-10 | Project licence (proprietary/internal or open source)? | Open source under the **MIT licence** (product owner, 2026-12-12): `LICENSE` at the repository root, shipped in the release archive. |
 | OQ-11 | Implementation language and front-end stack. | Go ([ADR-0002](adr/0002-go-single-binary.md)) and React/TypeScript ([ADR-0004](adr/0004-frontend-stack.md)), both accepted. |
 | OQ-12 | Typical LSF jobs and display. | 1 core for small netlists; up to 64 cores and 500 GB on one host for large ones. Firefox is opened on the execution host with the job's display, no X11 forwarding — [parallelism](architecture/parallelism-and-resources.md#usage-with-lsf), [performance](architecture/performance.md#reference-conditions). |
 | OQ-13 | Read throughput of the project storage (NFS) for large files, which bounds the XL time target. | Assume ≥ 1 GB/s parallel reads for the XL target. |
