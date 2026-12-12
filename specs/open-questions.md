@@ -13,7 +13,6 @@ New questions are added here as
 | --- | --- | --- | --- |
 | OQ-15 | Which parameters define bin ranges in the libraries used by the team (only `lmin`/`lmax`/`wmin`/`wmax`, or also `nfmin`/`nfmax`, `nfin`, …)? | `lmin lmax wmin wmax`, configurable with `bin_range_params`. | [model libraries](comparison/model-libraries.md#bins) |
 | OQ-16 | In netlist mode, should a changed model card make the device pair a `mismatch` by default, or only flag it? | Flag only (`model_cards = "flag"`). | [model libraries](comparison/model-libraries.md#model-cards-in-netlist-comparisons) |
-| OQ-17 | Are model parameter defaults per model family needed (a card that drops a parameter set to its default otherwise shows a difference)? | No built-in defaults; `model_param_defaults` set by the user. | [model libraries](comparison/model-libraries.md#pairing-and-diffing-models) |
 
 ## Resolved
 
@@ -37,3 +36,4 @@ Unanswered questions were resolved by accepting their proposed default
 | OQ-13 | Read throughput of the project storage (NFS) for large files, which bounds the XL time target. | Assume ≥ 1 GB/s parallel reads for the XL target. |
 | OQ-14 | Are other schedulers (Slurm, Grid Engine, PBS) used anywhere? | Slurm, Grid Engine and PBS supported on a best-effort basis; LSF mandatory. |
 | OQ-18 | Does "`.lib` comparison" mean SPICE model libraries or Liberty timing libraries? | SPICE model libraries; Liberty stays out of scope (product owner, 2026-12-12) — [model libraries](comparison/model-libraries.md). |
+| OQ-17 | Are built-in model parameter defaults per model family needed? | No (product owner, 2026-12-12): no built-in defaults; a parameter written on one side only is a difference unless the user sets `model_param_defaults` — [model libraries](comparison/model-libraries.md#pairing-and-diffing-models). |
