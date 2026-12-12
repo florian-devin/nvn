@@ -82,6 +82,10 @@ An *Other options* line that sets an option with its own switch
 with the note "Set with its control above: match_model", so that no line
 overrides a control out of sight.
 
+In library mode (two model libraries detected, or *Compare as model
+libraries* set), the title, side card statistics and options card change
+as described in the [Models screen](models.md#load-screen-in-library-mode).
+
 ## Footer bar
 
 | Situation | Status text | Primary action |

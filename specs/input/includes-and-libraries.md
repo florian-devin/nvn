@@ -71,7 +71,7 @@ read them all.
 | Depth > 64 (configurable) | `INC-E-DEPTH` | Skip deeper includes. | Fatal. |
 | Same file + section included again | `INC-I-DUPLICATE` | Read once (include guard). | Same. |
 | Not a regular file (FIFO, device, socket) | `INC-E-NOT-A-FILE` | Skip. | Fatal. |
-| Encrypted block (`.prot`/`.unprot`, `pragma protect`) | `INC-W-ENCRYPTED` | Skip the block. | Same. |
+| Encrypted block (`.prot`/`.unprot`, `pragma protect`) | `INC-W-ENCRYPTED` | Skip the block (in library mode, hash its bytes, [REQ-CMP-088](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a)). | Same. |
 
 - **REQ-INC-006** A missing include MUST NOT prevent loading. Its consequences
   are explicit: subcircuits it would have defined become **black boxes**
@@ -98,6 +98,9 @@ subcircuits.
   - `full` — parse like any other file;
   - `skip` — do not open them (diagnostic `INC-I-SKIPPED`).
 - The include tree marks such files as *declarations only* or *skipped*.
+- In a [library comparison](../comparison/model-libraries.md#reading-a-library-side)
+  every section of the entry files is read, in full, whatever
+  `model_libraries` says.
 
 ## The include tree
 

@@ -70,6 +70,7 @@ with heartbeats, and `POST /quit`.
 | `GET /sides/{a\|b}/includes` | Include tree. |
 | `GET /sides/{a\|b}/diagnostics` | Paged diagnostics; filters `code`, `severity`. |
 | `GET /sides/{a\|b}/devices` | Paged single-side device list (*Browse devices*). |
+| `GET /sides/{a\|b}/sections` | Library sections of the entry files with their counts, and whether the side is a library ([REQ-CMP-080](../comparison/model-libraries.md#choosing-the-mode)). |
 
 ### Jobs
 
@@ -82,7 +83,7 @@ with heartbeats, and `POST /quit`.
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /runs` | Start a comparison with `{options}` → `{job, run}`. |
+| `POST /runs` | Start a comparison with `{options}` → `{job, run}`; the summary says which `mode` ran (`netlists` or `libraries`). |
 | `GET /runs/{run}` | Summary ([pipeline](../comparison/pipeline.md#result-summary)). |
 | `PATCH /runs/{run}/classification` | Change `tolerance`, `ignore_params`, `compare_params`, `ignore_params_for`; synchronous re-evaluation; returns the new summary. |
 | `GET /runs/{run}/devices` | Paged device pairs with facets. |
@@ -91,6 +92,9 @@ with heartbeats, and `POST /quit`.
 | `GET /runs/{run}/caps/{pair}/elements?side=` | Kept contributors, with `complete: false` and a re-scan job ID when the pair has more ([REQ-CMP-061](../comparison/capacitance.md#aggregation-per-side)). |
 | `GET /runs/{run}/nets` / `GET /runs/{run}/nets/{pair}` | Net pairs and detail. |
 | `GET /runs/{run}/subckts` | Subcircuit rows (tree in flatten mode via `parent=`). |
+| `GET /runs/{run}/library/rows` | Library mode: paged library rows with facets; `group=item` (default) or `group=none`; `parent=` lists the per-section rows of a grouped item ([model libraries](../comparison/model-libraries.md#rows-statuses-and-summary)). |
+| `GET /runs/{run}/library/rows/{row}` | Detail: structural fields, parameters (expression and value per side, Δ, `expr_changed`), bin ranges and paired bins, family coverage, moved model parameters of a section parameter, source references. |
+| `GET /runs/{run}/library/matrix` | Items × section pairs status matrix, paged by item; same `q` as the rows. |
 | `GET /runs/{run}/export?format=html\|csv\|json&view=&q=` | Download an export. |
 | `POST /runs/{run}/export` | Write an export to a server-side `path` the user chose; returns the absolute path. |
 

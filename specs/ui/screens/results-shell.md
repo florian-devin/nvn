@@ -53,6 +53,9 @@ The Capacitance tab replaces these with its own summary cards
 | Subcircuits | cells or instance groups |
 | Side-by-side source | — |
 
+In library mode the tabs and stat cards are those of the
+[Models screen](models.md) (REQ-UI-012).
+
 ## States
 
 - **Stale result** — `StaleBanner` under the run line when inputs or options

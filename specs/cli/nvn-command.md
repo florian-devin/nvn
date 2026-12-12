@@ -114,11 +114,14 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | --- | --- |
 | `--report FILE` | Self-contained HTML report ([exports](../reports/exports.md)). |
 | `--json FILE` | Full machine-readable result. |
-| `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`). |
+| `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
 | `--view QUERY` | Apply a view filter to the exported rows ([query language](../filtering/query-language.md)). |
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
 | `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
+| `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode. |
+| `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
+| `--section-map A=B` | Library mode: pair A section `A` with B section `B`; repeatable (`section_map`). `(file)` names the implicit section of a side without sections (`--section-map '(file)=ff'`). |
 
 - **REQ-CLI-006** Batch mode MUST produce byte-identical JSON output for
   identical inputs and options (stable ordering, no timestamps unless
@@ -129,7 +132,10 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 Parses one netlist (one side) and prints: files and detected dialects, the
 include tree, subcircuits, counts per device kind, nets, and diagnostics.
 `--json FILE` dumps the IR; `--tree` prints only the include tree. Useful for
-debugging include paths and dialect detection.
+debugging include paths and dialect detection. `--sections` lists the
+library sections of the entry files with their counts of parameters,
+models, bins, subcircuits and encrypted blocks, each section read as in a
+[library comparison](../comparison/model-libraries.md#reading-a-library-side).
 
 ## Options common to all modes
 

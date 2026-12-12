@@ -44,12 +44,33 @@ buttons) and from batch mode.
 | `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a` |
 | `subcircuits.csv` | `cell_a, cell_b, path, status, devices_a, devices_b, differences` |
 
+## Library mode
+
+A [library comparison](../comparison/model-libraries.md) exports:
+
+- HTML: run header and summary; changed section parameters per section;
+  the Sections matrix (items that differ); library rows that are not
+  identical (grouped by item, *include identical* option); macro-model
+  subcircuits; encrypted and Verilog-A digests; waivers; diagnostics.
+- CSV:
+
+  | File | Columns |
+  | --- | --- |
+  | `sections.csv` | `section_a, section_b, status, params_changed, models_a, models_b, differences` |
+  | `models.csv` | `section_a, section_b, kind, name_a, name_b, family, range_a, range_b, ordinal, status, underlying_status, type_a, type_b, structural, changed, delta_max, summary, waived, source_a, source_b` |
+  | `model-params.csv` | `section_a, section_b, kind, name_a, name_b, param, expr_a, value_a, expr_b, value_b, delta, equal, expr_changed, ignored` (one row per differing parameter of the exported rows) |
+
+- JSON: the same document with `"mode": "libraries"` and a `library`
+  object (sections, rows with their parameters, coverage of families);
+  device, net and capacitance arrays hold only macro-model results.
+
 ## JSON
 
 - One document with `"schema": "nvn.result/1"`: inputs, options, summary,
   diagnostics, all device pairs (identical included), net pairs, capacitance
   pairs (with contributing element references), subcircuits, waivers.
-- A JSON Schema is shipped in `docs/schema/nvn.result-1.json`.
+- A JSON Schema is shipped in `docs/schema/nvn.result-1.json`; `mode` and
+  `library` are optional members added for library comparisons.
 - Ordering is deterministic ([REQ-CLI-006](../cli/nvn-command.md#batch-mode-nvn-compare)).
 
 ## Implementation notes (M4)

@@ -4,7 +4,9 @@
 > Related: [architecture](../architecture/overview.md#engine-pipeline), [options](../config/presets-and-config.md#comparison-options)
 
 A comparison takes two **elaborated** sides and a set of **options** and
-produces a **result**. Stages run in this order:
+produces a **result**. In library mode (`compare_mode = libraries`) the
+stages are those of [model library comparison](model-libraries.md) instead.
+Stages run in this order:
 
 | # | Stage | Per side | Spec |
 | --- | --- | --- | --- |
