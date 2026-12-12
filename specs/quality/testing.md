@@ -58,12 +58,15 @@ count (`nfinmin`/`nfinmax`) with the default options; a coverage gap; bins re-nu
 bin that leaves out a bound its family writes (default bound, still paired
 by range); a `.if` on a section parameter taking different branches in two
 sections; two encrypted files with the same base name in different
-directories; a
+directories; two bins of one side with equal ranges; a library with
+`.option scalm` and bounds written in µm; bins whose bounds pair only
+after rounding (`1u` and `0.5u*2`) with identical coverage; a standalone
+corner file paired with section `ff` through `section_map` `(file)`; a
 section renamed and paired by `section_map`; a model renamed and paired by
 `model_map`; a section on one side only; an expression changed with the
 same value; a macro-model subcircuit changed; an encrypted block changed;
-automatic mode detection for a library, a plain model file and a cell
-library. A **library Rosetta** case writes one small library (two
+automatic mode detection for a library, a plain model file, a model
+file with macro-model `.subckt` wrappers and a cell library. A **library Rosetta** case writes one small library (two
 sections, a binned family, a macro-model) in `hspice`, `eldo` and
 `spectre`: every pair compares with zero differences. The corpus file
 `sky130.lib.spice` compared with itself gives zero differences with its

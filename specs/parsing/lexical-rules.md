@@ -64,7 +64,7 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 | `.end` | Stop reading the current file. |
 | `.alter` | Stop reading the current file (`LEX-I-ALTER`); later variants are ignored. |
 | `.control` … `.endc` | Skipped (ngspice scripts). |
-| `.prot` / `.protect` … `.unprot` / `.unprotect` | Skipped (`INC-W-ENCRYPTED`). |
+| `.prot` / `.protect` … `.unprot` / `.unprotect` | Skipped (`INC-W-ENCRYPTED`). In a [library comparison](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) the content is still not parsed, but the bytes of the block are hashed (SHA-256) for its `encrypted` row. |
 | `.if` / `.elseif` / `.else` / `.endif` | The branch is chosen by evaluating the condition with known parameters; if it cannot be evaluated, the first branch is used and `LEX-W-CONDITION` is raised. In a [library comparison](../comparison/model-libraries.md#reading-a-library-side) every branch is kept and the choice is made per section. |
 | Analysis and output statements (`.tran`, `.ac`, `.dc`, `.op`, `.print`, `.plot`, `.probe`, `.meas`, `.ic`, `.nodeset`, `.temp`, `.save`, `.data` … `.enddata`) | Ignored; counted in `nvn parse` output. |
 

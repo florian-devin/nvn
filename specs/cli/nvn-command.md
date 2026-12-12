@@ -121,7 +121,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode. |
 | `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
-| `--section-map A=B` | Library mode: pair A section `A` with B section `B`; repeatable (`section_map`). |
+| `--section-map A=B` | Library mode: pair A section `A` with B section `B`; repeatable (`section_map`). `(file)` names the implicit section of a side without sections (`--section-map '(file)=ff'`). |
 
 - **REQ-CLI-006** Batch mode MUST produce byte-identical JSON output for
   identical inputs and options (stable ordering, no timestamps unless

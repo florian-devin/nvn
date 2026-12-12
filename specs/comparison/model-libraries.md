@@ -71,12 +71,14 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
   1. its entry files define at least one library section (SPICE
      `.lib name` … `.endl`, Spectre `library` … `section`) and contain no
      element outside section definitions; or
-  2. it defines models and contains no element and no subcircuit
-     definition (a plain model file).
+  2. it defines at least one model and contains no element outside
+     subcircuit definitions (a model file, possibly with macro-model
+     `.subckt` wrappers around its cards).
 
   The choice is reported with `LIB-I-MODE`, which says why. A side made
-  only of subcircuit definitions is a cell library and keeps the
-  netlist comparison of [all cells](hierarchy.md#all-cells-no-top-cell).
+  only of subcircuit definitions, with no model, is a cell library and
+  keeps the netlist comparison of
+  [all cells](hierarchy.md#all-cells-no-top-cell).
   `--libraries` / `--netlists` (or the Load screen switch) force the
   mode.
 
@@ -100,7 +102,9 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
     included by two sections is read for each of them.
   - A section name defined twice on one side (two entry files, or twice in
     one file) raises `LIB-E-DUPLICATE-SECTION`; the first definition is
-    used.
+    used and the run continues. Like the `INC-E-…` errors
+    ([failure handling](../input/includes-and-libraries.md#failure-handling)),
+    it makes batch mode exit with code 3 only with `--strict`.
   - The option `sections` (default: all) limits the comparison to the
     listed A section names (and their counterparts in B).
 - Each file is **parsed once per side** and shared by every section that
@@ -130,7 +134,12 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
   rule of [normalisation](normalization.md#names) (`name_case = auto`: case
   is ignored when a file of either side is in a SPICE family dialect), then
   by `section_map` (`{ tt = "typical" }`, A name → B name), which takes
-  precedence. The implicit sections of the two sides pair with each other.
+  precedence. The implicit sections of the two sides pair with each other
+  by default. `(file)` may be used as a key or a value of `section_map`
+  (and of `--section-map`, `sections`), so that a standalone corner file
+  can be compared with one section of a sectioned library:
+  `section_map = { "(file)" = "ff" }`, or `--section-map '(file)=ff'`. A
+  section paired through `section_map` is no longer paired by name.
   A `section_map` entry that names a section absent from its side raises
   `LIB-W-SECTION-MAP`.
 - An unpaired section is a `section` row with status `a-only` or `b-only`;
@@ -151,8 +160,12 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
 - Values that cannot be evaluated follow
   [REQ-CMP-052](parameter-diff.md#expressions-that-cannot-be-evaluated).
 - Geometry scaling (`.option scale`) applies to instances, not to model
-  cards. HSPICE `.option scalm` (model parameter scaling) is not applied:
-  values are compared as written and `LIB-W-SCALM` is raised.
+  cards. HSPICE `.option scalm` (model parameter scaling) is applied only
+  to the L and W bin range bounds (`lmin`, `lmax`, `wmin`, `wmax`), on the
+  side and in the section where it is set, before bins are paired and
+  coverage is computed ([Bins](#bins)); fin and finger counts are not
+  scaled. Every other card parameter is compared as written, and
+  `LIB-W-SCALM` is raised.
 
 ## Pairing and diffing models
 
@@ -198,15 +211,25 @@ libraries MUST work without configuration.
   side, writes a bound; both sides of the pair therefore use the same
   dimensions, so a planar family is binned in (L, W) and a FinFET family
   in (L, NFIN) with the same defaults. Bin numbers are ignored (A `nch.3`
-  may pair with B `nch.7`).
+  may pair with B `nch.7`). L and W bounds are taken after `scalm`
+  ([evaluating values](#evaluating-values)).
   - A bound that a bin does not write takes the simulator default: a
     missing `…min` is 0 and a missing `…max` is unbounded. A written L or
-    W bound of 1 m or more (the BSIM default `lmax = wmax = 1`) is also
-    taken as unbounded. When other bins of the family write that bound,
+    W bound of 1 m or more after `scalm` (the BSIM default
+    `lmax = wmax = 1`) is also taken as unbounded. When other bins of the family write that bound,
     `LIB-W-BIN-NO-RANGE` is raised; the bin is still paired by range.
   - Two bins pair when every bound of the family's dimensions is equal:
     0 and unbounded only with themselves, other values within 1e-9
     relative (`|a − b| ≤ 1e-9 · max(|a|, |b|)`).
+  - **Equal ranges on one side.** When several bins of one family on one
+    side have equal ranges, the bins with that range are ordered by bin
+    number on each side and paired in that order (first with first); the
+    extra bins of the longer list are one-sided. Each of them gets an
+    **ordinal** (1, 2, … in that order) that is part of its key, so keys
+    stay unique and stable whatever the number of workers (REQ-CMP-089);
+    the ordinal is shown only when it is greater than 1 or a sibling
+    exists (`nch L [1u, 5u) × W [100n, 10u) #2`). `LIB-W-BIN-OVERLAP` is
+    raised as for any overlap.
   - Unpaired bins are `model` rows with status `a-only` or `b-only`.
   - Every name of `bin_range_params` must end in `min` or `max` and come
     with its counterpart (`lmin` with `lmax`); otherwise the value is
@@ -214,7 +237,12 @@ libraries MUST work without configuration.
 - Each family pair also gives one `family` row comparing the **coverage**
   of each side: the union of its bin boxes in the space of the family's
   dimensions (L, W; L, NFIN; plus NF when bounded), ranges being
-  half-open (`lmin ≤ L < lmax`). A dimension that one side never bounds
+  half-open (`lmin ≤ L < lmax`). Coverage uses the same tolerance as bin
+  pairing: before the unions are computed, the bound values of each
+  dimension, from both sides, are sorted and grouped so that consecutive
+  values within 1e-9 relative fall in one group, and every value is
+  replaced by the smallest value of its group. Bounds that pair bins
+  therefore never leave a sliver covered by one side only. A dimension that one side never bounds
   spans [0, ∞) on that side. The row is `identical` when both
   coverages are the same, even when the bins differ (it then says
   *re-binned*), and `mismatch` with `coverage` in `changed` otherwise; its
@@ -294,7 +322,9 @@ libraries MUST work without configuration.
   the worst status of its per-section rows (in the order `mismatch`,
   `a-only`, `b-only`, `waived`, `identical`; an item `a-only` in some
   sections and `b-only` in others is `mismatch`), `sections` = the
-  sections where it is not identical,
+  sections where its row is not `identical` (waived rows included: they
+  are differences, and the Sections matrix shows them with the waived
+  glyph; the Models tab count and `--fail-on` leave them out),
   and the per-section rows as children. Grouping is a view setting; the
   stored rows are per section.
 - Summary: sections paired / `a-only` / `b-only`; models identical /

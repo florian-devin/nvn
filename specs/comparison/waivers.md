@@ -64,7 +64,8 @@ reason = "Fast corner tightened"
 ```
 
 - Kinds: `section`, `param`, `model` (a bin by `name` = family and
-  `range` = the bounds the family uses), `family`, `subckt`,
+  `range` = the bounds the family uses, plus `ordinal` when several bins
+  of one side have that range), `family`, `subckt`,
   `encrypted` (`name` = library path, `ordinal`), `ahdl` (`name` =
   library path) ([library path](model-libraries.md#encrypted-blocks-and-verilog-a)).
 - The values of `range` are evaluated like card values and compared with
