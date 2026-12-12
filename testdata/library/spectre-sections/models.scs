@@ -1,0 +1,3 @@
+simulator lang=spectre
+model nch bsim4 type=n vth0=0.4+dvth
+model nch.1 bsim4 type=n lmin=1u lmax=2u vth0=0.41+dvth

@@ -1,0 +1,65 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 2 library sections and no element outside them",
+  "files": [
+    "./top.lib",
+    "./models.inc",
+    "./fast_extra.inc"
+  ],
+  "sections": [
+    {
+      "name": "fast",
+      "defined": "./top.lib:2",
+      "files": [
+        "./top.lib",
+        "./models.inc",
+        "./fast_extra.inc"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 2,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "corner = 1"
+      ],
+      "models": [
+        "nch nmos",
+        "nch_hv nmos"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    },
+    {
+      "name": "slow",
+      "defined": "./top.lib:7",
+      "files": [
+        "./top.lib",
+        "./models.inc"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 1,
+        "bins": 0,
+        "families": 0,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "corner = 2"
+      ],
+      "models": [
+        "nch nmos"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

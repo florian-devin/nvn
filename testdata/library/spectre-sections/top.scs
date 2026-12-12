@@ -1,0 +1,12 @@
+// Spectre library: section names are case-sensitive
+simulator lang=spectre
+library mylib
+section tt
+parameters dvth=0
+include "models.scs"
+endsection tt
+section TT
+parameters dvth=0.01
+include "models.scs"
+endsection TT
+endlibrary mylib

@@ -1,0 +1,7 @@
+* A model file without sections, with a macro-model wrapper
+.param toxn=1.8n
+.model nch nmos level=54 toxe=toxn
+.subckt nmos_rf d g s b w=1u l=100n
+m0 d g s b nch w=w l=l
+rg g 0 10
+.ends nmos_rf

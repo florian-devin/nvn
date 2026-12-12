@@ -1,0 +1,66 @@
+{
+  "side": "A",
+  "library": true,
+  "reason": "the entry files define 2 library sections and no element outside them",
+  "files": [
+    "./top.lib",
+    "./all.spice"
+  ],
+  "sections": [
+    {
+      "name": "tt",
+      "defined": "./top.lib:2",
+      "files": [
+        "./top.lib",
+        "./all.spice"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 3,
+        "bins": 2,
+        "families": 1,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "dvth_n = 0"
+      ],
+      "models": [
+        "nch.1 nmos",
+        "nch.2 nmos",
+        "pch pmos"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    },
+    {
+      "name": "ff",
+      "defined": "./top.lib:7",
+      "files": [
+        "./top.lib",
+        "./all.spice"
+      ],
+      "counts": {
+        "params": 1,
+        "models": 3,
+        "bins": 2,
+        "families": 1,
+        "subckts": 0,
+        "encrypted": 0,
+        "ahdl": 0
+      },
+      "params": [
+        "dvth_n = -0.03"
+      ],
+      "models": [
+        "nch.1 nmos",
+        "nch.2 nmos",
+        "pch pmos"
+      ],
+      "subckts": [],
+      "diagnostics": []
+    }
+  ],
+  "diagnostics": []
+}

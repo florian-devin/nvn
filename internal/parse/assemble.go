@@ -49,6 +49,16 @@ type assembler struct {
 	// its Spectre parts.
 	fileInfo map[ir.FileID][2]*para.File
 	dspf     dspfState
+
+	// Library mode (library.go). discover is set in the first pass over a
+	// section, which only finds the files it reaches: locations are not
+	// fixed up and nothing is resolved. shared is set in the second pass:
+	// file IDs are those of the whole side, and uses records how this
+	// section reached each file.
+	discover bool
+	shared   *sharedFiles
+	uses     map[ir.FileID]*fileUse
+	useOrder []ir.FileID
 }
 
 // dspfState is what the DSPF sections of a side declare, for folding.
@@ -124,7 +134,10 @@ type frame struct {
 	region  string // skipped region (control, protect, data)
 	ifs     []ifState
 	ended   bool
-	block   int // depth of skipped Spectre { … } blocks
+	// once stops reading at the end of the first definition of the
+	// selected section (a library section read from an entry file).
+	once  bool
+	block int // depth of skipped Spectre { … } blocks
 	// copyRuns is set when the file result was already assembled
 	// (include_once = false): its elements are copied, because the
 	// resolution pass updates elements in place.
@@ -136,10 +149,23 @@ type frame struct {
 // Load parses the netlist of one side.
 func Load(o Options) *ir.Netlist {
 	o.fill()
+	a := newAssembler(&o, &files{o: &o, cache: map[fileKey]*future{}})
+	entries, all := a.collectEntries()
+	a.precheck(all)
+	a.readPrelude()
+	for _, p := range entries {
+		a.entry(p)
+	}
+	return a.finish()
+}
+
+// newAssembler starts the assembly of one side, or of one library section
+// of it, over a file cache that may be shared.
+func newAssembler(o *Options, fs *files) *assembler {
 	top := &ir.Subckt{Loc: ir.NoLoc, Body: ir.BodyFull, Elements: []ir.Element{}, Ports: []string{}}
 	a := &assembler{
-		o:       &o,
-		files:   &files{o: &o, cache: map[fileKey]*future{}},
+		o:       o,
+		files:   fs,
 		nl:      &ir.Netlist{Side: o.Side, Top: top, Subckts: map[string]*ir.Subckt{}, Models: map[string]*ir.Model{}, Files: []*ir.File{}},
 		ids:     map[string]ir.FileID{},
 		seen:    map[string]bool{},
@@ -172,8 +198,14 @@ func Load(o Options) *ir.Netlist {
 	if o.Scale > 0 {
 		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
 	}
-	// Entry paths: files, and the entry files of folders (REQ-IN-004).
-	var entries, all []string
+	return a
+}
+
+// collectEntries returns the entry files of the side: the files given,
+// and the entry files of folders (REQ-IN-004); all lists every file to
+// read, for the memory pre-check. It sets the entry directory.
+func (a *assembler) collectEntries() (entries, all []string) {
+	o := a.o
 	for i, e := range o.Entries {
 		abs, err := filepath.Abs(e)
 		if err != nil {
@@ -201,20 +233,24 @@ func Load(o Options) *ir.Netlist {
 		entries = append(entries, abs)
 		all = append(all, abs)
 	}
-	a.precheck(all)
-	// Text given before the netlist (the Load screen's *Parameters*): read
-	// first, as if written at the start of the entry files.
-	for _, p := range o.Prelude {
-		a.entryAs(p, ir.ResolutionPrelude)
+	return entries, all
+}
+
+// readPrelude reads the text given before the netlist (the Load screen's
+// *Parameters*), as if written at the start of the entry files.
+func (a *assembler) readPrelude() {
+	for _, p := range a.o.Prelude {
+		a.entryAs(p, ir.ResolutionPrelude, "")
 	}
-	for _, p := range entries {
-		a.entry(p)
-	}
-	a.materialize(top)
+}
+
+// finish resolves what was assembled and returns the netlist.
+func (a *assembler) finish() *ir.Netlist {
+	a.materialize(a.nl.Top)
 	a.resolve()
 	a.nl.Diags = a.diags.List
 	for i := range a.nl.Diags {
-		a.nl.Diags[i].Side = o.Side
+		a.nl.Diags[i].Side = a.o.Side
 	}
 	if a.nl.Diags == nil {
 		a.nl.Diags = []ir.Diagnostic{}
@@ -231,10 +267,12 @@ func (a *assembler) setOption(name string, v ir.Value) {
 }
 
 // entry reads one entry file.
-func (a *assembler) entry(path string) { a.entryAs(path, "entry") }
+func (a *assembler) entry(path string) { a.entryAs(path, "entry", "") }
 
-// entryAs reads a top-level file: an entry file, or a prelude.
-func (a *assembler) entryAs(path, rule string) {
+// entryAs reads a top-level file: an entry file, or a prelude. With a
+// section, only the first definition of that library section is read, as
+// a simulator reads .lib 'path' section (library mode, REQ-CMP-081).
+func (a *assembler) entryAs(path, rule, section string) {
 	r := a.files.get(fileKey{path: path, dialect: a.o.Dialect, forced: a.o.Dialect != "", entry: true})
 	if r.err != nil {
 		code := "IN-E-NOT-FOUND"
@@ -248,12 +286,12 @@ func (a *assembler) entryAs(path, rule string) {
 	if matchGlobs(a.o.ModelLibraryGlobs, path) {
 		mode = a.o.ModelLibraries
 	}
-	id := a.register(r, nil, rule, mode, "")
+	id := a.register(r, nil, rule, mode, section)
 	if mode == ir.ReadSkipped {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return
 	}
-	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1, section: section, once: section != ""}
 	a.assemble(r, f)
 	// Each entry file closes its own subcircuits.
 	for len(a.scopes) > 1 {
@@ -276,6 +314,9 @@ func unwrap(err error) error {
 
 // register returns the file ID of a path, adding it to the netlist.
 func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.ReadMode, section string) ir.FileID {
+	if a.shared != nil {
+		return a.registerShared(r, at, rule, mode, section)
+	}
 	id, ok := a.ids[r.path]
 	if !ok {
 		id = ir.FileID(len(a.nl.Files))
@@ -292,7 +333,7 @@ func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.Rea
 		a.nl.Files = append(a.nl.Files, f)
 	}
 	f := a.nl.Files[id]
-	if r.err == nil {
+	if r.err == nil && !a.discover {
 		// Every parse of the path is fixed up, also a second parse under
 		// another key (an included file that is also an entry file).
 		r.fixup(a.o.Pool, id)
@@ -325,7 +366,9 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
 	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
 	f.baseDeep = len(a.scopes)
-	f.copyRuns = a.used[r] > 0
+	// Sections share file results: elements are always copied in the
+	// second pass of library mode, since resolution updates them in place.
+	f.copyRuns = a.used[r] > 0 || a.shared != nil
 	a.used[r]++
 	a.prefetch(r, f)
 	for ci := range r.chunks {
@@ -351,6 +394,16 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	}
 }
 
+// selects reports whether a section definition is the selected section:
+// names are case-sensitive in Spectre files and ignore case in the SPICE
+// family.
+func (f *frame) selects(name string) bool {
+	if f.dialect == ir.Spectre {
+		return name == f.section
+	}
+	return strings.EqualFold(name, f.section)
+}
+
 // readable reports whether items are read under the section rules.
 func (f *frame) readable() bool {
 	if f.section == "" {
@@ -374,11 +427,14 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			a.diags.Addf("PAR-E-SYNTAX", &l, "nested .lib %s inside a library section", it.Name)
 		}
 		f.inDef = true
-		if f.section != "" && strings.EqualFold(it.Name, f.section) && f.ifActive() {
+		if f.section != "" && f.selects(it.Name) && f.ifActive() {
 			f.inSel, f.found = true, true
 		}
 		return
 	case item.Endl:
+		if f.once && f.inSel {
+			f.ended = true
+		}
 		f.inDef, f.inSel = false, false
 		return
 	}
@@ -950,7 +1006,7 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 				}
 			case item.LibDef:
 				inDef = true
-				inSel = f.section != "" && strings.EqualFold(it.Name, f.section)
+				inSel = f.section != "" && f.selects(it.Name)
 			case item.Endl:
 				inDef, inSel = false, false
 			case item.If:

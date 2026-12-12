@@ -1,0 +1,12 @@
+* tt is defined twice in this file: the first definition is used
+.lib tt
+.param corner_id=1
+.endl tt
+
+.lib TT
+.param corner_id=2
+.endl TT
+
+.lib ss
+.param corner_id=3
+.endl ss

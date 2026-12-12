@@ -1,0 +1,10 @@
+* The shared file chooses its branch with each section's parameters
+.lib fast
+.param corner=1
+.include 'models.inc'
+.endl fast
+
+.lib slow
+.param corner=2
+.include 'models.inc'
+.endl slow
