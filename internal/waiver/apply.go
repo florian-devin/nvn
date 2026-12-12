@@ -34,6 +34,10 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 	if f == nil {
 		return
 	}
+	if r.Library != nil {
+		ApplyLibrary(r, f)
+		return
+	}
 	r.WaiversFile = f.Path
 	r.Waivers = make([]compare.WaiverState, 0, len(f.Waivers))
 	if r.Summary.Topology == "error" {
@@ -96,6 +100,8 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 			default:
 				st.Status = compare.WaiverApplied
 			}
+		case IsLibraryKind(w.Target.Kind):
+			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets apply to library comparisons only"
 		default:
 			st.Status, st.Message = compare.WaiverInvalid, "net targets are not supported yet"
 		}

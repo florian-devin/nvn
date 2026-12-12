@@ -473,7 +473,8 @@ func (d *decoder) savedFilters(v *toml.Value, line int) error {
 // scalars as written, arrays joined with commas (";" for exclude, whose
 // queries contain commas), tables as NAME=VALUE pairs (KIND.NAME=VALUE
 // for nested tables), arrays of pairs as A=B, and arrays of
-// {model, params} tables as MODEL=P|P.
+// {model, params} tables as MODEL=P|P (MODEL=P:V|P:V when params is a
+// table).
 func Text(key string, v *toml.Value) (string, error) {
 	switch v.Kind {
 	case toml.String, toml.Datetime:
@@ -507,10 +508,21 @@ func Text(key string, v *toml.Value) (string, error) {
 			parts = append(parts, a+"="+b)
 		case toml.Table:
 			m, p := e.Table.Get("model"), e.Table.Get("params")
-			if m == nil || p == nil || m.Kind != toml.String || p.Kind != toml.Array {
+			if m == nil || p == nil || m.Kind != toml.String || p.Kind != toml.Array && p.Kind != toml.Table {
 				return "", fmt.Errorf("expected tables such as { model = \"nch*\", params = [\"sa\"] }")
 			}
 			var ps []string
+			if p.Kind == toml.Table {
+				// model_param_defaults: { model = "nch*", params = { vth0 = 0.4 } }
+				for _, k := range p.Table.Keys {
+					x := p.Table.Values[k]
+					if !scalar(x) {
+						return "", fmt.Errorf("expected values such as params = { vth0 = 0.4 }")
+					}
+					s, _ := Text(key, x)
+					ps = append(ps, k+":"+s)
+				}
+			}
 			for _, x := range p.Array {
 				s, _ := Text(key, x)
 				ps = append(ps, s)

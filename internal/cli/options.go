@@ -75,6 +75,11 @@ type options struct {
 	run        bool
 	noSummary  bool
 	failOn     string
+	// compareMode is set by --libraries and --netlists; sectionNames by
+	// --section and sectionMap by --section-map.
+	compareMode  string
+	sectionNames []string
+	sectionMap   []string
 }
 
 func defaultOptions() options {
@@ -216,6 +221,20 @@ var parseOptions = []option{
 				return fmt.Errorf("invalid --fail-on %q (expected any, topology or never)", v)
 			}
 			o.failOn = v
+			return nil
+		}},
+	{long: "libraries", command: "compare", help: "Compare two model libraries (compare_mode = libraries); by default the mode is chosen automatically.",
+		set: func(o *options, _ string) error { o.compareMode = "libraries"; return nil }},
+	{long: "netlists", command: "compare", help: "Compare two netlists, even when both sides are model libraries (compare_mode = netlists).",
+		set: func(o *options, _ string) error { o.compareMode = "netlists"; return nil }},
+	{long: "section", arg: "NAME", command: "compare", help: "Library mode: compare only this A section and its counterpart (repeatable).",
+		set: func(o *options, v string) error { o.sectionNames = append(o.sectionNames, v); return nil }},
+	{long: "section-map", arg: "A=B", command: "compare", help: "Library mode: pair A section A with B section B (repeatable; (file) names a side without sections).",
+		set: func(o *options, v string) error {
+			if a, b, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(a) == "" || strings.TrimSpace(b) == "" {
+				return fmt.Errorf("invalid --section-map %q (expected A=B)", v)
+			}
+			o.sectionMap = append(o.sectionMap, v)
 			return nil
 		}},
 	{long: "recursive", short: 'r', command: "parse,compare,interactive", help: "Scan folder paths recursively.",

@@ -1,0 +1,2 @@
+--section-map tt=typical
+--section-map ss=slow

@@ -28,13 +28,29 @@ const (
 	KindNet    = "net"
 )
 
+// libraryKinds are the target kinds of library rows
+// (specs/comparison/waivers.md#library-targets).
+var libraryKinds = map[string]bool{"section": true, "param": true, "model": true, "family": true,
+	"subckt": true, "encrypted": true, "ahdl": true}
+
+// IsLibraryKind reports whether a target kind names library rows.
+func IsLibraryKind(kind string) bool { return libraryKinds[kind] }
+
 // Target identifies one device pair (by A and/or B path), one
 // capacitance pair (by the names of its two nets on A and/or B) or one
-// net pair.
+// net pair; in a library comparison, one library row by kind, section
+// (optional: every section) and key.
 type Target struct {
 	Kind string   `json:"kind"`
 	A    []string `json:"a,omitempty"`
 	B    []string `json:"b,omitempty"`
+	// Library targets.
+	Section string `json:"section,omitempty"`
+	Name    string `json:"name,omitempty"`
+	// Range are the bounds of a bin as written (lmin = "1u", …), in the
+	// order of the file; Ordinal tells bins with equal ranges apart.
+	Range   [][2]string `json:"range,omitempty"`
+	Ordinal int         `json:"ordinal,omitempty"`
 }
 
 // Expect are the expected values of a value-locked waiver, as written.
@@ -296,10 +312,14 @@ func decodeWaiver(f *File, e *toml.Value, errf func(int, string, ...any) error) 
 		return w, errf(w.Line, "waiver: id %q is reserved: choose another one", w.ID)
 	case (w.Target == nil) == (w.Query == ""):
 		return w, errf(w.Line, "waiver %s: give either target or query", w.ID)
+	case w.Target != nil && w.Target.Kind == "param":
+		if w.Param != "" {
+			return w, errf(w.Line, "waiver %s: a param target takes expect but not param", w.ID)
+		}
 	case w.Expect != nil && w.Param == "":
 		return w, errf(w.Line, "waiver %s: expect needs param", w.ID)
-	case (w.Param != "" || w.Expect != nil) && (w.Target == nil || w.Target.Kind != KindDevice):
-		return w, errf(w.Line, "waiver %s: param and expect apply to device targets only", w.ID)
+	case (w.Param != "" || w.Expect != nil) && (w.Target == nil || w.Target.Kind != KindDevice && w.Target.Kind != "model"):
+		return w, errf(w.Line, "waiver %s: param and expect apply to device and model targets only", w.ID)
 	}
 	if w.Query != "" {
 		if _, perr := query.Parse(w.Query); perr != nil {
@@ -330,25 +350,75 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 		}
 		return nil, errf(line, "target.%s: expected a name or a list of names", k)
 	}
+	str := func(k string, x *toml.Value) (string, error) {
+		switch x.Kind {
+		case toml.String:
+			return x.Str, nil
+		case toml.Integer:
+			return strconv.FormatInt(x.Int, 10), nil
+		case toml.Float:
+			return strconv.FormatFloat(x.Float, 'g', -1, 64), nil
+		}
+		return "", errf(line, "target.%s: expected a value such as \"1u\"", k)
+	}
 	for _, k := range v.Table.Keys {
 		x := v.Table.Values[k]
 		var err error
 		switch k {
 		case "kind":
 			if x.Kind != toml.String {
-				return nil, errf(line, "target.kind: expected device, cap or net")
+				return nil, errf(line, "target.kind: expected device, cap, net or a library row kind")
 			}
 			t.Kind = x.Str
 		case "a":
 			t.A, err = names(k, x)
 		case "b":
 			t.B, err = names(k, x)
+		case "section", "name":
+			if x.Kind != toml.String {
+				return nil, errf(line, "target.%s: expected a name", k)
+			}
+			if k == "section" {
+				t.Section = x.Str
+			} else {
+				t.Name = x.Str
+			}
+		case "range":
+			if x.Kind != toml.Table {
+				return nil, errf(line, "target.range: expected a table such as { lmin = \"1u\", lmax = \"5u\" }")
+			}
+			for _, b := range x.Table.Keys {
+				val, err := str("range."+b, x.Table.Values[b])
+				if err != nil {
+					return nil, err
+				}
+				t.Range = append(t.Range, [2]string{strings.ToLower(b), val})
+			}
+		case "ordinal":
+			if x.Kind != toml.Integer || x.Int < 1 {
+				return nil, errf(line, "target.ordinal: expected a positive integer")
+			}
+			t.Ordinal = int(x.Int)
 		default:
-			return nil, errf(line, "target: unknown key %s (expected kind, a and b)", k)
+			return nil, errf(line, "target: unknown key %s (expected kind, a, b, section, name, range and ordinal)", k)
 		}
 		if err != nil {
 			return nil, err
 		}
+	}
+	if libraryKinds[t.Kind] {
+		switch {
+		case len(t.A) > 0 || len(t.B) > 0:
+			return nil, errf(line, "target: a %s target takes name and section, not a and b", t.Kind)
+		case t.Name == "" && !(t.Kind == "section" && t.Section != ""):
+			return nil, errf(line, "target: a %s target needs a name", t.Kind)
+		case len(t.Range) > 0 && t.Kind != "model", t.Ordinal > 0 && t.Kind != "model" && t.Kind != "encrypted":
+			return nil, errf(line, "target: range and ordinal apply to model targets only (ordinal also to encrypted targets)")
+		}
+		return t, nil
+	}
+	if t.Section != "" || t.Name != "" || len(t.Range) > 0 || t.Ordinal > 0 {
+		return nil, errf(line, "target: section, name, range and ordinal apply to library targets only")
 	}
 	max := 1
 	switch t.Kind {
@@ -356,7 +426,7 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 	case KindCap, KindNet:
 		max = 2
 	default:
-		return nil, errf(line, "target.kind: expected device, cap or net")
+		return nil, errf(line, "target.kind: expected device, cap, net or a library row kind (section, param, model, family, subckt, encrypted, ahdl)")
 	}
 	if len(t.A) == 0 && len(t.B) == 0 {
 		return nil, errf(line, "target: give a, b or both")
@@ -388,6 +458,22 @@ func encode(w *Waiver) string {
 		}
 		if len(w.Target.B) > 0 {
 			parts = append(parts, "b = "+names(w.Target.B))
+		}
+		if w.Target.Section != "" {
+			parts = append(parts, "section = "+toml.Quote(w.Target.Section))
+		}
+		if w.Target.Name != "" {
+			parts = append(parts, "name = "+toml.Quote(w.Target.Name))
+		}
+		if len(w.Target.Range) > 0 {
+			var rs []string
+			for _, b := range w.Target.Range {
+				rs = append(rs, toml.Key(b[0])+" = "+toml.Quote(b[1]))
+			}
+			parts = append(parts, "range = { "+strings.Join(rs, ", ")+" }")
+		}
+		if w.Target.Ordinal > 0 {
+			parts = append(parts, "ordinal = "+strconv.Itoa(w.Target.Ordinal))
 		}
 		fmt.Fprintf(&b, "target = { %s }\n", strings.Join(parts, ", "))
 	}

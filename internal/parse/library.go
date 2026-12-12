@@ -456,8 +456,11 @@ type Detection struct {
 
 // Detect says whether the side is a library (REQ-CMP-080): its entry
 // files define at least one section and no element outside section
-// definitions, or it defines at least one model and no element outside
-// subcircuit definitions.
+// definitions, or it defines at least one model, no element outside
+// subcircuit definitions and only macro-model wrappers: subcircuits that
+// take parameters (the device geometry) or define a model card in their
+// body. A subcircuit with neither is a cell, as in a netlist whose top
+// cell is not instantiated.
 func (lib *Library) Detect() Detection {
 	named := 0
 	for _, s := range lib.Sections {
@@ -468,15 +471,23 @@ func (lib *Library) Detect() Detection {
 	if named > 0 && lib.Elements == 0 {
 		return Detection{true, fmt.Sprintf("the entry files define %s and no element outside them", plural(named, "library section"))}
 	}
-	models, subckts, top := 0, 0, lib.TopElements
+	models, subckts, top, cells := 0, 0, lib.TopElements, 0
 	for _, s := range lib.Sections {
 		models += countModels(s.Netlist)
 		subckts += len(s.Netlist.Subckts)
 		top += len(s.Netlist.Top.Elements)
+		for _, c := range s.Netlist.Subckts {
+			if len(c.Params) == 0 && countModels(&ir.Netlist{Subckts: map[string]*ir.Subckt{c.Name: c}}) == 0 {
+				cells++
+			}
+		}
 	}
 	switch {
-	case models > 0 && top == 0:
+	case models > 0 && top == 0 && cells == 0:
 		return Detection{true, fmt.Sprintf("it defines %s and no element outside subcircuit definitions", plural(models, "model"))}
+	case models > 0 && top == 0:
+		return Detection{false, fmt.Sprintf("it defines %s but also %s without parameters or model card of their own (cells, not macro-model wrappers); use --libraries to compare it as a library",
+			plural(models, "model"), plural(cells, "subcircuit"))}
 	case named > 0:
 		return Detection{false, fmt.Sprintf("the entry files define library sections but also %s outside them", plural(lib.Elements, "element"))}
 	case top > 0:

@@ -71,6 +71,22 @@ func compareOptionsFrom(o *options, l *layers) (compare.Options, []config.Settin
 	if o.topB == "" {
 		o.topB = tb
 	}
+	if o.compareMode != "" {
+		co.CompareMode = o.compareMode
+		origins["compare_mode"] = config.Origin{Layer: config.LayerFlags}
+	}
+	if len(o.sectionNames) > 0 {
+		co.Sections = append([]string{}, o.sectionNames...)
+		origins["sections"] = config.Origin{Layer: config.LayerFlags}
+	}
+	if len(o.sectionMap) > 0 {
+		co.SectionMap = map[string]string{}
+		for _, m := range o.sectionMap {
+			a, b, _ := strings.Cut(m, "=")
+			co.SectionMap[strings.TrimSpace(a)] = strings.TrimSpace(b)
+		}
+		origins["section_map"] = config.Origin{Layer: config.LayerFlags}
+	}
 	co.Exclude = append(co.Exclude, o.scope...)
 	if len(o.scope) > 0 {
 		origins["exclude"] = config.Origin{Layer: config.LayerFlags}
@@ -188,6 +204,9 @@ func runCompare(env Env, o options) int {
 		}
 		sides[i] = po
 	}
+	if co.CompareMode == compare.ModeLibraries {
+		return runLibraries(env, o, co, sides, [2]*parse.Library{}, "", wf, origins, alloc, pool)
+	}
 	nlA := parse.Load(sides[0])
 	nlB := parse.Load(sides[1])
 	for _, nl := range []*ir.Netlist{nlA, nlB} {
@@ -202,7 +221,25 @@ func runCompare(env Env, o options) int {
 			return ExitInput
 		}
 	}
+	// compare_mode = auto (REQ-CMP-080): a side with elements outside
+	// subcircuits is no library; otherwise library detection decides,
+	// on both sides read in library mode.
+	modeReason := ""
+	if co.CompareMode == compare.ModeAuto {
+		modeReason = compare.TopElements(nlA, nlB)
+		if modeReason == "" {
+			libs := [2]*parse.Library{parse.LoadLibrary(sides[0]), parse.LoadLibrary(sides[1])}
+			m := compare.ChooseMode(libs[0], libs[1])
+			if m.Libraries {
+				return runLibraries(env, o, co, sides, libs, m.Reason, wf, origins, alloc, pool)
+			}
+			modeReason = m.Reason
+		}
+	}
 	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
+	if modeReason != "" {
+		cmp.Diags.Addf("LIB-I-MODE", nil, "%s", modeReason)
+	}
 	res := cmp.Classify(env.Version)
 	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
 	if code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool); code != ExitOK {

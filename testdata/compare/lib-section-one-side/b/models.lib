@@ -1,0 +1,4 @@
+.lib tt
+.param d=0
+.model nch nmos level=54 vth0='0.42+d'
+.endl tt

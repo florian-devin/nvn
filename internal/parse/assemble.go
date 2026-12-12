@@ -630,6 +630,13 @@ func (a *assembler) item(it *item.Item, f *frame) {
 				a.setOption("scale", p.Default)
 			case "scalm":
 				l := p.Loc
+				if a.shared != nil {
+					// Library mode applies scalm to the bin range bounds
+					// (REQ-CMP-083).
+					a.setOption("scalm", p.Default)
+					a.diags.Addf("LIB-W-SCALM", &l, "option scalm (model scaling) is applied to the L and W bin range bounds only; other model parameters are compared as written")
+					continue
+				}
 				a.diags.Addf("VAL-I-SCALM", &l, "option scalm (model scaling) is ignored")
 			case "search":
 				d := include.Unquote(p.Default.Raw)

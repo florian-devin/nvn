@@ -1,0 +1,2 @@
+.param dvth_n=-0.03
+.model nch nmos level=54 vth0='0.42+dvth_n'

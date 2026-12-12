@@ -1,0 +1,2 @@
+.model nch.1 nmos level=54 lmin=20n lmax='0.5u*2' vth0=0.42
+.model nch.2 nmos level=54 lmin='1e-6+1e-17' lmax=20u vth0=0.40

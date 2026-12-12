@@ -1,0 +1,3 @@
+.option scalm=1e-6
+.model nch.1 nmos level=54 lmin=0.02 lmax=1 wmin=0.1 wmax=10 vth0=0.42
+.model nch.2 nmos level=54 lmin=1 lmax=20 wmin=0.1 wmax=10 vth0=0.40

@@ -1,0 +1,9 @@
+.lib tt
+.param fast=0
+.include 'models.inc'
+.endl tt
+
+.lib ff
+.param fast=1
+.include 'models.inc'
+.endl ff

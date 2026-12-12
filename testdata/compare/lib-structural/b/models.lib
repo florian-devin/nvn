@@ -1,0 +1,2 @@
+.model nfet nmos level=14 version=4.5 vth0=0.41 u0=0.03
+.model pfet pmos level=54 version=4.5 vth0=-0.4

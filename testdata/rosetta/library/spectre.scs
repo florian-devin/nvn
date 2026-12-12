@@ -1,0 +1,12 @@
+// Rosetta model library, Spectre
+simulator lang=spectre
+library rosetta
+section tt
+parameters dvth_n=0 toxn=1.8n
+include "spectre.inc"
+endsection tt
+section ff
+parameters dvth_n=-0.03 toxn=1.75n
+include "spectre.inc"
+endsection ff
+endlibrary rosetta
