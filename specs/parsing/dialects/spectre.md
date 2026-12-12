@@ -18,7 +18,8 @@ comments, `\` continuation, parenthesised node lists and no leading dots.
 | `name (nodes) master p=v…` | Element; parentheses optional (`name n1 n2 master …` is also valid). |
 | `model name type p=v…` | Model; `type` gives the kind ([device classification](../device-classification.md#model-kinds)). |
 | `include "file" [section=name]` | Include. |
-| `ahdl_include "file"` | Recorded, not parsed. |
+| `ahdl_include "file"` | Recorded, not parsed (resolved and hashed in a [library comparison](../../comparison/model-libraries.md#encrypted-blocks-and-verilog-a)). |
+| `pragma protect begin_protected` … `pragma protect end_protected` | Encrypted block: skipped (`INC-W-ENCRYPTED`), hashed in a library comparison. |
 | `library name` / `section name` / `endsection` / `endlibrary` | Library sections. |
 | `global nets…` | Global nets; `global 0` declares the ground. |
 | `name options scale=s …` / `simulatorOptions options …` | Only `scale` is used. |

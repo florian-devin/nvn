@@ -80,11 +80,12 @@ reason = "Fast corner tightened"
   pairing.
 - `param` and `expect` apply to `model` targets (one card parameter) and
   `expect` alone to `param` targets.
-- Implementation notes (1.2 step 3): `section`, `param`, `model` and
-  `family` targets are applied by `nvn compare --libraries`. `subckt`,
-  `encrypted` and `ahdl` targets (step 4) and query waivers on library
-  rows are rejected as not supported yet; a library target in a netlist
-  comparison is invalid. A waiver whose `expect` fails on any row it
+- Implementation notes (1.2 step 3, step 4): every library target kind
+  is applied by `nvn compare --libraries`; `encrypted` and `ahdl` names
+  are library paths, matched as written (case-sensitive), and an
+  `encrypted` target without `ordinal` names block 1. Query waivers on
+  library rows are rejected as not supported yet; a library target in a
+  netlist comparison is invalid. A waiver whose `expect` fails on any row it
   matches (in any section) is stale and waives no row. Names match under
   the name-case rule the comparison used.
 

@@ -104,5 +104,6 @@ New codes are added here in the pull request that introduces them.
 | `LIB-W-SCALM` | warning | `.option scalm` present; it is applied to the L and W bin range bounds only, other model parameters are compared as written (REQ-CMP-083). |
 | `LIB-W-BIN-NO-RANGE` | warning | A bin does not write a range bound that other bins of its family write; the simulator default is used (0, or unbounded) and the bin is still paired by range (REQ-CMP-085). |
 | `LIB-W-BIN-OVERLAP` | warning | Two bins of a family overlap on one side; bins with equal ranges are paired by bin number order and keyed by ordinal (REQ-CMP-085). |
+| `LIB-W-AHDL-NOT-FOUND` | warning | In a library comparison, a Verilog-A file (`ahdl_include`, `.hdl`) is not found; its `ahdl` row compares it as missing (REQ-CMP-088). |
 | `LIB-W-BIN-GAP` | warning | A family's bins leave a hole inside their bounding box on one side (REQ-CMP-085). |
 | `FLT-E-QUERY` | error | A scope filter query (`exclude`, `--scope`) does not parse or check; the comparison does not run. |

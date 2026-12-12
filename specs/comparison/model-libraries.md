@@ -429,12 +429,60 @@ cards themselves are loaded, a change in a card is otherwise invisible.
 - **Outputs.** `nvn compare --libraries` writes JSON (`mode = "libraries"`,
   `library` object with `sections_a`, `sections_b`, `summary` and `rows`)
   and CSV (`sections.csv`, `models.csv`, `model-params.csv`). The HTML
-  report, the UI and interactive mode come with step 5; macro-model
-  subcircuits, encrypted blocks and Verilog-A (REQ-CMP-087, 088) with
-  step 4: their rows do not exist yet.
+  report, the UI and interactive mode come with step 5. Macro-model
+  subcircuits, encrypted blocks and Verilog-A (REQ-CMP-087, 088) came
+  with step 4 (below).
 - **Waivers** match library rows by kind, section, name, range and
-  ordinal. Query waivers on library rows and `subckt`, `encrypted` and
-  `ahdl` targets are rejected as not supported yet.
+  ordinal. Query waivers on library rows are rejected as not supported
+  yet.
+
+## Implementation notes (1.2 step 4)
+
+- **Macro-model subcircuits.** The subcircuit definitions of each section
+  pair are compared by the all-cells pipeline (REQ-CMP-022) run on the
+  two sections' netlists, so models and parameters resolve in the
+  section. A top-level definition named like a device (`nch_rf`, which
+  netlist mode reads as a transistor and keeps as a black box) is
+  compared as a cell. Each cell is compared in every section that reaches
+  it: the optional reuse of identical cells across sections is not done.
+  Section pairs are compared one after the other, each on the whole pool.
+- **Ports** are compared by order and name (the name-case rule): a
+  different count, or a different name at a position, puts `ports` in
+  `changed` and counts as a topology difference. Devices then match as in
+  all-cells mode, ports of equal count anchoring by position. A `subckt`
+  row has `cell` (`devices_a`, `devices_b`, `differences`, `ports_a`,
+  `ports_b`, `topology`); `topology` is set by a port difference or by a
+  one-sided or `conn` device or an unpaired net inside the cell, which
+  `--fail-on topology` counts. Parameter differences of the devices make
+  the row `mismatch` without `topology`.
+- **Devices** of the compared cells are the result's `devices`, with
+  `section` set and IDs numbered across sections; paths are prefixed with
+  the cell name (`nch_rf.m0`) as in per-subcircuit mode. Nets and
+  capacitance are not exported in library mode. Device rows are not
+  waivable in library mode yet; a `subckt` waiver waives the cell row.
+  Diagnostics of the cell comparisons are kept once (`CMP-I-ALL-CELLS`
+  is dropped).
+- **Encrypted blocks.** The digest covers the lines strictly between the
+  start statement (`.prot`, `.protect`, Spectre `pragma protect
+  begin_protected`) and the end statement (`.unprot`, `.unprotect`,
+  `pragma protect end_protected`), or the end of the file, each line
+  ending with LF; the markers themselves are not hashed, so `.prot` and
+  `.protect` blocks with the same content are identical. The ordinal
+  counts every block of the file in file order, whatever sections and
+  conditionals select. A block whose file cannot be read again has no
+  digest and is `mismatch`. Row summaries say that models defined inside
+  are unknown to nvn.
+- **Verilog-A.** In library mode `ahdl_include` (and HSPICE `.hdl`) paths
+  are resolved like includes, never parsed; one not found raises
+  `LIB-W-AHDL-NOT-FOUND` and is keyed by its path as written. The
+  digest is that of the file's bytes. Found on one side only: `mismatch`
+  (`file found in A only`); found on neither: `identical` (`file not
+  found on either side`).
+- **Library path.** Relative to the entry directory of the side (the
+  directory of its first entry file, or the folder given), `..` allowed,
+  for files found next to an including file, an entry file or in the
+  working directory; relative to the search path entry for files found
+  through a search path; the absolute path for a file named by one.
 
 ## Not compared
 
