@@ -64,6 +64,7 @@ language** used everywhere, and UI controls that are views on that language.
 | Capacitance | Outside tolerance, Ground pairs, Net (top 20 + search) |
 | Net mapping | Pairing method, Port / global / internal |
 | Subcircuits | Status |
+| Models (library mode) | Status, Kind, Section, Device type, Changed parameter |
 
 The *Parameters* chips and the *Tolerance* slider of the Devices view are
 **reclassification** controls (they change which parameters are compared and

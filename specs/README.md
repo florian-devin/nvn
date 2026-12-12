@@ -52,7 +52,8 @@ specs/
 │   ├── matching.md            topology matching algorithm
 │   ├── parameter-diff.md      tolerance and statuses
 │   ├── capacitance.md         net-pair capacitance analysis
-│   └── waivers.md             "mark as expected"
+│   ├── waivers.md             "mark as expected"
+│   └── model-libraries.md     comparing two SPICE model libraries
 ├── filtering/
 │   ├── overview.md            where filters apply, facets, saved filters
 │   └── query-language.md      grammar, fields, operators

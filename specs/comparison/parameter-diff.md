@@ -80,6 +80,7 @@ differs.
 | `summary` | Short text for the table: `w 420n → 450n`, `r 120 → 135 Ω`, `Σw 1.6u → 1.52u (2 merged)`, `Not found in B`. At most two parameters, then `+N more`. |
 | `terminals` | Per role: A net, B net, whether paired, and the pairing method of the net (`auto-mapped` badge when not by name). |
 | `explanation` | Pairing method in words, e.g. "Matched by connectivity — 4/4 terminals, same model. Names differ." |
+| `model_changed`, `modelcard` | The model cards of the pair differ, and which card parameters ([REQ-CMP-090](model-libraries.md#model-cards-in-netlist-comparisons)). |
 
 ## Reclassification
 

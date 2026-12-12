@@ -98,6 +98,9 @@ subcircuits.
   - `full` — parse like any other file;
   - `skip` — do not open them (diagnostic `INC-I-SKIPPED`).
 - The include tree marks such files as *declarations only* or *skipped*.
+- In a [library comparison](../comparison/model-libraries.md#reading-a-library-side)
+  every section of the entry files is read, in full, whatever
+  `model_libraries` says.
 
 ## The include tree
 

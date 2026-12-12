@@ -97,4 +97,11 @@ New codes are added here in the pull request that introduces them.
 | `CMP-W-NAME-COLLISION` | warning | Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010). |
 | `CMP-E-UNSUPPORTED` | error | Comparison option value not available in this version (none since M6). |
 | `CMP-E-FLAT` | error | `hierarchy = per_subckt` with a flat side (its top cell instantiates no subcircuit): only *Flatten both* is available (REQ-CMP-021). A usage error in batch mode. |
+| `LIB-I-MODE` | info | Comparison mode chosen automatically (`libraries` or `netlists`) and why (REQ-CMP-080). |
+| `LIB-E-DUPLICATE-SECTION` | error | Library section defined twice on one side; the first definition is used (REQ-CMP-081). |
+| `LIB-W-SECTION-MAP` | warning | A `section_map` entry names a section that its side does not define (REQ-CMP-082). |
+| `LIB-W-SCALM` | warning | `.option scalm` present; model parameters are compared as written (REQ-CMP-083). |
+| `LIB-W-BIN-NO-RANGE` | warning | A bin lacks a range parameter; it is paired by bin number (REQ-CMP-085). |
+| `LIB-W-BIN-OVERLAP` | warning | Two bins of a family overlap on one side (REQ-CMP-085). |
+| `LIB-W-BIN-GAP` | warning | A family's bins leave a hole inside their bounding box on one side (REQ-CMP-085). |
 | `FLT-E-QUERY` | error | A scope filter query (`exclude`, `--scope`) does not parse or check; the comparison does not run. |

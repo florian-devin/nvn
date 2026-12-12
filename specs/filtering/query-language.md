@@ -24,6 +24,7 @@ waivers (`query = …`). It is implemented once in `internal/query`.
 | `w` between 1 µm and 2 µm on side B | `b.w:1u..2u` |
 | Capacitance: bit-line pairs changed by more than 2 % | `net:BL* delta>2%` |
 | Capacitance: one specific pair | `pair:SA_t,SA_b` |
+| Models: `vth0` of NMOS bins moved by more than 1 % in fast corners | `type:nmos section:f* delta.vth0>1%` |
 | Nets matched only by vote | `method:vote` |
 
 ## Syntax
@@ -123,6 +124,29 @@ side (`a.name`, `b.model`, `b.w`).
 
 `cell`, `a.cell`, `b.cell` (text), `status` (`identical`, `differs`,
 `a-only`, `b-only`, `unused`), `differences`, `devices`, `instances` (number).
+
+## Fields — Models view
+
+Library mode ([model libraries](../comparison/model-libraries.md)).
+Unqualified fields match either side; `a.` / `b.` target one side.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `status` | enum | As in the Devices view (`conn` never occurs). |
+| `kind` | enum | `section`, `param`, `model`, `family`, `subckt`, `encrypted`, `ahdl`. |
+| `section` | text | Section name (A or B). In grouped rows, any section where the item differs. |
+| `name` | text | Model, bin, parameter, cell or file name. |
+| `family` | text | Bin family (`family:nch`); a model that is not a bin is its own family. |
+| `type` | enum | Device kind of a model, as in the Devices view. |
+| `mtype` | text | Raw model type (`nmos`, `bsim4`, `psp103`, …). |
+| `structural` | boolean | Type, level or version differs. |
+| `exprchanged` | boolean | A parameter's expression changed while its value did not. |
+| `changed`, `delta`, `delta.<param>`, `absdelta.<param>` | as Devices | Over the model's or section parameter's values. |
+| `<param>` or `param.<param>` | number/text | Card parameter value (`vth0>0.4`, `b.lmin<30n`). |
+| `has` | text | Card has the parameter. |
+| `sections` | number | Grouped rows: number of sections where the item differs. |
+| `waived` | boolean | Covered by a waiver. |
+| `file`, `line` | text, number | Source location. |
 
 ## Fields — scope filters
 

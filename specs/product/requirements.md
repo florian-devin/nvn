@@ -31,6 +31,7 @@ The initial request, and where each point is addressed:
 | SR-12 | Usable on 100 GB netlists, but no tests at that size. | REQ-GEN-026…029, REQ-PAR-050…053, REQ-CMP-033, REQ-CMP-061, REQ-CMP-062, [performance](../architecture/performance.md), [testing](../quality/testing.md#scaling-tests) |
 | SR-13 | Go is the implementation language. | [ADR-0002](../adr/0002-go-single-binary.md) (accepted) |
 | SR-14 | Test netlists come from open-source projects (no proprietary examples). | REQ-GEN-040, REQ-GEN-041, [test corpus](../quality/test-corpus.md), `testdata/external/` |
+| SR-15 | Compare two SPICE model libraries (`.lib`): sections, models, bins, parameters. | REQ-CMP-080…090, REQ-UI-012, [model libraries](../comparison/model-libraries.md), [ADR-0008](../adr/0008-model-library-comparison.md) |
 
 ## System requirements
 
@@ -165,6 +166,17 @@ The initial request, and where each point is addressed:
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
+| REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Draft |
+| REQ-CMP-081 | Each library section read like `.lib file section`; files parsed once per side. | [model libraries](../comparison/model-libraries.md#reading-a-library-side) | 1.2 | Draft |
+| REQ-CMP-082 | Sections paired by name and `section_map`. | [model libraries](../comparison/model-libraries.md#pairing-sections) | 1.2 | Draft |
+| REQ-CMP-083 | Model and section parameters evaluated in their section; compared by value. | [model libraries](../comparison/model-libraries.md#evaluating-values) | 1.2 | Draft |
+| REQ-CMP-084 | Models paired by name; structural fields, then parameters with tolerances. | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) | 1.2 | Draft |
+| REQ-CMP-085 | Bins paired by range, not number; coverage compared per family. | [model libraries](../comparison/model-libraries.md#bins) | 1.2 | Draft |
+| REQ-CMP-086 | Section parameters compared. | [model libraries](../comparison/model-libraries.md#section-parameters) | 1.2 | Draft |
+| REQ-CMP-087 | Macro-model subcircuits compared cell by cell per section. | [model libraries](../comparison/model-libraries.md#macro-model-subcircuits) | 1.2 | Draft |
+| REQ-CMP-088 | Encrypted blocks and Verilog-A files compared by SHA-256. | [model libraries](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) | 1.2 | Draft |
+| REQ-CMP-089 | Deterministic, parallel library comparison; shared section-independent values. | [model libraries](../comparison/model-libraries.md#determinism-parallelism-and-memory) | 1.2 | Draft |
+| REQ-CMP-090 | Netlist mode: `model_changed` flag when the cards of a paired device differ. | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) | 1.2 | Draft |
 
 ### Filtering
 
@@ -187,6 +199,7 @@ The initial request, and where each point is addressed:
 | REQ-UI-004 | UI never blocks on jobs. | [interaction](../ui/interaction-and-accessibility.md) | M5 | Implemented |
 | REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Implemented |
 | REQ-UI-011 | Side panels, drawers and the source split resizable with the mouse. | [interaction](../ui/interaction-and-accessibility.md#resizable-panels) | 1.1 | Implemented |
+| REQ-UI-012 | Library mode: Models and Sections tabs in the results shell. | [Models screen](../ui/screens/models.md) | 1.2 | Draft |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |

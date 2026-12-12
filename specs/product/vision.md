@@ -10,7 +10,8 @@ Circuit designers regularly need to know what changed between two netlists:
 - a schematic netlist versus its post-layout extraction (PEX),
 - revision N versus revision N+1 of a block,
 - the same circuit exported for two simulators (for example Eldo and Spectre),
-- a block before and after a PDK or library migration.
+- a block before and after a PDK or library migration,
+- two releases, corners or simulator exports of a PDK model library.
 
 A textual `diff` is useless for this: instance names, net names, statement
 order, hierarchy and formatting all differ, and a post-layout netlist adds
@@ -54,10 +55,15 @@ Firefox, or writes them to report files in batch mode.
    and [parallelism and resources](../architecture/parallelism-and-resources.md)).
 7. **Scriptable.** A batch mode produces HTML/CSV/JSON reports and an exit
    code suitable for CI.
+8. **Model libraries.** Compare two SPICE model libraries section by
+   section: corner parameters, model cards and bins, macro-models
+   ([model library comparison](../comparison/model-libraries.md)).
 
 ## Non-goals (v1)
 
-- Simulating circuits or evaluating device models.
+- Simulating circuits or evaluating device models (model cards are compared
+  as declared, never evaluated as I–V curves).
+- Liberty (`.lib` timing and power libraries of standard cells).
 - Replacing LVS signoff (no layout geometry, no ERC).
 - Editing or writing netlists.
 - SPEF, Verilog, EDIF, Verilog-A/AMS bodies, encrypted model content.
@@ -78,6 +84,9 @@ Firefox, or writes them to report files in batch mode.
   non-zero exit code on unexpected differences.
 - **UC-5 Investigation.** Load one or two netlists and use filters to explore
   devices, parameters and includes, even without a comparison.
+- **UC-6 Library migration.** A and B are two releases (or two simulator
+  exports) of a PDK model library. Review which corners, section
+  parameters, model cards and bins changed, and gate the release in CI.
 
 ## Success criteria
 
