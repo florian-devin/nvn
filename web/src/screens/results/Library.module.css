@@ -1,0 +1,263 @@
+/* Models and Sections tabs of a library run (specs/ui/screens/models.md). */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--border);
+}
+
+.statusCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.chevron:hover {
+  color: var(--text-primary);
+}
+
+.chevronSpace {
+  display: inline-block;
+  width: 20px;
+}
+
+.child td:first-child {
+  padding-left: var(--space-24);
+}
+
+.child td {
+  color: var(--text-secondary);
+}
+
+.sectionChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.sectionChip {
+  font: var(--type-small);
+  font-family: var(--font-mono);
+  padding: var(--space-2) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.sectionChipActive {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.glyph-mismatch {
+  color: var(--mismatch-text);
+}
+
+.glyph-a-only {
+  color: var(--side-a-text);
+}
+
+.glyph-b-only {
+  color: var(--side-b-text);
+}
+
+.glyph-waived,
+.glyph-identical {
+  color: var(--text-secondary);
+}
+
+/* Coverage sketch */
+.sketch {
+  margin: 0;
+}
+
+.sketch svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+
+.axis {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.axisLabel {
+  fill: var(--text-secondary);
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.bin {
+  fill: var(--neutral-badge-bg);
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.bin-mismatch {
+  fill: var(--mismatch-bg);
+  stroke: var(--mismatch);
+}
+
+.onlyA {
+  stroke: var(--side-a);
+  stroke-width: 1.5;
+}
+
+.onlyB {
+  stroke: var(--side-b);
+  stroke-width: 1.5;
+}
+
+.hatchA {
+  stroke: var(--side-a);
+  stroke-width: 2;
+}
+
+.hatchB {
+  stroke: var(--side-b);
+  stroke-width: 2;
+}
+
+.caption {
+  font: var(--type-small);
+  color: var(--text-secondary);
+}
+
+/* Sections tab */
+.sectionsPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-stat);
+  padding: var(--space-12) var(--space-16);
+  overflow: auto;
+}
+
+.cardTitle {
+  margin: 0 0 var(--space-8);
+  font: var(--type-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.matrixScroll {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--type-small);
+}
+
+.matrix th,
+.matrix td {
+  padding: var(--space-4) var(--space-8);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  text-align: center;
+}
+
+.matrix tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--bg-surface);
+  text-align: left;
+  font-weight: 400;
+  font-family: var(--font-mono);
+}
+
+.headButton,
+.cellButton {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 4px;
+}
+
+.headButton:hover,
+.cellButton:hover {
+  background: var(--neutral-badge-bg);
+}
+
+.headCount {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.cellButton {
+  min-width: 28px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.cell-identical {
+  color: var(--text-muted);
+}
+
+.cell-mismatch {
+  background: var(--mismatch-bg);
+  color: var(--mismatch-strong-text);
+}
+
+.cell-a-only {
+  background: var(--side-a-bg);
+  color: var(--side-a-text);
+}
+
+.cell-b-only {
+  background: var(--side-b-bg);
+  color: var(--side-b-text);
+}
+
+.cell-waived {
+  color: var(--text-secondary);
+  text-decoration: underline dotted;
+}
+
+.selectedCell {
+  outline: var(--focus-ring);
+}
+
+.expr {
+  color: var(--text-secondary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}

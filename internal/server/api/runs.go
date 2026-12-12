@@ -39,16 +39,16 @@ type CompareOptions struct {
 	Extra []string `json:"extra"`
 	// CompareMode is auto, netlists or libraries (REQ-CMP-080); "" is
 	// the preset's value.
-	CompareMode string `json:"compare_mode"`
+	CompareMode string `json:"compare_mode,omitempty"`
 	// Sections limits a library comparison to these A sections (empty =
 	// all); SectionMap pairs A sections with B sections, ModelMap A
 	// model or family names with B names.
-	Sections   []string          `json:"sections"`
-	SectionMap map[string]string `json:"section_map"`
-	ModelMap   map[string]string `json:"model_map"`
+	Sections   []string          `json:"sections,omitempty"`
+	SectionMap map[string]string `json:"section_map,omitempty"`
+	ModelMap   map[string]string `json:"model_map,omitempty"`
 	// BinRangeParams are the bin range parameters; empty is the
 	// preset's value.
-	BinRangeParams []string `json:"bin_range_params"`
+	BinRangeParams []string `json:"bin_range_params,omitempty"`
 	// CompareSectionParams compares section parameters; absent is the
 	// preset's value.
 	CompareSectionParams *bool `json:"compare_section_params,omitempty"`

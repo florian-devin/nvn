@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunSummary } from "../../api/types.gen";
 import { optionsDiffer, type AppState } from "../../app/App";
 import { Button } from "../../components/Button";
@@ -7,10 +7,21 @@ import { JobProgress, LinkButton, StatCard, StatusMarker, SummaryPill, Tabs } fr
 import { Icon } from "../../components/Icon";
 import { SideBadge } from "../../components/SideBadge";
 import { count, duration, percent } from "../../lib/format";
-import { isTab, parseHash, tabIds, writeHash, type TabId, type ViewState } from "../../lib/nav";
+import {
+  isTab,
+  libraryTabs,
+  netlistTabs,
+  parseHash,
+  writeHash,
+  type TabId,
+  type ViewState,
+} from "../../lib/nav";
 import { strings } from "../../strings";
 import { CapacitanceView } from "./CapacitanceView";
 import { DevicesView } from "./DevicesView";
+import { LibraryCards } from "./LibraryCards";
+import { ModelsView } from "./ModelsView";
+import { SectionsView } from "./SectionsView";
 import { NetsView } from "./NetsView";
 import { SourceView } from "./SourceView";
 import { SubcktsView } from "./SubcktsView";
@@ -29,7 +40,15 @@ interface ResultsScreenProps {
 
 type Views = Record<TabId, ViewState>;
 
-const emptyViews = (): Views => ({ devices: {}, capacitance: {}, nets: {}, subckts: {}, source: {} });
+const emptyViews = (): Views => ({
+  devices: {},
+  capacitance: {},
+  nets: {},
+  subckts: {},
+  source: {},
+  models: {},
+  sections: {},
+});
 
 /** The tab and view state in the URL fragment when the screen opens. */
 function initialNav(): { tab: TabId; views: Views } {
@@ -57,7 +76,16 @@ export function ResultsScreen({
   const job = runJob ? state.jobs[runJob] : undefined;
   const [waiversOpen, setWaiversOpen] = useState(false);
   const [nav, setNav] = useState(initialNav);
-  const { tab, views } = nav;
+  const done = run && run.state === "done" ? run : null;
+  const lib = done?.library ?? null;
+  // In library mode the tabs that need a circuit are hidden (REQ-UI-012).
+  const tabs = lib ? libraryTabs((lib.kinds["subckt"] ?? 0) > 0) : netlistTabs;
+  const tabsRef = useRef(tabs);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  });
+  const views = nav.views;
+  const tab: TabId = tabs.includes(nav.tab) ? nav.tab : (tabs[0] ?? "devices");
 
   // Navigation state lives in the URL fragment (REQ-FLT-004): tab changes
   // and cross-links add a history entry, view changes replace it.
@@ -70,7 +98,7 @@ export function ResultsScreen({
   const selectTab = (next: string) => {
     if (isTab(next) && next !== tab) navigate(next, views[next], true);
   };
-  const setQuery = (q: string) => go("devices", { q });
+  const setQuery = (q: string) => go(lib ? "models" : "devices", { q });
 
   useEffect(() => {
     writeHash(
@@ -98,7 +126,7 @@ export function ResultsScreen({
       const el = e.target as HTMLElement | null;
       const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
       if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key >= "1" && e.key <= "5") {
-        const next = tabIds[Number(e.key) - 1];
+        const next = tabsRef.current[Number(e.key) - 1];
         if (next) {
           e.preventDefault();
           setNav((cur) => {
@@ -112,7 +140,6 @@ export function ResultsScreen({
     return () => window.removeEventListener("keydown", onKey);
   }, [onRerun, runJob]);
 
-  const done = run && run.state === "done" ? run : null;
   const preset = state.presets.find((p) => p.name === done?.options.preset);
   const modified = !!(
     preset &&
@@ -140,7 +167,16 @@ export function ResultsScreen({
             </span>
             <span className={styles.dialect}>{done.b.dialect}</span>
           </span>
-          <SummaryPill topology={done.topology} differences={done.differences} total={done.total} />
+          {lib ? (
+            <SummaryPill
+              topology=""
+              library
+              differences={lib.differences}
+              total={Object.values(lib.kinds).reduce((n, x) => n + x, 0)}
+            />
+          ) : (
+            <SummaryPill topology={done.topology} differences={done.differences} total={done.total} />
+          )}
           <span className={styles.meta} title={reductionText(done)}>
             {t.meta(duration(done.elapsed_ms), done.workers, tol, done.options.preset, modified)}
           </span>
@@ -190,6 +226,14 @@ export function ResultsScreen({
       {!done && runJob && !job && <p className={styles.faint}>{t.running}…</p>}
       {done && (
         <>
+          {lib && tab === "models" && (
+            <LibraryCards
+              run={done}
+              summary={lib}
+              onQuery={setQuery}
+              onSections={() => go("sections", views.sections)}
+            />
+          )}
           {tab === "devices" && (
             <div className={styles.cards}>
               <StatCard
@@ -243,11 +287,18 @@ export function ResultsScreen({
           <Tabs
             active={tab}
             onSelect={selectTab}
-            tabs={tabIds.map((id) => ({
+            tabs={tabs.map((id) => ({
               id,
-              label: t.tabs[id],
-              count:
-                id === "devices"
+              label: id === "models" || id === "sections" ? strings.library.tabs[id] : t.tabs[id],
+              count: lib
+                ? id === "models"
+                  ? count(lib.items)
+                  : id === "sections"
+                    ? count(lib.sections_differing)
+                    : id === "subckts"
+                      ? count(lib.subckts.mismatch + lib.subckts.a_only + lib.subckts.b_only)
+                      : undefined
+                : id === "devices"
                   ? count(done.differences)
                   : id === "capacitance"
                     ? count(done.cap_outside)
@@ -288,7 +339,41 @@ export function ResultsScreen({
                 onError={onError}
               />
             )}
-            {tab === "subckts" && (
+            {tab === "models" && (
+              <ModelsView
+                key={done.id}
+                run={done}
+                view={views.models}
+                onView={setView}
+                go={go}
+                onRun={onRun}
+                onError={onError}
+              />
+            )}
+            {tab === "sections" && (
+              <SectionsView
+                key={done.id}
+                run={done}
+                view={views.sections}
+                onView={setView}
+                go={go}
+                onRun={onRun}
+                onError={onError}
+              />
+            )}
+            {tab === "subckts" && lib && (
+              <ModelsView
+                key={`${done.id}-cells`}
+                run={done}
+                view={views.subckts}
+                onView={setView}
+                go={go}
+                onRun={onRun}
+                onError={onError}
+                kind="subckt"
+              />
+            )}
+            {tab === "subckts" && !lib && (
               <SubcktsView
                 key={done.id}
                 run={done}

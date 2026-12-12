@@ -13,6 +13,8 @@ const csvViews: Record<string, { view: string; label: string }> = {
   nets: { view: "nets", label: "Net mapping" },
   subckts: { view: "subcircuits", label: "Subcircuits" },
   source: { view: "devices", label: "Devices" },
+  models: { view: "models", label: "Models" },
+  sections: { view: "sections", label: "Sections" },
 };
 
 /**
@@ -35,7 +37,7 @@ export function ExportMenu({ run }: { run: string }) {
   }, [open]);
   const nav = parseHash(window.location.hash);
   const tab = nav?.screen === "results" ? nav.tab : "devices";
-  const devicesQuery = tab === "devices" ? (nav?.view["q"] ?? "") : "";
+  const devicesQuery = tab === "devices" || tab === "models" ? (nav?.view["q"] ?? "") : "";
   const csv = csvViews[tab] ?? csvViews["devices"]!;
   // The Devices view lists unwaived differences when its query has no
   // status clause (specs/filtering/overview.md): the CSV lists the same
@@ -46,7 +48,12 @@ export function ExportMenu({ run }: { run: string }) {
     {
       label: t.exportCsv,
       hint: t.exportCsvHint(csv.label),
-      href: api.exportUrl(run, "csv", csv.view, csv.view === "devices" ? csvQuery : ""),
+      href: api.exportUrl(
+        run,
+        "csv",
+        csv.view,
+        csv.view === "devices" ? csvQuery : csv.view === "models" ? devicesQuery : "",
+      ),
     },
     { label: t.exportJson, hint: t.exportJsonHint, href: api.exportUrl(run, "json") },
   ];

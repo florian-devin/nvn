@@ -12,6 +12,7 @@ import {
 } from "../../components/Controls";
 import { Icon } from "../../components/Icon";
 import { optionOrigin } from "../../lib/origins";
+import { pairedSection, type Libraries } from "./library";
 import { strings } from "../../strings";
 import styles from "./LoadScreen.module.css";
 
@@ -87,6 +88,7 @@ export function OptionsCard({
   origins,
   presets,
   sides,
+  library,
   onChange,
 }: {
   options: CompareOptions;
@@ -94,6 +96,8 @@ export function OptionsCard({
   origins: Record<string, string>;
   presets: Preset[];
   sides: { a: Side; b: Side };
+  /** The sections of both sides in library mode. */
+  library?: Libraries;
   onChange: (o: CompareOptions) => void;
 }) {
   const t = strings.load.options;
@@ -174,130 +178,137 @@ export function OptionsCard({
         </label>
       </header>
       <div className={styles.columns}>
-        <div className={styles.column}>
-          <Overline>{t.matching}</Overline>
-          <div {...origin("ignore_instance_names")}>
-            <Switch
-              label={t.ignoreNames}
-              hint={t.ignoreNamesHint}
-              checked={options.ignore_instance_names}
-              onChange={(v) => set("ignore_instance_names", v)}
-            />
-          </div>
-          <div {...origin("match_model")}>
-            <Switch
-              label={t.matchModel}
-              hint={t.matchModelHint}
-              checked={options.match_model ?? true}
-              onChange={(v) => set("match_model", v)}
-            />
-          </div>
-          <div className={styles.field} {...origin("net_names")}>
-            <span className={styles.fieldLabel}>{t.netNames}</span>
-            <SegmentedControl<NetNames>
-              label={t.netNames}
-              value={options.net_names as NetNames}
-              segments={(["exact", "ports", "auto"] as const).map((v) => ({
-                value: v,
-                label: t.netNameChoices[v],
-              }))}
-              onChange={(v) => set("net_names", v)}
-            />
-            <span className={styles.hint}>{t.netNameHints[options.net_names as NetNames]}</span>
-          </div>
-          <div className={styles.field} {...origin("path_separators")}>
-            <span className={styles.fieldLabel}>{t.separators}</span>
-            <div className={styles.chipRow}>
-              {separators.map((p) => (
-                <RemovableChip
-                  key={p}
-                  label={p}
-                  onRemove={() =>
-                    set(
-                      "path_separators",
-                      separators.filter((x) => x !== p),
-                    )
-                  }
+        {library && (
+          <LibraryColumns options={options} library={library} origin={origin} onChange={onChange} />
+        )}
+        {!library && (
+          <>
+            <div className={styles.column}>
+              <Overline>{t.matching}</Overline>
+              <div {...origin("ignore_instance_names")}>
+                <Switch
+                  label={t.ignoreNames}
+                  hint={t.ignoreNamesHint}
+                  checked={options.ignore_instance_names}
+                  onChange={(v) => set("ignore_instance_names", v)}
                 />
-              ))}
-              <AddChip
-                label={t.addSeparator}
-                inputLabel={t.addSeparatorLabel}
-                suggestions={separatorSuggestions.filter((p) => !separators.includes(p))}
-                onAdd={(v) => {
-                  const add = parseList(v).filter((p) => !separators.includes(p));
-                  if (add.length) set("path_separators", [...separators, ...add]);
-                }}
-              />
+              </div>
+              <div {...origin("match_model")}>
+                <Switch
+                  label={t.matchModel}
+                  hint={t.matchModelHint}
+                  checked={options.match_model ?? true}
+                  onChange={(v) => set("match_model", v)}
+                />
+              </div>
+              <div className={styles.field} {...origin("net_names")}>
+                <span className={styles.fieldLabel}>{t.netNames}</span>
+                <SegmentedControl<NetNames>
+                  label={t.netNames}
+                  value={options.net_names as NetNames}
+                  segments={(["exact", "ports", "auto"] as const).map((v) => ({
+                    value: v,
+                    label: t.netNameChoices[v],
+                  }))}
+                  onChange={(v) => set("net_names", v)}
+                />
+                <span className={styles.hint}>{t.netNameHints[options.net_names as NetNames]}</span>
+              </div>
+              <div className={styles.field} {...origin("path_separators")}>
+                <span className={styles.fieldLabel}>{t.separators}</span>
+                <div className={styles.chipRow}>
+                  {separators.map((p) => (
+                    <RemovableChip
+                      key={p}
+                      label={p}
+                      onRemove={() =>
+                        set(
+                          "path_separators",
+                          separators.filter((x) => x !== p),
+                        )
+                      }
+                    />
+                  ))}
+                  <AddChip
+                    label={t.addSeparator}
+                    inputLabel={t.addSeparatorLabel}
+                    suggestions={separatorSuggestions.filter((p) => !separators.includes(p))}
+                    onAdd={(v) => {
+                      const add = parseList(v).filter((p) => !separators.includes(p));
+                      if (add.length) set("path_separators", [...separators, ...add]);
+                    }}
+                  />
+                </div>
+                <span className={styles.hint}>{t.separatorsHint}</span>
+              </div>
+              <div className={styles.field} {...origin("hierarchy")}>
+                <span className={styles.fieldLabel}>{t.hierarchy}</span>
+                <SegmentedControl<Hierarchy>
+                  label={t.hierarchy}
+                  value={options.hierarchy as Hierarchy}
+                  segments={[
+                    { value: "flatten", label: t.hierarchyChoices.flatten },
+                    {
+                      value: "per_subckt",
+                      label: t.hierarchyChoices.per_subckt,
+                      disabled: !!flatReason,
+                      reason: flatReason,
+                    },
+                  ]}
+                  onChange={(v) => set("hierarchy", v)}
+                />
+                {options.hierarchy === "per_subckt" && flatReason && (
+                  <span className={styles.hint}>{flatReason}</span>
+                )}
+                {allCellsNote && <span className={styles.hint}>{allCellsNote}</span>}
+              </div>
             </div>
-            <span className={styles.hint}>{t.separatorsHint}</span>
-          </div>
-          <div className={styles.field} {...origin("hierarchy")}>
-            <span className={styles.fieldLabel}>{t.hierarchy}</span>
-            <SegmentedControl<Hierarchy>
-              label={t.hierarchy}
-              value={options.hierarchy as Hierarchy}
-              segments={[
-                { value: "flatten", label: t.hierarchyChoices.flatten },
-                {
-                  value: "per_subckt",
-                  label: t.hierarchyChoices.per_subckt,
-                  disabled: !!flatReason,
-                  reason: flatReason,
-                },
-              ]}
-              onChange={(v) => set("hierarchy", v)}
-            />
-            {options.hierarchy === "per_subckt" && flatReason && (
-              <span className={styles.hint}>{flatReason}</span>
-            )}
-            {allCellsNote && <span className={styles.hint}>{allCellsNote}</span>}
-          </div>
-        </div>
-        <div className={styles.column}>
-          <Overline>{t.reduction}</Overline>
-          <div {...origin("fold_parasitics")}>
-            <Switch
-              label={t.fold}
-              hint={t.foldHint}
-              checked={options.fold_parasitics}
-              onChange={(v) => set("fold_parasitics", v)}
-            />
-          </div>
-          <div {...origin("merge_caps")}>
-            <Switch
-              label={t.mergeCaps}
-              hint={t.mergeCapsHint}
-              checked={options.merge_caps}
-              onChange={(v) => set("merge_caps", v)}
-            />
-          </div>
-          <div {...origin("merge_parallel_mos")}>
-            <Switch
-              label={t.mergeMos}
-              hint={t.mergeMosHint}
-              checked={options.merge_parallel_mos}
-              onChange={(v) => set("merge_parallel_mos", v)}
-            />
-          </div>
-          <div {...origin("merge_series_r")}>
-            <Switch
-              label={t.mergeR}
-              hint={t.mergeRHint}
-              checked={options.merge_series_r}
-              onChange={(v) => set("merge_series_r", v)}
-            />
-          </div>
-          <div {...origin("min_cap")}>
-            <UnitInput
-              label={t.minCap}
-              value={options.min_cap}
-              scale={1e-15}
-              unit="fF"
-              onChange={(v) => set("min_cap", v)}
-            />
-          </div>
-        </div>
+            <div className={styles.column}>
+              <Overline>{t.reduction}</Overline>
+              <div {...origin("fold_parasitics")}>
+                <Switch
+                  label={t.fold}
+                  hint={t.foldHint}
+                  checked={options.fold_parasitics}
+                  onChange={(v) => set("fold_parasitics", v)}
+                />
+              </div>
+              <div {...origin("merge_caps")}>
+                <Switch
+                  label={t.mergeCaps}
+                  hint={t.mergeCapsHint}
+                  checked={options.merge_caps}
+                  onChange={(v) => set("merge_caps", v)}
+                />
+              </div>
+              <div {...origin("merge_parallel_mos")}>
+                <Switch
+                  label={t.mergeMos}
+                  hint={t.mergeMosHint}
+                  checked={options.merge_parallel_mos}
+                  onChange={(v) => set("merge_parallel_mos", v)}
+                />
+              </div>
+              <div {...origin("merge_series_r")}>
+                <Switch
+                  label={t.mergeR}
+                  hint={t.mergeRHint}
+                  checked={options.merge_series_r}
+                  onChange={(v) => set("merge_series_r", v)}
+                />
+              </div>
+              <div {...origin("min_cap")}>
+                <UnitInput
+                  label={t.minCap}
+                  value={options.min_cap}
+                  scale={1e-15}
+                  unit="fF"
+                  onChange={(v) => set("min_cap", v)}
+                />
+              </div>
+            </div>
+          </>
+        )}
         <div className={styles.column}>
           <Overline>{t.parameters}</Overline>
           <div {...origin("tolerance")}>
@@ -339,13 +350,22 @@ export function OptionsCard({
           <p className={styles.note}>{t.note}</p>
         </div>
       </div>
-      <Advanced options={options} onChange={onChange} />
+      <Advanced options={options} library={!!library} onChange={onChange} />
     </section>
   );
 }
 
 /** Advanced options: scope filters (validated as you type) and KEY = VALUE lines. */
-function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o: CompareOptions) => void }) {
+function Advanced({
+  options,
+  library,
+  onChange,
+}: {
+  options: CompareOptions;
+  library: boolean;
+  onChange: (o: CompareOptions) => void;
+}) {
+  const tl = strings.library.load;
   const t = strings.load.options;
   const [open, setOpen] = useState(options.exclude.length > 0 || options.extra.length > 0);
   const [exclude, setExclude] = useState(options.exclude.join("\n"));
@@ -378,6 +398,12 @@ function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o
         {t.advanced}
       </summary>
       <div className={styles.advancedBody}>
+        <Switch
+          label={tl.switch}
+          hint={tl.switchHint}
+          checked={library}
+          onChange={(v) => onChange({ ...options, compare_mode: v ? "libraries" : "netlists" })}
+        />
         <label className={styles.selectField}>
           <span>{t.exclude}</span>
           <span className={styles.hint}>{t.excludeHint}</span>
@@ -418,5 +444,171 @@ function Advanced({ options, onChange }: { options: CompareOptions; onChange: (o
         {moved.length > 0 && <p className={styles.hint}>{t.extraMoved(moved.join(", "))}</p>}
       </div>
     </details>
+  );
+}
+
+/** Model map lines ("a = b") as written in the text area. */
+function formatMap(m: Record<string, string> | undefined): string {
+  return Object.entries(m ?? {})
+    .map(([k, v]) => `${k} = ${v}`)
+    .join("\n");
+}
+
+export function parseMap(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const i = line.indexOf("=");
+    if (i < 0) continue;
+    const k = line.slice(0, i).trim();
+    const v = line.slice(i + 1).trim();
+    if (k && v) out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * The Sections and Models columns of the options card in library mode
+ * (specs/ui/screens/models.md#load-screen-in-library-mode).
+ */
+function LibraryColumns({
+  options,
+  library,
+  origin,
+  onChange,
+}: {
+  options: CompareOptions;
+  library: Libraries;
+  origin: (f: keyof CompareOptions) => { title: string; "data-origin": string };
+  onChange: (o: CompareOptions) => void;
+}) {
+  const tl = strings.library.load;
+  const namesA = (library.a?.sections ?? []).map((x) => x.name);
+  const namesB = (library.b?.sections ?? []).map((x) => x.name);
+  const map = options.section_map ?? {};
+  const chosen = options.sections ?? [];
+  const paired = new Set(namesA.map((n) => pairedSection(n, map, namesB)).filter(Boolean));
+  const onlyB = namesB.filter((n) => !paired.has(n));
+  const [modelMap, setModelMap] = useState(formatMap(options.model_map));
+  const [prevMap, setPrevMap] = useState(options.model_map);
+  if (prevMap !== options.model_map) {
+    setPrevMap(options.model_map);
+    setModelMap(formatMap(options.model_map));
+  }
+  const binParams = options.bin_range_params ?? [];
+  const setPair = (a: string, b: string) => {
+    const next = { ...map };
+    // A pair by name needs no map entry.
+    if (b === a) delete next[a];
+    else next[a] = b;
+    onChange({ ...options, section_map: next });
+  };
+  const toggle = (a: string) => {
+    const cur = chosen.length ? chosen : namesA;
+    let next = cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a];
+    if (next.length === namesA.length) next = [];
+    onChange({ ...options, sections: namesA.filter((n) => next.includes(n)) });
+  };
+  return (
+    <>
+      <div className={styles.column} {...origin("section_map")}>
+        <Overline>{tl.sections}</Overline>
+        <table className={styles.sectionTable} aria-label={tl.sections}>
+          <thead>
+            <tr>
+              <th scope="col">{tl.mapCols.use}</th>
+              <th scope="col">{tl.mapCols.a}</th>
+              <th scope="col">{tl.mapCols.b}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {namesA.map((a) => {
+              const b = pairedSection(a, map, namesB);
+              return (
+                <tr key={a}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`${tl.mapCols.use} ${a}`}
+                      checked={chosen.length === 0 || chosen.includes(a)}
+                      onChange={() => toggle(a)}
+                    />
+                  </td>
+                  <td className={styles.mono}>{a}</td>
+                  <td>
+                    <select
+                      className={styles.monoSelect}
+                      aria-label={`${tl.mapCols.b} ${a}`}
+                      value={b}
+                      onChange={(e) => setPair(a, e.target.value)}
+                    >
+                      <option value="">{tl.unpaired}</option>
+                      {namesB.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {onlyB.length > 0 && <span className={styles.hint}>{tl.onlyB(onlyB.join(", "))}</span>}
+        <span className={styles.hint}>{tl.sectionsHint}</span>
+      </div>
+      <div className={styles.column}>
+        <Overline>{tl.models}</Overline>
+        <label className={styles.selectField} {...origin("model_map")}>
+          <span>{tl.modelMap}</span>
+          <span className={styles.hint}>{tl.modelMapHint}</span>
+          <textarea
+            className={styles.textarea}
+            rows={3}
+            spellCheck={false}
+            value={modelMap}
+            onChange={(e) => setModelMap(e.target.value)}
+            onBlur={() => onChange({ ...options, model_map: parseMap(modelMap) })}
+          />
+        </label>
+        <div className={styles.field} {...origin("bin_range_params")}>
+          <span className={styles.fieldLabel}>{tl.binRange}</span>
+          <div className={styles.chipRow}>
+            {binParams.map((p) => (
+              <RemovableChip
+                key={p}
+                label={p}
+                onRemove={() =>
+                  onChange({
+                    ...options,
+                    bin_range_params: binParams.filter((x) => x !== p),
+                  })
+                }
+              />
+            ))}
+            <AddChip
+              label={tl.addBinParam}
+              inputLabel={tl.addBinParamLabel}
+              suggestions={["lmin", "lmax", "wmin", "wmax", "nfinmin", "nfinmax", "nfmin", "nfmax"].filter(
+                (p) => !binParams.includes(p),
+              )}
+              onAdd={(v) => {
+                const add = parseList(v.toLowerCase()).filter((p) => !binParams.includes(p));
+                if (add.length) onChange({ ...options, bin_range_params: [...binParams, ...add] });
+              }}
+            />
+          </div>
+          {binParams.length === 0 && <span className={styles.hint}>{tl.binRangeDefault}</span>}
+        </div>
+        <div {...origin("compare_section_params")}>
+          <Switch
+            label={tl.sectionParams}
+            hint={tl.sectionParamsHint}
+            checked={options.compare_section_params ?? true}
+            onChange={(v) => onChange({ ...options, compare_section_params: v })}
+          />
+        </div>
+      </div>
+    </>
   );
 }

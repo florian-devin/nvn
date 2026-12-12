@@ -298,20 +298,20 @@ export interface CompareOptions {
    * CompareMode is auto, netlists or libraries (REQ-CMP-080); "" is
    * the preset's value.
    */
-  compare_mode: string;
+  compare_mode?: string;
   /**
    * Sections limits a library comparison to these A sections (empty =
    * all); SectionMap pairs A sections with B sections, ModelMap A
    * model or family names with B names.
    */
-  sections: string[];
-  section_map: Record<string, string>;
-  model_map: Record<string, string>;
+  sections?: string[];
+  section_map?: Record<string, string>;
+  model_map?: Record<string, string>;
   /**
    * BinRangeParams are the bin range parameters; empty is the
    * preset's value.
    */
-  bin_range_params: string[];
+  bin_range_params?: string[];
   /**
    * CompareSectionParams compares section parameters; absent is the
    * preset's value.
@@ -802,10 +802,10 @@ export interface WaiverTarget {
    * Section, Name, Range ("lmin=1u lmax=5u") and Ordinal name a
    * library row.
    */
-  section: string;
-  name: string;
-  range: string;
-  ordinal: number;
+  section?: string;
+  name?: string;
+  range?: string;
+  ordinal?: number;
 }
 
 /**
@@ -857,8 +857,8 @@ export interface MarkExpectedRequest {
    * Library marks a library row (Row is its index); Param limits the
    * waiver to one card or section parameter.
    */
-  library: boolean;
-  param: string;
+  library?: boolean;
+  param?: string;
 }
 
 /**
