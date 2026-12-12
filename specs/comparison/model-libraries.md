@@ -123,6 +123,15 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
   different branches (and reach different files). A condition that cannot be evaluated in a section takes the
   first branch and raises `LEX-W-CONDITION` for that section
   ([lexical rules](../parsing/lexical-rules.md#control-statements)).
+- **Conditionals around section definitions** in an entry file decide
+  which definitions exist. They are evaluated once for the side, with
+  what a section sees before its own statements: the overrides (`-D`,
+  *Parameters* boxes). A definition in a branch not taken is ignored, so a
+  section defined once in each branch of one `.if` is not a duplicate, and
+  elements in a branch not taken do not count for
+  [library detection](#choosing-the-mode). A condition that cannot be
+  evaluated takes the first branch and raises `LEX-W-CONDITION` once, for
+  the side.
 - The **content of a section** is what reading it defines: global
   parameters (`.param`, Spectre `parameters`), models, subcircuit
   definitions, encrypted blocks and Verilog-A includes. A parameter

@@ -286,6 +286,11 @@ func runSections(env Env, o options, alloc resources.Allocation, po parse.Option
 	}
 	for _, s := range lib.Sections {
 		count(s.Netlist.Diags)
+		for _, d := range s.Netlist.Diags {
+			if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
+				return ExitInput
+			}
+		}
 	}
 	if len(lib.Files) == 0 {
 		return ExitInput // no entry file (an empty folder)

@@ -134,9 +134,11 @@ type frame struct {
 	region  string // skipped region (control, protect, data)
 	ifs     []ifState
 	ended   bool
-	// once stops reading at the end of the first definition of the
-	// selected section (a library section read from an entry file).
+	// once stops reading at the end of the selected section, given by
+	// its statement (a library section read from an entry file, chosen
+	// by enumerate in library.go).
 	once  bool
+	stmt  *item.Item
 	block int // depth of skipped Spectre { … } blocks
 	// copyRuns is set when the file result was already assembled
 	// (include_once = false): its elements are copied, because the
@@ -269,10 +271,13 @@ func (a *assembler) setOption(name string, v ir.Value) {
 // entry reads one entry file.
 func (a *assembler) entry(path string) { a.entryAs(path, "entry", "") }
 
-// entryAs reads a top-level file: an entry file, or a prelude. With a
-// section, only the first definition of that library section is read, as
-// a simulator reads .lib 'path' section (library mode, REQ-CMP-081).
-func (a *assembler) entryAs(path, rule, section string) {
+// entryAs reads a top-level file: an entry file, or a prelude.
+func (a *assembler) entryAs(path, rule, section string) { a.entrySection(path, rule, section, nil) }
+
+// entrySection reads a top-level file; with stmt, only the library section
+// that statement defines is read, as a simulator reads .lib 'path' section
+// (library mode, REQ-CMP-081).
+func (a *assembler) entrySection(path, rule, section string, stmt *item.Item) {
 	r := a.files.get(fileKey{path: path, dialect: a.o.Dialect, forced: a.o.Dialect != "", entry: true})
 	if r.err != nil {
 		code := "IN-E-NOT-FOUND"
@@ -291,7 +296,7 @@ func (a *assembler) entryAs(path, rule, section string) {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return
 	}
-	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1, section: section, once: section != ""}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1, section: section, once: stmt != nil, stmt: stmt}
 	a.assemble(r, f)
 	// Each entry file closes its own subcircuits.
 	for len(a.scopes) > 1 {
@@ -344,14 +349,8 @@ func (a *assembler) register(r *fileResult, at *ir.Loc, rule string, mode ir.Rea
 			}
 		}
 	}
-	if section != "" {
-		found := false
-		for _, s := range f.Sections {
-			found = found || strings.EqualFold(s, section)
-		}
-		if !found {
-			f.Sections = append(f.Sections, section)
-		}
+	if section != "" && !hasSection(f.Sections, section, f.Dialect) {
+		f.Sections = append(f.Sections, section)
 	}
 	return id
 }
@@ -394,14 +393,28 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	}
 }
 
-// selects reports whether a section definition is the selected section:
-// names are case-sensitive in Spectre files and ignore case in the SPICE
-// family.
-func (f *frame) selects(name string) bool {
-	if f.dialect == ir.Spectre {
-		return name == f.section
+// selects reports whether a section definition is the selected section.
+func (f *frame) selects(name string) bool { return sameSection(f.dialect, name, f.section) }
+
+// sameSection compares section names under the name-case rule
+// (REQ-INC-002): case-sensitive in Spectre files, ignoring case in the
+// SPICE family.
+func sameSection(d ir.Dialect, a, b string) bool {
+	if d == ir.Spectre {
+		return a == b
 	}
-	return strings.EqualFold(name, f.section)
+	return strings.EqualFold(a, b)
+}
+
+// hasSection reports whether a list of section names of a file in dialect
+// d holds name.
+func hasSection(list []string, name string, d ir.Dialect) bool {
+	for _, s := range list {
+		if sameSection(d, s, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // readable reports whether items are read under the section rules.
@@ -427,7 +440,11 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			a.diags.Addf("PAR-E-SYNTAX", &l, "nested .lib %s inside a library section", it.Name)
 		}
 		f.inDef = true
-		if f.section != "" && f.selects(it.Name) && f.ifActive() {
+		if f.stmt != nil {
+			if it == f.stmt {
+				f.inSel, f.found = true, true
+			}
+		} else if f.section != "" && f.selects(it.Name) && f.ifActive() {
 			f.inSel, f.found = true, true
 		}
 		return
@@ -730,17 +747,26 @@ func (a *assembler) dspfItem(it *item.Item, f *frame) {
 // condition evaluates a .if/.elseif condition with the parameters known so
 // far. When it cannot be evaluated the branch is taken (LEX-W-CONDITION).
 func (a *assembler) condition(it *item.Item) bool {
+	ok, err := a.evalCondition(it)
+	if err != nil {
+		l := it.Loc
+		a.diags.Addf("LEX-W-CONDITION", &l, "condition %q could not be evaluated (%v); branch used", it.Text, err)
+	}
+	return ok
+}
+
+// evalCondition evaluates a condition with the parameters known so far;
+// one that cannot be evaluated is true, with the error.
+func (a *assembler) evalCondition(it *item.Item) (bool, error) {
 	n, err := expr.Parse(it.Text, units.SPICE)
 	var v float64
 	if err == nil {
 		v, err = expr.Eval(n, a.global)
 	}
 	if err != nil {
-		l := it.Loc
-		a.diags.Addf("LEX-W-CONDITION", &l, "condition %q could not be evaluated (%v); branch used", it.Text, err)
-		return true
+		return true, err
 	}
-	return v != 0
+	return v != 0, nil
 }
 
 func modelKind(m *ir.Model) ir.DeviceKind {
@@ -1007,6 +1033,9 @@ func (a *assembler) prefetch(r *fileResult, f *frame) {
 			case item.LibDef:
 				inDef = true
 				inSel = f.section != "" && f.selects(it.Name)
+				if f.stmt != nil {
+					inSel = it == f.stmt
+				}
 			case item.Endl:
 				inDef, inSel = false, false
 			case item.If:

@@ -142,3 +142,34 @@ func TestLibraryFileIDsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// A prelude file that cannot be read is reported once, for the side, not
+// in every section; Spectre sections whose names differ only by case are
+// both listed on their file.
+//
+// Covers: REQ-CMP-081
+func TestLibraryPreludeAndSectionCase(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "top.scs"), []byte("simulator lang=spectre\nlibrary l\nsection tt\nparameters a=1\nendsection tt\nsection TT\nparameters a=2\nendsection TT\nendlibrary l\n"), 0o644)
+	o := DefaultOptions()
+	o.Entries = []string{filepath.Join(dir, "top.scs")}
+	o.Prelude = []string{filepath.Join(dir, "missing.param")}
+	lib := LoadLibrary(o)
+	n := 0
+	for _, d := range lib.Diags {
+		if d.Code == "IN-E-NOT-FOUND" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("side diagnostics: %v", lib.Diags)
+	}
+	for _, s := range lib.Sections {
+		if len(s.Netlist.Diags) != 0 {
+			t.Errorf("section %s: %v", s.Name, s.Netlist.Diags)
+		}
+	}
+	if len(lib.Sections) != 2 || len(lib.Files) != 1 || strings.Join(lib.Files[0].Sections, " ") != "tt TT" {
+		t.Errorf("%d sections, files %+v", len(lib.Sections), lib.Files)
+	}
+}

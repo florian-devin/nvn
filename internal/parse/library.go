@@ -77,11 +77,15 @@ func (a *assembler) registerShared(r *fileResult, at *ir.Loc, rule string, mode 
 	id, ok := sh.ids[r.path]
 	if !ok {
 		// Both passes read the same statements, so the first pass found
-		// every file; this keeps a consistent result if that ever fails.
+		// every file; if that ever fails, the file is added (its ID may
+		// then depend on scheduling) rather than indexed out of range.
 		id = ir.FileID(len(sh.files))
 		sh.ids[r.path] = id
 		sh.files = append(sh.files, newFile(r, id))
 	}
+	// The list may have grown (here or in another section): this
+	// section's netlist indexes it by file ID.
+	a.nl.Files = sh.files
 	sh.mu.Unlock()
 	u := a.uses[id]
 	if u == nil {
@@ -99,19 +103,10 @@ func (a *assembler) registerShared(r *fileResult, at *ir.Loc, rule string, mode 
 	if r.err == nil {
 		r.fixup(a.o.Pool, id)
 	}
-	if section != "" && !containsFold(u.sections, section) {
+	if section != "" && !hasSection(u.sections, section, r.dialect) {
 		u.sections = append(u.sections, section)
 	}
 	return id
-}
-
-func containsFold(list []string, s string) bool {
-	for _, x := range list {
-		if strings.EqualFold(x, s) {
-			return true
-		}
-	}
-	return false
 }
 
 // newFile describes a file result, without what depends on how it was
@@ -132,8 +127,18 @@ type sectionDef struct {
 	entry    string      // entry file defining it (named sections)
 	files    []string    // entry files read whole (implicit section)
 	stmt     *item.Item  // its statement; located once the file is fixed up
-	dupOf    *sectionDef // first definition of the same name (not read)
 	r        *fileResult // the entry file
+}
+
+// laterDiag is a side diagnostic on a statement of an entry file, added
+// once the file is fixed up (after the second pass).
+type laterDiag struct {
+	path    string
+	r       *fileResult
+	stmt    *item.Item
+	code    string
+	msg     string
+	related *item.Item
 }
 
 // LoadLibrary reads one side in library mode
@@ -158,7 +163,24 @@ func LoadLibrary(o Options) *Library {
 	var diags ir.Diags
 	diags.Append(&base.diags)
 
-	defs, dups := lib.enumerate(&o, fs, entries, &diags)
+	// Prelude files (the Parameters boxes) are read by every section; one
+	// that cannot be read is reported once, for the side.
+	var prelude []string
+	for _, p := range o.Prelude {
+		if r := fs.get(fileKey{path: p, dialect: o.Dialect, forced: o.Dialect != "", entry: true}); r.err != nil {
+			diags.Addf(readCode(r.err), nil, "%s: cannot read: %v", p, unwrap(r.err))
+			continue
+		}
+		prelude = append(prelude, p)
+	}
+	o.Prelude = prelude
+	// Conditions around section definitions see what a section sees
+	// before its own statements: the overrides and the prelude.
+	scope := newAssembler(&o, fs)
+	scope.discover = true
+	scope.readPrelude()
+
+	defs, later := lib.enumerate(&o, fs, entries, scope, &diags)
 
 	// First pass: the files each section reaches, in reading order.
 	reached := make([][]*ir.File, len(defs))
@@ -211,21 +233,20 @@ func LoadLibrary(o Options) *Library {
 		for id := range lib.Files {
 			if u := a.uses[ir.FileID(id)]; u != nil {
 				for _, s := range u.sections {
-					if !containsFold(lib.Files[id].Sections, s) {
+					if !hasSection(lib.Files[id].Sections, s, lib.Files[id].Dialect) {
 						lib.Files[id].Sections = append(lib.Files[id].Sections, s)
 					}
 				}
 			}
 		}
 	}
-	for _, d := range dups {
+	for _, d := range later {
 		// Located now: the statements are fixed up by the second pass. An
-		// entry file whose sections are all duplicates was not read: it
-		// is added to the files of the side.
-		id, ok := sh.ids[d.entry]
+		// entry file no section read is added to the files of the side.
+		id, ok := sh.ids[d.path]
 		if !ok {
 			id = ir.FileID(len(sh.files))
-			sh.ids[d.entry] = id
+			sh.ids[d.path] = id
 			f := newFile(d.r, id)
 			f.Resolution, f.Mode = "entry", ir.ReadFull
 			d.r.fixup(o.Pool, id)
@@ -234,11 +255,13 @@ func LoadLibrary(o Options) *Library {
 			lib.Files = sh.files
 		}
 		d.r.fixup(o.Pool, id) // a no-op when a section read it
-		l, first := d.stmt.Loc, d.dupOf.stmt.Loc
-		dg := diags.Addf("LIB-E-DUPLICATE-SECTION", &l, "library section %s is defined more than once; the first definition (%s:%d) is used",
-			d.name, lib.Files[first.File].Path, first.Line)
-		if dg != nil {
-			dg.Related = []ir.Loc{first}
+		l := d.stmt.Loc
+		msg := d.msg
+		if d.related != nil {
+			msg = strings.Replace(msg, "{first}", fmt.Sprintf("%s:%d", lib.Files[d.related.Loc.File].Path, d.related.Loc.Line), 1)
+		}
+		if dg := diags.Addf(d.code, &l, "%s", msg); dg != nil && d.related != nil {
+			dg.Related = []ir.Loc{d.related.Loc}
 		}
 	}
 	for i, d := range defs {
@@ -296,7 +319,7 @@ func readSection(a *assembler, d *sectionDef) {
 			a.entry(p)
 		}
 	} else {
-		a.entryAs(d.entry, "entry", d.name)
+		a.entrySection(d.entry, "entry", d.name, d.stmt)
 	}
 	if a.discover {
 		return
@@ -306,24 +329,32 @@ func readSection(a *assembler, d *sectionDef) {
 
 // enumerate lists the sections of the entry files in file order. Entry
 // files without sections form the implicit section, placed where the
-// first of them is. A name defined again (under the name-case rule of
-// REQ-CMP-082) is returned in dups and not read. It also counts the
-// elements outside sections.
-func (lib *Library) enumerate(o *Options, fs *files, entries []string, diags *ir.Diags) (defs, dups []*sectionDef) {
+// first of them is. Conditionals around section definitions are
+// evaluated with scope; a definition in a branch not taken is ignored. A
+// name defined again in branches taken (under the name-case rule of
+// REQ-CMP-082) is not read and raises LIB-E-DUPLICATE-SECTION. It also
+// counts the elements outside sections, in branches taken.
+func (lib *Library) enumerate(o *Options, fs *files, entries []string, scope *assembler, diags *ir.Diags) (defs []*sectionDef, later []laterDiag) {
 	var implicit *sectionDef
 	byName := map[string]*sectionDef{}
 	for _, p := range entries {
 		r := fs.get(fileKey{path: p, dialect: o.Dialect, forced: o.Dialect != "", entry: true})
 		if r.err != nil {
-			code := "IN-E-NOT-FOUND"
-			if errors.Is(r.err, source.ErrBinary) {
-				code = "IN-E-BINARY"
-			}
-			diags.Addf(code, nil, "%s: cannot read: %v", p, unwrap(r.err))
+			diags.Addf(readCode(r.err), nil, "%s: cannot read: %v", p, unwrap(r.err))
 			continue
 		}
 		found := false
 		inDef, region, depth := false, "", 0
+		var ifs []ifState
+		active := func() bool { return len(ifs) == 0 || ifs[len(ifs)-1].active }
+		cond := func(it *item.Item) bool {
+			ok, err := scope.evalCondition(it)
+			if err != nil {
+				later = append(later, laterDiag{path: p, r: r, stmt: it, code: "LEX-W-CONDITION",
+					msg: fmt.Sprintf("condition %q around library sections could not be evaluated (%v); branch used", it.Text, err)})
+			}
+			return ok
+		}
 		for ci := range r.chunks {
 			for _, it := range r.chunks[ci].items {
 				if region != "" {
@@ -332,34 +363,65 @@ func (lib *Library) enumerate(o *Options, fs *files, entries []string, diags *ir
 					}
 					continue
 				}
+				if inDef && it.Kind != item.Endl {
+					continue // read with the section
+				}
 				switch it.Kind {
-				case item.SkipStart:
-					region = it.Name
-				case item.LibDef:
-					if !inDef {
-						found = true
-						d := &sectionDef{name: it.Name, entry: p, stmt: it, r: r}
-						k := strings.ToLower(it.Name)
-						if r.dialect == ir.Spectre {
-							k = it.Name
-						}
-						if first, ok := byName[k]; ok {
-							d.dupOf = first
-							dups = append(dups, d)
-						} else {
-							byName[k] = d
-							defs = append(defs, d)
-						}
+				case item.If:
+					st := ifState{parent: active()}
+					if st.parent {
+						st.active = cond(it)
+						st.taken = st.active
 					}
+					ifs = append(ifs, st)
+				case item.ElseIf, item.Else:
+					if len(ifs) > 0 {
+						st := &ifs[len(ifs)-1]
+						if it.Kind == item.ElseIf {
+							st.active = st.parent && !st.taken && cond(it)
+						} else {
+							st.active = st.parent && !st.taken
+						}
+						st.taken = st.taken || st.active
+					}
+				case item.EndIf:
+					if len(ifs) > 0 {
+						ifs = ifs[:len(ifs)-1]
+					}
+				case item.SkipStart:
+					if active() {
+						region = it.Name
+					}
+				case item.LibDef:
+					found = true
 					inDef = true
+					if !active() {
+						continue
+					}
+					d := &sectionDef{name: it.Name, entry: p, stmt: it, r: r}
+					k := strings.ToLower(it.Name)
+					if r.dialect == ir.Spectre {
+						k = it.Name
+					}
+					if first, ok := byName[k]; ok {
+						later = append(later, laterDiag{path: p, r: r, stmt: it, related: first.stmt, code: "LIB-E-DUPLICATE-SECTION",
+							msg: "library section " + it.Name + " is defined more than once; the first definition ({first}) is used"})
+						continue
+					}
+					byName[k] = d
+					defs = append(defs, d)
 				case item.Endl:
 					inDef = false
 				case item.Subckt:
-					depth++
+					if active() {
+						depth++
+					}
 				case item.Ends:
-					depth = max(0, depth-1)
+					if active() {
+						depth = max(0, depth-1)
+					}
 				case item.Run:
-					if !inDef {
+					if active() {
 						lib.Elements += len(it.Elements)
 						if depth == 0 {
 							lib.TopElements += len(it.Elements)
@@ -376,7 +438,14 @@ func (lib *Library) enumerate(o *Options, fs *files, entries []string, diags *ir
 			implicit.files = append(implicit.files, p)
 		}
 	}
-	return defs, dups
+	return defs, later
+}
+
+func readCode(err error) string {
+	if errors.Is(err, source.ErrBinary) {
+		return "IN-E-BINARY"
+	}
+	return "IN-E-NOT-FOUND"
 }
 
 // Detection is the outcome of library detection for one side.
