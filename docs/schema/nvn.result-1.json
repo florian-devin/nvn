@@ -560,6 +560,15 @@
         "apply_scale": {
           "type": "boolean"
         },
+        "bin_range_params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "cap_abs_tolerance": {
           "type": "number"
         },
@@ -584,6 +593,9 @@
             "null"
           ]
         },
+        "compare_mode": {
+          "type": "string"
+        },
         "compare_params": {
           "items": {
             "type": "string"
@@ -592,6 +604,9 @@
             "array",
             "null"
           ]
+        },
+        "compare_section_params": {
+          "type": "boolean"
         },
         "drop_shorted_devices": {
           "type": "boolean"
@@ -668,6 +683,15 @@
           },
           "type": [
             "object",
+            "null"
+          ]
+        },
+        "model_param_defaults": {
+          "items": {
+            "$ref": "#/$defs/library.ModelDefaults"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -749,6 +773,24 @@
         "preset": {
           "type": "string"
         },
+        "section_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "sections": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "shorts": {
           "items": {
             "items": {
@@ -785,11 +827,14 @@
       "required": [
         "abs_tolerance_per_param",
         "apply_scale",
+        "bin_range_params",
         "cap_abs_tolerance",
         "cap_ground_names",
         "cap_tolerance",
         "cell_map",
+        "compare_mode",
         "compare_params",
+        "compare_section_params",
         "drop_shorted_devices",
         "exclude",
         "exclude_sources",
@@ -806,6 +851,7 @@
         "merge_series_r",
         "min_cap",
         "model_map",
+        "model_param_defaults",
         "mos_width_convention",
         "name_case",
         "net_map",
@@ -817,6 +863,8 @@
         "partial_match_threshold",
         "path_separators",
         "preset",
+        "section_map",
+        "sections",
         "shorts",
         "strip_bang",
         "tolerance",
@@ -1214,11 +1262,11 @@
           "type": "string"
         },
         "side": {
-          "description": "a, b, or empty for both sides",
+          "description": "A, B, or empty for both sides",
           "enum": [
             "",
-            "a",
-            "b"
+            "A",
+            "B"
           ],
           "type": "string"
         }
@@ -1248,6 +1296,405 @@
         "naming",
         "network",
         "section"
+      ],
+      "type": "object"
+    },
+    "library.Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "a_only": {
+          "type": "integer"
+        },
+        "b_only": {
+          "type": "integer"
+        },
+        "identical": {
+          "type": "integer"
+        },
+        "mismatch": {
+          "type": "integer"
+        },
+        "waived": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "a_only",
+        "b_only",
+        "identical",
+        "mismatch",
+        "waived"
+      ],
+      "type": "object"
+    },
+    "library.Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "bins_a": {
+          "type": "integer"
+        },
+        "bins_b": {
+          "type": "integer"
+        },
+        "dims": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "not_computed": {
+          "type": "boolean"
+        },
+        "only_a": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "only_b": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rebinned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bins_a",
+        "bins_b",
+        "dims"
+      ],
+      "type": "object"
+    },
+    "library.ModelDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "params"
+      ],
+      "type": "object"
+    },
+    "library.Param": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {},
+        "b": {},
+        "default": {
+          "type": "boolean"
+        },
+        "delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "equal": {
+          "type": "boolean"
+        },
+        "expr_a": {
+          "type": "string"
+        },
+        "expr_b": {
+          "type": "string"
+        },
+        "expr_changed": {
+          "type": "boolean"
+        },
+        "ignored": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "new": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "equal",
+        "name"
+      ],
+      "type": "object"
+    },
+    "library.Result": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/library.Row"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sections_a": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sections_b": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/library.Summary"
+        }
+      },
+      "required": [
+        "rows",
+        "sections_a",
+        "sections_b",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "library.Row": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "counts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/library.SectionCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/library.Coverage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta_max": {
+          "type": "number"
+        },
+        "device_a": {
+          "type": "string"
+        },
+        "device_b": {
+          "type": "string"
+        },
+        "expr_changed": {
+          "type": "boolean"
+        },
+        "family": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "name_a": {
+          "type": "string"
+        },
+        "name_b": {
+          "type": "string"
+        },
+        "ordinal": {
+          "type": "integer"
+        },
+        "params": {
+          "items": {
+            "$ref": "#/$defs/library.Param"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "range": {
+          "type": "string"
+        },
+        "range_a": {
+          "type": "string"
+        },
+        "range_b": {
+          "type": "string"
+        },
+        "section_a": {
+          "type": "string"
+        },
+        "section_b": {
+          "type": "string"
+        },
+        "source_a": {
+          "type": "string"
+        },
+        "source_b": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "structural": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "type_a": {
+          "type": "string"
+        },
+        "type_b": {
+          "type": "string"
+        },
+        "underlying_status": {
+          "type": "string"
+        },
+        "waived": {
+          "type": "boolean"
+        },
+        "waived_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "delta_max",
+        "id",
+        "kind",
+        "name",
+        "status",
+        "summary",
+        "underlying_status"
+      ],
+      "type": "object"
+    },
+    "library.SectionCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "differences": {
+          "type": "integer"
+        },
+        "models_a": {
+          "type": "integer"
+        },
+        "models_b": {
+          "type": "integer"
+        },
+        "params_a": {
+          "type": "integer"
+        },
+        "params_b": {
+          "type": "integer"
+        },
+        "params_changed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "differences",
+        "models_a",
+        "models_b",
+        "params_a",
+        "params_b",
+        "params_changed"
+      ],
+      "type": "object"
+    },
+    "library.Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "type": "integer"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "families": {
+          "$ref": "#/$defs/library.Counts"
+        },
+        "models": {
+          "$ref": "#/$defs/library.Counts"
+        },
+        "params": {
+          "$ref": "#/$defs/library.Counts"
+        },
+        "rebinned": {
+          "type": "integer"
+        },
+        "sections": {
+          "$ref": "#/$defs/library.Counts"
+        },
+        "structural": {
+          "type": "integer"
+        },
+        "topology": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "coverage",
+        "differences",
+        "families",
+        "models",
+        "params",
+        "rebinned",
+        "sections",
+        "structural",
+        "topology"
       ],
       "type": "object"
     },
@@ -1386,6 +1833,19 @@
         "object",
         "null"
       ]
+    },
+    "library": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/library.Result"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "mode": {
+      "type": "string"
     },
     "nets": {
       "items": {

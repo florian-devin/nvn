@@ -1,0 +1,10 @@
+* models v1.3
+.lib tt
+.param dvth_n=0
+.include 'all.spice'
+.endl tt
+
+.lib ff
+.param dvth_n=-0.03
+.include 'all.spice'
+.endl ff

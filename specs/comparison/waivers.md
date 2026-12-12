@@ -73,9 +73,20 @@ reason = "Fast corner tightened"
   [REQ-CMP-085](model-libraries.md#bins) (1e-9 relative); a bound of the
   family that `range` leaves out is taken as its default (0, or
   unbounded), so a waiver written before a family gained a dimension
-  stops matching rather than matching several bins.
+  stops matching rather than matching several bins. L and W bounds may be
+  written as on the card or as shown in the result: they match when equal
+  as written, or after the `scalm` of either side's section, and an L or
+  W upper bound of 1 m or more (after `scalm`) is unbounded, as in bin
+  pairing.
 - `param` and `expect` apply to `model` targets (one card parameter) and
   `expect` alone to `param` targets.
+- Implementation notes (1.2 step 3): `section`, `param`, `model` and
+  `family` targets are applied by `nvn compare --libraries`. `subckt`,
+  `encrypted` and `ahdl` targets (step 4) and query waivers on library
+  rows are rejected as not supported yet; a library target in a netlist
+  comparison is invalid. A waiver whose `expect` fails on any row it
+  matches (in any section) is stale and waives no row. Names match under
+  the name-case rule the comparison used.
 
 ## Semantics
 

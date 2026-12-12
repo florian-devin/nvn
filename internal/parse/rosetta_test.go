@@ -95,8 +95,8 @@ func TestRosettaSchematics(t *testing.T) {
 	circuits, _ := filepath.Glob(filepath.Join(rosettaDir, "*"))
 	n := 0
 	for _, c := range circuits {
-		if st, err := os.Stat(c); err != nil || !st.IsDir() {
-			continue
+		if st, err := os.Stat(c); err != nil || !st.IsDir() || filepath.Base(c) == "library" {
+			continue // the library Rosetta case is a model library, compared in internal/cli
 		}
 		n++
 		t.Run(filepath.Base(c), func(t *testing.T) {

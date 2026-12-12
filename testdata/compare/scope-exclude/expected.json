@@ -105,7 +105,22 @@
       "name:*dummy*",
       "cell:decap*",
       "type:res r<0.1"
-    ]
+    ],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": []
   },
   "run": {
     "option_origins": {
@@ -239,7 +254,14 @@
       "caps_below_min_cap": 0
     }
   },
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "netlists: A is not a library (it defines 1 model but also 2 subcircuits without parameters or model card of their own (cells, not macro-model wrappers); use --libraries to compare it as a library)"
+    }
+  ],
   "devices": [
     {
       "id": 0,

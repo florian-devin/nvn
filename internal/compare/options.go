@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/compare/library"
 	"github.com/florian-devin/nvn/internal/units"
 )
 
@@ -66,6 +67,14 @@ type Options struct {
 	// Exclude are the scope filter queries (stage 4,
 	// specs/filtering/overview.md#scope-filters).
 	Exclude []string `json:"exclude"`
+
+	// Library comparison (specs/comparison/model-libraries.md).
+	CompareMode          string                  `json:"compare_mode"`
+	Sections             []string                `json:"sections"`
+	SectionMap           map[string]string       `json:"section_map"`
+	BinRangeParams       []string                `json:"bin_range_params"`
+	CompareSectionParams bool                    `json:"compare_section_params"`
+	ModelParamDefaults   []library.ModelDefaults `json:"model_param_defaults"`
 }
 
 // DefaultPreset is the preset applied when none is chosen
@@ -113,6 +122,12 @@ func Defaults() Options {
 		CapGroundNames:        []string{"0", "gnd", "gnd!", "vss", "vss!"},
 		TopContributors:       16,
 		Exclude:               []string{},
+		CompareMode:           "auto",
+		Sections:              []string{},
+		SectionMap:            map[string]string{},
+		BinRangeParams:        append([]string{}, library.DefaultBinRangeParams...),
+		CompareSectionParams:  true,
+		ModelParamDefaults:    []library.ModelDefaults{},
 	}
 }
 
@@ -395,6 +410,45 @@ var setters = map[string]func(o *Options, v string) error{
 			}
 		}
 		return CheckScope(o.Exclude, nil)
+	},
+	"compare_mode": func(o *Options, v string) error {
+		if v != "auto" && v != "netlists" && v != "libraries" {
+			return fmt.Errorf("expected auto, netlists or libraries")
+		}
+		o.CompareMode = v
+		return nil
+	},
+	"sections":    func(o *Options, v string) error { o.Sections = parseList(v); return nil },
+	"section_map": func(o *Options, v string) (err error) { o.SectionMap, err = parseMap(v); return },
+	"bin_range_params": func(o *Options, v string) error {
+		l := parseList(v)
+		if _, err := library.Dims(l); err != nil {
+			return err
+		}
+		o.BinRangeParams = l
+		return nil
+	},
+	"compare_section_params": func(o *Options, v string) (err error) { o.CompareSectionParams, err = parseBool(v); return },
+	// model_param_defaults takes MODEL=NAME:VALUE|NAME:VALUE pairs.
+	"model_param_defaults": func(o *Options, v string) error {
+		ps, err := parsePairs(v)
+		if err != nil {
+			return fmt.Errorf("expected MODEL=PARAM:VALUE|PARAM:VALUE pairs")
+		}
+		o.ModelParamDefaults = []library.ModelDefaults{}
+		for _, p := range ps {
+			d := library.ModelDefaults{Model: p[0], Params: map[string]float64{}}
+			for _, x := range strings.Split(p[1], "|") {
+				name, val, ok := strings.Cut(x, ":")
+				f, okv := units.Parse(strings.TrimSpace(val), units.SPICE)
+				if !ok || strings.TrimSpace(name) == "" || !okv {
+					return fmt.Errorf("%s: expected PARAM:VALUE such as vth0:0.4", x)
+				}
+				d.Params[strings.ToLower(strings.TrimSpace(name))] = f
+			}
+			o.ModelParamDefaults = append(o.ModelParamDefaults, d)
+		}
+		return nil
 	},
 	"top_contributors": func(o *Options, v string) error {
 		n, err := strconv.Atoi(v)

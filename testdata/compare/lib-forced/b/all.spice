@@ -1,0 +1,2 @@
+.model nch.1 nmos level=54 version=4.5 lmin=20n lmax=1u wmin=100n wmax=10u vth0='0.42+dvth_n' toxe=1.8n
+.model nch.2 nmos level=54 version=4.5 lmin=1u lmax=20u wmin=100n wmax=10u vth0='0.40+dvth_n' toxe=1.8n

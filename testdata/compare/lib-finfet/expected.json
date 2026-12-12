@@ -1,0 +1,454 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "mode": "libraries",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/fin.lib",
+          "dialect": "spice",
+          "size": 232,
+          "entry": true,
+          "mode": "full",
+          "sha256": "1cccd7b64d7873c28381bdb5d0d0222a3a81f1c1365038b589ab097261ee5a62"
+        }
+      ],
+      "top": "",
+      "top_reason": ""
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/fin.lib",
+          "dialect": "spice",
+          "size": 232,
+          "entry": true,
+          "mode": "full",
+          "sha256": "d1820cc165430dd22e5c47df321baffe7ba0da781b627a5efff31a3fbfb4774a"
+        }
+      ],
+      "top": "",
+      "top_reason": ""
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": true,
+    "net_names": "ports",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "matches",
+    "differences": 1,
+    "devices": {
+      "total": 0,
+      "matched": 0,
+      "by_status": {},
+      "devices_a": 0,
+      "devices_b": 0,
+      "by_method": {}
+    },
+    "nets": {
+      "nets_a": 0,
+      "nets_b": 0,
+      "paired": 0,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {}
+    },
+    "capacitance": {
+      "pairs": 0,
+      "outside": 0,
+      "caps_a": 0,
+      "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 0,
+      "tie_breaks": 0,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 0,
+      "edge_visits": 0
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 0
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 0
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "libraries: A is a library (it defines 3 models and no element outside subcircuit definitions) and B is a library (it defines 3 models and no element outside subcircuit definitions)"
+    }
+  ],
+  "devices": [],
+  "nets": [],
+  "capacitance": [],
+  "subcircuits": [],
+  "library": {
+    "sections_a": [
+      "(file)"
+    ],
+    "sections_b": [
+      "(file)"
+    ],
+    "summary": {
+      "sections": {
+        "identical": 0,
+        "mismatch": 1,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "params": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "models": {
+        "identical": 2,
+        "mismatch": 1,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "families": {
+        "identical": 1,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "structural": 0,
+      "rebinned": 0,
+      "coverage": 0,
+      "differences": 1,
+      "topology": 0
+    },
+    "rows": [
+      {
+        "id": "section:(file)",
+        "kind": "section",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "(file)",
+        "name_a": "(file)",
+        "name_b": "(file)",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "delta_max": 0,
+        "summary": "1 difference",
+        "counts": {
+          "models_a": 3,
+          "models_b": 3,
+          "params_a": 0,
+          "params_b": 0,
+          "params_changed": 0,
+          "differences": 1
+        }
+      },
+      {
+        "id": "model:(file):nfin@lmin=1.2e-08,lmax=2e-08,nfinmin=1,nfinmax=4#1",
+        "kind": "model",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "nfin",
+        "name_a": "nfin.1",
+        "name_b": "nfin.1",
+        "family": "nfin",
+        "range": "L [12n, 20n) × NFIN [1, 4)",
+        "range_a": "L [12n, 20n) × NFIN [1, 4)",
+        "range_b": "L [12n, 20n) × NFIN [1, 4)",
+        "ordinal": 1,
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "nmos",
+        "type_b": "nmos",
+        "device_a": "nmos",
+        "device_b": "nmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "nmos",
+            "b": "nmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 72,
+            "b": 72,
+            "equal": true
+          },
+          {
+            "name": "phig",
+            "a": 4.3,
+            "b": 4.3,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/fin.lib:1",
+        "source_b": "./b/fin.lib:1"
+      },
+      {
+        "id": "model:(file):nfin@lmin=1.2e-08,lmax=2e-08,nfinmin=4,nfinmax=100#1",
+        "kind": "model",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "nfin",
+        "name_a": "nfin.2",
+        "name_b": "nfin.2",
+        "family": "nfin",
+        "range": "L [12n, 20n) × NFIN [4, 100)",
+        "range_a": "L [12n, 20n) × NFIN [4, 100)",
+        "range_b": "L [12n, 20n) × NFIN [4, 100)",
+        "ordinal": 1,
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "type_a": "nmos",
+        "type_b": "nmos",
+        "device_a": "nmos",
+        "device_b": "nmos",
+        "changed": [
+          "phig"
+        ],
+        "delta_max": 0.00928074245939676,
+        "summary": "phig 4.31 → 4.35",
+        "params": [
+          {
+            "name": "type",
+            "a": "nmos",
+            "b": "nmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 72,
+            "b": 72,
+            "equal": true
+          },
+          {
+            "name": "phig",
+            "a": 4.31,
+            "b": 4.35,
+            "equal": false,
+            "delta": 0.00928074245939676
+          }
+        ],
+        "source_a": "./a/fin.lib:2",
+        "source_b": "./b/fin.lib:2"
+      },
+      {
+        "id": "model:(file):nfin@lmin=2e-08,lmax=1e-07,nfinmin=1,nfinmax=100#1",
+        "kind": "model",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "nfin",
+        "name_a": "nfin.3",
+        "name_b": "nfin.3",
+        "family": "nfin",
+        "range": "L [20n, 100n) × NFIN [1, 100)",
+        "range_a": "L [20n, 100n) × NFIN [1, 100)",
+        "range_b": "L [20n, 100n) × NFIN [1, 100)",
+        "ordinal": 1,
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "nmos",
+        "type_b": "nmos",
+        "device_a": "nmos",
+        "device_b": "nmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "nmos",
+            "b": "nmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 72,
+            "b": 72,
+            "equal": true
+          },
+          {
+            "name": "phig",
+            "a": 4.32,
+            "b": 4.32,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/fin.lib:3",
+        "source_b": "./b/fin.lib:3"
+      },
+      {
+        "id": "family:(file):nfin",
+        "kind": "family",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "nfin",
+        "name_a": "nfin",
+        "name_b": "nfin",
+        "family": "nfin",
+        "status": "identical",
+        "underlying_status": "identical",
+        "delta_max": 0,
+        "summary": "",
+        "coverage": {
+          "dims": [
+            "L",
+            "NFIN"
+          ],
+          "bins_a": 3,
+          "bins_b": 3
+        },
+        "source_a": "./a/fin.lib:1",
+        "source_b": "./b/fin.lib:1"
+      }
+    ]
+  }
+}

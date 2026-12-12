@@ -227,6 +227,54 @@ recursive = true
 	}
 }
 
+// The library options read from TOML and write back the same
+// (specs/config/presets-and-config.md#comparison-options).
+func TestLibraryOptions(t *testing.T) {
+	text := `version = 1
+[options]
+compare_mode = "libraries"
+sections = ["tt", "ff"]
+section_map = { "(file)" = "ff", tt = "typical" }
+bin_range_params = ["lmin", "lmax", "nfinmin", "nfinmax"]
+compare_section_params = false
+model_param_defaults = [{ model = "nch*", params = { k2 = 0, vth0 = "0.4" } }]
+`
+	f := mustDecode(t, KindOptions, text)
+	co := compare.Defaults()
+	for _, s := range f.Settings {
+		if err := co.Set(s.Key, s.Value); err != nil {
+			t.Fatalf("%s = %q: %v", s.Key, s.Value, err)
+		}
+	}
+	d := co.ModelParamDefaults
+	if co.CompareMode != "libraries" || strings.Join(co.Sections, ",") != "tt,ff" || co.SectionMap["(file)"] != "ff" ||
+		co.SectionMap["tt"] != "typical" || len(co.BinRangeParams) != 4 || co.CompareSectionParams ||
+		len(d) != 1 || d[0].Model != "nch*" || d[0].Params["k2"] != 0 || d[0].Params["vth0"] != 0.4 {
+		t.Fatalf("options: %+v", co)
+	}
+	// Written back as TOML (saved presets), they read the same.
+	var b strings.Builder
+	b.WriteString("version = 1\n[options]\n")
+	formatted := FormatOptions(co)
+	for _, k := range []string{"compare_mode", "sections", "section_map", "bin_range_params", "compare_section_params", "model_param_defaults"} {
+		b.WriteString(k + " = " + formatted[k] + "\n")
+	}
+	again := compare.Defaults()
+	for _, s := range mustDecode(t, KindOptions, b.String()).Settings {
+		if err := again.Set(s.Key, s.Value); err != nil {
+			t.Fatalf("%s = %q: %v\n%s", s.Key, s.Value, err, b.String())
+		}
+	}
+	if FormatOptions(again)["model_param_defaults"] != formatted["model_param_defaults"] || again.SectionMap["(file)"] != "ff" {
+		t.Errorf("round trip:\n%s", b.String())
+	}
+	for _, bad := range []string{`compare_mode = "both"`, `bin_range_params = ["lmin"]`, `model_param_defaults = [{ model = "n", params = { k2 = "x" } }]`} {
+		if _, err := Decode("o.toml", []byte("version = 1\n[options]\n"+bad+"\n"), KindOptions); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
 func TestPresets(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "a.toml", "version = 1\nname = \"A\"\nbase = \"B\"\n[options]\ntolerance = \"2%\"\n")

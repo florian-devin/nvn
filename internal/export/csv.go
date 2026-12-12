@@ -219,8 +219,10 @@ func WriteSubcircuits(w io.Writer, r *compare.Result) error {
 	return cw.Error()
 }
 
-// WriteCSVDir writes the four CSV files into dir (created if needed).
-// keep filters the device rows (nil = all).
+// WriteCSVDir writes the four CSV files into dir (created if needed);
+// for a library comparison sections.csv, models.csv and
+// model-params.csv. keep filters the device rows, or the library rows
+// (nil = all).
 func WriteCSVDir(dir string, r *compare.Result, keep func(int) bool, params []string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -237,10 +239,23 @@ func WriteCSVDir(dir string, r *compare.Result, keep func(int) bool, params []st
 		}
 		return out.Close()
 	}
-	for _, x := range []struct {
+	type table struct {
 		name string
 		f    func(io.Writer) error
-	}{
+	}
+	if r.Library != nil {
+		for _, x := range []table{
+			{"sections.csv", func(w io.Writer) error { return WriteSections(w, r) }},
+			{"models.csv", func(w io.Writer) error { return WriteModels(w, r, keep) }},
+			{"model-params.csv", func(w io.Writer) error { return WriteModelParams(w, r, keep) }},
+		} {
+			if err := write(x.name, x.f); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, x := range []table{
 		{"devices.csv", func(w io.Writer) error { return WriteDevices(w, r, keep, params) }},
 		{"capacitance.csv", func(w io.Writer) error { return WriteCapacitance(w, r, nil) }},
 		{"nets.csv", func(w io.Writer) error { return WriteNets(w, r, nil) }},

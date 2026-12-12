@@ -59,7 +59,11 @@ func TestDecodeErrors(t *testing.T) {
 		{"version = 1\n[[waiver]]\nid = \"x\"\nquery = \"(model:x\"", "w.toml:2: waiver x: query:"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"device\", a = \"M1\" }\nexpect = { a = \"1\", b = \"2\" }", "w.toml:2: waiver x: expect needs param"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"cap\", a = \"N1\" }", "w.toml:4: target: a cap target names the two nets"},
-		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap or net"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap, net or a library row kind"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"model\", a = \"nch\" }", "w.toml:4: target: a model target takes name and section"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"family\", name = \"nch\", range = { lmin = \"1u\" } }", "w.toml:4: target: range and ordinal apply to model targets only"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"param\", name = \"dvth\" }\nparam = \"x\"", "w.toml:2: waiver x: a param target takes expect but not param"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"device\", name = \"M1\" }", "w.toml:4: target: section, name, range and ordinal apply to library targets only"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\nquery = \"a\"\n[[waiver]]\nid = \"x\"\nquery = \"b\"", "w.toml:5: waiver id \"x\" is already used on line 2"},
 	} {
 		_, err := Decode("w.toml", []byte(tc.doc))

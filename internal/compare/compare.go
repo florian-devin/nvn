@@ -11,6 +11,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/compare/library"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/compare/reduce"
@@ -423,8 +424,10 @@ type SideSummary struct {
 
 // Result is the document written by nvn compare --json.
 type Result struct {
-	Schema  string              `json:"schema"`
-	Version string              `json:"version"`
+	Schema  string `json:"schema"`
+	Version string `json:"version"`
+	// Mode is "libraries" for a library comparison, empty for netlists.
+	Mode    string              `json:"mode,omitempty"`
 	Inputs  map[string]SideInfo `json:"inputs"`
 	Options Options             `json:"options"`
 	// Run records how the result was made, for exports.
@@ -441,6 +444,8 @@ type Result struct {
 	// of its waivers (stage 9); empty without a waiver file.
 	WaiversFile string        `json:"waivers_file,omitempty"`
 	Waivers     []WaiverState `json:"waivers,omitempty"`
+	// Library is the result of a library comparison.
+	Library *library.Result `json:"library,omitempty"`
 }
 
 // RunInfo records how a result was made (specs/reports/exports.md).
@@ -491,6 +496,11 @@ const (
 // not as differences.
 func (r *Result) Recount() {
 	if r.Summary.Topology == "error" {
+		return
+	}
+	if r.Library != nil {
+		r.Library.Recount()
+		r.libraryVerdict()
 		return
 	}
 	by := map[string]int{}

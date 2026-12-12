@@ -1,0 +1,1 @@
+.model nch.5 nmos level=54 lmin=20n lmax=1u vth0=0.42

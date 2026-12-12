@@ -84,6 +84,16 @@ sections, a binned family, a macro-model) in `hspice`, `eldo` and
 `sky130.lib.spice` compared with itself gives zero differences with its
 missing includes reported.
 
+Implementation notes (1.2 step 3): the library compare cases are in
+`testdata/compare/lib-*`; the encrypted-block, macro-model and
+Verilog-A cases come with step 4, and so does the macro-model of the
+library Rosetta case, which is in `testdata/rosetta/library/` and run by
+`TestRosettaLibraryCompare` in `internal/cli`. The library metamorphic
+properties are `internal/compare/library/library_test.go`, and
+`TestCorpusLibrarySelfCompare` compares `sky130.lib.spice` and
+`cornerMOSlv.lib` with themselves. The library memory scaling test is not
+written yet.
+
 Query golden files are regenerated with `go test ./internal/query -update`.
 The device store test `TestStoreMillionRows` builds 1 M synthetic rows and
 checks the listing time (REQ-GEN-023) against `NVN_STORE_BUDGET_MS`

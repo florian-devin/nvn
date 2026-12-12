@@ -99,6 +99,7 @@ New codes are added here in the pull request that introduces them.
 | `CMP-E-FLAT` | error | `hierarchy = per_subckt` with a flat side (its top cell instantiates no subcircuit): only *Flatten both* is available (REQ-CMP-021). A usage error in batch mode. |
 | `LIB-I-MODE` | info | Comparison mode chosen automatically (`libraries` or `netlists`) and why (REQ-CMP-080). |
 | `LIB-E-DUPLICATE-SECTION` | error | Library section defined twice on one side; the first definition is used and the run continues (exit code 3 only with `--strict`) (REQ-CMP-081). |
+| `LIB-W-SECTION` | warning | The `sections` option (`--section`) names a section that A does not define, or `sections` / `section_map` are set in a netlist comparison, where they are ignored (REQ-CMP-081). |
 | `LIB-W-SECTION-MAP` | warning | A `section_map` entry names a section that its side does not define (REQ-CMP-082). |
 | `LIB-W-SCALM` | warning | `.option scalm` present; it is applied to the L and W bin range bounds only, other model parameters are compared as written (REQ-CMP-083). |
 | `LIB-W-BIN-NO-RANGE` | warning | A bin does not write a range bound that other bins of its family write; the simulator default is used (0, or unbounded) and the bin is still paired by range (REQ-CMP-085). |

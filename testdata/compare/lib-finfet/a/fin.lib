@@ -1,0 +1,3 @@
+.model nfin.1 nmos level=72 lmin=12n lmax=20n nfinmin=1 nfinmax=4 phig=4.3
+.model nfin.2 nmos level=72 lmin=12n lmax=20n nfinmin=4 nfinmax=100 phig=4.31
+.model nfin.3 nmos level=72 lmin=20n lmax=100n nfinmin=1 nfinmax=100 phig=4.32

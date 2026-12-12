@@ -1,0 +1,3 @@
+.lib tt
+.model nch nmos level=54 vth0=0.42
+.endl tt

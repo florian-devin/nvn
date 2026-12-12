@@ -1,0 +1,10 @@
+* Rosetta model library, HSPICE: two corners over one card file
+.lib tt
+.param dvth_n=0 toxn=1.8n
+.include 'hspice.inc'
+.endl tt
+
+.lib ff
+.param dvth_n=-0.03 toxn=1.75n
+.include 'hspice.inc'
+.endl ff

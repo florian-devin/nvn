@@ -396,6 +396,46 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   `modelcard` gives the reason (`geometry not evaluated`, `no bin`,
   `bins overlap`).
 
+## Implementation notes (1.2 step 3)
+
+- **Detection.** In rule 2 of [choosing the mode](#choosing-the-mode), a
+  top-level `.subckt` counts as a macro-model wrapper only when it has
+  parameters or a model card of its own. A model file that also defines
+  plain cells (no parameters, no card) is compared as netlists, and
+  `LIB-I-MODE` suggests `--libraries`.
+- **Auto mode** reads both sides as netlists first and applies what that
+  reading already shows: a side with an element outside subcircuit
+  definitions, or with no section definition in its entry files and
+  either no model or a subcircuit that is no macro-model wrapper, is not a
+  library. Only otherwise are both sides read again as libraries and the
+  mode chosen by REQ-CMP-080, so ordinary netlists are read once. When a
+  model library is not read in full in netlist mode (`model_libraries`),
+  the library reading decides.
+- **Names in expressions** are resolved as the simulator does: without
+  case in a section with a SPICE family file, with case when every file of
+  the section is Spectre.
+- **Structural `level`.** HSPICE `level` values that name a BSIM engine are
+  matched with the Spectre model type: 49 and 53 with `bsim3v3`, 54 with
+  `bsim4`, 72 with `bsimcmg`. Other levels are compared as numbers.
+- **Range parameters** of a family's dimensions pair bins and give the
+  coverage; they are not compared again as card parameters of a bin pair.
+  The 1 m rule applies to written `lmax`/`wmax` bounds only.
+- **`sections`** naming a section that A does not define raises
+  `LIB-W-SECTION`, and so do `sections` or `section_map` set in a
+  netlist comparison, where they are ignored.
+- **Shared values.** A card reached by several sections is read once per
+  side; values that depend on no parameter are evaluated once and only the
+  others are kept per section (REQ-CMP-089).
+- **Outputs.** `nvn compare --libraries` writes JSON (`mode = "libraries"`,
+  `library` object with `sections_a`, `sections_b`, `summary` and `rows`)
+  and CSV (`sections.csv`, `models.csv`, `model-params.csv`). The HTML
+  report, the UI and interactive mode come with step 5; macro-model
+  subcircuits, encrypted blocks and Verilog-A (REQ-CMP-087, 088) with
+  step 4: their rows do not exist yet.
+- **Waivers** match library rows by kind, section, name, range and
+  ordinal. Query waivers on library rows and `subckt`, `encrypted` and
+  `ahdl` targets are rejected as not supported yet.
+
 ## Not compared
 
 - Model equations and their results (curves, operating points).

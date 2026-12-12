@@ -1,0 +1,12 @@
+* Rosetta model library, Eldo
+.LIB TT
+.PARAM DVTH_N=0
+.PARAM TOXN=1.8N
+.INCLUDE eldo.inc
+.ENDL TT
+
+.LIB FF
+.PARAM DVTH_N=-0.03
+.PARAM TOXN=1.75N
+.INCLUDE eldo.inc
+.ENDL FF

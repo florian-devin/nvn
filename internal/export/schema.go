@@ -46,7 +46,7 @@ type schemaGen struct {
 
 // special are the types with their own JSON encoding.
 var special = map[reflect.Type]map[string]any{
-	reflect.TypeOf(ir.Side(0)): {"type": "string", "enum": []string{"", "a", "b"}, "description": "a, b, or empty for both sides"},
+	reflect.TypeOf(ir.Side(0)): {"type": "string", "enum": []string{"", "A", "B"}, "description": "A, B, or empty for both sides"},
 	reflect.TypeOf(ir.Loc{}):   {"type": "string", "description": "file:line:col (file indexes the side's input files), or -"},
 	reflect.TypeOf(ir.Value{}): {"type": "object", "required": []string{"raw"}, "additionalProperties": false, "properties": map[string]any{
 		"raw": map[string]any{"type": "string"}, "num": map[string]any{"type": "number"},

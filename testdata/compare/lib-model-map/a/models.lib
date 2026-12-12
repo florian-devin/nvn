@@ -1,0 +1,2 @@
+.model nch_lvt nmos level=54 vth0=0.3
+.model pch.1 pmos level=54 lmin=20n lmax=1u vth0=-0.3
