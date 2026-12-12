@@ -57,7 +57,7 @@ A [library comparison](../comparison/model-libraries.md) exports:
   | File | Columns |
   | --- | --- |
   | `sections.csv` | `section_a, section_b, status, params_changed, models_a, models_b, differences` |
-  | `models.csv` | `section_a, section_b, kind, name_a, name_b, family, range_a, range_b, status, underlying_status, type_a, type_b, structural, changed, delta_max, summary, waived, source_a, source_b` |
+  | `models.csv` | `section_a, section_b, kind, name_a, name_b, family, range_a, range_b, ordinal, status, underlying_status, type_a, type_b, structural, changed, delta_max, summary, waived, source_a, source_b` |
   | `model-params.csv` | `section_a, section_b, kind, name_a, name_b, param, expr_a, value_a, expr_b, value_b, delta, equal, expr_changed, ignored` (one row per differing parameter of the exported rows) |
 
 - JSON: the same document with `"mode": "libraries"` and a `library`

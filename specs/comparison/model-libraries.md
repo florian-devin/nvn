@@ -296,7 +296,7 @@ libraries MUST work without configuration.
 | --- | --- | --- |
 | `section` | section name (after `section_map`) | status of its content |
 | `param` | section, parameter name | value |
-| `model` | section, model name (bins: family and range) | structural fields, parameters |
+| `model` | section, model name (bins: family, range and, for equal ranges, ordinal) | structural fields, parameters |
 | `family` | section, family name | bin coverage |
 | `subckt` | section, cell name | ports, devices |
 | `encrypted` | section, library path, ordinal | SHA-256 |

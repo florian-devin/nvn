@@ -27,8 +27,9 @@ by topology, which means nothing for a list of model cards.
 - Items are paired by **key**: section name (with `section_map`), then
   model, parameter or cell name (with `model_map`, `cell_map`), and for
   bins the **range** (`lmin`…`wmax` in planar libraries, `nfinmin`/
-  `nfinmax` in FinFET ones) instead of the bin number. Coverage of each
-  bin family is compared as an area.
+  `nfinmax` in FinFET ones) instead of the bin number; bins with equal
+  ranges on one side fall back to bin-number order and an ordinal.
+  Coverage of each bin family is compared as an area.
 - Values are **evaluated per section**: each file is parsed once per side,
   each section is a reading of those files with its own parameters.
 - Parameter comparison, tolerances, reclassification, waivers, the query
