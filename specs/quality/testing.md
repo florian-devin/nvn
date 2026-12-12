@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Unit | Go `testing` | Lexers, value parsing, expression evaluation, classification, each reduction, refinement steps, query parser. |
 | Parser golden | Go, `testdata/parse/<dialect>/<case>/` | Input files → expected IR JSON (`expected.json`) and diagnostics. |
+| Library golden | Go, `testdata/library/<case>/` | Library inputs → expected sections JSON (`nvn parse --sections --json`). |
 | Compare golden | Go, `testdata/compare/<case>/` | `a/`, `b/`, `options.toml` → expected result JSON. |
 | Query golden | Go, `testdata/query/` | `parse.txt` (query → AST), `errors.txt` (query → error ranges and messages), `eval.txt` (query → matching rows of `rows.json`). |
 | Metamorphic | Go | Properties that must hold for generated circuits (below). |
@@ -32,6 +33,17 @@ line: `-D name=value`, `-I dir`, `--set key=value`, `--dialect d`,
 `nvn parse --json` with the case folder written as `.`. The dialect of the
 folder name is forced on the entry files. Every case also runs with 64-byte
 chunks on 4 workers and must give the same JSON (REQ-PAR-052, REQ-GEN-038).
+
+A library golden case is a folder `testdata/library/<case>/` laid out like
+a parser golden case (`README.md`, entry file `top.<ext>`, optional
+`args.txt`), whose `expected.json` is the output of
+`nvn parse --sections --json` with the case folder written as `.`: the
+library detection, the files of the side, and per section the files it
+reached, its counts, parameters, models, subcircuits and diagnostics.
+Dialects are detected unless `args.txt` forces one. Every case also runs
+with 64-byte chunks on 4 and 8 workers and must give the same JSON
+(REQ-CMP-081). Regenerate with
+`go test ./internal/parse -run TestLibraryGolden -update`.
 
 Running the end-to-end suite locally: `make e2e` (Firefox from
 `npx playwright install firefox`). Where only Chromium is available, set

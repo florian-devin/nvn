@@ -56,3 +56,10 @@ detected dialect, the include tree, the subcircuits, the devices per kind
 and the diagnostics. `--tree` prints only the include tree; `--json FILE`
 writes everything that was read. Use it to check include paths and dialect
 detection before comparing.
+
+`nvn parse --sections models.lib` reads a SPICE or Spectre model library
+the way a library comparison does: it lists every section (`.lib tt` …
+`.endl`, Spectre `section`) with its counts of parameters, models, bins,
+families, subcircuits, encrypted blocks and Verilog-A includes, the files
+the sections reach, and the diagnostics of each section. It also says
+whether the input is detected as a library, and why.

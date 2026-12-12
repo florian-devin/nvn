@@ -93,8 +93,13 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
   [includes and libraries](../input/includes-and-libraries.md)
   (REQ-INC-002…006). Statements of the entry file outside any section are
   not part of any section.
-  - An entry file that defines no section forms one **implicit section**,
-    shown as `(file)`, read whole.
+  - The entry files that define no section together form one **implicit
+    section**, shown as `(file)`, in which they are read whole, in order.
+    It takes the place of the first of them in the order of sections.
+  - A section name is matched under the name-case rule of
+    [REQ-INC-002](../input/includes-and-libraries.md#recognised-statements): case is
+    ignored in SPICE family files and kept in Spectre files, so Spectre
+    sections `tt` and `TT` are two sections.
   - Files reached in library mode are read in full (model cards and
     subcircuit bodies), whatever `model_libraries` says;
     `model_library_globs` does not apply.
@@ -114,8 +119,8 @@ through it, `vth0` of the paired bin `nch.1` (0.39 → 0.385).
 - **Conditionals.** In library mode the parse keeps every branch of a
   conditional block (`.if` … `.endif`, Spectre `if`); the branch is chosen
   when a section is read, by evaluating the condition with that section's
-  parameters, so two sections reaching one file may take different
-  branches. A condition that cannot be evaluated in a section takes the
+  parameters read before it, so two sections reaching one file may take
+  different branches (and reach different files). A condition that cannot be evaluated in a section takes the
   first branch and raises `LEX-W-CONDITION` for that section
   ([lexical rules](../parsing/lexical-rules.md#control-statements)).
 - The **content of a section** is what reading it defines: global

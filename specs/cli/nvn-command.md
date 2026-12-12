@@ -134,8 +134,15 @@ include tree, subcircuits, counts per device kind, nets, and diagnostics.
 `--json FILE` dumps the IR; `--tree` prints only the include tree. Useful for
 debugging include paths and dialect detection. `--sections` lists the
 library sections of the entry files with their counts of parameters,
-models, bins, subcircuits and encrypted blocks, each section read as in a
-[library comparison](../comparison/model-libraries.md#reading-a-library-side).
+models, bins, families, subcircuits, encrypted blocks and Verilog-A
+includes, each section read as in a
+[library comparison](../comparison/model-libraries.md#reading-a-library-side),
+then the files of the side and the diagnostics (each prefixed with its
+section), and says whether the side is a library and why
+([REQ-CMP-080](../comparison/model-libraries.md#choosing-the-mode)). With
+`--json FILE` it writes the same as JSON instead of the IR. `--sections`
+and `--tree` cannot be combined. A duplicate section
+(`LIB-E-DUPLICATE-SECTION`) makes the exit code 3 only with `--strict`.
 
 ## Options common to all modes
 

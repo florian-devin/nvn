@@ -50,6 +50,7 @@ The exact commits and checksums are in `testdata/external/manifest.toml`.
 | Test | Inputs | Expected |
 | --- | --- | --- |
 | Parse smoke test | Every corpus file | Loads with exactly the diagnostic codes and counts listed for it in `testdata/external/expectations.toml` (for example one `INC-E-NOT-FOUND` for section `mos_tt` of `cornerMOSlv.lib`), and gives the same IR with 64-byte chunks on 4 workers. An entry may read the file through `.lib path section` (`section`) and set `scale`. |
+| Library sections | Corpus files with `sections` in `expectations.toml` (`cornerMOSlv.lib`, `sky130.lib.spice`) | Read in library mode, give exactly those sections in order, are detected as libraries, and give the same result with 64-byte chunks on 4 workers (REQ-CMP-080, REQ-CMP-081). |
 | Checksums | Every committed file | SHA-256 and size equal the manifest; a `LICENSE` is next to it (REQ-GEN-040). |
 | Dialect detection | Every corpus file | Detected dialect equals the manifest's `dialect`. |
 | Cross-dialect identity | IHP `sg13g2_stdcell.cdl` vs `sg13g2_stdcell.spice`, per cell | Identical (per-subcircuit mode). |
