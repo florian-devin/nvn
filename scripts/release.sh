@@ -40,7 +40,7 @@ for arch in amd64 arm64; do
     -ldflags "-s -w -X main.version=$version" -o "$dir/nvn" ./cmd/nvn
   cp docs/release/README.md "$dir/README.md"
   cp web/dist/THIRD_PARTY_NOTICES.md "$dir/THIRD_PARTY_NOTICES.md"
-  if [ -f LICENSE ]; then cp LICENSE "$dir/LICENSE"; fi
+  cp LICENSE "$dir/LICENSE"
   mkdir -p "$dir/schema"
   cp docs/schema/nvn.result-1.json "$dir/schema/nvn.result-1.json"
   # Man page and completion scripts, generated from the option table.

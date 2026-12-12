@@ -91,7 +91,7 @@ nvn-<version>-linux-amd64.tar.gz
 └── share/completions/          nvn.bash, _nvn (zsh), nvn.tcsh
 ```
 
-The release archive has no `LICENSE` while no licence is chosen (OQ-10).
+`LICENSE` is the MIT licence of nvn (OQ-10).
 The man page and the completion scripts are generated from the option
 table of `internal/cli` by `tools/gendocs` when the archive is built; the
 user guide is embedded in the binary and served at `/docs`. Install

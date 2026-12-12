@@ -88,3 +88,9 @@ make release      # archives in dist/
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md). The repository is written in English.
+
+## License
+
+nvn is released under the [MIT License](LICENSE). Bundled third-party
+components keep their own licences (`THIRD_PARTY_NOTICES.md` in the release
+archive).
