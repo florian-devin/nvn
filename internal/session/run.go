@@ -358,8 +358,8 @@ type run struct {
 	// lib is set instead of cmp for a library comparison.
 	lib *compare.LibraryCompare
 	res *compare.Result
-	st      *store
-	vw      *views
+	st  *store
+	vw  *views
 	// waivers is the waiver file the run applies (stage 9).
 	waivers runWaivers
 	// po are the reading options of each side (capacitance re-scan);

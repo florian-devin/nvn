@@ -449,7 +449,9 @@ func (l *libList) Text(ref query.Ref) func(int, func(string) bool) bool {
 			return y(query.DeviceType(d))
 		}
 	case "mtype":
-		get = func(row *library.Row, k int, y func(string) bool) bool { return yieldS(pick(row, k, row.TypeA, row.TypeB), y) }
+		get = func(row *library.Row, k int, y func(string) bool) bool {
+			return yieldS(pick(row, k, row.TypeA, row.TypeB), y)
+		}
 	case "changed":
 		get = func(row *library.Row, k int, y func(string) bool) bool {
 			if k == 1 {
