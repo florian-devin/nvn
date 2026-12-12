@@ -375,8 +375,8 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   (see [Bins](#bins), defaults for missing bounds included): L, W, NFIN
   and NF taken from the instance after
   [geometry scaling](../parsing/values-units-expressions.md#geometry-scaling),
-  W being the total width of the instance
-  ([OQ-19](../open-questions.md)). When that geometry cannot be
+  W being the total width of the instance, not the width per finger
+  ([OQ-19](../open-questions.md#resolved)). When that geometry cannot be
   evaluated, or no bin or more than one bin contains it, the cards of
   that pair are not compared: the pair gets no `model_changed` flag and
   `modelcard` gives the reason (`geometry not evaluated`, `no bin`,

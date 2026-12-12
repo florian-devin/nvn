@@ -6,12 +6,8 @@ Points that need a decision or input from users. When a question is answered,
 the relevant spec file is updated and the question is moved to *Resolved* with
 a link to the pull request.
 
-New questions are added here as
+No open question at the moment. New questions are added here as
 `| ID | Question | Default until decided | Affects |` rows.
-
-| ID | Question | Default until decided | Affects |
-| --- | --- | --- | --- |
-| OQ-19 | When a netlist device has fingers (`nf > 1`), do the simulators the team uses select its bin with the total width W or the width per finger W/NF? | Total width W. | [model cards in netlist comparisons](comparison/model-libraries.md#model-cards-in-netlist-comparisons) (REQ-CMP-090) |
 
 ## Resolved
 
@@ -38,3 +34,4 @@ Unanswered questions were resolved by accepting their proposed default
 | OQ-16 | In netlist mode, does a changed model card make the device pair a `mismatch`? | No, flag only (product owner, 2026-12-12): `model_cards = "flag"` by default; `mismatch` on request — [model libraries](comparison/model-libraries.md#model-cards-in-netlist-comparisons). ([#20](https://github.com/florian-devin/nvn/pull/20)) |
 | OQ-17 | Are built-in model parameter defaults per model family needed? | No (product owner, 2026-12-12): no built-in defaults; a parameter written on one side only is a difference unless the user sets `model_param_defaults` — [model libraries](comparison/model-libraries.md#pairing-and-diffing-models). ([#20](https://github.com/florian-devin/nvn/pull/20)) |
 | OQ-18 | Does "`.lib` comparison" mean SPICE model libraries or Liberty timing libraries? | SPICE model libraries; Liberty stays out of scope (product owner, 2026-12-12) — [model libraries](comparison/model-libraries.md). ([#20](https://github.com/florian-devin/nvn/pull/20)) |
+| OQ-19 | When a netlist device has fingers (`nf > 1`), is its bin selected with the total width W or the width per finger W/NF? | Total width W (product owner, 2026-12-12) — [model cards in netlist comparisons](comparison/model-libraries.md#model-cards-in-netlist-comparisons) ([#20](https://github.com/florian-devin/nvn/pull/20)). |
