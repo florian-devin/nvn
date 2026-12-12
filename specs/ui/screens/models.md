@@ -1,0 +1,94 @@
+# Screen: Models and Sections tabs (library comparison)
+
+> Status: Draft
+> Related: [model library comparison](../../comparison/model-libraries.md), [results shell](results-shell.md),
+> [Devices](devices.md), [query language](../../filtering/query-language.md#fields--models-view)
+> Design reference: not designed; follows the Devices and Capacitance tabs.
+
+In library mode the results shell shows these tabs instead of Devices,
+Capacitance and Net mapping:
+
+| Tab | Count shown |
+| --- | --- |
+| Models (default) | unwaived differences (grouped rows) |
+| Sections | sections with differences |
+| Subcircuits | macro-model cells with differences (only when there are cells) |
+| Side-by-side source | — |
+
+- **REQ-UI-012** In library mode the results shell MUST show the Models
+  and Sections tabs, hide the tabs that need a circuit, and keep the
+  shared header, run line, stale banner, export menu and job overlay of
+  the [results shell](results-shell.md).
+
+## Stat cards
+
+| Card | Value | Sub text | Click applies |
+| --- | --- | --- | --- |
+| Identical models (accent dot) | `4,812 / 4,830` + progress bar | — | `kind:model status:identical` |
+| Parameter changes (violet square) | `14` | "outside ±0.5 %" | `kind:model status:mismatch -structural:true` |
+| Structural changes *(shown only when > 0)* (amber) | `1` | "type, level or version" | `structural:true` |
+| Only in A (A letter) | `3` | "models, bins or cells" | `status:a-only` |
+| Only in B (B letter) | `5` | "models, bins or cells" | `status:b-only` |
+| Sections (section icon) | `9 / 10 paired` | "2 corner parameters changed" | opens Sections tab |
+
+## Models tab
+
+- Filter rail (`FacetGroup`s) with facets: Status, Kind (`model`, `family`, `param`,
+  `subckt`, `encrypted`, `ahdl`), Section, Device type, Changed parameter.
+  The *Tolerance* slider and *Parameters* chips are the reclassification
+  controls of the Devices view, with the same behaviour.
+- `QueryBox` with the Models fields.
+- A segmented *Group by*: **Item** (default) / **Item × section**. Grouped
+  rows have an expand chevron showing one child row per section where the
+  item is not identical.
+- Table columns: Status badge · Kind · Name (mono; a bin shows its family
+  and range, `nch [1u, 5u) × [100n, 10u)`) · Section (grouped: "ff, ss
+  (2 of 10)") · Type · Summary · Δ max. Default sort: status, then Δ max
+  descending.
+- Footer: "Showing 22 items · 14 models changed in 2 sections".
+
+### Detail panel
+
+- Header: kind, name, status badge, sections, *Mark as expected*.
+- Structural fields first (type, level, version) with A and B values.
+- `ParamTable` with expression columns: Parameter · A expression · A value · B expression ·
+  B value · Δ. Differing rows first; `expr_changed` rows carry a small
+  *expression changed* tag; ignored parameters are struck through. A
+  toggle shows identical parameters.
+- For a bin: its range on each side and the paired bin names
+  (`nch.2 ↔ nch.3`). For a family: a `CoverageSketch` per side
+  with the areas covered by one side only hatched (pattern, not only
+  colour — REQ-UI-003), and the list of bins of each side.
+- For a section parameter: the model parameters it moves, as links that
+  filter the table (`section:ff vth0` …).
+- For a cell: ports of each side and a link that opens the Devices view
+  with `section:<s> cell:<name>`.
+- Source references (file:line on each side) open the Source tab.
+
+## Sections tab
+
+- A `StatusMatrix`: one row per item that differs in at least one section (grouped
+  like the Models tab), one column per section pair (`tt`, `ff`, `ss`, …;
+  mapped pairs show `tt ↔ typical`; one-sided sections last, with their
+  side letter). Each cell shows a status glyph and colour (`=`, `≠`, `A`,
+  `B`, waived), with the Δ max in its tooltip.
+- Column header: section name and its count of differences; clicking it
+  filters the Models tab with `section:<name>`.
+- Clicking a cell opens the detail panel of that item in that section.
+- Above the matrix: the list of section parameters that changed, per
+  section, since they usually explain the column.
+
+## Load screen in library mode
+
+- When `compare_mode = auto` detects two libraries, or the user sets the
+  *Compare as model libraries* switch *(added; in the Advanced section in
+  netlist mode)*, the title reads "Compare two model libraries" and the
+  primary action *Compare libraries →*.
+- Side cards show *sections / models / subcircuits* instead of *devices /
+  nets / subcircuits*, and a *Sections* list (name, models, parameters).
+- The options card shows three columns: **Sections** — a two-column
+  mapping table A ↔ B pre-filled by name, editable (`section_map`), with
+  checkboxes to leave sections out (`sections`); **Models** — *Model map*,
+  *Bin range parameters* chips (`bin_range_params`), switch *Compare
+  section parameters* (`compare_section_params`); **Parameters** — the
+  same controls as in netlist mode.
