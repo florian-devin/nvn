@@ -1,0 +1,10 @@
+* Macro-model library, release B: rgate raised in ff
+.lib tt
+.param dvth_n=0 rgate=10
+.include 'cells.spice'
+.endl tt
+
+.lib ff
+.param dvth_n=-0.03 rgate=12
+.include 'cells.spice'
+.endl ff

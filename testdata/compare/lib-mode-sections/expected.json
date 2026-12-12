@@ -259,6 +259,27 @@
         "b_only": 0,
         "waived": 0
       },
+      "subckts": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "encrypted": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "ahdl": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
       "structural": 0,
       "rebinned": 0,
       "coverage": 0,
@@ -284,6 +305,8 @@
           "params_a": 0,
           "params_b": 0,
           "params_changed": 0,
+          "subckts_a": 0,
+          "subckts_b": 0,
           "differences": 0
         },
         "source_a": "./a/m.lib:1",

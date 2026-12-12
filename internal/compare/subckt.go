@@ -39,8 +39,9 @@ type CellPair struct {
 	// Mapped is set when the pair comes from cell_map or pairs the top
 	// cells under different names.
 	Mapped bool
-	// First and last+1 merged devices of each side.
+	// First and last+1 merged devices and nets of each side.
 	devA, devB [2]int
+	netA, netB [2]int
 }
 
 // cellPrefix is the prefix of the paths and nets of a cell.
@@ -261,6 +262,8 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 		cells[i].devA = c.cellDevs[k][0]
 		cells[i].devB = c.cellDevs[k][1]
+		cells[i].netA = c.cellNets[k][0]
+		cells[i].netB = c.cellNets[k][1]
 		k++
 	}
 	c.Cells = cells
@@ -319,6 +322,7 @@ func (c *Compare) join(subs []*Compare, names [][2]string, nla, nlb *ir.Netlist,
 		appendDesign(da, sub.A.Design, names[k][0])
 		appendDesign(db, sub.B.Design, names[k][1])
 		c.cellDevs = append(c.cellDevs, [2][2]int{{offDA, len(da.Devices)}, {offDB, len(db.Devices)}})
+		c.cellNets = append(c.cellNets, [2][2]int{{offNA, len(da.Nets)}, {offNB, len(db.Nets)}})
 		sm := sub.Match
 		m.DevA = append(m.DevA, shift(sm.DevA, offDB)...)
 		m.DevB = append(m.DevB, shift(sm.DevB, offDA)...)
@@ -446,6 +450,9 @@ type CellRow struct {
 	InstancesA  int64  `json:"instances_a"`
 	InstancesB  int64  `json:"instances_b"`
 	Mapped      bool   `json:"mapped,omitempty"`
+	// Topology is set when the topology inside the pair differs: a
+	// one-sided or conn device, or an unpaired net (library subckt rows).
+	Topology bool `json:"-"`
 }
 
 // cellRows counts the devices and differences of every cell pair.
@@ -506,8 +513,46 @@ func (c *Compare) cellRows(r *Result) []CellRow {
 			}
 		}
 	})
+	topo := make([]atomic.Bool, len(out))
+	pool.For(len(shards), func(si int) {
+		for k := shards[si][0]; k < shards[si][1]; k++ {
+			switch r.Devices[k].Status {
+			case diff.AOnly, diff.BOnly, diff.Conn:
+			default:
+				continue
+			}
+			var cell int
+			if k < nA {
+				cell = cellOf(0, k)
+			} else if b := k - nA; b < len(bOnly) {
+				cell = cellOf(1, int(bOnly[b]))
+			} else {
+				continue
+			}
+			if cell >= 0 {
+				topo[cell].Store(true)
+			}
+		}
+	})
+	m := c.Match
+	for i, p := range c.Cells {
+		if p.State == CellUnused {
+			continue
+		}
+		for n := p.netA[0]; n < p.netA[1] && !topo[i].Load(); n++ {
+			if m.ActiveA[n] && !c.A.Design.Nets[n].Placeholder && m.NetA[n] < 0 {
+				topo[i].Store(true)
+			}
+		}
+		for n := p.netB[0]; n < p.netB[1] && !topo[i].Load(); n++ {
+			if m.ActiveB[n] && !c.B.Design.Nets[n].Placeholder && m.NetB[n] < 0 {
+				topo[i].Store(true)
+			}
+		}
+	}
 	for i := range out {
 		out[i].Differences = int(diffs[i].Load())
+		out[i].Topology = topo[i].Load()
 	}
 	for i := range out {
 		if out[i].Status == CellCompared {

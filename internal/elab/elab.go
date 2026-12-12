@@ -175,6 +175,10 @@ type Options struct {
 	// AllCells makes Cells list every top-level definition, walked from
 	// every root, instead of the cells below one top cell (REQ-CMP-022).
 	AllCells bool
+	// NamedCells compares top-level definitions named like a device
+	// (nch_rf) as cells instead of black boxes: the macro-model wrappers
+	// of a library comparison (REQ-CMP-087).
+	NamedCells bool
 	// Cancelled, when set, is polled while flattening: once it returns
 	// true, Elaborate stops and returns an incomplete design with
 	// Cancelled set, which the caller discards (REQ-GEN-025).
@@ -309,7 +313,7 @@ func (e *elaborator) blackbox(s *ir.Subckt) bool {
 	if s.Body != ir.BodyFull || len(s.Elements) == 0 && len(s.Subckts) == 0 && s.Parasitics == nil {
 		return true
 	}
-	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok {
+	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && (!e.o.NamedCells || s.Parent != nil) {
 		return true
 	}
 	for _, g := range e.o.BlackboxCells {

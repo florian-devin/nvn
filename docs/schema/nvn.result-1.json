@@ -321,6 +321,9 @@
         "score": {
           "type": "number"
         },
+        "section": {
+          "type": "string"
+        },
         "status": {
           "type": "string"
         },
@@ -1299,6 +1302,49 @@
       ],
       "type": "object"
     },
+    "library.CellCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "devices_a": {
+          "type": "integer"
+        },
+        "devices_b": {
+          "type": "integer"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "ports_a": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ports_b": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "topology": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "devices_a",
+        "devices_b",
+        "differences",
+        "ports_a",
+        "ports_b"
+      ],
+      "type": "object"
+    },
     "library.Counts": {
       "additionalProperties": false,
       "properties": {
@@ -1488,6 +1534,16 @@
     "library.Row": {
       "additionalProperties": false,
       "properties": {
+        "cell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/library.CellCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "changed": {
           "items": {
             "type": "string"
@@ -1574,6 +1630,12 @@
         "section_b": {
           "type": "string"
         },
+        "sha256_a": {
+          "type": "string"
+        },
+        "sha256_b": {
+          "type": "string"
+        },
         "source_a": {
           "type": "string"
         },
@@ -1642,6 +1704,12 @@
         },
         "params_changed": {
           "type": "integer"
+        },
+        "subckts_a": {
+          "type": "integer"
+        },
+        "subckts_b": {
+          "type": "integer"
         }
       },
       "required": [
@@ -1650,18 +1718,26 @@
         "models_b",
         "params_a",
         "params_b",
-        "params_changed"
+        "params_changed",
+        "subckts_a",
+        "subckts_b"
       ],
       "type": "object"
     },
     "library.Summary": {
       "additionalProperties": false,
       "properties": {
+        "ahdl": {
+          "$ref": "#/$defs/library.Counts"
+        },
         "coverage": {
           "type": "integer"
         },
         "differences": {
           "type": "integer"
+        },
+        "encrypted": {
+          "$ref": "#/$defs/library.Counts"
         },
         "families": {
           "$ref": "#/$defs/library.Counts"
@@ -1681,19 +1757,25 @@
         "structural": {
           "type": "integer"
         },
+        "subckts": {
+          "$ref": "#/$defs/library.Counts"
+        },
         "topology": {
           "type": "integer"
         }
       },
       "required": [
+        "ahdl",
         "coverage",
         "differences",
+        "encrypted",
         "families",
         "models",
         "params",
         "rebinned",
         "sections",
         "structural",
+        "subckts",
         "topology"
       ],
       "type": "object"

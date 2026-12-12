@@ -130,7 +130,7 @@ func TestCompareSummary(t *testing.T) {
 	}
 }
 
-// Covers: REQ-CMP-080, REQ-CMP-083, REQ-CMP-084, REQ-CMP-085, REQ-CMP-086
+// Covers: REQ-CMP-080, REQ-CMP-083, REQ-CMP-084, REQ-CMP-085, REQ-CMP-086, REQ-CMP-087
 //
 // The library Rosetta case (testdata/rosetta/library) writes one model
 // library in hspice, eldo and spectre: every pair is detected as two
@@ -150,6 +150,9 @@ func TestRosettaLibraryCompare(t *testing.T) {
 						Models      struct {
 							Identical int `json:"identical"`
 						} `json:"models"`
+						Subckts struct {
+							Identical int `json:"identical"`
+						} `json:"subckts"`
 					} `json:"summary"`
 				} `json:"library"`
 				Diagnostics []struct {
@@ -159,7 +162,8 @@ func TestRosettaLibraryCompare(t *testing.T) {
 			if err := json.Unmarshal([]byte(out.String()), &r); err != nil {
 				t.Fatalf("%s vs %s: %v; %s", x, y, err, errb.String())
 			}
-			if code != ExitOK || r.Mode != "libraries" || r.Library.Summary.Differences != 0 || r.Library.Summary.Models.Identical != 6 {
+			if code != ExitOK || r.Mode != "libraries" || r.Library.Summary.Differences != 0 || r.Library.Summary.Models.Identical != 6 ||
+				r.Library.Summary.Subckts.Identical != 2 {
 				t.Errorf("%s vs %s: exit %d, mode %q, %+v", x, y, code, r.Mode, r.Library.Summary)
 			}
 			for _, d := range r.Diagnostics {

@@ -1,0 +1,1485 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "mode": "libraries",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/models.lib",
+          "dialect": "spice",
+          "size": 168,
+          "entry": true,
+          "mode": "full",
+          "sha256": "e144bda42163905cf7adeb8fad5070694881ef920856c3d2111150e0c4fbb104"
+        },
+        {
+          "path": "./a/cells.spice",
+          "dialect": "spice",
+          "size": 306,
+          "mode": "full",
+          "sha256": "08e6068d541ce3b62739230e1e1cf109d7efbdbff7187c5b3849e0af7b65772c"
+        }
+      ],
+      "top": "",
+      "top_reason": ""
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/models.lib",
+          "dialect": "spice",
+          "size": 188,
+          "entry": true,
+          "mode": "full",
+          "sha256": "6af7deb98bf505b509a6a1ee967898ede5a2aa92dcdedec8b7057415a354f843"
+        },
+        {
+          "path": "./b/cells.spice",
+          "dialect": "spice",
+          "size": 248,
+          "mode": "full",
+          "sha256": "006a04e8216892841bbc75bafdce8e8ca4ca6d9d19436c3051cb6944cd46126d"
+        }
+      ],
+      "top": "",
+      "top_reason": ""
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": true,
+    "net_names": "ports",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "differs",
+    "differences": 7,
+    "devices": {
+      "total": 0,
+      "matched": 0,
+      "by_status": {},
+      "devices_a": 0,
+      "devices_b": 0,
+      "by_method": {}
+    },
+    "nets": {
+      "nets_a": 0,
+      "nets_b": 0,
+      "paired": 0,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {}
+    },
+    "capacitance": {
+      "pairs": 0,
+      "outside": 0,
+      "caps_a": 0,
+      "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 0,
+      "tie_breaks": 0,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 0,
+      "edge_visits": 0
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 0
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 0
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "CMP-W-PARTIAL-MATCH",
+      "severity": "warning",
+      "side": "",
+      "message": "1 device pairs depend on tie-breaking or partial matching"
+    },
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "libraries: A is a library (the entry files define 2 library sections and no element outside them) and B is a library (the entry files define 2 library sections and no element outside them)"
+    }
+  ],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "conn",
+      "kind": "nmos",
+      "a": {
+        "path": "nch_esd.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_esd.s",
+          "d": "nch_esd.d",
+          "g": "nch_esd.s",
+          "s": "nch_esd.s"
+        },
+        "source": [
+          "1:14:1"
+        ]
+      },
+      "b": {
+        "path": "nch_esd.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_esd.b",
+          "d": "nch_esd.d",
+          "g": "nch_esd.s",
+          "s": "nch_esd.s"
+        },
+        "source": [
+          "1:11:1"
+        ]
+      },
+      "method": "partial",
+      "score": 0.75,
+      "section": "tt",
+      "status": "conn",
+      "delta_max": 0,
+      "summary": "nets differ on b",
+      "explanation": "Partially matched by connectivity — 3/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": 2e-7,
+          "b": 2e-7,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": "w",
+          "equal": true
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "nch_esd.d",
+          "b": "nch_esd.d",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "g",
+          "a": "nch_esd.s",
+          "b": "nch_esd.s",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "s",
+          "a": "nch_esd.s",
+          "b": "nch_esd.s",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "b",
+          "a": "nch_esd.s",
+          "b": "nch_esd.b",
+          "paired": false,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.gi",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "1:5:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.gi",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "1:5:1"
+        ]
+      },
+      "method": "topology",
+      "section": "tt",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": "l",
+          "b": "l",
+          "equal": true
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": "w",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "1:6:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "1:6:1"
+        ]
+      },
+      "method": "topology",
+      "section": "tt",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 10,
+          "b": 10,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "underlying_status": "a-only",
+      "kind": "pmos",
+      "a": {
+        "path": "pch_rf.m0",
+        "model": "pch",
+        "kind": "pmos",
+        "nets": {
+          "b": "pch_rf.b",
+          "d": "pch_rf.d",
+          "g": "pch_rf.g",
+          "s": "pch_rf.s"
+        },
+        "source": [
+          "1:10:1"
+        ]
+      },
+      "b": null,
+      "section": "tt",
+      "status": "a-only",
+      "delta_max": 0,
+      "summary": "Not found in B",
+      "explanation": "Only in A",
+      "params": [
+        {
+          "name": "l",
+          "a": "l",
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": null,
+          "equal": false
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "pch_rf.d",
+          "paired": false
+        },
+        {
+          "role": "g",
+          "a": "pch_rf.g",
+          "paired": false
+        },
+        {
+          "role": "s",
+          "a": "pch_rf.s",
+          "paired": false
+        },
+        {
+          "role": "b",
+          "a": "pch_rf.b",
+          "paired": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "underlying_status": "b-only",
+      "kind": "cap",
+      "a": null,
+      "b": {
+        "path": "nch_rf.cgd",
+        "kind": "cap",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.d"
+        },
+        "source": [
+          "1:7:1"
+        ]
+      },
+      "section": "tt",
+      "status": "b-only",
+      "delta_max": 0,
+      "summary": "Not found in A",
+      "explanation": "Only in B",
+      "params": [
+        {
+          "name": "c",
+          "a": null,
+          "b": 1e-15,
+          "equal": false
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "b": "nch_rf.d",
+          "paired": false
+        },
+        {
+          "role": "n",
+          "b": "nch_rf.gi",
+          "paired": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "underlying_status": "conn",
+      "kind": "nmos",
+      "a": {
+        "path": "nch_esd.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_esd.s",
+          "d": "nch_esd.d",
+          "g": "nch_esd.s",
+          "s": "nch_esd.s"
+        },
+        "source": [
+          "1:14:1"
+        ]
+      },
+      "b": {
+        "path": "nch_esd.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_esd.b",
+          "d": "nch_esd.d",
+          "g": "nch_esd.s",
+          "s": "nch_esd.s"
+        },
+        "source": [
+          "1:11:1"
+        ]
+      },
+      "method": "partial",
+      "score": 0.75,
+      "section": "ff",
+      "status": "conn",
+      "delta_max": 0,
+      "summary": "nets differ on b",
+      "explanation": "Partially matched by connectivity — 3/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": 2e-7,
+          "b": 2e-7,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": "w",
+          "equal": true
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "nch_esd.d",
+          "b": "nch_esd.d",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "g",
+          "a": "nch_esd.s",
+          "b": "nch_esd.s",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "s",
+          "a": "nch_esd.s",
+          "b": "nch_esd.s",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "b",
+          "a": "nch_esd.s",
+          "b": "nch_esd.b",
+          "paired": false,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.gi",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "1:5:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.gi",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "1:5:1"
+        ]
+      },
+      "method": "topology",
+      "section": "ff",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": "l",
+          "b": "l",
+          "equal": true
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": "w",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "underlying_status": "mismatch",
+      "kind": "res",
+      "a": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "1:6:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "1:6:1"
+        ]
+      },
+      "method": "topology",
+      "section": "ff",
+      "status": "mismatch",
+      "changed": [
+        "r"
+      ],
+      "delta_max": 0.2,
+      "summary": "r 10 → 12 Ω",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 10,
+          "b": 12,
+          "equal": false,
+          "delta": 0.2
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "nch_rf.g",
+          "b": "nch_rf.g",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "nch_rf.gi",
+          "b": "nch_rf.gi",
+          "paired": true,
+          "method": "vote"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "underlying_status": "a-only",
+      "kind": "pmos",
+      "a": {
+        "path": "pch_rf.m0",
+        "model": "pch",
+        "kind": "pmos",
+        "nets": {
+          "b": "pch_rf.b",
+          "d": "pch_rf.d",
+          "g": "pch_rf.g",
+          "s": "pch_rf.s"
+        },
+        "source": [
+          "1:10:1"
+        ]
+      },
+      "b": null,
+      "section": "ff",
+      "status": "a-only",
+      "delta_max": 0,
+      "summary": "Not found in B",
+      "explanation": "Only in A",
+      "params": [
+        {
+          "name": "l",
+          "a": "l",
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": null,
+          "equal": false
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": null,
+          "equal": false
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "pch_rf.d",
+          "paired": false
+        },
+        {
+          "role": "g",
+          "a": "pch_rf.g",
+          "paired": false
+        },
+        {
+          "role": "s",
+          "a": "pch_rf.s",
+          "paired": false
+        },
+        {
+          "role": "b",
+          "a": "pch_rf.b",
+          "paired": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "underlying_status": "b-only",
+      "kind": "cap",
+      "a": null,
+      "b": {
+        "path": "nch_rf.cgd",
+        "kind": "cap",
+        "nets": {
+          "n": "nch_rf.gi",
+          "p": "nch_rf.d"
+        },
+        "source": [
+          "1:7:1"
+        ]
+      },
+      "section": "ff",
+      "status": "b-only",
+      "delta_max": 0,
+      "summary": "Not found in A",
+      "explanation": "Only in B",
+      "params": [
+        {
+          "name": "c",
+          "a": null,
+          "b": 1e-15,
+          "equal": false
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "b": "nch_rf.d",
+          "paired": false
+        },
+        {
+          "role": "n",
+          "b": "nch_rf.gi",
+          "paired": false
+        }
+      ]
+    }
+  ],
+  "nets": [],
+  "capacitance": [],
+  "subcircuits": [],
+  "library": {
+    "sections_a": [
+      "tt",
+      "ff"
+    ],
+    "sections_b": [
+      "tt",
+      "ff"
+    ],
+    "summary": {
+      "sections": {
+        "identical": 0,
+        "mismatch": 2,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "params": {
+        "identical": 3,
+        "mismatch": 1,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "models": {
+        "identical": 4,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "families": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "subckts": {
+        "identical": 0,
+        "mismatch": 4,
+        "a_only": 2,
+        "b_only": 0,
+        "waived": 0
+      },
+      "encrypted": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "ahdl": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "structural": 0,
+      "rebinned": 0,
+      "coverage": 0,
+      "differences": 7,
+      "topology": 6
+    },
+    "rows": [
+      {
+        "id": "section:tt",
+        "kind": "section",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "tt",
+        "name_a": "tt",
+        "name_b": "tt",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "delta_max": 0,
+        "summary": "3 differences",
+        "counts": {
+          "models_a": 2,
+          "models_b": 2,
+          "params_a": 2,
+          "params_b": 2,
+          "params_changed": 0,
+          "subckts_a": 3,
+          "subckts_b": 2,
+          "differences": 3
+        },
+        "source_a": "./a/models.lib:2",
+        "source_b": "./b/models.lib:2"
+      },
+      {
+        "id": "param:tt:dvth_n",
+        "kind": "param",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "dvth_n",
+        "name_a": "dvth_n",
+        "name_b": "dvth_n",
+        "status": "identical",
+        "underlying_status": "identical",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "dvth_n",
+            "a": 0,
+            "b": 0,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/models.lib:3",
+        "source_b": "./b/models.lib:3"
+      },
+      {
+        "id": "param:tt:rgate",
+        "kind": "param",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "rgate",
+        "name_a": "rgate",
+        "name_b": "rgate",
+        "status": "identical",
+        "underlying_status": "identical",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "rgate",
+            "a": 10,
+            "b": 10,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/models.lib:3",
+        "source_b": "./b/models.lib:3"
+      },
+      {
+        "id": "model:tt:nch",
+        "kind": "model",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "nch",
+        "name_a": "nch",
+        "name_b": "nch",
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "nmos",
+        "type_b": "nmos",
+        "device_a": "nmos",
+        "device_b": "nmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "nmos",
+            "b": "nmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 54,
+            "b": 54,
+            "equal": true
+          },
+          {
+            "name": "vth0",
+            "a": 0.42,
+            "b": 0.42,
+            "equal": true,
+            "delta": 0,
+            "expr_a": "(0.42+dvth_n)",
+            "expr_b": "(0.42+dvth_n)"
+          }
+        ],
+        "source_a": "./a/cells.spice:1",
+        "source_b": "./b/cells.spice:1"
+      },
+      {
+        "id": "model:tt:pch",
+        "kind": "model",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "pch",
+        "name_a": "pch",
+        "name_b": "pch",
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "pmos",
+        "type_b": "pmos",
+        "device_a": "pmos",
+        "device_b": "pmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "pmos",
+            "b": "pmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 54,
+            "b": 54,
+            "equal": true
+          },
+          {
+            "name": "vth0",
+            "a": -0.42,
+            "b": -0.42,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/cells.spice:2",
+        "source_b": "./b/cells.spice:2"
+      },
+      {
+        "id": "subckt:tt:nch_esd",
+        "kind": "subckt",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "nch_esd",
+        "name_a": "nch_esd",
+        "name_b": "nch_esd",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "changed": [
+          "ports",
+          "devices"
+        ],
+        "delta_max": 0,
+        "summary": "ports (d s) → (d s b), 1 device difference",
+        "cell": {
+          "devices_a": 1,
+          "devices_b": 1,
+          "differences": 1,
+          "ports_a": [
+            "d",
+            "s"
+          ],
+          "ports_b": [
+            "d",
+            "s",
+            "b"
+          ],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:13",
+        "source_b": "./b/cells.spice:10"
+      },
+      {
+        "id": "subckt:tt:nch_rf",
+        "kind": "subckt",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "nch_rf",
+        "name_a": "nch_rf",
+        "name_b": "nch_rf",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "changed": [
+          "devices"
+        ],
+        "delta_max": 0,
+        "summary": "1 device difference",
+        "cell": {
+          "devices_a": 2,
+          "devices_b": 3,
+          "differences": 1,
+          "ports_a": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "ports_b": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:4",
+        "source_b": "./b/cells.spice:4"
+      },
+      {
+        "id": "subckt:tt:pch_rf",
+        "kind": "subckt",
+        "section_a": "tt",
+        "section_b": "tt",
+        "name": "pch_rf",
+        "name_a": "pch_rf",
+        "status": "a-only",
+        "underlying_status": "a-only",
+        "delta_max": 0,
+        "summary": "Not found in B (1 device)",
+        "cell": {
+          "devices_a": 1,
+          "devices_b": 0,
+          "differences": 1,
+          "ports_a": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "ports_b": [],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:9"
+      },
+      {
+        "id": "section:ff",
+        "kind": "section",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "ff",
+        "name_a": "ff",
+        "name_b": "ff",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "delta_max": 0,
+        "summary": "4 differences",
+        "counts": {
+          "models_a": 2,
+          "models_b": 2,
+          "params_a": 2,
+          "params_b": 2,
+          "params_changed": 1,
+          "subckts_a": 3,
+          "subckts_b": 2,
+          "differences": 4
+        },
+        "source_a": "./a/models.lib:7",
+        "source_b": "./b/models.lib:7"
+      },
+      {
+        "id": "param:ff:dvth_n",
+        "kind": "param",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "dvth_n",
+        "name_a": "dvth_n",
+        "name_b": "dvth_n",
+        "status": "identical",
+        "underlying_status": "identical",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "dvth_n",
+            "a": -0.03,
+            "b": -0.03,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/models.lib:8",
+        "source_b": "./b/models.lib:8"
+      },
+      {
+        "id": "param:ff:rgate",
+        "kind": "param",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "rgate",
+        "name_a": "rgate",
+        "name_b": "rgate",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "changed": [
+          "rgate"
+        ],
+        "delta_max": 0.2,
+        "summary": "rgate 10 → 12",
+        "params": [
+          {
+            "name": "rgate",
+            "a": 10,
+            "b": 12,
+            "equal": false,
+            "delta": 0.2
+          }
+        ],
+        "source_a": "./a/models.lib:8",
+        "source_b": "./b/models.lib:8"
+      },
+      {
+        "id": "model:ff:nch",
+        "kind": "model",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "nch",
+        "name_a": "nch",
+        "name_b": "nch",
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "nmos",
+        "type_b": "nmos",
+        "device_a": "nmos",
+        "device_b": "nmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "nmos",
+            "b": "nmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 54,
+            "b": 54,
+            "equal": true
+          },
+          {
+            "name": "vth0",
+            "a": 0.39,
+            "b": 0.39,
+            "equal": true,
+            "delta": 0,
+            "expr_a": "(0.42+dvth_n)",
+            "expr_b": "(0.42+dvth_n)"
+          }
+        ],
+        "source_a": "./a/cells.spice:1",
+        "source_b": "./b/cells.spice:1"
+      },
+      {
+        "id": "model:ff:pch",
+        "kind": "model",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "pch",
+        "name_a": "pch",
+        "name_b": "pch",
+        "status": "identical",
+        "underlying_status": "identical",
+        "type_a": "pmos",
+        "type_b": "pmos",
+        "device_a": "pmos",
+        "device_b": "pmos",
+        "delta_max": 0,
+        "summary": "",
+        "params": [
+          {
+            "name": "type",
+            "a": "pmos",
+            "b": "pmos",
+            "equal": true
+          },
+          {
+            "name": "level",
+            "a": 54,
+            "b": 54,
+            "equal": true
+          },
+          {
+            "name": "vth0",
+            "a": -0.42,
+            "b": -0.42,
+            "equal": true,
+            "delta": 0
+          }
+        ],
+        "source_a": "./a/cells.spice:2",
+        "source_b": "./b/cells.spice:2"
+      },
+      {
+        "id": "subckt:ff:nch_esd",
+        "kind": "subckt",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "nch_esd",
+        "name_a": "nch_esd",
+        "name_b": "nch_esd",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "changed": [
+          "ports",
+          "devices"
+        ],
+        "delta_max": 0,
+        "summary": "ports (d s) → (d s b), 1 device difference",
+        "cell": {
+          "devices_a": 1,
+          "devices_b": 1,
+          "differences": 1,
+          "ports_a": [
+            "d",
+            "s"
+          ],
+          "ports_b": [
+            "d",
+            "s",
+            "b"
+          ],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:13",
+        "source_b": "./b/cells.spice:10"
+      },
+      {
+        "id": "subckt:ff:nch_rf",
+        "kind": "subckt",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "nch_rf",
+        "name_a": "nch_rf",
+        "name_b": "nch_rf",
+        "status": "mismatch",
+        "underlying_status": "mismatch",
+        "changed": [
+          "devices"
+        ],
+        "delta_max": 0,
+        "summary": "2 device differences",
+        "cell": {
+          "devices_a": 2,
+          "devices_b": 3,
+          "differences": 2,
+          "ports_a": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "ports_b": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:4",
+        "source_b": "./b/cells.spice:4"
+      },
+      {
+        "id": "subckt:ff:pch_rf",
+        "kind": "subckt",
+        "section_a": "ff",
+        "section_b": "ff",
+        "name": "pch_rf",
+        "name_a": "pch_rf",
+        "status": "a-only",
+        "underlying_status": "a-only",
+        "delta_max": 0,
+        "summary": "Not found in B (1 device)",
+        "cell": {
+          "devices_a": 1,
+          "devices_b": 0,
+          "differences": 1,
+          "ports_a": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "ports_b": [],
+          "topology": true
+        },
+        "source_a": "./a/cells.spice:9"
+      }
+    ]
+  }
+}

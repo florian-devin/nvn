@@ -8,4 +8,5 @@ pair compares as libraries with zero differences (REQ-CMP-080…086):
 HSPICE and Eldo `nmos level=54` is the Spectre `bsim4` family, bins are
 paired by range whatever their order, and values written with other
 suffixes or as expressions compare by value. The macro-model subcircuit
-is compared from 1.2 step 4.
+`nch_rf` is compared cell by cell in each section with no difference
+(REQ-CMP-087).

@@ -46,7 +46,7 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 			return ExitInput
 		}
 	}
-	lc := compare.RunLibraries(libs[0], libs[1], co, pool)
+	lc := compare.RunLibrariesEnv(libs[0], libs[1], co, compare.Env{Pool: pool, ParseA: &sides[0], ParseB: &sides[1]})
 	if reason != "" {
 		lc.Diags.Addf("LIB-I-MODE", nil, "%s", reason)
 	}
@@ -137,6 +137,14 @@ func printLibrarySummary(t term, version string, a resources.Allocation, libs [2
 	t.line("Parameters   " + counts(s.Params))
 	t.line(fmt.Sprintf("Models       %s; %d structural", counts(s.Models), s.Structural))
 	t.line(fmt.Sprintf("Families     %s; %d re-binned, %d coverage changes", counts(s.Families), s.ReBinned, s.Coverage))
+	for _, x := range []struct {
+		label string
+		c     library.Counts
+	}{{"Subcircuits  ", s.Subckts}, {"Encrypted    ", s.Encrypted}, {"Verilog-A    ", s.AHDL}} {
+		if x.c != (library.Counts{}) {
+			t.line(x.label + counts(x.c))
+		}
+	}
 	if r.WaiversFile != "" {
 		by := map[string]int{}
 		for _, w := range r.Waivers {
