@@ -2,7 +2,6 @@ package waiver
 
 import (
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/florian-devin/nvn/internal/compare"
@@ -20,7 +19,10 @@ import (
 func ApplyLibrary(r *compare.Result, f *File) {
 	r.WaiversFile = f.Path
 	r.Waivers = make([]compare.WaiverState, 0, len(f.Waivers))
-	fold := r.Options.NameCase != "sensitive"
+	fold, known := r.Library.Fold()
+	if !known {
+		fold = r.Options.NameCase != "sensitive"
+	}
 	same := func(a, b string) bool {
 		if fold {
 			return strings.EqualFold(a, b)
@@ -85,6 +87,14 @@ func applyLibraryTarget(r *compare.Result, w *Waiver, same func(a, b string) boo
 	if t.Kind == library.KindSection && name == "" {
 		name = t.Section
 	}
+	// Validity is decided over every matching row first: a waiver whose
+	// expect fails on one of them is stale and waives none (REQ-CMP-070).
+	key := strings.ToLower(w.Param)
+	type hit struct {
+		k     int
+		whole bool
+	}
+	var hits []hit
 	found, stale := false, ""
 	for k := range r.Library.Rows {
 		row := &r.Library.Rows[k]
@@ -114,22 +124,29 @@ func applyLibraryTarget(r *compare.Result, w *Waiver, same func(a, b string) boo
 				a, b = p.A, p.B
 			}
 			if !expected(w.Expect.A, a, rel, abs) || !expected(w.Expect.B, b, rel, abs) {
-				stale = fmt.Sprintf("%s changed: now %s → %s (expected %s → %s)", param, show(a), show(b), orDash(w.Expect.A), orDash(w.Expect.B))
+				if stale == "" {
+					stale = fmt.Sprintf("%s changed: now %s → %s (expected %s → %s)", param, show(a), show(b), orDash(w.Expect.A), orDash(w.Expect.B))
+				}
 				continue
 			}
 		}
-		if w.Param == "" {
-			if row.Status != diff.Identical {
-				whole[k] = append(whole[k], w.ID)
-				st.Rows++
-			}
-			continue
+		switch {
+		case w.Param == "" && row.Status != diff.Identical:
+			hits = append(hits, hit{k, true})
+		case w.Param != "" && row.Status == diff.Mismatch && contains(row.Changed, w.Param):
+			hits = append(hits, hit{k, false})
 		}
-		if row.Status == diff.Mismatch && contains(row.Changed, w.Param) {
-			if params[k] == nil {
-				params[k] = map[string][]string{}
+	}
+	if found && stale == "" {
+		for _, h := range hits {
+			if h.whole {
+				whole[h.k] = append(whole[h.k], w.ID)
+			} else {
+				if params[h.k] == nil {
+					params[h.k] = map[string][]string{}
+				}
+				params[h.k][key] = append(params[h.k][key], w.ID)
 			}
-			params[k][w.Param] = append(params[k][w.Param], w.ID)
 			st.Rows++
 		}
 	}
@@ -183,47 +200,9 @@ func libraryMatches(row *library.Row, t *Target, name string, bounds map[string]
 			return false
 		}
 		ord := max(t.Ordinal, 1)
-		if row.Ordinal != ord {
-			return false
-		}
-		rb := row.Bounds()
-		keys := map[string]bool{}
-		for k := range rb {
-			keys[k] = true
-		}
-		for k := range bounds {
-			keys[k] = true
-		}
-		for k := range keys {
-			x, ok := rb[k]
-			if !ok {
-				x = defaultBound(k)
-			}
-			y, ok := bounds[k]
-			if !ok {
-				y = defaultBound(k)
-			}
-			if !boundEqual(x, y) {
-				return false
-			}
-		}
-		return true
+		return row.Ordinal == ord && row.MatchesRange(bounds)
 	}
 	return same(row.Name, name)
-}
-
-func defaultBound(name string) float64 {
-	if strings.HasSuffix(name, "max") {
-		return math.Inf(1)
-	}
-	return 0
-}
-
-func boundEqual(a, b float64) bool {
-	if a == 0 || b == 0 || math.IsInf(a, 0) || math.IsInf(b, 0) {
-		return a == b
-	}
-	return math.Abs(a-b) <= 1e-9*math.Max(math.Abs(a), math.Abs(b))
 }
 
 func libraryTargetText(t *Target) string {

@@ -440,6 +440,9 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			a.diags.Addf("PAR-E-SYNTAX", &l, "nested .lib %s inside a library section", it.Name)
 		}
 		f.inDef = true
+		if f.depth == 0 && f.section == "" && f.stmt == nil && a.shared == nil {
+			a.nl.LibSections++
+		}
 		if f.stmt != nil {
 			if it == f.stmt {
 				f.inSel, f.found = true, true

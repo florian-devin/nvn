@@ -159,13 +159,14 @@ func canon(boxes [][]box, n int) {
 		}
 		sort.Float64s(vals)
 		rep := map[float64]float64{}
-		var first, prev float64
+		// Each value is compared with the first of its group, so a group
+		// never spans more than the tolerance.
+		var first float64
 		for i, v := range vals {
-			if i == 0 || v == 0 || math.IsInf(v, 0) || prev == 0 || math.IsInf(prev, 0) || !near(prev, v) {
+			if i == 0 || v == 0 || math.IsInf(v, 0) || first == 0 || math.IsInf(first, 0) || !near(first, v) {
 				first = v
 			}
 			rep[v] = first
-			prev = v
 		}
 		for _, side := range boxes {
 			for _, b := range side {

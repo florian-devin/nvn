@@ -448,6 +448,58 @@ func readCode(err error) string {
 	return "IN-E-NOT-FOUND"
 }
 
+// Prescreen applies library detection to a side read in netlist mode,
+// without reading it again in library mode: it returns a Detection that
+// is not a library when the netlist already shows the side cannot be one
+// (no section definition, and no model or a cell that is no macro-model
+// wrapper), and ok = false when library detection must decide. Ordinary
+// netlists are thus read once (REQ-CMP-080).
+func Prescreen(nl *ir.Netlist) (d Detection, ok bool) {
+	if nl.LibSections > 0 {
+		return Detection{}, false
+	}
+	for _, f := range nl.Files {
+		if f.Mode != "" && f.Mode != ir.ReadFull {
+			// Model libraries not read in full: their cards are unknown.
+			return Detection{}, false
+		}
+	}
+	if top := len(nl.Top.Elements); top > 0 {
+		return Detection{false, fmt.Sprintf("it has %s outside subcircuit definitions", plural(top, "element"))}, true
+	}
+	models, cells := countModels(nl), 0
+	for _, c := range nl.Subckts {
+		if isCell(c) {
+			cells++
+		}
+	}
+	switch {
+	case models > 0 && cells == 0:
+		return Detection{}, false
+	case models > 0:
+		return Detection{false, cellsReason(models, cells)}, true
+	case len(nl.Subckts) > 0:
+		return Detection{false, cellLibraryReason}, true
+	}
+	return Detection{false, noLibraryReason}, true
+}
+
+const (
+	cellLibraryReason = "it defines only subcircuits and no model (a cell library)"
+	noLibraryReason   = "it defines no library section, model or element"
+)
+
+func cellsReason(models, cells int) string {
+	return fmt.Sprintf("it defines %s but also %s without parameters or model card of their own (cells, not macro-model wrappers); use --libraries to compare it as a library",
+		plural(models, "model"), plural(cells, "subcircuit"))
+}
+
+// isCell reports whether a top-level subcircuit is a cell: no parameters
+// and no model card of its own.
+func isCell(c *ir.Subckt) bool {
+	return len(c.Params) == 0 && countModels(&ir.Netlist{Subckts: map[string]*ir.Subckt{c.Name: c}}) == 0
+}
+
 // Detection is the outcome of library detection for one side.
 type Detection struct {
 	Library bool
@@ -477,7 +529,7 @@ func (lib *Library) Detect() Detection {
 		subckts += len(s.Netlist.Subckts)
 		top += len(s.Netlist.Top.Elements)
 		for _, c := range s.Netlist.Subckts {
-			if len(c.Params) == 0 && countModels(&ir.Netlist{Subckts: map[string]*ir.Subckt{c.Name: c}}) == 0 {
+			if isCell(c) {
 				cells++
 			}
 		}
@@ -486,16 +538,15 @@ func (lib *Library) Detect() Detection {
 	case models > 0 && top == 0 && cells == 0:
 		return Detection{true, fmt.Sprintf("it defines %s and no element outside subcircuit definitions", plural(models, "model"))}
 	case models > 0 && top == 0:
-		return Detection{false, fmt.Sprintf("it defines %s but also %s without parameters or model card of their own (cells, not macro-model wrappers); use --libraries to compare it as a library",
-			plural(models, "model"), plural(cells, "subcircuit"))}
+		return Detection{false, cellsReason(models, cells)}
 	case named > 0:
 		return Detection{false, fmt.Sprintf("the entry files define library sections but also %s outside them", plural(lib.Elements, "element"))}
 	case top > 0:
 		return Detection{false, fmt.Sprintf("it has %s outside subcircuit definitions", plural(top, "element"))}
 	case subckts > 0:
-		return Detection{false, "it defines only subcircuits and no model (a cell library)"}
+		return Detection{false, cellLibraryReason}
 	}
-	return Detection{false, "it defines no library section, model or element"}
+	return Detection{false, noLibraryReason}
 }
 
 // countModels counts the models of a netlist, in subcircuits too.

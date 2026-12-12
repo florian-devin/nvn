@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,5 +110,72 @@ func TestLibraryCSV(t *testing.T) {
 	// --netlists forces the netlist comparison of the same inputs.
 	if code, out, _ := libCase(t, "lib-corner-param", "--netlists", "--json", "-"); code == ExitUsage || strings.Contains(out, `"mode":"libraries"`) {
 		t.Errorf("--netlists: exit %d, %.200s", code, out)
+	}
+	// --section is ignored, with a warning, in a netlist comparison.
+	if _, out, _ := libCase(t, "lib-corner-param", "--netlists", "--section", "tt", "--json", "-"); !strings.Contains(out, `"code":"LIB-W-SECTION"`) {
+		t.Errorf("--section with --netlists: no LIB-W-SECTION")
+	}
+}
+
+// Library waivers: a param name in another case, an expect that holds in
+// one section only (stale everywhere), and bin ranges written as on the
+// card (scalm, the 1 m default bound).
+//
+// Covers: REQ-CMP-070
+func TestLibraryWaiverMatching(t *testing.T) {
+	tmp := t.TempDir()
+	path := filepath.Join(tmp, "w.toml")
+	run := func(caseName, waivers string, extra ...string) (int, string) {
+		writeFile(t, path, "version = 1\n"+waivers)
+		code, out, errb := libCase(t, caseName, append([]string{"--waivers", path}, extra...)...)
+		return code, out + errb
+	}
+	if code, out := run("lib-corner-param", `[[waiver]]
+id = "w-0001"
+target = { kind = "param", section = "ff", name = "dvth_n" }
+reason = "r"
+[[waiver]]
+id = "w-0003"
+target = { kind = "model", name = "nch", range = { lmin = "20n", lmax = "1u", wmin = "100n", wmax = "10u" } }
+param = "VTH0"
+reason = "r"
+[[waiver]]
+id = "w-0004"
+target = { kind = "model", name = "nch", range = { lmin = "1u", lmax = "20u", wmin = "100n", wmax = "10u" } }
+param = "Vth0"
+reason = "r"
+`); code != ExitOK || !strings.Contains(out, "3 applied, 0 unused, 0 stale") {
+		t.Errorf("param case: exit %d\n%s", code, out)
+	}
+	code, out := run("lib-corner-param", `[[waiver]]
+id = "w-0001"
+target = { kind = "param", name = "dvth_n" }
+expect = { a = "-0.03", b = "-0.035" }
+reason = "holds in ff, not in tt"
+`)
+	if code != ExitDifferences || !strings.Contains(out, "w-0001 stale") || !strings.Contains(out, "Parameters   1 identical, 1 mismatch") {
+		t.Errorf("stale in one section: exit %d\n%s", code, out)
+	}
+
+	dir := t.TempDir()
+	card := ".option scalm=1e-6\n.model nch.1 nmos level=54 lmin=0.02 lmax=1 wmin=0.1 wmax=1e6 vth0=%s\n.model nch.2 nmos level=54 lmin=1 lmax=20 wmin=0.1 wmax=1e6 vth0=0.4\n"
+	a := writeFile(t, filepath.Join(dir, "a", "m.lib"), fmt.Sprintf(card, "0.42"))
+	b := writeFile(t, filepath.Join(dir, "b", "m.lib"), fmt.Sprintf(card, "0.43"))
+	writeFile(t, path, `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "model", name = "nch", range = { lmin = "0.02", lmax = "1", wmin = "0.1", wmax = "1e6" } }
+param = "vth0"
+reason = "as written on the card"
+[[waiver]]
+id = "w-0002"
+target = { kind = "model", name = "nch", range = { lmin = "20n", lmax = "1u", wmin = "100n" } }
+param = "vth0"
+reason = "as shown in the result"
+`)
+	e, o, eb := env([]string{"compare", "--libraries", "--waivers", path, a, b}, nil)
+	e.Cwd = t.TempDir()
+	if code := Main(e); code != ExitOK || !strings.Contains(o.String(), "2 applied") {
+		t.Errorf("range as written: exit %d\n%s%s", code, o.String(), eb.String())
 	}
 }

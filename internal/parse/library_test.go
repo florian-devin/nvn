@@ -173,3 +173,39 @@ func TestLibraryPreludeAndSectionCase(t *testing.T) {
 		t.Errorf("%d sections, files %+v", len(lib.Sections), lib.Files)
 	}
 }
+
+// Prescreen rules out, from the netlist reading alone, a side that cannot
+// be a library, and agrees with Detect on what it decides; it defers to
+// library detection otherwise.
+//
+// Covers: REQ-CMP-080
+func TestLibraryPrescreen(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		decided    bool
+	}{
+		{"cells.cdl", ".subckt inv a y vdd vss\nmn y a vss vss nch w=1u l=0.1u\n.ends\n", true},
+		{"cells.sp", ".model nch nmos level=54\n.subckt inv a y vdd vss\nmn y a vss vss nch w=1u l=0.1u\n.ends\n", true},
+		{"top.sp", ".model nch nmos level=54\nm1 d g s b nch\n", true},
+		{"empty.sp", "* nothing\n", true},
+		{"models.lib", ".model nch nmos level=54\n.subckt nw d g s b w=1u l=1u\nm1 d g s b nch w=w l=l\n.ends\n", false},
+		{"lib.lib", ".lib tt\n.param a=1\n.endl tt\n", false},
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, c.name), []byte(c.text), 0o644)
+		o := DefaultOptions()
+		o.Entries = []string{filepath.Join(dir, c.name)}
+		d, ok := Prescreen(Load(o))
+		if ok != c.decided {
+			t.Errorf("%s: decided %v, want %v (%s)", c.name, ok, c.decided, d.Reason)
+			continue
+		}
+		if ok {
+			// Detect counts top elements per section too: compare the
+			// verdict only for them.
+			if want := LoadLibrary(o).Detect(); want.Library || want.Reason != d.Reason && c.name != "top.sp" {
+				t.Errorf("%s: prescreen %q, detect %+v", c.name, d.Reason, want)
+			}
+		}
+	}
+}

@@ -180,8 +180,8 @@ var structural = map[string]bool{"type": true, "level": true, "version": true}
 // parameters (the last definition of a name wins, whatever the order),
 // then the Parameters boxes (prelude files) and the -D overrides, which
 // replace section parameters of the same name.
-func newScope(nl *ir.Netlist) *expr.Scope {
-	sc := expr.NewScope(nil, true)
+func newScope(nl *ir.Netlist, fold bool) *expr.Scope {
+	sc := expr.NewScope(nil, fold)
 	for i := range nl.Funcs {
 		if f := nl.Funcs[i].Func; f != nil {
 			sc.DefineFunc(f)
@@ -246,12 +246,16 @@ func readSection(lib *parse.Library, s *parse.Section, order int, fold bool, cs 
 	nl := s.Netlist
 	out := &section{s: s, name: s.Name, key: nameKey(s.Name, fold), order: order,
 		params: map[string]value{}, models: map[string]*model{}, families: map[string][]*model{}}
+	spice := false
 	for _, f := range s.Files {
 		if lib.Files[f].Dialect == ir.Spectre {
 			out.spectre = true
 		}
+		spice = spice || lib.Files[f].Dialect.SpiceFamily()
 	}
-	sc := newScope(nl)
+	// Names are resolved as the simulator does: case is kept when every
+	// file of the section is Spectre.
+	sc := newScope(nl, spice || len(s.Files) == 0)
 	for _, p := range nl.Params {
 		if prelude(nl, p.Loc) {
 			continue
@@ -262,7 +266,7 @@ func readSection(lib *parse.Library, s *parse.Section, order int, fold bool, cs 
 			// override.
 			v.Num, v.IsNum = x, true
 		}
-		out.params[ir.Key(p.Name)] = value{Name: p.Name, V: v, Loc: p.Loc}
+		out.params[nameKey(p.Name, fold)] = value{Name: p.Name, V: v, Loc: p.Loc}
 	}
 	if v, ok := nl.Options["scalm"]; ok {
 		if e := eval(v, sc); e.IsNum && e.Num > 0 {

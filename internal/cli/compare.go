@@ -240,6 +240,9 @@ func runCompare(env Env, o options) int {
 	if modeReason != "" {
 		cmp.Diags.Addf("LIB-I-MODE", nil, "%s", modeReason)
 	}
+	if len(co.Sections) > 0 || len(co.SectionMap) > 0 {
+		cmp.Diags.Addf("LIB-W-SECTION", nil, "sections and section_map apply to library comparisons only; ignored in this netlist comparison")
+	}
 	res := cmp.Classify(env.Version)
 	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
 	if code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool); code != ExitOK {

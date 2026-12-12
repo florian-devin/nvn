@@ -83,6 +83,8 @@ type Row struct {
 	// range of a bin, by range parameter name (waiver targets).
 	pair   int
 	bounds map[string]float64
+	// scalm is the scalm of the section of each side (0: none).
+	scalm [2]float64
 }
 
 // Pair is the index of the row's section pair.
@@ -91,6 +93,64 @@ func (r *Row) Pair() int { return r.pair }
 // Bounds returns the canonical range of a bin row by range parameter
 // name (lmin, lmax, …): its family's dimensions only.
 func (r *Row) Bounds() map[string]float64 { return r.bounds }
+
+// MatchesRange reports whether bounds written as on a card (a waiver
+// range) name the range of a bin row. They are taken as binBox takes card
+// bounds: a missing bound is its default (0, or unbounded), L and W bounds
+// are scaled by the scalm of either side's section (or taken as written)
+// and an L or W upper bound of 1 m or more is unbounded; then every bound
+// must be equal under the bin-pairing rule of REQ-CMP-085.
+func (r *Row) MatchesRange(bounds map[string]float64) bool {
+	if r.bounds == nil {
+		return false
+	}
+	for _, s := range []float64{1, r.scalm[0], r.scalm[1]} {
+		if s > 0 && r.matchesRange(bounds, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Row) matchesRange(bounds map[string]float64, scalm float64) bool {
+	get := func(m map[string]float64, k string, written bool) float64 {
+		x, ok := m[k]
+		if !ok {
+			if strings.HasSuffix(k, "max") {
+				return math.Inf(1)
+			}
+			return 0
+		}
+		if written && lwBound(k) {
+			x *= scalm
+			if strings.HasSuffix(k, "max") && x >= 1 {
+				return math.Inf(1)
+			}
+		}
+		return x
+	}
+	for k := range bounds {
+		if _, ok := r.bounds[k]; !ok && bounds[k] != get(nil, k, false) {
+			return false
+		}
+	}
+	for k := range r.bounds {
+		x, y := r.bounds[k], get(bounds, k, true)
+		if x == 0 || y == 0 || math.IsInf(x, 0) || math.IsInf(y, 0) {
+			if x != y {
+				return false
+			}
+		} else if !near(x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+// lwBound reports whether a range parameter bounds L or W.
+func lwBound(name string) bool {
+	return name == "lmin" || name == "lmax" || name == "wmin" || name == "wmax"
+}
 
 // Counts counts rows by status.
 type Counts struct {
@@ -141,7 +201,14 @@ type Result struct {
 	SectionsB []string `json:"sections_b"`
 	Summary   Summary  `json:"summary"`
 	Rows      []Row    `json:"rows"`
+	// fold is the name-case rule the comparison used; foldSet says it is
+	// known (not for a result read back from JSON).
+	fold, foldSet bool
 }
+
+// Fold returns the name-case rule of the comparison (true: case ignored)
+// and whether it is known.
+func (r *Result) Fold() (fold, known bool) { return r.fold, r.foldSet }
 
 // Classification are the options that classify the stored pairs.
 type Classification struct {
@@ -163,7 +230,7 @@ type job struct {
 // Classify compares the stored pairs and builds the rows, in row order:
 // by section pair, then kind, then key.
 func (c *Compare) Classify(o Classification) *Result {
-	r := &Result{SectionsA: []string{}, SectionsB: []string{}, Rows: []Row{}}
+	r := &Result{SectionsA: []string{}, SectionsB: []string{}, Rows: []Row{}, fold: c.fold, foldSet: true}
 	for _, s := range c.A.Sections {
 		r.SectionsA = append(r.SectionsA, s.Name)
 	}
@@ -496,6 +563,12 @@ func (c *Compare) modelRow(p *pair, mp *modelPair, o Classification) Row {
 		row.Ordinal = mp.ordinal
 		key += "@" + mp.box.key(mp.fam.dims) + "#" + strconv.Itoa(mp.ordinal)
 		row.bounds = map[string]float64{}
+		if p.a != nil {
+			row.scalm[0] = p.a.scalm
+		}
+		if p.b != nil {
+			row.scalm[1] = p.b.scalm
+		}
 		for i, d := range mp.fam.dims {
 			row.bounds[d.min], row.bounds[d.max] = mp.box.lo[i], mp.box.hi[i]
 		}
@@ -680,7 +753,7 @@ func (r *Result) Recount() {
 		case KindFamily:
 			s.Families.add(row.Status)
 			if row.Coverage != nil && row.Coverage.BinsA > 0 && row.Coverage.BinsB > 0 {
-				if row.Coverage.ReBinned {
+				if row.Coverage.ReBinned && !row.Waived {
 					s.ReBinned++
 				}
 				if live {

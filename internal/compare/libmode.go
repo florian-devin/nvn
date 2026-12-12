@@ -25,13 +25,18 @@ type Mode struct {
 }
 
 // TopElements says why a pair of netlists read in netlist mode cannot be
-// libraries: a side with elements outside subcircuit definitions is not
-// a library (REQ-CMP-080); "" when both sides have none, and library
-// detection must decide.
+// libraries: a side with elements outside subcircuit definitions, or that
+// parse.Prescreen rules out, is not a library (REQ-CMP-080); "" when
+// library detection must decide, on both sides read in library mode.
 func TopElements(a, b *ir.Netlist) string {
 	for _, nl := range []*ir.Netlist{a, b} {
 		if n := len(nl.Top.Elements); n > 0 {
 			return fmt.Sprintf("netlists: %s has %s outside subcircuit definitions", nl.Side, plural(n, "element"))
+		}
+	}
+	for _, nl := range []*ir.Netlist{a, b} {
+		if d, ok := parse.Prescreen(nl); ok && !d.Library {
+			return fmt.Sprintf("netlists: %s is not a library (%s)", nl.Side, d.Reason)
 		}
 	}
 	return ""

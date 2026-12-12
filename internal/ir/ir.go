@@ -361,11 +361,15 @@ type Netlist struct {
 	// the same name replaced (or that repeat one): nothing reaches them.
 	Superseded []*Subckt         `json:"-"`
 	Models     map[string]*Model `json:"models"`
-	Funcs      []FuncDef         `json:"funcs,omitempty"`
-	Globals    []string          `json:"globals,omitempty"`
-	Shorts     [][2]string       `json:"shorts,omitempty"`
-	Options    map[string]Value  `json:"options,omitempty"`
-	Params     []ParamDef        `json:"params,omitempty"`
+	// LibSections counts the library section definitions (.lib name,
+	// Spectre section) of the entry files read whole: what netlist
+	// reading skips, and library detection needs (REQ-CMP-080).
+	LibSections int              `json:"-"`
+	Funcs       []FuncDef        `json:"funcs,omitempty"`
+	Globals     []string         `json:"globals,omitempty"`
+	Shorts      [][2]string      `json:"shorts,omitempty"`
+	Options     map[string]Value `json:"options,omitempty"`
+	Params      []ParamDef       `json:"params,omitempty"`
 	// DSPF holds the DSPF header and net sections; nil unless a DSPF file
 	// was read.
 	DSPF *DSPFInfo `json:"dspf,omitempty"`

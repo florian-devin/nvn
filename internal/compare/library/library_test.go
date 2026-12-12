@@ -368,3 +368,41 @@ func family(t *testing.T, r *compare.Result) library.Row {
 	t.Fatal("no family row")
 	return library.Row{}
 }
+
+// In a case-sensitive comparison (Spectre only), section parameters that
+// differ only by case are two rows.
+//
+// Covers: REQ-CMP-086
+func TestSectionParamsCase(t *testing.T) {
+	text := "simulator lang=spectre\nlibrary lib\nsection tt\nparameters Vth_n=1 vth_n=2\nmodel n1 bsim4 type=n vth0=Vth_n\nendsection tt\nendlibrary lib\n"
+	a := write(t, map[string]string{"m.scs": text})
+	b := write(t, map[string]string{"m.scs": strings.Replace(text, "vth_n=2", "vth_n=3", 1)})
+	_, r := run(t, filepath.Join(a, "m.scs"), filepath.Join(b, "m.scs"), 2)
+	got := differing(r)
+	want := []string{"section:tt mismatch", "param:tt:vth_n mismatch"}
+	if len(got) != 2 || !strings.HasPrefix(got[0], want[0]) || !strings.HasPrefix(got[1], want[1]) {
+		t.Errorf("differences: %q", got)
+	}
+}
+
+// Bound grouping is bounded by the tolerance: values chained within 1e-9
+// of each other but further apart from the first do not merge.
+//
+// Covers: REQ-CMP-085
+func TestBinGroupingNotTransitive(t *testing.T) {
+	card := ".model nch.1 nmos level=54 lmin=20n lmax=%s wmin=100n wmax=10u vth0=0.4\n.model nch.2 nmos level=54 lmin=%s lmax=20u wmin=100n wmax=10u vth0=0.4\n"
+	a := write(t, map[string]string{"m.lib": fmt.Sprintf(card, "1u", "1u")})
+	b := write(t, map[string]string{"m.lib": fmt.Sprintf(card, "1.0000000009u", "1.0000000018u")})
+	_, r := run(t, filepath.Join(a, "m.lib"), filepath.Join(b, "m.lib"), 1)
+	// nch.1 pairs (1u ≈ 1.0000000009u); nch.2 does not (1.0000000018u is
+	// beyond the tolerance from 1u).
+	n := 0
+	for _, row := range r.Library.Rows {
+		if row.Kind == library.KindModel && (row.Status == diff.AOnly || row.Status == diff.BOnly) {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("one-sided bins: %d, want 2\n%q", n, differing(r))
+	}
+}
