@@ -1,0 +1,5 @@
+* Encrypted blocks, release B: block 1 re-encrypted, block 3 added;
+* block 2 has CRLF line endings and the same content.
+.lib tt
+.include 'enc.inc'
+.endl tt

@@ -1,0 +1,1 @@
+module diode(a, c); /* v2 */ endmodule

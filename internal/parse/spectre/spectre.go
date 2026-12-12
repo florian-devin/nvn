@@ -275,6 +275,17 @@ func (p *Parser) parse(text string, loc ir.Loc, block bool) {
 			}
 		}
 		p.add(it)
+	case "pragma":
+		// pragma protect begin_protected … end_protected: an encrypted
+		// block, skipped like .prot … .unprot (hashed in library mode).
+		if len(rest) >= 2 && rest[0].Text == "protect" {
+			switch rest[1].Text {
+			case "begin_protected":
+				p.add(item.Item{Kind: item.SkipStart, Loc: loc, Name: "protect"})
+			case "end_protected":
+				p.add(item.Item{Kind: item.SkipEnd, Loc: loc, Name: "protect"})
+			}
+		}
 	case "library", "endlibrary":
 		// A library only groups its sections.
 	case "section":

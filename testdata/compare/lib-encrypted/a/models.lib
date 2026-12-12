@@ -1,0 +1,4 @@
+* Encrypted blocks, release A
+.lib tt
+.include 'enc.inc'
+.endl tt

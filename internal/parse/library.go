@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/florian-devin/nvn/internal/include"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
 	"github.com/florian-devin/nvn/internal/parse/para"
@@ -66,6 +67,7 @@ type fileUse struct {
 	at       *ir.Loc
 	mode     ir.ReadMode
 	sections []string
+	libPath  string
 }
 
 // registerShared is register in the second pass of library mode: the file
@@ -156,6 +158,11 @@ func LoadLibrary(o Options) *Library {
 	fs := &files{o: &o, cache: map[fileKey]*future{}}
 	lib := &Library{Side: o.Side, Files: []*ir.File{}, Sections: []*Section{}}
 
+	newAssembler := func(o *Options, fs *files) *assembler {
+		a := newAssembler(o, fs)
+		a.libMode = true
+		return a
+	}
 	base := newAssembler(&o, fs)
 	entries, all := base.collectEntries()
 	lib.Folders = base.nl.Folders
@@ -222,7 +229,7 @@ func LoadLibrary(o Options) *Library {
 		for id, u := range a.uses {
 			f := lib.Files[id]
 			if f.Resolution == "" {
-				f.Resolution, f.Mode, f.IncludedAt = u.rule, u.mode, u.at
+				f.Resolution, f.Mode, f.IncludedAt, f.LibPath = u.rule, u.mode, u.at, u.libPath
 				if u.r.err == nil {
 					f.Lines, f.Checkpoints = u.r.lines, u.r.checkpoints
 				}
@@ -249,6 +256,7 @@ func LoadLibrary(o Options) *Library {
 			sh.ids[d.path] = id
 			f := newFile(d.r, id)
 			f.Resolution, f.Mode = "entry", ir.ReadFull
+			f.LibPath = base.libPath(include.Result{Path: d.path, Rule: include.RuleEntry})
 			d.r.fixup(o.Pool, id)
 			f.Lines, f.Checkpoints = d.r.lines, d.r.checkpoints
 			sh.files = append(sh.files, f)
@@ -273,6 +281,7 @@ func LoadLibrary(o Options) *Library {
 		}
 		lib.Sections = append(lib.Sections, s)
 	}
+	digest(&o, lib, out)
 	lib.Diags = diags.List
 	for i := range lib.Diags {
 		lib.Diags[i].Side = o.Side

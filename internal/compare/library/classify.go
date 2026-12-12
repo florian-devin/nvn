@@ -32,6 +32,8 @@ type SectionCounts struct {
 	ParamsA       int `json:"params_a"`
 	ParamsB       int `json:"params_b"`
 	ParamsChanged int `json:"params_changed"`
+	SubcktsA      int `json:"subckts_a"`
+	SubcktsB      int `json:"subckts_b"`
 	// Differences counts the items of the pair that differ, waived
 	// items aside.
 	Differences int `json:"differences"`
@@ -74,10 +76,15 @@ type Row struct {
 	Params      []Param        `json:"params,omitempty"`
 	Coverage    *Coverage      `json:"coverage,omitempty"`
 	Counts      *SectionCounts `json:"counts,omitempty"`
-	SourceA     string         `json:"source_a,omitempty"`
-	SourceB     string         `json:"source_b,omitempty"`
-	Waived      bool           `json:"waived,omitempty"`
-	WaivedBy    []string       `json:"waived_by,omitempty"`
+	// Cell details a subckt row; SHA256A and SHA256B are the digests of
+	// an encrypted or ahdl row.
+	Cell     *CellCounts `json:"cell,omitempty"`
+	SHA256A  string      `json:"sha256_a,omitempty"`
+	SHA256B  string      `json:"sha256_b,omitempty"`
+	SourceA  string      `json:"source_a,omitempty"`
+	SourceB  string      `json:"source_b,omitempty"`
+	Waived   bool        `json:"waived,omitempty"`
+	WaivedBy []string    `json:"waived_by,omitempty"`
 
 	// pair is the index of the row's section pair; bounds the canonical
 	// range of a bin, by range parameter name (waiver targets).
@@ -178,10 +185,13 @@ func (c *Counts) add(status string) {
 
 // Summary is the summary of a library result.
 type Summary struct {
-	Sections Counts `json:"sections"`
-	Params   Counts `json:"params"`
-	Models   Counts `json:"models"`
-	Families Counts `json:"families"`
+	Sections  Counts `json:"sections"`
+	Params    Counts `json:"params"`
+	Models    Counts `json:"models"`
+	Families  Counts `json:"families"`
+	Subckts   Counts `json:"subckts"`
+	Encrypted Counts `json:"encrypted"`
+	AHDL      Counts `json:"ahdl"`
 	// Structural counts the model pairs whose type, level or version
 	// differs; ReBinned the family pairs whose bins differ and Coverage
 	// those whose coverage differs (waived rows aside).
@@ -190,7 +200,8 @@ type Summary struct {
 	Coverage   int `json:"coverage"`
 	// Differences counts the item rows (sections aside) that differ,
 	// waived rows aside; Topology counts those that --fail-on topology
-	// selects: one-sided rows, structural and coverage changes.
+	// selects: one-sided rows, structural and coverage changes, and
+	// subcircuit pairs whose topology differs.
 	Differences int `json:"differences"`
 	Topology    int `json:"topology"`
 }
@@ -214,6 +225,9 @@ func (r *Result) Fold() (fold, known bool) { return r.fold, r.foldSet }
 type Classification struct {
 	Diff          *diff.Options
 	ModelDefaults []ModelDefaults
+	// Cells are the compared cell pairs of each section pair, in
+	// SectionPairs order (REQ-CMP-087); nil gives no subckt rows.
+	Cells [][]Cell
 }
 
 // rowShard is the number of items per classification task, fixed so that
@@ -221,10 +235,14 @@ type Classification struct {
 const rowShard = 256
 
 type job struct {
-	pair  int
-	param [2]*value
-	model *modelPair
-	fam   *familyPair
+	pair    int
+	section bool
+	param   [2]*value
+	model   *modelPair
+	fam     *familyPair
+	cell    *Cell
+	enc     *encPair
+	ahdl    *ahdlPair
 }
 
 // Classify compares the stored pairs and builds the rows, in row order:
@@ -241,7 +259,7 @@ func (c *Compare) Classify(o Classification) *Result {
 	starts := make([]int, len(c.pairs))
 	for i, p := range c.pairs {
 		starts[i] = len(jobs)
-		jobs = append(jobs, job{pair: i}) // the section row
+		jobs = append(jobs, job{pair: i, section: true})
 		for _, x := range p.params {
 			jobs = append(jobs, job{pair: i, param: x})
 		}
@@ -250,6 +268,19 @@ func (c *Compare) Classify(o Classification) *Result {
 		}
 		for _, f := range p.families {
 			jobs = append(jobs, job{pair: i, fam: f})
+		}
+		if p.a != nil && p.b != nil && i < len(o.Cells) {
+			cells := o.Cells[i]
+			sort.SliceStable(cells, func(x, y int) bool { return c.cellKey(&cells[x]) < c.cellKey(&cells[y]) })
+			for k := range cells {
+				jobs = append(jobs, job{pair: i, cell: &cells[k]})
+			}
+		}
+		for k := range p.enc {
+			jobs = append(jobs, job{pair: i, enc: &p.enc[k]})
+		}
+		for k := range p.ahdl {
+			jobs = append(jobs, job{pair: i, ahdl: &p.ahdl[k]})
 		}
 	}
 	rows := make([]Row, len(jobs))
@@ -264,14 +295,20 @@ func (c *Compare) Classify(o Classification) *Result {
 			p := c.pairs[j.pair]
 			var row Row
 			switch {
+			case j.section:
+				row = c.sectionRow(p)
 			case j.param[0] != nil || j.param[1] != nil:
 				row = c.paramRow(p, j.param, o)
 			case j.model != nil:
 				row = c.modelRow(p, j.model, o)
 			case j.fam != nil:
 				row = c.familyRow(p, j.fam)
+			case j.cell != nil:
+				row = c.subcktRow(p, j.cell)
+			case j.enc != nil:
+				row = c.encryptedRow(p, *j.enc)
 			default:
-				row = c.sectionRow(p)
+				row = c.ahdlRow(p, *j.ahdl)
 			}
 			row.pair = j.pair
 			row.SectionA, row.SectionB = sectionName(p.a), sectionName(p.b)
@@ -299,12 +336,21 @@ func (c *Compare) id(p *pair, kind, key string) string {
 	return kind + ":" + c.sectionKey(p) + ":" + key
 }
 
+// cellKey is the key of a cell pair: its A name, else its B name.
+func (c *Compare) cellKey(x *Cell) string {
+	if x.A != "" {
+		return nameKey(x.A, c.fold)
+	}
+	return nameKey(x.B, c.fold)
+}
+
 func (c *Compare) sectionRow(p *pair) Row {
 	row := Row{Kind: KindSection, ID: c.id(p, KindSection, ""), Counts: &SectionCounts{}}
 	if p.a != nil {
 		row.Name = p.a.name
 		row.NameA = p.a.name
 		row.Counts.ModelsA, row.Counts.ParamsA = len(p.a.models), len(p.a.params)
+		row.Counts.SubcktsA = len(p.a.s.Netlist.Subckts)
 		if p.a.s.Loc != nil {
 			row.SourceA = srcText(p.a.s.Netlist, *p.a.s.Loc)
 		}
@@ -315,6 +361,7 @@ func (c *Compare) sectionRow(p *pair) Row {
 		}
 		row.NameB = p.b.name
 		row.Counts.ModelsB, row.Counts.ParamsB = len(p.b.models), len(p.b.params)
+		row.Counts.SubcktsB = len(p.b.s.Netlist.Subckts)
 		if p.b.s.Loc != nil {
 			row.SourceB = srcText(p.b.s.Netlist, *p.b.s.Loc)
 		}
@@ -760,6 +807,12 @@ func (r *Result) Recount() {
 					s.Coverage++
 				}
 			}
+		case KindSubckt:
+			s.Subckts.add(row.Status)
+		case KindEncrypted:
+			s.Encrypted.add(row.Status)
+		case KindAHDL:
+			s.AHDL.add(row.Status)
 		}
 		if !live {
 			continue
@@ -767,7 +820,8 @@ func (r *Result) Recount() {
 		if row.Kind != KindSection {
 			s.Differences++
 		}
-		if row.Status == diff.AOnly || row.Status == diff.BOnly || row.Kind == KindModel && row.Structural || row.Kind == KindFamily {
+		if row.Status == diff.AOnly || row.Status == diff.BOnly || row.Kind == KindModel && row.Structural || row.Kind == KindFamily ||
+			row.Kind == KindSubckt && row.Cell != nil && row.Cell.Topology {
 			s.Topology++
 		}
 	}

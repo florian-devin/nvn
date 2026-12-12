@@ -219,7 +219,119 @@
       "message": "libraries: A is a library (it defines 1 model and no element outside subcircuit definitions) and B is a library (it defines 1 model and no element outside subcircuit definitions)"
     }
   ],
-  "devices": [],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.g",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.m0",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "nch_rf.b",
+          "d": "nch_rf.d",
+          "g": "nch_rf.g",
+          "s": "nch_rf.s"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "section": "(file)",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "l",
+          "a": "l",
+          "b": "l",
+          "equal": true
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": "w",
+          "b": "w",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.0",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "b": {
+        "path": "nch_rf.rg",
+        "kind": "res",
+        "nets": {
+          "n": "nch_rf.0",
+          "p": "nch_rf.g"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "section": "(file)",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 10,
+          "b": 10,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    }
+  ],
   "nets": [],
   "capacitance": [],
   "subcircuits": [],
@@ -259,6 +371,27 @@
         "b_only": 0,
         "waived": 0
       },
+      "subckts": {
+        "identical": 1,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "encrypted": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
+      "ahdl": {
+        "identical": 0,
+        "mismatch": 0,
+        "a_only": 0,
+        "b_only": 0,
+        "waived": 0
+      },
       "structural": 0,
       "rebinned": 0,
       "coverage": 0,
@@ -284,6 +417,8 @@
           "params_a": 0,
           "params_b": 0,
           "params_changed": 0,
+          "subckts_a": 1,
+          "subckts_b": 1,
           "differences": 0
         }
       },
@@ -326,6 +461,38 @@
         ],
         "source_a": "./a/m.lib:1",
         "source_b": "./b/m.lib:1"
+      },
+      {
+        "id": "subckt:(file):nch_rf",
+        "kind": "subckt",
+        "section_a": "(file)",
+        "section_b": "(file)",
+        "name": "nch_rf",
+        "name_a": "nch_rf",
+        "name_b": "nch_rf",
+        "status": "identical",
+        "underlying_status": "identical",
+        "delta_max": 0,
+        "summary": "",
+        "cell": {
+          "devices_a": 2,
+          "devices_b": 2,
+          "differences": 0,
+          "ports_a": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ],
+          "ports_b": [
+            "d",
+            "g",
+            "s",
+            "b"
+          ]
+        },
+        "source_a": "./a/m.lib:2",
+        "source_b": "./b/m.lib:2"
       }
     ]
   }

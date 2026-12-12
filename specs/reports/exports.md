@@ -63,6 +63,10 @@ A [library comparison](../comparison/model-libraries.md) exports:
 - JSON: the same document with `"mode": "libraries"` and a `library`
   object (sections, rows with their parameters, coverage of families);
   device, net and capacitance arrays hold only macro-model results.
+- Implementation notes (1.2 step 4): `devices` holds the device rows of
+  the macro-model cells, each with its `section`; nets and capacitance
+  stay empty. `models.csv` also lists the `subckt`, `encrypted` and
+  `ahdl` rows (`summary` carries their result).
 
 ## JSON
 

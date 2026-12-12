@@ -69,6 +69,8 @@ type pair struct {
 	params   [][2]*value
 	models   []*modelPair
 	families []*familyPair
+	enc      []encPair
+	ahdl     []ahdlPair
 }
 
 // modelPair is a pair of models, or a model of one side; bins carry
@@ -328,6 +330,7 @@ func (c *Compare) pairItems(p *pair, o Options, ds []dim, diags *ir.Diags) {
 		}
 	}
 	sort.SliceStable(p.models, func(i, j int) bool { return p.models[i].less(p.models[j], o.Fold) })
+	p.pairDigests()
 }
 
 func keysOf[T any](m map[string]T) map[string]bool {

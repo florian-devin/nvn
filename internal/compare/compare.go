@@ -42,6 +42,9 @@ type Env struct {
 	// mosNames are the ambiguous names both sides read as transistors
 	// (see agreeAmbiguous); set by Run.
 	mosNames map[string]ir.DeviceKind
+	// namedCells compares definitions named like a device as cells (the
+	// macro-model wrappers of a library comparison).
+	namedCells bool
 }
 
 // agreeAmbiguous makes both sides read an ambiguous name the same way
@@ -109,6 +112,7 @@ type Compare struct {
 	// pair.
 	Cells    []CellPair
 	cellDevs [][2][2]int
+	cellNets [][2][2]int
 	pool     *parallel.Pool
 	// Cancelled is set when Env.Cancelled stopped the run.
 	Cancelled bool
@@ -234,6 +238,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	x.Top, x.ApplyScale, x.ExcludeSources, x.Pool = top, o.ApplyScale, o.ExcludeSources, env.Pool
 	x.Cancelled = env.Cancelled
 	x.TopContrib = o.TopContributors
+	x.NamedCells = env.namedCells
 	if po != nil {
 		x.BlackboxCells = po.BlackboxCells
 		items, own := pinSwapItems(env, po)
@@ -351,6 +356,9 @@ type DeviceRow struct {
 	// cover the row or one of its parameters (stage 9, REQ-CMP-070).
 	Waived   bool     `json:"waived,omitempty"`
 	WaivedBy []string `json:"waived_by,omitempty"`
+	// Section is the library section of a device of a macro-model
+	// subcircuit in a library comparison (REQ-CMP-087).
+	Section string `json:"section,omitempty"`
 	diff.Row
 }
 

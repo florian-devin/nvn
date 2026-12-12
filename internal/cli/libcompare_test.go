@@ -179,3 +179,94 @@ reason = "as shown in the result"
 		t.Errorf("range as written: exit %d\n%s%s", code, o.String(), eb.String())
 	}
 }
+
+// Waivers on the rows of step 4: a macro-model cell in every section, an
+// encrypted block by library path and ordinal, a Verilog-A file; a wrong
+// ordinal is stale.
+//
+// Covers: REQ-CMP-070, REQ-CMP-087, REQ-CMP-088
+func TestLibraryCellAndDigestWaivers(t *testing.T) {
+	tmp := t.TempDir()
+	path := filepath.Join(tmp, "w.toml")
+	cases := []struct {
+		name, waivers string
+		code          int
+		want          []string
+	}{
+		{"lib-encrypted", `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "encrypted", name = "enc.inc", ordinal = 1 }
+reason = "re-encrypted, same models"
+[[waiver]]
+id = "w-0002"
+target = { kind = "encrypted", name = "enc.inc", ordinal = 3 }
+reason = "new block"
+`, ExitOK, []string{"2 applied, 0 unused, 0 stale", "Encrypted    1 identical, 0 mismatch, 0 A only, 0 B only, 2 waived"}},
+		{"lib-encrypted", `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "encrypted", name = "enc.inc", ordinal = 4 }
+reason = "no such block"
+`, ExitDifferences, []string{"w-0001 stale: encrypted enc.inc #4 not found"}},
+		{"lib-ahdl", `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "ahdl", name = "va/diode.va" }
+reason = "comment changed"
+[[waiver]]
+id = "w-0002"
+target = { kind = "ahdl", name = "va/extra.va" }
+reason = "installed separately"
+`, ExitOK, []string{"2 applied", "Verilog-A    1 identical, 0 mismatch, 0 A only, 0 B only, 2 waived"}},
+		{"lib-subckt", `version = 1
+[[waiver]]
+id = "w-0001"
+target = { kind = "subckt", name = "nch_rf" }
+reason = "cgd added"
+[[waiver]]
+id = "w-0002"
+target = { kind = "subckt", name = "pch_rf" }
+reason = "dropped"
+[[waiver]]
+id = "w-0003"
+target = { kind = "subckt", section = "tt", name = "nch_esd" }
+reason = "bulk port"
+[[waiver]]
+id = "w-0004"
+target = { kind = "param", section = "ff", name = "rgate" }
+reason = "rgate"
+`, ExitDifferences, []string{"4 applied, 0 unused, 0 stale", "Subcircuits  0 identical, 1 mismatch, 0 A only, 0 B only, 5 waived"}},
+	}
+	for _, c := range cases {
+		writeFile(t, path, c.waivers)
+		code, out, errb := libCase(t, c.name, "--waivers", path)
+		if code != c.code {
+			t.Errorf("%s: exit %d, want %d\n%s%s", c.name, code, c.code, out, errb)
+		}
+		for _, s := range c.want {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: summary lacks %q:\n%s", c.name, s, out)
+			}
+		}
+	}
+}
+
+// --fail-on topology counts the subcircuit pairs whose topology differs,
+// not the parameter differences inside cells.
+//
+// Covers: REQ-CMP-087
+func TestLibraryCellTopology(t *testing.T) {
+	tmp := t.TempDir()
+	a := writeFile(t, filepath.Join(tmp, "a", "m.lib"), ".lib tt\n.param r0=10\n.model nch nmos level=54\n.subckt nch_rf d g s b w=1u\nm0 d gi s b nch w=w\nrg g gi r0\n.ends\n.endl tt\n")
+	b := writeFile(t, filepath.Join(tmp, "b", "m.lib"), ".lib tt\n.param r0=12\n.model nch nmos level=54\n.subckt nch_rf d g s b w=1u\nm0 d gi s b nch w=w\nrg g gi r0\n.ends\n.endl tt\n")
+	e, out, errb := env([]string{"compare", "--fail-on", "topology", a, b}, nil)
+	if code := Main(e); code != ExitOK || !strings.Contains(out.String(), "Subcircuits  0 identical, 1 mismatch") {
+		t.Errorf("parameter change in a cell: exit %d\n%s%s", code, out.String(), errb.String())
+	}
+	writeFile(t, b, ".lib tt\n.param r0=10\n.model nch nmos level=54\n.subckt nch_rf d g s b w=1u\nm0 d g s b nch w=w\nrg g gi r0\n.ends\n.endl tt\n")
+	e, out, errb = env([]string{"compare", "--fail-on", "topology", a, b}, nil)
+	if code := Main(e); code != ExitDifferences {
+		t.Errorf("topology change in a cell: exit %d\n%s%s", code, out.String(), errb.String())
+	}
+}

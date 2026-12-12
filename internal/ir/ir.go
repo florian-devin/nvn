@@ -301,6 +301,10 @@ type File struct {
 	Scores []DialectScore `json:"-"`
 	// Checkpoints is the sparse line index, one entry per 64 KiB.
 	Checkpoints []Checkpoint `json:"-"`
+	// LibPath is the library path of the file in library mode: its path
+	// relative to the directory it was resolved from, with / separators
+	// (specs/comparison/model-libraries.md#encrypted-blocks-and-verilog-a).
+	LibPath string `json:"-"`
 }
 
 // ResolutionPrelude is the Resolution of a prelude file: text read before
@@ -342,6 +346,28 @@ type Include struct {
 	Section string        `json:"section,omitempty"`
 	File    FileID        `json:"file"` // NoFile when unresolved
 	Status  IncludeStatus `json:"status"`
+	// Library mode only, for Verilog-A includes (REQ-CMP-088): Target is
+	// the file found ("" when not found), LibPath its library path (the
+	// path as written when not found) and SHA256 the digest of the file.
+	Target  string `json:"-"`
+	LibPath string `json:"-"`
+	SHA256  string `json:"-"`
+}
+
+// Encrypted is an encrypted block (.prot … .unprot, Spectre pragma
+// protect) reached by a library section (REQ-CMP-088). Its content is
+// never decrypted nor parsed; it is compared by digest.
+type Encrypted struct {
+	// Loc is the start statement and End the end statement; End is not
+	// valid when the file ended first.
+	Loc Loc
+	End Loc
+	// Ordinal is the position of the block among the encrypted blocks of
+	// its file, from 1.
+	Ordinal int
+	// SHA256 is the digest of the lines between the two statements, with
+	// line endings normalised to LF.
+	SHA256 string
 }
 
 // Stats counts statements that do not end up in the netlist.
@@ -370,6 +396,9 @@ type Netlist struct {
 	Shorts      [][2]string      `json:"shorts,omitempty"`
 	Options     map[string]Value `json:"options,omitempty"`
 	Params      []ParamDef       `json:"params,omitempty"`
+	// Encrypted are the encrypted blocks reached, in reading order
+	// (library mode only).
+	Encrypted []Encrypted `json:"-"`
 	// DSPF holds the DSPF header and net sections; nil unless a DSPF file
 	// was read.
 	DSPF *DSPFInfo `json:"dspf,omitempty"`

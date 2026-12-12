@@ -133,12 +133,18 @@ type Context struct {
 type Candidate struct {
 	Path string
 	Rule string
+	// Dir is the directory the path was resolved from ("" for an
+	// absolute path).
+	Dir string
 }
 
 // Result of a resolution.
 type Result struct {
 	Path string // absolute, cleaned
 	Rule string
+	// Dir is the directory the path was resolved from ("" for an
+	// absolute path).
+	Dir string
 	// Others are existing files found by later rules that are different
 	// files (REQ-INC-005).
 	Others []Candidate
@@ -158,12 +164,12 @@ var Stat = os.Stat
 // Candidates lists the paths tried for p, in resolution order.
 func (c Context) Candidates(p string) []Candidate {
 	if filepath.IsAbs(p) {
-		return []Candidate{{filepath.Clean(p), RuleAbsolute}}
+		return []Candidate{{filepath.Clean(p), RuleAbsolute, ""}}
 	}
 	var out []Candidate
 	add := func(dir, rule string) {
 		if dir != "" {
-			out = append(out, Candidate{filepath.Join(dir, p), rule})
+			out = append(out, Candidate{filepath.Join(dir, p), rule, dir})
 		}
 	}
 	add(c.IncludingDir, RuleIncluding)
@@ -201,11 +207,11 @@ func (c Context) Resolve(p string) (Result, error) {
 			continue
 		}
 		if first == nil {
-			first, res.Path, res.Rule = st, abs, cand.Rule
+			first, res.Path, res.Rule, res.Dir = st, abs, cand.Rule, cand.Dir
 			continue
 		}
 		if !os.SameFile(first, st) && !containsPath(res.Others, abs) {
-			res.Others = append(res.Others, Candidate{abs, cand.Rule})
+			res.Others = append(res.Others, Candidate{abs, cand.Rule, cand.Dir})
 		}
 	}
 	if first == nil {

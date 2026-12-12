@@ -40,9 +40,6 @@ func ApplyLibrary(r *compare.Result, f *File) {
 			st.Status, st.Message = compare.WaiverInvalid, "queries on library rows are not supported yet"
 		case !IsLibraryKind(w.Target.Kind):
 			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets do not apply to a library comparison"
-		case w.Target.Kind != library.KindSection && w.Target.Kind != library.KindParam &&
-			w.Target.Kind != library.KindModel && w.Target.Kind != library.KindFamily:
-			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets are not supported yet"
 		default:
 			st = applyLibraryTarget(r, w, same, whole, params)
 		}
@@ -201,6 +198,11 @@ func libraryMatches(row *library.Row, t *Target, name string, bounds map[string]
 		}
 		ord := max(t.Ordinal, 1)
 		return row.Ordinal == ord && row.MatchesRange(bounds)
+	case library.KindEncrypted:
+		// Library paths are file paths: they match as written.
+		return row.Name == name && row.Ordinal == max(t.Ordinal, 1)
+	case library.KindAHDL:
+		return row.Name == name
 	}
 	return same(row.Name, name)
 }

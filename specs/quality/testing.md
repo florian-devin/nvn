@@ -84,11 +84,13 @@ sections, a binned family, a macro-model) in `hspice`, `eldo` and
 `sky130.lib.spice` compared with itself gives zero differences with its
 missing includes reported.
 
-Implementation notes (1.2 step 3): the library compare cases are in
-`testdata/compare/lib-*`; the encrypted-block, macro-model and
-Verilog-A cases come with step 4, and so does the macro-model of the
-library Rosetta case, which is in `testdata/rosetta/library/` and run by
-`TestRosettaLibraryCompare` in `internal/cli`. The library metamorphic
+Implementation notes (1.2 step 3, step 4): the library compare cases are
+in `testdata/compare/lib-*`, `lib-subckt`, `lib-encrypted` and `lib-ahdl`
+for step 4. The library Rosetta case, macro-model included, is in
+`testdata/rosetta/library/` and run by `TestRosettaLibraryCompare` in
+`internal/cli`. Encrypted keys (base names in two folders, a moved
+library, ordinals under `.if`) and cells per section are
+`TestEncryptedKeys` and `TestCellsPerSection`. The library metamorphic
 properties are `internal/compare/library/library_test.go`, and
 `TestCorpusLibrarySelfCompare` compares `sky130.lib.spice` and
 `cornerMOSlv.lib` with themselves. The library memory scaling test is not

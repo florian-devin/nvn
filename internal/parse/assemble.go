@@ -59,6 +59,10 @@ type assembler struct {
 	shared   *sharedFiles
 	uses     map[ir.FileID]*fileUse
 	useOrder []ir.FileID
+	// libMode is set in library mode: encrypted blocks are recorded,
+	// Verilog-A includes resolved and files get their library path
+	// (REQ-CMP-088).
+	libMode bool
 }
 
 // dspfState is what the DSPF sections of a side declare, for folding.
@@ -132,6 +136,7 @@ type frame struct {
 	inSel   bool   // inside the selected section
 	dspfNet int    // index of the DSPF net section in effect, or -1
 	region  string // skipped region (control, protect, data)
+	prot    int    // index in Netlist.Encrypted of the open block, or -1
 	ifs     []ifState
 	ended   bool
 	// once stops reading at the end of the selected section, given by
@@ -296,7 +301,10 @@ func (a *assembler) entrySection(path, rule, section string, stmt *item.Item) {
 		a.diags.Addf("INC-I-SKIPPED", nil, "%s: model library skipped by configuration", path)
 		return
 	}
-	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1, section: section, once: stmt != nil, stmt: stmt}
+	if a.libMode && rule != ir.ResolutionPrelude {
+		a.setLibPath(id, a.libPath(include.Result{Path: path, Rule: include.RuleEntry}))
+	}
+	f := &frame{id: id, path: path, dialect: r.dialect, mode: mode, dspfNet: -1, section: section, once: stmt != nil, stmt: stmt, prot: -1}
 	a.assemble(r, f)
 	// Each entry file closes its own subcircuits.
 	for len(a.scopes) > 1 {
@@ -429,6 +437,10 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	// Skipped regions end only with their own end statement.
 	if f.region != "" {
 		if it.Kind == item.SkipEnd && it.Name == f.region {
+			if f.region == "protect" && f.prot >= 0 {
+				a.nl.Encrypted[f.prot].End = it.Loc
+				f.prot = -1
+			}
 			f.region = ""
 		}
 		return
@@ -516,6 +528,10 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		if it.Name == "protect" {
 			l := it.Loc
 			a.diags.Addf("INC-W-ENCRYPTED", &l, "encrypted block skipped")
+			if a.libMode {
+				f.prot = len(a.nl.Encrypted)
+				a.nl.Encrypted = append(a.nl.Encrypted, ir.Encrypted{Loc: l, End: ir.NoLoc})
+			}
 		}
 		return
 	}
@@ -897,6 +913,18 @@ func (a *assembler) include(it *item.Item, f *frame) {
 	}
 	if it.AHDL {
 		a.diags.Addf("INC-I-AHDL", &l, "Verilog-A file %s recorded, not parsed", it.Path)
+		if a.libMode {
+			// Resolved for its digest (REQ-CMP-088); never parsed.
+			inc := &a.nl.Includes[slot]
+			inc.LibPath = filepath.ToSlash(filepath.Clean(it.Path))
+			if res, err := a.resolvePath(it.Path, f); err == nil {
+				inc.Target, inc.LibPath = res.Path, a.libPath(res)
+			} else {
+				// The cause may be a variable that is not set ($PDK), not
+				// a missing file: the error says which.
+				a.diags.Addf("LIB-W-AHDL-NOT-FOUND", &l, "Verilog-A file %s: %v; it is compared as missing", it.Path, err)
+			}
+		}
 		done(ir.IncAHDL)
 		return
 	}
@@ -968,12 +996,15 @@ func (a *assembler) include(it *item.Item, f *frame) {
 	}
 	id := a.register(r, &it.Loc, res.Rule, mode, "")
 	rec.File = id
+	if a.libMode {
+		a.setLibPath(id, a.libPath(res))
+	}
 	if mode == ir.ReadSkipped {
 		a.diags.Addf("INC-I-SKIPPED", &l, "model library %s skipped by configuration", res.Path)
 		done(ir.IncSkipped)
 		return
 	}
-	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1}
+	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1, prot: -1}
 	a.assemble(r, sub)
 	if it.Section != "" && sub.found {
 		a.register(r, &it.Loc, res.Rule, mode, it.Section)

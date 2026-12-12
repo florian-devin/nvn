@@ -1,0 +1,14 @@
+simulator lang=spectre
+library rflib
+section tt
+parameters dvt=0
+ahdl_include "va/diode.va"
+ahdl_include "va/res.va"
+ahdl_include "va/extra.va"
+model nch bsim4 type=n vth0=0.4
+pragma protect begin_protected
+pragma protect data_block
+QUJDREVG
+pragma protect end_protected
+endsection tt
+endlibrary rflib

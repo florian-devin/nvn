@@ -406,3 +406,96 @@ func TestBinGroupingNotTransitive(t *testing.T) {
 		t.Errorf("one-sided bins: %d, want 2\n%q", n, differing(r))
 	}
 }
+
+// writeTree writes files (relative path → text) into dir.
+func writeTree(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, text := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Encrypted rows are keyed by library path and ordinal: two files with
+// the same base name in different folders are two keys, a library moved
+// as a whole keeps its keys, and the ordinal counts every block of the
+// file, whichever ones a section reaches.
+//
+// Covers: REQ-CMP-088
+func TestEncryptedKeys(t *testing.T) {
+	files := map[string]string{
+		"top.lib": ".lib tt\n.param fast=0\n.include 'nmos/models.inc'\n.include 'pmos/models.inc'\n.endl tt\n" +
+			".lib ff\n.param fast=1\n.include 'nmos/models.inc'\n.include 'pmos/models.inc'\n.endl ff\n",
+		"nmos/models.inc": ".model nch nmos level=54\n.if (fast == 1)\n.prot\nRkFTVA==\n.unprot\n.endif\n.prot\nTk1PUw==\n.unprot\n",
+		"pmos/models.inc": ".model pch pmos level=54\n.prot\nUE1PUw==\n.unprot\n",
+	}
+	a, b := t.TempDir(), filepath.Join(t.TempDir(), "moved", "deeper")
+	writeTree(t, a, files)
+	writeTree(t, b, files)
+	_, r := run(t, filepath.Join(a, "top.lib"), filepath.Join(b, "top.lib"), 2)
+	if d := differing(r); len(d) > 0 {
+		t.Fatalf("moved library differs: %v", d)
+	}
+	var keys []string
+	for _, row := range r.Library.Rows {
+		if row.Kind == library.KindEncrypted {
+			keys = append(keys, row.ID)
+		}
+	}
+	want := []string{"encrypted:tt:nmos/models.inc#2", "encrypted:tt:pmos/models.inc#1",
+		"encrypted:ff:nmos/models.inc#1", "encrypted:ff:nmos/models.inc#2", "encrypted:ff:pmos/models.inc#1"}
+	if strings.Join(keys, " ") != strings.Join(want, " ") {
+		t.Errorf("keys = %v, want %v", keys, want)
+	}
+	// One byte changed inside the block that only ff reaches.
+	writeTree(t, b, map[string]string{"nmos/models.inc": strings.Replace(files["nmos/models.inc"], "RkFTVA==", "RkFTVB==", 1)})
+	_, r = run(t, filepath.Join(a, "top.lib"), filepath.Join(b, "top.lib"), 1)
+	if d := differing(r); len(d) != 2 || !strings.HasPrefix(d[1], "encrypted:ff:nmos/models.inc#1 mismatch") {
+		t.Errorf("differences = %v", d)
+	}
+}
+
+// Macro-model subcircuits give subckt rows per section and their devices
+// in the device rows with their section; results do not depend on the
+// number of workers, and a reclassification gives the same rows.
+//
+// Covers: REQ-CMP-087, REQ-CMP-089
+func TestCellsPerSection(t *testing.T) {
+	files := map[string]string{
+		"m.lib": ".lib tt\n.param rg0=10\n.include 'c.inc'\n.endl tt\n.lib ff\n.param rg0=10\n.include 'c.inc'\n.endl ff\n",
+		"c.inc": ".model nch nmos level=54\n.subckt nch_rf d g s b w=1u l=100n\nm0 d gi s b nch w=w l=l\nrg g gi rg0\n.ends\n",
+	}
+	a, b := t.TempDir(), t.TempDir()
+	writeTree(t, a, files)
+	writeTree(t, b, map[string]string{"m.lib": strings.Replace(files["m.lib"], ".param rg0=10\n.include 'c.inc'\n.endl ff", ".param rg0=20\n.include 'c.inc'\n.endl ff", 1), "c.inc": files["c.inc"]})
+	var first []byte
+	for _, w := range []int{1, 4} {
+		lc, r := run(t, filepath.Join(a, "m.lib"), filepath.Join(b, "m.lib"), w)
+		got := differing(r)
+		if len(got) != 3 || got[2] != "subckt:ff:nch_rf mismatch 1 device difference" {
+			t.Fatalf("differences = %v", got)
+		}
+		var secs []string
+		for _, d := range r.Devices {
+			secs = append(secs, d.Section+":"+d.A.Path+":"+d.Status)
+		}
+		if strings.Join(secs, " ") != "tt:nch_rf.m0:identical tt:nch_rf.rg:identical ff:nch_rf.m0:identical ff:nch_rf.rg:mismatch" {
+			t.Errorf("devices = %v", secs)
+		}
+		js, _ := json.Marshal(r)
+		again, _ := json.Marshal(lc.Classify("test"))
+		if !bytes.Equal(js, again) {
+			t.Error("reclassification differs")
+		}
+		if first == nil {
+			first = js
+		} else if !bytes.Equal(first, js) {
+			t.Error("result with 4 workers differs from 1 worker")
+		}
+	}
+}
