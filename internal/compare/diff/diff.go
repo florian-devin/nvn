@@ -119,7 +119,12 @@ func display(v any) string {
 
 func ptr[T any](v T) *T { return &v }
 
-func (o *Options) ignored(name, modelA, modelB string) bool {
+// Ignored reports whether a parameter is left out of the comparison by
+// compare_params, ignore_params or an ignore_params_for entry whose
+// model glob matches one of models.
+func (o *Options) Ignored(name string, models ...string) bool { return o.ignored(name, models...) }
+
+func (o *Options) ignored(name string, models ...string) bool {
 	if len(o.CompareParams) > 0 {
 		in := false
 		for _, p := range o.CompareParams {
@@ -135,7 +140,7 @@ func (o *Options) ignored(name, modelA, modelB string) bool {
 		}
 	}
 	for _, r := range o.IgnoreFor {
-		for _, m := range []string{modelA, modelB} {
+		for _, m := range models {
 			if ok, _ := path.Match(strings.ToLower(r.Model), strings.ToLower(m)); ok && m != "" {
 				for _, p := range r.Params {
 					if strings.EqualFold(p, name) {
@@ -226,38 +231,7 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 				}
 			}
 		}
-		switch {
-		case !oka || !okb:
-			p.Equal = false
-		case va.IsNum && vb.IsNum:
-			rel, abs := o.tol(n)
-			p.Equal = Equal(va.Num, vb.Num, rel, abs)
-			if va.Num != 0 {
-				p.Delta = ptr((vb.Num - va.Num) / math.Abs(va.Num))
-			} else if vb.Num != 0 {
-				p.Delta, p.New = ptr(vb.Num), true
-			} else {
-				p.Delta = ptr(0.0)
-			}
-		case va.IsNum != vb.IsNum && (va.Expr == nil && !va.IsNum || vb.Expr == nil && !vb.IsNum):
-			p.Equal = false
-		default:
-			p.Equal = reduce.Text(va) == reduce.Text(vb)
-			// Expressions that cannot be evaluated: their relative
-			// difference when it does not depend on the undefined names
-			// (1p*number → 2p*number is +100 %).
-			// (b − a) / |a| as for numbers when the sign of A does not
-			// depend on the names either; else B / A − 1 (for a positive A).
-			if r, sign, ok := symbolicRatio(va, vb); ok && !p.Equal {
-				d := r - 1
-				if sign < 0 {
-					d = -d
-				}
-				rel, _ := o.tol(n)
-				p.Delta = ptr(d)
-				p.Equal = math.Abs(d) <= rel
-			}
-		}
+		o.CompareValues(&p, va, vb, oka, okb)
 		out = append(out, p)
 	}
 	if a != nil && b != nil {
@@ -268,6 +242,48 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 		}
 	}
 	return out
+}
+
+// Value is the value of a parameter as results show it: a number (SI
+// units) when numeric, else the text as written.
+func Value(v ir.Value) any { return value(v) }
+
+// CompareValues sets Equal, Delta and New of p for the values va (side
+// A) and vb (side B), present when oka and okb (REQ-CMP-050, REQ-CMP-052).
+func (o *Options) CompareValues(p *Param, va, vb ir.Value, oka, okb bool) {
+	n := p.Name
+	switch {
+	case !oka || !okb:
+		p.Equal = false
+	case va.IsNum && vb.IsNum:
+		rel, abs := o.tol(n)
+		p.Equal = Equal(va.Num, vb.Num, rel, abs)
+		if va.Num != 0 {
+			p.Delta = ptr((vb.Num - va.Num) / math.Abs(va.Num))
+		} else if vb.Num != 0 {
+			p.Delta, p.New = ptr(vb.Num), true
+		} else {
+			p.Delta = ptr(0.0)
+		}
+	case va.IsNum != vb.IsNum && (va.Expr == nil && !va.IsNum || vb.Expr == nil && !vb.IsNum):
+		p.Equal = false
+	default:
+		p.Equal = reduce.Text(va) == reduce.Text(vb)
+		// Expressions that cannot be evaluated: their relative
+		// difference when it does not depend on the undefined names
+		// (1p*number → 2p*number is +100 %).
+		// (b − a) / |a| as for numbers when the sign of A does not
+		// depend on the names either; else B / A − 1 (for a positive A).
+		if r, sign, ok := symbolicRatio(va, vb); ok && !p.Equal {
+			d := r - 1
+			if sign < 0 {
+				d = -d
+			}
+			rel, _ := o.tol(n)
+			p.Delta = ptr(d)
+			p.Equal = math.Abs(d) <= rel
+		}
+	}
 }
 
 // Device compares one device pair, or a one-sided device when ia or ib
