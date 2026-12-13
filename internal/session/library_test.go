@@ -158,6 +158,18 @@ func TestLibraryRunInSession(t *testing.T) {
 			!strings.HasPrefix(csv.String(), "section_a,section_b,status") {
 			t.Errorf("sections.csv = %q, %v", csv.String(), err)
 		}
+		// The query the UI sends for the Models and Subcircuits tabs, and
+		// an HTML report filtered by one.
+		for _, q := range []string{"status:mismatch,a-only,b-only", "kind:subckt (status:identical)"} {
+			var b bytes.Buffer
+			if err := s.Export(id, ExportRequest{Format: "csv", View: "models", Q: q}, func(string, string) {}, &b); err != nil {
+				t.Errorf("models.csv with %q: %v", q, err)
+			}
+			b.Reset()
+			if err := s.Export(id, ExportRequest{Format: "html", Q: q}, func(string, string) {}, &b); err != nil {
+				t.Errorf("html with %q: %v", q, err)
+			}
+		}
 	}
 }
 

@@ -36,4 +36,22 @@ describe("ExportMenu", () => {
       "/api/v1/runs/r2/export?format=html",
     );
   });
+
+  it("exports the rows the Models tab shows, and the cells of a library run", () => {
+    window.location.hash = "#/results/models";
+    const { unmount } = render(<ExportMenu run="r3" library />);
+    fireEvent.click(screen.getByRole("button", { name: "Export report" }));
+    expect(screen.getByRole("link", { name: /CSV \(current view\)/ })).toHaveAttribute(
+      "href",
+      "/api/v1/runs/r3/export?format=csv&view=models&q=status%3Amismatch%2Ca-only%2Cb-only",
+    );
+    unmount();
+    window.location.hash = "#/results/subckts?q=status%3Aidentical";
+    render(<ExportMenu run="r3" library />);
+    fireEvent.click(screen.getByRole("button", { name: "Export report" }));
+    expect(screen.getByRole("link", { name: /CSV \(current view\)/ })).toHaveAttribute(
+      "href",
+      "/api/v1/runs/r3/export?format=csv&view=models&q=kind%3Asubckt+%28status%3Aidentical%29",
+    );
+  });
 });

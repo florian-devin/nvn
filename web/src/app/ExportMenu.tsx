@@ -6,6 +6,12 @@ import { strings } from "../strings";
 import styles from "./App.module.css";
 
 const defaultDevicesQuery = "status:mismatch,conn,a-only,b-only";
+const defaultModelsQuery = "status:mismatch,a-only,b-only";
+
+/** Whether a query has a status clause (as the server tells the default rows). */
+function hasStatus(q: string): boolean {
+  return /(^|[\s(!-])status\s*[:=]/i.test(q);
+}
 
 const csvViews: Record<string, { view: string; label: string }> = {
   devices: { view: "devices", label: "Devices" },
@@ -23,7 +29,7 @@ const csvViews: Record<string, { view: string; label: string }> = {
  * current view, JSON. The current tab and query are read from the URL
  * fragment when the menu opens.
  */
-export function ExportMenu({ run }: { run: string }) {
+export function ExportMenu({ run, library = false }: { run: string; library?: boolean }) {
   const t = strings.header;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -37,23 +43,32 @@ export function ExportMenu({ run }: { run: string }) {
   }, [open]);
   const nav = parseHash(window.location.hash);
   const tab = nav?.screen === "results" ? nav.tab : "devices";
-  const devicesQuery = tab === "devices" || tab === "models" ? (nav?.view["q"] ?? "") : "";
-  const csv = csvViews[tab] ?? csvViews["devices"]!;
-  // The Devices view lists unwaived differences when its query has no
-  // status clause (specs/filtering/overview.md): the CSV lists the same
-  // rows. The HTML report lists differences first anyway.
-  const csvQuery = devicesQuery.trim() || defaultDevicesQuery;
+  // In a library run the Subcircuits tab is the Models view of the cells.
+  const cells = library && tab === "subckts";
+  const devicesQuery = tab === "devices" || tab === "models" || cells ? (nav?.view["q"] ?? "") : "";
+  const csv = cells ? csvViews["models"]! : (csvViews[tab] ?? csvViews["devices"]!);
+  // The Devices and Models views list unwaived differences when their
+  // query has no status clause (specs/filtering/overview.md): the CSV
+  // lists the same rows. The HTML report lists differences first anyway.
+  const tabQuery = cells
+    ? devicesQuery.trim()
+      ? `kind:subckt (${devicesQuery})`
+      : "kind:subckt"
+    : devicesQuery;
+  const csvQuery =
+    csv.view === "devices"
+      ? devicesQuery.trim() || defaultDevicesQuery
+      : csv.view === "models"
+        ? hasStatus(tabQuery)
+          ? tabQuery
+          : `${defaultModelsQuery} ${tabQuery}`.trim()
+        : "";
   const items = [
-    { label: t.exportHtml, hint: t.exportHtmlHint, href: api.exportUrl(run, "html", "", devicesQuery) },
+    { label: t.exportHtml, hint: t.exportHtmlHint, href: api.exportUrl(run, "html", "", tabQuery) },
     {
       label: t.exportCsv,
       hint: t.exportCsvHint(csv.label),
-      href: api.exportUrl(
-        run,
-        "csv",
-        csv.view,
-        csv.view === "devices" ? csvQuery : csv.view === "models" ? devicesQuery : "",
-      ),
+      href: api.exportUrl(run, "csv", csv.view, csvQuery),
     },
     { label: t.exportJson, hint: t.exportJsonHint, href: api.exportUrl(run, "json") },
   ];
