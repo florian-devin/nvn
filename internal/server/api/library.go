@@ -199,8 +199,11 @@ type LibraryCoverage struct {
 
 // LibraryMove is a model parameter that a section parameter moves.
 type LibraryMove struct {
-	Row   int    `json:"row"`
+	Row int `json:"row"`
+	// Model is the model as shown (a bin with its range); Name its own
+	// name, as the name field of the Models view matches it.
 	Model string `json:"model"`
+	Name  string `json:"name"`
 	Param string `json:"param"`
 	A     string `json:"a"`
 	B     string `json:"b"`

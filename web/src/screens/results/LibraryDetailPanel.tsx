@@ -23,8 +23,11 @@ interface LibraryDetailPanelProps {
   onClose: () => void;
   /** Opens another per-section row of the same item. */
   onSelect: (row: number) => void;
-  /** Filters the Models table (cross-links of section parameters). */
-  onQuery: (q: string) => void;
+  /**
+   * Filters the Models table and selects a row (cross-links of section
+   * parameters).
+   */
+  onQuery: (q: string, row?: number) => void;
   /** Opens the Side-by-side source tab at a file:line of a side. */
   onSource: (side: "a" | "b", file: string, line: number) => void;
 }
@@ -204,7 +207,9 @@ export const LibraryDetailPanel = forwardRef<HTMLElement, LibraryDetailPanelProp
                 <ul className={styles.plain}>
                   {d.moves.map((m) => (
                     <li key={`${m.row}-${m.param}`}>
-                      <LinkButton onClick={() => onQuery(itemQuery(row.section_a || row.section_b, m.model))}>
+                      <LinkButton
+                        onClick={() => onQuery(itemQuery(row.section_a || row.section_b, m.name), m.row)}
+                      >
                         <span className={styles.mono}>
                           {m.model}.{m.param}
                         </span>

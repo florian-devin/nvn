@@ -105,6 +105,13 @@ func TestLibraryRunInSession(t *testing.T) {
 		if len(pd.Moves) != 2 || pd.Moves[0].Param != "vth0" {
 			t.Errorf("moves = %+v", pd.Moves)
 		}
+		// The Models query of a move lists its row (a bin, by its own name).
+		for _, mv := range pd.Moves {
+			page, err := s.LibraryRows(id, LibraryQuery{Parent: -1, Group: "none", Q: "section:ff name:" + mv.Name})
+			if err != nil || page.Total != 1 || page.Rows[0].Index != mv.Row {
+				t.Errorf("move %+v: rows %+v, %v", mv, page.Rows, err)
+			}
+		}
 		m, err := s.LibraryMatrix(id, "", 0, 100)
 		if err != nil || m.Total != 3 || len(m.Rows[0].Cells) != 2 || m.Rows[0].Cells[0].Status != "identical" ||
 			m.Rows[0].Cells[1].Status != "mismatch" || len(m.Params) != 1 || m.Params[0].Name != "dvth_n" {
@@ -233,5 +240,23 @@ func TestLibraryMarkStructural(t *testing.T) {
 	}
 	if _, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: row, Library: true, Reason: "again"}); err == nil {
 		t.Error("marked a waived row again")
+	}
+}
+
+// a.name: and b.name: match the name on their side only; name: also
+// matches the row name (an A model mapped to another B name).
+func TestLibraryNameSides(t *testing.T) {
+	s, id := libraryRun(t, 1, "lib-model-map", func(o *api.CompareOptions) {
+		o.ModelMap = map[string]string{"nch_lvt": "nlvt", "pch": "plvt"}
+	})
+	for q, want := range map[string]int{
+		"kind:model a.name:nch_lvt": 1, "kind:model b.name:nlvt": 1, "kind:model name:nch_lvt": 1,
+		"kind:model b.name:nch_lvt": 0, "kind:model a.name:nlvt": 0,
+		`kind:section a.name:"(file)"`: 1, "kind:family b.name:pch": 0, "kind:family b.name:plvt": 1,
+	} {
+		page, err := s.LibraryRows(id, LibraryQuery{Parent: -1, Group: "none", Q: "status:identical " + q})
+		if err != nil || page.Error != nil || page.Total != want {
+			t.Errorf("%s: %d rows, want %d (%v %v)", q, page.Total, want, err, page.Error)
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -422,13 +423,23 @@ func (l *libList) Text(ref query.Ref) func(int, func(string) bool) bool {
 			return yieldS(pick(row, k, row.SectionA, row.SectionB), y)
 		}
 	case "name":
+		// A sided name (name_a:, name_b:) is the name on that side only;
+		// an unsided one also matches the row name (a bin's family, an A
+		// model mapped to another B name).
+		sided := ref.Side != query.Either
 		get = func(row *library.Row, k int, y func(string) bool) bool {
-			n := pick(row, k, row.NameA, row.NameB)
-			if n == "" && (row.Kind == library.KindParam || row.Kind == library.KindSection || row.Kind == library.KindEncrypted ||
-				row.Kind == library.KindAHDL) {
-				n = row.Name
+			if n := pick(row, k, row.NameA, row.NameB); n != "" {
+				return y(n) || !sided && yieldS(row.Name, y)
 			}
-			return yieldS(n, y) || yieldS(row.Name, y)
+			// Rows without per-side names (section and section
+			// parameter, digests) carry Name on each side they exist on.
+			if k == 0 && row.UnderlyingStatus == diff.BOnly || k == 1 && row.UnderlyingStatus == diff.AOnly {
+				return false
+			}
+			if sided && (row.Kind == library.KindModel || row.Kind == library.KindFamily || row.Kind == library.KindSubckt) {
+				return false
+			}
+			return yieldS(row.Name, y)
 		}
 	case "family":
 		get = func(row *library.Row, k int, y func(string) bool) bool {
@@ -1179,7 +1190,8 @@ func (v *libView) moves(k int) []api.LibraryMove {
 			}
 			a, _ := apiValue(p.A)
 			b, _ := apiValue(p.B)
-			out = append(out, api.LibraryMove{Row: x, Model: export.ItemName(mr.Kind, mr.Name, mr.Range), Param: p.Name, A: a, B: b})
+			out = append(out, api.LibraryMove{Row: x, Model: export.ItemName(mr.Kind, mr.Name, mr.Range), Name: cmp.Or(mr.NameA, mr.NameB, mr.Name),
+				Param: p.Name, A: a, B: b})
 			if len(out) >= 200 {
 				return out
 			}

@@ -1849,7 +1849,12 @@ export interface LibraryBox {
  */
 export interface LibraryMove {
   row: number;
+  /**
+   * Model is the model as shown (a bin with its range); Name its own
+   * name, as the name field of the Models view matches it.
+   */
   model: string;
+  name: string;
   param: string;
   a: string;
   b: string;

@@ -164,7 +164,7 @@ export function SectionsView({ run, view, onView, go, onError }: SectionsViewPro
           row={selected}
           onClose={() => setSelected(null)}
           onSelect={setSelected}
-          onQuery={(q) => go("models", { q })}
+          onQuery={(q, row) => go("models", { q, sel: row === undefined ? "" : String(row) })}
           onSource={(side, file, line) => go("source", { [`f${side}`]: file, [`l${side}`]: String(line) })}
         />
       )}

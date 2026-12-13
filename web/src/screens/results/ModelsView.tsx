@@ -469,7 +469,7 @@ export function ModelsView({ run, view, onView, go, onRun, onError, kind }: Mode
             tableRef.current?.focus();
           }}
           onSelect={setSelected}
-          onQuery={(next) => onView({ ...view, q: next, sel: "" })}
+          onQuery={(next, row) => onView({ ...view, q: next, sel: row === undefined ? "" : String(row) })}
           onSource={(side, file, line) => go("source", { [`f${side}`]: file, [`l${side}`]: String(line) })}
         />
       )}
