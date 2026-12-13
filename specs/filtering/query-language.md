@@ -135,7 +135,7 @@ Unqualified fields match either side; `a.` / `b.` target one side.
 | `status` | enum | As in the Devices view (`conn` never occurs). |
 | `kind` | enum | `section`, `param`, `model`, `family`, `subckt`, `encrypted`, `ahdl`. |
 | `section` | text | Section name (A or B). In grouped rows, any section where the item differs. |
-| `name` | text | Model, bin, parameter, cell or file name. |
+| `name` | text | Model, bin, parameter, cell or file name. Unqualified, it also matches the item name (a bin's family, an A model mapped to another B name); `a.name` / `b.name` match the name on that side only. |
 | `family` | text | Bin family (`family:nch`); a model that is not a bin is its own family. |
 | `type` | enum | Device kind of a model, as in the Devices view. |
 | `mtype` | text | Raw model type (`nmos`, `bsim4`, `psp103`, …). |

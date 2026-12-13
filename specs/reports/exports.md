@@ -75,7 +75,10 @@ A [library comparison](../comparison/model-libraries.md) exports:
   sections, models and subcircuits. `--view` (and the export query of
   the UI) filters library rows with the Models query fields; the report
   then lists the matching rows. The UI's *Export CSV* gives `models.csv`
-  on the Models tab and `sections.csv` on the Sections tab.
+  on the Models tab (without a status clause, the unwaived differences
+  the tab shows), `models.csv` restricted to `kind:subckt` on the
+  Subcircuits tab of a library run, and `sections.csv` on the Sections
+  tab.
 
 ## JSON
 

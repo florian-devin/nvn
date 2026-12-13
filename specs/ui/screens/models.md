@@ -107,9 +107,14 @@ Capacitance and Net mapping:
   parameters.
 - **Section mapping.** Each A section row has a *Compare* checkbox
   (`sections`; all checked is the empty list) and a B select pre-filled
-  with the B section of the same name, or "— not in B —". Choosing
-  another B section writes `section_map`; choosing the same name removes
-  the entry. B sections that no A section pairs with are listed below.
+  with the B section of the same name. Choosing another B section writes
+  `section_map`; choosing the same name removes the entry. A section with
+  no partner in B shows "— not in B —", which cannot be chosen:
+  `section_map` pairs sections and does not unpair them (the checkbox
+  leaves a section out). B sections that no A section pairs with are
+  listed below. `sections`, `section_map` and `model_map` are always sent
+  and returned, so an empty list or map overrides a preset or command
+  line value.
   *Model map* is a text area of `A = B` lines; an empty *Bin range
   parameters* list keeps the preset's value.
 - **Models tab.** Rows come from `GET /runs/{run}/library/rows`:
@@ -125,10 +130,16 @@ Capacitance and Net mapping:
   the expression as written below it (rather than separate expression
   columns, so that it fits the panel width); structural fields come first
   in their own table, identical parameters behind a toggle. A model or
-  bin that differs offers *Mark as expected* per differing parameter
-  (a value-locked waiver of that parameter, `param` in the request) and
-  for the whole row (one waiver per changed parameter). The section chips
-  switch between the per-section rows of the item. The coverage sketch
+  bin whose card parameters differ (not a structural pair) offers *Mark
+  as expected* per differing parameter (a value-locked waiver of that
+  parameter, `param` in the request) and for the whole row (one waiver
+  per changed parameter not yet waived); any other row is marked whole.
+  The server refuses a `param` on other rows, and a row or parameter
+  that an applied waiver already covers. The section chips
+  switch between the per-section rows of the item. A moved model
+  parameter links to the Models table filtered by
+  `section:<s> name:<model>` (a bin by its own name) with that row
+  selected. The coverage sketch
   uses a log scale when an axis spans more than a factor 20; open upper
   bounds are drawn to the edge. A cell shows its ports; the link to a
   Devices view of the cell is not offered, since library mode has no
