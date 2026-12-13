@@ -136,6 +136,19 @@ ignored parameters (`ignore_params = ["ad", "as"]`) and aliases
 tolerance or the compared parameters in the interface reclassifies the
 result at once, without comparing again.
 
+### Model cards
+
+When both sides load the model cards of their devices (`.model`
+statements written in the netlist, or model libraries read with
+`netlist.model_libraries = full`), nvn also compares the card of each
+paired device: for a binned family (`nch.1`, `nch.2`, …), the bin whose
+L, W (total width), NFIN and NF range contains the device. A pair whose
+cards differ gets a *card* marker in the Devices view and the differing
+card parameters in the detail panel; query them with
+`modelchanged:true status:identical,mismatch`. The status is unchanged
+by default; `model_cards = "mismatch"` makes such a pair `mismatch`, and
+`model_cards = "ignore"` turns the comparison off.
+
 ## Scope
 
 `--scope QUERY` (or `exclude = [...]` in a file) leaves out what a query

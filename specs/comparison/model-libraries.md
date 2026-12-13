@@ -484,6 +484,55 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   working directory; relative to the search path entry for files found
   through a search path; the absolute path for a file named by one.
 
+## Implementation notes (1.2 step 6)
+
+- **Loaded cards.** A card is loaded when its `.model` statement is in a
+  file read in full: a netlist file, or a model library with
+  `model_libraries = full`. Cards of libraries read for declarations
+  only are not compared. Only global cards are compared: a `.model`
+  local to a subcircuit is not. Cards are compared only when both sides
+  load at least one card, and a device is compared only when a card is
+  found for its model on both sides; a bin may then compare with an
+  unbinned card of the same name (its structural fields and parameters
+  are compared as usual).
+- **Evaluation.** The cards of a side are evaluated once, in its global
+  scope (top-level `.param`, *Parameters* boxes, `-D`), as a section of
+  a library comparison; values that depend on no parameter are shared
+  (REQ-CMP-089). `scalm` applies to the L and W bounds of bins.
+- **Bin selection** is done during normalisation, before MOS totals and
+  merges, so that the geometry is the instance's own: `l`, `w` (times
+  `nf` with the per-finger width convention: the total width, not times
+  `m`), `nf` (1 when not written), `nfin` and, for other dimensions of
+  `bin_range_params`, the instance parameter named by the prefix. A
+  device that names a bin directly (`nch.2`) uses that card. The
+  dimensions of a family are those its bins bound on that side; bounds
+  are compared with the bin-pairing tolerance. Devices merged by
+  reduction keep their card when every merged device selected the same
+  one; otherwise their cards are not compared (`merged devices use
+  different cards`).
+- **Comparison.** Each distinct pair of selected cards is compared once,
+  in parallel, at classification: changing `tolerance`, ignored
+  parameters, `model_param_defaults` or `model_cards` reclassifies
+  without re-running (REQ-CMP-002). The range parameters of bins are
+  not compared (they select the bin).
+- **Fields.** A device row gets `model_changed`, `modelcard` (differing
+  structural fields first, then parameters), `modelcard_summary`
+  (`vth0 0.42 → 0.43`), `card_a` and `card_b` (the compared cards) when
+  the cards differ, and `modelcard_reason` when they could not be
+  compared (`no bin`, `geometry not evaluated`, `bins overlap`,
+  `merged devices use different cards`, followed by ` in A` or ` in B`
+  when only one side gives the reason). With `model_cards = mismatch`, a
+  differing pair also lists `modelcard` in `changed`, an `identical` pair
+  becomes `mismatch` and the summary ends with
+  `model card: vth0 0.42 → 0.43`.
+- **Interface and exports.** The Devices view shows a *card* marker,
+  the detail panel a *Model card* section, and the query field
+  `modelchanged` filters pairs; `devices.csv` has `model_changed` and
+  `modelcard` columns. `model_cards` is set through the Load screen's
+  extra options.
+- Golden cases `model-card-changed` (flag) and `model-card-library`
+  (library section, `mismatch`, per-finger width, merged devices).
+
 ## Not compared
 
 - Model equations and their results (curves, operating points).
