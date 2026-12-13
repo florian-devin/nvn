@@ -11,6 +11,9 @@ import type {
   FsList,
   IncludeTree,
   Job,
+  LibraryDetail,
+  LibraryMatrix,
+  LibraryPage,
   JobStarted,
   LoadRequest,
   NetDetail,
@@ -33,6 +36,7 @@ import type {
   SettingsPatch,
   Side,
   SidePatch,
+  SideSections,
   Sides,
   SourceFind,
   SourceLines,
@@ -150,6 +154,7 @@ export const api = {
   unload: (s: SideLetter) => request<void>("DELETE", `/sides/${s}`),
   swap: () => request<Sides>("POST", "/sides/swap"),
   includes: (s: SideLetter) => request<IncludeTree>("GET", `/sides/${s}/includes`),
+  sections: (s: SideLetter) => request<SideSections>("GET", `/sides/${s}/sections`),
   diagnostics: (s: SideLetter) => request<DiagnosticPage>("GET", `/sides/${s}/diagnostics?limit=1000`),
 
   job: (id: string) => request<Job>("GET", `/jobs/${enc(id)}`),
@@ -217,6 +222,21 @@ export const api = {
   net: (run: string, id: number) => request<NetDetail>("GET", `/runs/${enc(run)}/nets/${id}`),
   subckts: (run: string, l: Listing, signal?: AbortSignal) =>
     request<SubcktPage>("GET", `/runs/${enc(run)}/subckts?${listingQuery(l)}`, undefined, signal),
+  libraryRows: (
+    run: string,
+    l: Listing & { group?: "item" | "none"; parent?: number },
+    signal?: AbortSignal,
+  ) => {
+    const qs =
+      listingQuery(l) +
+      (l.group ? `&group=${l.group}` : "") +
+      (l.parent !== undefined ? `&parent=${l.parent}` : "");
+    return request<LibraryPage>("GET", `/runs/${enc(run)}/library/rows?${qs}`, undefined, signal);
+  },
+  libraryRow: (run: string, row: number) =>
+    request<LibraryDetail>("GET", `/runs/${enc(run)}/library/rows/${row}`),
+  libraryMatrix: (run: string, l: Listing, signal?: AbortSignal) =>
+    request<LibraryMatrix>("GET", `/runs/${enc(run)}/library/matrix?${listingQuery(l)}`, undefined, signal),
   /** Download URL of an export (specs/reports/exports.md). */
   exportUrl: (run: string, format: "json" | "html" | "csv" = "json", view = "", q = "") => {
     const p = new URLSearchParams({ format });

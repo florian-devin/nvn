@@ -223,3 +223,62 @@ export function MarkExpectedDialog({
     </Dialog>
   );
 }
+
+/**
+ * Mark as expected on a library row: the whole row, or one card or
+ * section parameter (specs/ui/screens/models.md#detail-panel).
+ */
+export function MarkLibraryDialog({
+  run,
+  row,
+  param,
+  hint,
+  onClose,
+  onDone,
+}: {
+  run: string;
+  row: number;
+  param?: string;
+  hint: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = strings.detail;
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api.markExpected({ run, row, reason: reason.trim(), library: true, param });
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={t.markTitle} closeLabel={strings.common.close} onClose={onClose}>
+      <form
+        className={styles.dialogBody}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) void submit();
+        }}
+      >
+        <p className={styles.hint}>{hint}</p>
+        <label className={styles.label}>
+          <span>{t.markReason}</span>
+          <input className={styles.input} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        {error && <Callout variant="danger">{error}</Callout>}
+        <div className={styles.actions}>
+          <Button onClick={onClose}>{strings.common.cancel}</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {t.markConfirm}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

@@ -328,7 +328,7 @@ type NetQuery struct {
 // Nets lists the net pairs (GET /runs/{run}/nets).
 func (s *Session) Nets(id string, nq NetQuery) (api.NetPage, error) {
 	start := time.Now()
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.NetPage{}, err
 	}
@@ -395,7 +395,7 @@ func deviceRow(c *compare.Compare, st *store, side int, dev int32) int {
 
 // NetDetail returns the detail of a net row (GET /runs/{run}/nets/{id}).
 func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.NetDetail{}, err
 	}

@@ -53,15 +53,23 @@ export function SummaryPill({
   topology,
   differences,
   total,
+  library,
 }: {
   topology: string;
   differences: number;
   total: number;
+  /** A library run: counts items, not devices. */
+  library?: boolean;
 }) {
   const t = strings.results.pill;
   let cls = styles.pillOk;
-  let text = t.identical(count(total));
-  if (topology === "differs") {
+  let text = library ? strings.library.pill.identical(count(total)) : t.identical(count(total));
+  if (library) {
+    if (differences > 0) {
+      cls = styles.pillWarn;
+      text = strings.library.pill.differs(count(differences));
+    }
+  } else if (topology === "differs") {
     cls = styles.pillDanger;
     text = t.differs(count(differences));
   } else if (differences > 0) {

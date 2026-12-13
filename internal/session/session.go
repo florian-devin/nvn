@@ -143,6 +143,8 @@ type side struct {
 	preludeText string
 	preludePath string
 	modTimes    map[string]time.Time
+	// lib is the side read in library mode (sections, library runs).
+	lib *sideLibrary
 }
 
 // New creates a session.

@@ -25,6 +25,7 @@ type views struct {
 	nets   *netView
 	subckt *subcktView
 	cells  *table
+	lib    *libView
 }
 
 // GroundNet is the name of the merged ground net of the Capacitance view.
@@ -357,7 +358,7 @@ func checkKeys(what, key string, keys []string) error {
 // Caps lists the net pairs of the Capacitance view (GET /runs/{run}/caps).
 func (s *Session) Caps(id string, cq CapQuery) (api.CapPage, error) {
 	start := time.Now()
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.CapPage{}, err
 	}
@@ -410,7 +411,7 @@ func apiCapRow(i int, x *compare.CapRow) api.CapRow {
 // CapElements lists the kept contributors of one side of a pair
 // (GET /runs/{run}/caps/{pair}/elements).
 func (s *Session) CapElements(id string, pair int, side string, ground bool, page ElementQuery) (api.CapElements, error) {
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.CapElements{}, err
 	}

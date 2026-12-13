@@ -294,6 +294,29 @@ export interface CompareOptions {
    * Extra are other options as KEY=VALUE lines (the --set syntax).
    */
   extra: string[];
+  /**
+   * CompareMode is auto, netlists or libraries (REQ-CMP-080); "" is
+   * the preset's value.
+   */
+  compare_mode?: string;
+  /**
+   * Sections limits a library comparison to these A sections (empty =
+   * all); SectionMap pairs A sections with B sections, ModelMap A
+   * model or family names with B names.
+   */
+  sections: string[];
+  section_map: Record<string, string>;
+  model_map: Record<string, string>;
+  /**
+   * BinRangeParams are the bin range parameters; empty is the
+   * preset's value.
+   */
+  bin_range_params?: string[];
+  /**
+   * CompareSectionParams compares section parameters; absent is the
+   * preset's value.
+   */
+  compare_section_params?: boolean | null;
 }
 
 /**
@@ -775,6 +798,14 @@ export interface WaiverTarget {
   kind: string;
   a: string[];
   b: string[];
+  /**
+   * Section, Name, Range ("lmin=1u lmax=5u") and Ordinal name a
+   * library row.
+   */
+  section?: string;
+  name?: string;
+  range?: string;
+  ordinal?: number;
 }
 
 /**
@@ -822,6 +853,12 @@ export interface MarkExpectedRequest {
   run: string;
   row: number;
   reason: string;
+  /**
+   * Library marks a library row (Row is its index); Param limits the
+   * waiver to one card or section parameter.
+   */
+  library?: boolean;
+  param?: string;
 }
 
 /**
@@ -941,6 +978,14 @@ export interface RunSummary {
    * CaseSensitive is set when names compare with case (name_case).
    */
   case_sensitive: boolean;
+  /**
+   * Mode is the comparison that ran: netlists or libraries.
+   */
+  mode: string;
+  /**
+   * Library summarises a library comparison (nil for netlists).
+   */
+  library: LibrarySummary | null;
 }
 
 /**
@@ -1009,6 +1054,82 @@ export interface Reduction {
   dropped_shorted: number;
   folded_resistors: number;
   dropped_caps: number;
+}
+
+/**
+ * LibrarySummary is the library part of a run summary.
+ */
+export interface LibrarySummary {
+  sections_a: string[];
+  sections_b: string[];
+  columns: LibraryColumn[];
+  sections: LibraryCounts;
+  params: LibraryCounts;
+  models: LibraryCounts;
+  families: LibraryCounts;
+  subckts: LibraryCounts;
+  encrypted: LibraryCounts;
+  ahdl: LibraryCounts;
+  /**
+   * Structural counts the model pairs whose type, level or version
+   * differs; ReBinned and Coverage the families re-binned and with a
+   * coverage change.
+   */
+  structural: number;
+  rebinned: number;
+  coverage: number;
+  /**
+   * Differences counts the per-section item rows that differ, waived
+   * ones aside; Items the grouped items that do.
+   */
+  differences: number;
+  items: number;
+  /**
+   * SectionsDiffering counts the section pairs with differences.
+   */
+  sections_differing: number;
+  /**
+   * Params are the card and section parameter names of the rows.
+   */
+  param_names: string[];
+  /**
+   * Kinds counts the per-section rows by kind.
+   */
+  kinds: Record<string, number>;
+}
+
+/**
+ * LibraryColumn is a section pair: a column of the Sections matrix.
+ */
+export interface LibraryColumn {
+  /**
+   * Row is the index of the pair's section row.
+   */
+  row: number;
+  section_a: string;
+  section_b: string;
+  /**
+   * Label is "tt", "tt ↔ typical" or "ss (A)".
+   */
+  label: string;
+  status: string;
+  /**
+   * Differences counts the items of the pair that differ (waived ones
+   * aside); ParamsChanged the section parameters among them.
+   */
+  differences: number;
+  params_changed: number;
+}
+
+/**
+ * LibraryCounts counts library rows by status.
+ */
+export interface LibraryCounts {
+  identical: number;
+  mismatch: number;
+  a_only: number;
+  b_only: number;
+  waived: number;
 }
 
 /**
@@ -1496,4 +1617,303 @@ export interface SubcktRow {
    * cells under different names (per-subcircuit mode).
    */
   mapped: boolean;
+}
+
+/**
+ * SideSections answers GET /sides/{a|b}/sections: the library sections
+ * of the side's entry files and whether the side is a library
+ * (REQ-CMP-080).
+ */
+export interface SideSections {
+  library: boolean;
+  /**
+   * Reason says why the side is, or is not, a library.
+   */
+  reason: string;
+  sections: SideSection[];
+  /**
+   * Models, Params and Subckts are the largest counts of one section.
+   */
+  models: number;
+  params: number;
+  subckts: number;
+  /**
+   * Files counts the files read in library mode.
+   */
+  files: number;
+}
+
+/**
+ * SideSection is one section of a side read in library mode.
+ */
+export interface SideSection {
+  name: string;
+  /**
+   * Implicit is set for "(file)", the entry files without sections.
+   */
+  implicit: boolean;
+  /**
+   * Defined is path:line of the section statement.
+   */
+  defined: string;
+  params: number;
+  models: number;
+  bins: number;
+  families: number;
+  subckts: number;
+  encrypted: number;
+  ahdl: number;
+}
+
+/**
+ * LibraryPage answers GET /runs/{run}/library/rows.
+ */
+export interface LibraryPage {
+  version: number;
+  total: number;
+  offset: number;
+  rows: LibraryRow[];
+  facets: Record<string, FacetValue[]>;
+  /**
+   * DefaultStatus is set when the query has no status clause and only
+   * unwaived differences are shown.
+   */
+  default_status: boolean;
+  error: QueryError | null;
+  /**
+   * Sections counts the sections of the listed rows.
+   */
+  sections: number;
+  elapsed_us: number;
+}
+
+/**
+ * LibraryRow is a row of the Models tab: a per-section library row, or
+ * an item grouped across sections (Group >= 0).
+ */
+export interface LibraryRow {
+  /**
+   * Index is the per-section row (-1 for a grouped row); Group the
+   * grouped item (-1 for a per-section row).
+   */
+  index: number;
+  group: number;
+  id: string;
+  kind: string;
+  /**
+   * Name is the model, parameter, family, cell or file name; Label
+   * the name as shown (a bin with its family and range).
+   */
+  name: string;
+  label: string;
+  family: string;
+  range: string;
+  section_a: string;
+  section_b: string;
+  /**
+   * Sections are the sections where a grouped item differs, Rows the
+   * number of its per-section rows.
+   */
+  sections: string[];
+  rows: number;
+  status: string;
+  underlying_status: string;
+  /**
+   * Type is the device kind, MType the raw model types ("nmos",
+   * "bsim4 → psp103").
+   */
+  type: string;
+  mtype: string;
+  summary: string;
+  changed: string[];
+  delta_max: number;
+  structural: boolean;
+  expr_changed: boolean;
+  waived: boolean;
+  /**
+   * Detail is the per-section row the detail panel opens: the row
+   * itself, or the worst row of a grouped item.
+   */
+  detail: number;
+}
+
+/**
+ * LibraryDetail answers GET /runs/{run}/library/rows/{row}.
+ */
+export interface LibraryDetail {
+  row: LibraryRow;
+  /**
+   * NameA and NameB are the names on each side (the paired bins);
+   * RangeA and RangeB the ranges each side writes.
+   */
+  name_a: string;
+  name_b: string;
+  range_a: string;
+  range_b: string;
+  params: LibraryParam[];
+  /**
+   * Items are the per-section rows of the same item.
+   */
+  items: LibraryRowRef[];
+  coverage: LibraryCoverage | null;
+  moves: LibraryMove[];
+  cell: LibraryCell | null;
+  sha256_a: string;
+  sha256_b: string;
+  /**
+   * SourceA and SourceB are path:line.
+   */
+  source_a: string;
+  source_b: string;
+  waived_by: string[];
+}
+
+/**
+ * LibraryParam is one parameter of a library row; values are display
+ * strings, numbers also in SI units.
+ */
+export interface LibraryParam {
+  name: string;
+  a: string;
+  b: string;
+  a_num: number | null;
+  b_num: number | null;
+  expr_a: string;
+  expr_b: string;
+  equal: boolean;
+  ignored: boolean;
+  default: boolean;
+  expr_changed: boolean;
+  /**
+   * Structural marks type, level and version.
+   */
+  structural: boolean;
+  delta: number | null;
+  new: boolean;
+}
+
+/**
+ * LibraryRowRef is a per-section row of an item.
+ */
+export interface LibraryRowRef {
+  row: number;
+  section: string;
+  status: string;
+  delta_max: number;
+}
+
+/**
+ * LibraryCoverage is the coverage of a family pair.
+ */
+export interface LibraryCoverage {
+  dims: string[];
+  bins_a: number;
+  bins_b: number;
+  only_a: string[];
+  only_b: string[];
+  rebinned: boolean;
+  not_computed: boolean;
+  /**
+   * Bins are the bins of both sides; OnlyABoxes and OnlyBBoxes the
+   * areas covered by one side only, in the plane of the first two
+   * dimensions (CoverageSketch).
+   */
+  bins: LibraryBin[];
+  only_a_boxes: LibraryBox[];
+  only_b_boxes: LibraryBox[];
+}
+
+/**
+ * LibraryBin is a bin of a family pair: its box and the row of the bin.
+ */
+export interface LibraryBin {
+  box: LibraryBox;
+  name_a: string;
+  name_b: string;
+  status: string;
+  row: number;
+}
+
+/**
+ * LibraryBox is a box of a family's first two dimensions; an unbounded
+ * upper bound is HiOpen.
+ */
+export interface LibraryBox {
+  lo: number[];
+  hi: number[];
+  hi_open: boolean[];
+}
+
+/**
+ * LibraryMove is a model parameter that a section parameter moves.
+ */
+export interface LibraryMove {
+  row: number;
+  /**
+   * Model is the model as shown (a bin with its range); Name its own
+   * name, as the name field of the Models view matches it.
+   */
+  model: string;
+  name: string;
+  param: string;
+  a: string;
+  b: string;
+}
+
+/**
+ * LibraryCell describes a macro-model subcircuit pair.
+ */
+export interface LibraryCell {
+  ports_a: string[];
+  ports_b: string[];
+  devices_a: number;
+  devices_b: number;
+  differences: number;
+  topology: boolean;
+}
+
+/**
+ * LibraryMatrix answers GET /runs/{run}/library/matrix.
+ */
+export interface LibraryMatrix {
+  version: number;
+  columns: LibraryColumn[];
+  total: number;
+  offset: number;
+  rows: LibraryMatrixRow[];
+  params: LibraryParamChange[];
+  error: QueryError | null;
+}
+
+/**
+ * LibraryMatrixRow is an item that differs in at least one section.
+ */
+export interface LibraryMatrixRow {
+  group: number;
+  kind: string;
+  label: string;
+  status: string;
+  cells: LibraryMatrixCell[];
+}
+
+/**
+ * LibraryMatrixCell is one item in one section pair; Row is -1 when the
+ * item is not in that pair.
+ */
+export interface LibraryMatrixCell {
+  row: number;
+  status: string;
+  delta_max: number;
+}
+
+/**
+ * LibraryParamChange is a section parameter that changed.
+ */
+export interface LibraryParamChange {
+  row: number;
+  section: string;
+  name: string;
+  a: string;
+  b: string;
+  status: string;
 }

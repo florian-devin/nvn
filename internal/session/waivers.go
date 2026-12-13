@@ -132,6 +132,10 @@ func (s *Session) applyWaivers(r *run) {
 		return
 	}
 	w.file = f
+	if r.lib != nil {
+		waiver.Apply(r.res, f, nil, s.cfg.Pool)
+		return
+	}
 	ApplyWaivers(r.cmp, r.nls, r.res, f, s.cfg.Pool)
 }
 
@@ -147,10 +151,7 @@ func (s *Session) rewaive(path string) {
 			r.mu.Unlock()
 			continue
 		}
-		r.res = r.cmp.Classify(s.cfg.Version)
-		s.applyWaivers(r)
-		r.st = s.buildStore(r)
-		r.vw = &views{}
+		s.classify(r)
 		r.version++
 		ev := api.RunEvent{Run: r.id, Version: r.version}
 		r.mu.Unlock()
@@ -233,7 +234,13 @@ func (s *Session) Waivers(runID string) (api.WaiverList, error) {
 func apiWaiver(w *waiver.Waiver) api.Waiver {
 	a := api.Waiver{ID: w.ID, Query: w.Query, Param: w.Param, Reason: w.Reason, Created: w.Created, Line: w.Line}
 	if w.Target != nil {
-		a.Target = &api.WaiverTarget{Kind: w.Target.Kind, A: append([]string{}, w.Target.A...), B: append([]string{}, w.Target.B...)}
+		a.Target = &api.WaiverTarget{Kind: w.Target.Kind, A: append([]string{}, w.Target.A...), B: append([]string{}, w.Target.B...),
+			Section: w.Target.Section, Name: w.Target.Name, Ordinal: w.Target.Ordinal}
+		var rs []string
+		for _, b := range w.Target.Range {
+			rs = append(rs, b[0]+"="+b[1])
+		}
+		a.Target.Range = strings.Join(rs, " ")
 	}
 	if w.Expect != nil {
 		a.Expect = &api.WaiverExpect{A: w.Expect.A, B: w.Expect.B}
@@ -249,6 +256,9 @@ func (s *Session) MarkExpected(req api.MarkExpectedRequest) (api.WaiverList, err
 	r, err := s.doneRun(req.Run)
 	if err != nil {
 		return api.WaiverList{}, err
+	}
+	if req.Library {
+		return s.markLibrary(r, req)
 	}
 	r.mu.RLock()
 	if req.Row < 0 || req.Row >= len(r.res.Devices) {

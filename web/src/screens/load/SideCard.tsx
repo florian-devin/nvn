@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
-import type { Job, Side } from "../../api/types.gen";
+import type { Job, Side, SideSections } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { DialectBadge, JobProgress, LinkButton } from "../../components/Display";
@@ -23,10 +23,22 @@ interface SideCardProps {
   onPaste: () => void;
   onError: (m: string) => void;
   onSwap?: () => void;
+  /** The sections of the side in library mode. */
+  sections?: SideSections;
 }
 
 /** Netlist A/B card: empty, loading, loaded and error states. */
-export function SideCard({ letter, role, side, job, onUpload, onPaste, onError, onSwap }: SideCardProps) {
+export function SideCard({
+  letter,
+  role,
+  side,
+  job,
+  onUpload,
+  onPaste,
+  onError,
+  onSwap,
+  sections,
+}: SideCardProps) {
   const t = strings.load;
   const L = letter.toUpperCase();
   const [replacing, setReplacing] = useState(false);
@@ -90,7 +102,7 @@ export function SideCard({ letter, role, side, job, onUpload, onPaste, onError, 
       )}
 
       {side.state === "loaded" && side.summary && !replacing && (
-        <Loaded letter={L} side={side} onDrawer={setDrawer} onPatch={patch} />
+        <Loaded letter={L} side={side} sections={sections} onDrawer={setDrawer} onPatch={patch} />
       )}
 
       {drawer === "includes" && (
@@ -278,11 +290,13 @@ function PathField({
 function Loaded({
   letter: L,
   side,
+  sections,
   onDrawer,
   onPatch,
 }: {
   letter: string;
   side: Side;
+  sections?: SideSections;
   onDrawer: (d: "includes" | "diagnostics" | "devices") => void;
   onPatch: (p: Parameters<typeof api.patchSide>[1]) => void;
 }) {
@@ -294,11 +308,18 @@ function Loaded({
     setPrevEntries(s.entry_files);
     setEntries(s.entry_files);
   }
-  const stats: [string, string][] = [
-    [count(s.devices), t.stats.devices],
-    [count(s.nets), t.stats.nets],
-    s.flat ? ["1", t.stats.flat.replace(/^1 /, "")] : [count(s.subckts), t.stats.subckts],
-  ];
+  const tl = strings.library.load;
+  const stats: [string, string][] = sections
+    ? [
+        [count(sections.sections.length), tl.stats.sections],
+        [count(sections.models), tl.stats.models],
+        [count(sections.subckts), tl.stats.subckts],
+      ]
+    : [
+        [count(s.devices), t.stats.devices],
+        [count(s.nets), t.stats.nets],
+        s.flat ? ["1", t.stats.flat.replace(/^1 /, "")] : [count(s.subckts), t.stats.subckts],
+      ];
   const dialects = Object.keys(strings.dialectNames);
   return (
     <>
@@ -316,6 +337,26 @@ function Loaded({
           </div>
         ))}
       </dl>
+      {sections && sections.sections.length > 0 && (
+        <table className={styles.sectionTable} aria-label={tl.sectionsTitle}>
+          <thead>
+            <tr>
+              <th scope="col">{tl.sectionCols.name}</th>
+              <th scope="col">{tl.sectionCols.models}</th>
+              <th scope="col">{tl.sectionCols.params}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sections.sections.map((x) => (
+              <tr key={x.name} title={x.defined}>
+                <td className={styles.mono}>{x.implicit ? tl.implicit : x.name}</td>
+                <td>{count(x.models)}</td>
+                <td>{count(x.params)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div className={styles.lines}>
         <LinkButton onClick={() => onDrawer("includes")}>
           <span className={s.missing_includes > 0 ? styles.warnText : undefined}>
@@ -371,21 +412,23 @@ function Loaded({
         </fieldset>
       )}
       <div className={styles.selects}>
-        <label className={styles.selectField}>
-          <span>{t.topCell}</span>
-          <select
-            className={styles.monoSelect}
-            value={side.top}
-            onChange={(e) => onPatch({ top: e.target.value })}
-          >
-            <option value="">{s.no_top ? t.topAllCells(s.root_cells.length) : t.topAuto(s.top)}</option>
-            {s.top_candidates.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!sections && (
+          <label className={styles.selectField}>
+            <span>{t.topCell}</span>
+            <select
+              className={styles.monoSelect}
+              value={side.top}
+              onChange={(e) => onPatch({ top: e.target.value })}
+            >
+              <option value="">{s.no_top ? t.topAllCells(s.root_cells.length) : t.topAuto(s.top)}</option>
+              {s.top_candidates.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={styles.selectField}>
           <span>{t.dialect}</span>
           <select value={side.dialect} onChange={(e) => onPatch({ dialect: e.target.value })}>
@@ -404,9 +447,11 @@ function Loaded({
         value={side.prelude}
         onApply={(text) => onPatch({ prelude: text })}
       />
-      <div>
-        <LinkButton onClick={() => onDrawer("devices")}>{t.browseDevices}</LinkButton>
-      </div>
+      {!sections && (
+        <div>
+          <LinkButton onClick={() => onDrawer("devices")}>{t.browseDevices}</LinkButton>
+        </div>
+      )}
     </>
   );
 }

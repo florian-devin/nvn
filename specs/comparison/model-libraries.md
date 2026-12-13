@@ -429,7 +429,7 @@ cards themselves are loaded, a change in a card is otherwise invisible.
 - **Outputs.** `nvn compare --libraries` writes JSON (`mode = "libraries"`,
   `library` object with `sections_a`, `sections_b`, `summary` and `rows`)
   and CSV (`sections.csv`, `models.csv`, `model-params.csv`). The HTML
-  report, the UI and interactive mode come with step 5. Macro-model
+  report, the UI and interactive mode came with step 5. Macro-model
   subcircuits, encrypted blocks and Verilog-A (REQ-CMP-087, 088) came
   with step 4 (below).
 - **Waivers** match library rows by kind, section, name, range and

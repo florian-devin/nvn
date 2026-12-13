@@ -62,6 +62,9 @@ function options(): CompareOptions {
     ignore_params_for: [],
     exclude: [],
     extra: [],
+    sections: [],
+    section_map: {},
+    model_map: {},
   };
 }
 

@@ -119,7 +119,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
 | `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
-| `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode (from 1.2 step 5; until then `nvn compare` only). In library mode, `--report` and `--view` are refused with a usage error until the HTML report and UI exist (step 5). |
+| `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
 | `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
 | `--section-map A=B` | Library mode: pair A section `A` with B section `B`; repeatable (`section_map`). `(file)` names the implicit section of a side without sections (`--section-map '(file)=ff'`). |
 

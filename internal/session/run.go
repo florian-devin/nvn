@@ -43,6 +43,18 @@ func APIOptions(o compare.Options) api.CompareOptions {
 	for _, m := range o.IgnoreParamsFor {
 		out.IgnoreParamsFor = append(out.IgnoreParamsFor, api.ModelIgnore{Model: m.Model, Params: append([]string{}, m.Params...)})
 	}
+	out.CompareMode = o.CompareMode
+	out.Sections = append([]string{}, o.Sections...)
+	out.SectionMap, out.ModelMap = map[string]string{}, map[string]string{}
+	for k, v := range o.SectionMap {
+		out.SectionMap[k] = v
+	}
+	for k, v := range o.ModelMap {
+		out.ModelMap[k] = v
+	}
+	out.BinRangeParams = append([]string{}, o.BinRangeParams...)
+	csp := o.CompareSectionParams
+	out.CompareSectionParams = &csp
 	return out
 }
 
@@ -271,6 +283,9 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 			o.Exclude = append(o.Exclude, q)
 		}
 	}
+	if err := libraryOptions(a, &o); err != nil {
+		return o, err
+	}
 	for _, line := range a.Extra {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -340,9 +355,11 @@ type run struct {
 	elapsed time.Duration
 	version int
 	cmp     *compare.Compare
-	res     *compare.Result
-	st      *store
-	vw      *views
+	// lib is set instead of cmp for a library comparison.
+	lib *compare.LibraryCompare
+	res *compare.Result
+	st  *store
+	vw  *views
 	// waivers is the waiver file the run applies (stage 9).
 	waivers runWaivers
 	// po are the reading options of each side (capacitance re-scan);
@@ -459,6 +476,18 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 				s.mu.Unlock()
 				in[i].nl = nl
 			}
+			// compare_mode (REQ-CMP-080): libraries when forced, or in auto
+			// mode when both sides are libraries.
+			libs, modeReason, err := s.libraryMode(co, [2]*ir.Netlist{in[0].nl, in[1].nl}, [2]parse.Options{in[0].po, in[1].po})
+			if err != nil {
+				return err
+			}
+			if libs[0] != nil {
+				return s.runLibraries(j, r, libs, [2]parse.Options{in[0].po, in[1].po}, co, modeReason)
+			}
+			if co.CompareMode != compare.ModeAuto && co.CompareMode != "" {
+				modeReason = ""
+			}
 			stages := map[string]string{"elaborate": "elaborating", "normalize": "normalising", "scope": "scope",
 				"reduce": "reducing", "match": "matching"}
 			poA, poB := in[0].po, in[1].po
@@ -471,6 +500,12 @@ func (s *Session) startRun(ao api.CompareOptions, co compare.Options) (api.RunSt
 				}, Cancelled: func() bool { return j.ctx.Err() != nil }})
 			if cmp.Cancelled || j.ctx.Err() != nil {
 				return errCancelled
+			}
+			if modeReason != "" {
+				cmp.Diags.Addf("LIB-I-MODE", nil, "%s", modeReason)
+			}
+			if len(co.Sections) > 0 || len(co.SectionMap) > 0 {
+				cmp.Diags.Addf("LIB-W-SECTION", nil, "sections and section_map apply to library comparisons only; ignored in this netlist comparison")
 			}
 			j.stage("diffing")
 			res := cmp.Classify(s.cfg.Version)
@@ -557,7 +592,23 @@ func (s *Session) pendingRun(r *run) {
 }
 
 func (s *Session) buildStore(r *run) *store {
+	if r.lib != nil {
+		return libraryStore(r.res, s.cfg.Pool)
+	}
 	return storeFor(r.cmp, r.nls, r.res, s.cfg.Pool)
+}
+
+// classify classifies the stored pairs of a run again and applies its
+// waivers (r.mu held for writing).
+func (s *Session) classify(r *run) {
+	if r.lib != nil {
+		r.res = r.lib.Classify(s.cfg.Version)
+	} else {
+		r.res = r.cmp.Classify(s.cfg.Version)
+	}
+	s.applyWaivers(r)
+	r.st = s.buildStore(r)
+	r.vw = &views{}
 }
 
 // storeFor builds the Devices store of a result.
@@ -672,6 +723,11 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 			out.Diagnostics = append(out.Diagnostics, fmt.Sprintf("%s: %s [%s]", strings.ToUpper(string(d.Side)), d.Message, d.Code))
 		}
 	}
+	out.Mode = compare.ModeNetlists
+	if r.lib != nil {
+		s.libraryRunSummary(r, &out)
+		return out, nil
+	}
 	for i, d := range [2]*elabDesign{r.cmp.A.Design, r.cmp.B.Design} {
 		in := &out.A
 		if i == 1 {
@@ -754,7 +810,12 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 		return api.RunSummary{}, err
 	}
 	r.mu.Lock()
-	o := r.cmp.Options
+	var o compare.Options
+	if r.lib != nil {
+		o = r.lib.Options
+	} else {
+		o = r.cmp.Options
+	}
 	if p.Tolerance != nil {
 		if *p.Tolerance < 0 || *p.Tolerance > 1 || math.IsNaN(*p.Tolerance) {
 			r.mu.Unlock()
@@ -779,12 +840,13 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 			r.opts.IgnoreParamsFor = append(r.opts.IgnoreParamsFor, m)
 		}
 	}
-	r.cmp.Options = o
+	if r.lib != nil {
+		r.lib.Options = o
+	} else {
+		r.cmp.Options = o
+	}
 	r.cmpOptions.Tolerance, r.cmpOptions.IgnoreParams, r.cmpOptions.IgnoreParamsFor = o.Tolerance, o.IgnoreParams, o.IgnoreParamsFor
-	r.res = r.cmp.Classify(s.cfg.Version)
-	s.applyWaivers(r)
-	r.st = s.buildStore(r)
-	r.vw = &views{}
+	s.classify(r)
 	r.version++
 	v := r.version
 	r.mu.Unlock()
@@ -915,7 +977,7 @@ func devIndex(c *compare.Compare, st *store, k int) (ia, ib int32) {
 
 // DeviceDetail returns the detail of one row.
 func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.DeviceDetail{}, err
 	}
@@ -1038,6 +1100,14 @@ func (s *Session) Validate(req api.QueryRequest) api.QueryValidation {
 func (s *Session) schema(view, runID string) *query.Schema {
 	var params map[string]bool
 	var st *store
+	if view == "models" {
+		if r, err := s.libraryRun(runID); err == nil {
+			r.mu.RLock()
+			defer r.mu.RUnlock()
+			return s.libViewOf(r).flat.schema
+		}
+		return query.ModelSchema(nil)
+	}
 	if runID != "" {
 		if r, err := s.doneRun(runID); err == nil {
 			r.mu.RLock()
@@ -1077,7 +1147,18 @@ func (s *Session) Complete(view, runID, q string, cursor int) api.QueryCompletio
 		st = r.st
 		r.mu.RUnlock()
 	}
+	var lv *libView
+	if view == "models" {
+		if r, err := s.libraryRun(runID); err == nil {
+			r.mu.RLock()
+			lv = s.libViewOf(r)
+			r.mu.RUnlock()
+		}
+	}
 	values := func(ref query.Ref) []string {
+		if lv != nil {
+			return lv.values(ref.Field.Name)
+		}
 		if st == nil {
 			return nil
 		}

@@ -4,8 +4,19 @@
  * and tab-specific keys), e.g. "#/results/capacitance?q=BL*&sort=delta:desc".
  */
 
-export const tabIds = ["devices", "capacitance", "nets", "subckts", "source"] as const;
+export const tabIds = ["devices", "capacitance", "nets", "subckts", "source", "models", "sections"] as const;
 export type TabId = (typeof tabIds)[number];
+
+/** The tabs of a netlist run, in order (digit keys 1–5). */
+export const netlistTabs: readonly TabId[] = ["devices", "capacitance", "nets", "subckts", "source"];
+
+/**
+ * The tabs of a library run (REQ-UI-012): Subcircuits lists the
+ * macro-model cells and shows only when there are cells.
+ */
+export function libraryTabs(cells: boolean): readonly TabId[] {
+  return cells ? ["models", "sections", "subckts", "source"] : ["models", "sections", "source"];
+}
 
 /** View state of one tab: string keys such as q, sort, sel. */
 export type ViewState = Record<string, string>;

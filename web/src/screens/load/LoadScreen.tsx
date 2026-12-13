@@ -7,6 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
+import { isLibraryMode, useLibraries } from "./library";
 import { OptionsCard } from "./OptionsCard";
 import { ParametersBox } from "./ParametersBox";
 import { SideCard } from "./SideCard";
@@ -48,6 +49,9 @@ export function LoadScreen({
     return () => window.clearTimeout(id);
   }, [savedNote]);
   const { a, b } = state.sides;
+  const libs = useLibraries(state.sides);
+  const libraryMode = isLibraryMode(state.options, libs);
+  const tl = strings.library.load;
 
   const upload = useCallback(
     async (side: SideLetter, files: { file: File; path: string }[]) => {
@@ -95,7 +99,7 @@ export function LoadScreen({
       const n = side.summary?.missing_includes ?? 0;
       if (n > 0) return { text: f.withErrors(letter, n), ready: true, warn: true };
     }
-    return { text: f.ready, ready: true };
+    return { text: libraryMode ? tl.ready : f.ready, ready: true };
   })();
 
   const primary = () => {
@@ -129,8 +133,8 @@ export function LoadScreen({
     >
       <div className={styles.titleBlock}>
         <div className={styles.intro}>
-          <h1 className={styles.title}>{t.title}</h1>
-          <p className={styles.lead}>{t.lead}</p>
+          <h1 className={styles.title}>{libraryMode ? tl.title : t.title}</h1>
+          <p className={styles.lead}>{libraryMode ? tl.lead : t.lead}</p>
         </div>
         <ul className={styles.chips} aria-label={t.dialectsLabel}>
           {t.dialects.map((d) => (
@@ -146,6 +150,7 @@ export function LoadScreen({
           role={t.sideA}
           side={a}
           job={a.job ? state.jobs[a.job] : undefined}
+          sections={libraryMode ? libs.a : undefined}
           onUpload={(f) => void upload("a", f)}
           onPaste={() => setPaste("a")}
           onError={onError}
@@ -155,6 +160,7 @@ export function LoadScreen({
           role={t.sideB}
           side={b}
           job={b.job ? state.jobs[b.job] : undefined}
+          sections={libraryMode ? libs.b : undefined}
           onUpload={(f) => void upload("b", f)}
           onPaste={() => setPaste("b")}
           onError={onError}
@@ -196,6 +202,7 @@ export function LoadScreen({
         origins={state.optionOrigins}
         presets={state.presets}
         sides={state.sides}
+        library={libraryMode ? libs : undefined}
         onChange={onOptions}
       />
       <footer className={styles.footer}>
@@ -206,7 +213,7 @@ export function LoadScreen({
           {t.footer.savePreset}
         </Button>
         <Button variant="primary" size={46} disabled={!status.ready || disabled} onClick={primary}>
-          {status.view ? t.footer.viewResults : t.footer.compare}
+          {status.view ? t.footer.viewResults : libraryMode ? tl.compare : t.footer.compare}
           <Icon name="arrowRight" size={16} />
         </Button>
       </footer>

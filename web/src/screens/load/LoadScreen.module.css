@@ -620,3 +620,27 @@
 .parametersFoot .hint {
   flex: 1;
 }
+
+/* Library mode: the sections of a side and the section mapping table. */
+.sectionTable {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--type-small);
+}
+
+.sectionTable th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) var(--space-6);
+}
+
+.sectionTable td {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.sectionTable td select {
+  width: 100%;
+}

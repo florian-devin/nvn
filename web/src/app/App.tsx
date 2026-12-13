@@ -295,7 +295,7 @@ export function App() {
                   >
                     {strings.header.rerun}
                   </Button>
-                  <ExportMenu run={run.id} />
+                  <ExportMenu run={run.id} library={run.mode === "libraries"} />
                 </>
               )}
               <a className={styles.docs} href="/docs" target="_blank" rel="noopener">

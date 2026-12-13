@@ -6,6 +6,12 @@ type WaiverTarget struct {
 	Kind string   `json:"kind"`
 	A    []string `json:"a"`
 	B    []string `json:"b"`
+	// Section, Name, Range ("lmin=1u lmax=5u") and Ordinal name a
+	// library row.
+	Section string `json:"section,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Range   string `json:"range,omitempty"`
+	Ordinal int    `json:"ordinal,omitempty"`
 }
 
 // WaiverExpect are the expected values of a value-locked waiver.
@@ -57,6 +63,10 @@ type MarkExpectedRequest struct {
 	Run    string `json:"run"`
 	Row    int    `json:"row"`
 	Reason string `json:"reason"`
+	// Library marks a library row (Row is its index); Param limits the
+	// waiver to one card or section parameter.
+	Library bool   `json:"library,omitempty"`
+	Param   string `json:"param,omitempty"`
 }
 
 // WaiverPatch is the body of PATCH /waivers/{id}.

@@ -77,6 +77,15 @@ reloading the page restores it once the latest run is loaded. The Load
 screen is `#/load`. Keys `1`–`5` switch tabs. The Subcircuits tab shows no
 count.
 
+## Implementation notes (1.2 step 5)
+
+A library run (`mode = "libraries"`) shows the tabs Models, Sections,
+Subcircuits (only when there are `subckt` rows) and Side-by-side source;
+the netlist tabs are hidden and their fragments open the Models tab. The
+stat cards of the [Models screen](models.md#stat-cards) show on the
+Models tab, and keys `1`–`4` follow the tabs shown. The run line pill
+reads "Libraries differ · N differences" or "Identical · N items".
+
 ## Implementation notes (M5)
 
 The Devices tab is implemented; the other tabs are shown disabled with

@@ -353,7 +353,7 @@ func quoteValue(v string) string {
 // rows in tree order with one.
 func (s *Session) Subckts(id string, sq SubcktQuery) (api.SubcktPage, error) {
 	start := time.Now()
-	r, err := s.doneRun(id)
+	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.SubcktPage{}, err
 	}

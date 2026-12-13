@@ -50,7 +50,7 @@ func runCompare(t *testing.T, s *Session, o api.CompareOptions) string {
 		t.Fatal(err)
 	}
 	if j := s.Wait(started.Job); j.State != "done" {
-		t.Fatalf("run: %+v", j)
+		t.Fatalf("run: %+v %+v", j, j.Error)
 	}
 	return started.Run
 }
