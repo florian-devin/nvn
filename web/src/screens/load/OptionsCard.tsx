@@ -495,7 +495,10 @@ function LibraryColumns({
     setModelMap(formatMap(options.model_map));
   }
   const binParams = options.bin_range_params ?? [];
+  // section_map pairs sections; it cannot unpair one (leave a section
+  // out with its Compare checkbox instead).
   const setPair = (a: string, b: string) => {
+    if (!b) return;
     const next = { ...map };
     // A pair by name needs no map entry.
     if (b === a) delete next[a];
@@ -541,7 +544,11 @@ function LibraryColumns({
                       value={b}
                       onChange={(e) => setPair(a, e.target.value)}
                     >
-                      <option value="">{tl.unpaired}</option>
+                      {!b && (
+                        <option value="" disabled>
+                          {tl.unpaired}
+                        </option>
+                      )}
                       {namesB.map((n) => (
                         <option key={n} value={n}>
                           {n}

@@ -20,6 +20,9 @@ const options = {
   ignore_params_for: [],
   exclude: [],
   extra: [],
+  sections: [],
+  section_map: {},
+  model_map: {},
 } as CompareOptions;
 
 const side = (summary: Record<string, unknown>) => ({ summary }) as unknown as Side;

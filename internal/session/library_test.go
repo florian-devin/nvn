@@ -2,10 +2,12 @@ package session
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -168,5 +170,40 @@ func TestLibraryModeForcedAndNetlists(t *testing.T) {
 	sum2, _ := s2.RunSummary(id2)
 	if sum2.Library == nil || sum2.Library.Columns[0].Label != "tt ↔ typical" {
 		t.Errorf("section map = %+v", sum2.Library)
+	}
+}
+
+// The library options of a run survive the round trip through the API
+// as JSON: an empty section list or map overrides a base that sets them
+// (the UI sends back the options of the last run).
+func TestLibraryOptionsRoundTrip(t *testing.T) {
+	base := func(string) (compare.Options, bool) {
+		o := compare.Defaults()
+		_ = o.ApplyPreset(compare.DefaultPreset)
+		o.Sections = []string{"tt"}
+		o.SectionMap = map[string]string{"tt": "typical"}
+		o.ModelMap = map[string]string{"nch": "nmos"}
+		return o, true
+	}
+	co, err := compareOptions(api.CompareOptions{}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	co.Sections, co.SectionMap, co.ModelMap = nil, nil, nil
+	data, err := json.Marshal(APIOptions(co))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back api.CompareOptions
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	got, err := compareOptions(back, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Sections) != 0 || len(got.SectionMap) != 0 || len(got.ModelMap) != 0 {
+		t.Errorf("after the round trip: sections %v, section_map %v, model_map %v (%s)",
+			got.Sections, got.SectionMap, got.ModelMap, data)
 	}
 }

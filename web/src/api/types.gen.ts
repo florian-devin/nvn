@@ -304,9 +304,9 @@ export interface CompareOptions {
    * all); SectionMap pairs A sections with B sections, ModelMap A
    * model or family names with B names.
    */
-  sections?: string[];
-  section_map?: Record<string, string>;
-  model_map?: Record<string, string>;
+  sections: string[];
+  section_map: Record<string, string>;
+  model_map: Record<string, string>;
   /**
    * BinRangeParams are the bin range parameters; empty is the
    * preset's value.

@@ -43,9 +43,9 @@ type CompareOptions struct {
 	// Sections limits a library comparison to these A sections (empty =
 	// all); SectionMap pairs A sections with B sections, ModelMap A
 	// model or family names with B names.
-	Sections   []string          `json:"sections,omitempty"`
-	SectionMap map[string]string `json:"section_map,omitempty"`
-	ModelMap   map[string]string `json:"model_map,omitempty"`
+	Sections   []string          `json:"sections"`
+	SectionMap map[string]string `json:"section_map"`
+	ModelMap   map[string]string `json:"model_map"`
 	// BinRangeParams are the bin range parameters; empty is the
 	// preset's value.
 	BinRangeParams []string `json:"bin_range_params,omitempty"`

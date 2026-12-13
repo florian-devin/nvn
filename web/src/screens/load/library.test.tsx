@@ -22,6 +22,9 @@ const options = {
   ignore_params_for: [],
   exclude: [],
   extra: [],
+  sections: [],
+  section_map: {},
+  model_map: {},
 } as CompareOptions;
 
 const lib = (...names: string[]) =>
@@ -83,6 +86,9 @@ describe("library mode", () => {
     expect(ff.value).toBe("ff");
     const tt = screen.getByRole<HTMLSelectElement>("combobox", { name: "Section B tt" });
     expect(tt.value).toBe("");
+    // "Not in B" only labels a section without a partner: it cannot be chosen.
+    expect(Array.from(tt.options).find((o) => o.value === "")?.disabled).toBe(true);
+    expect(Array.from(ff.options).some((o) => o.value === "")).toBe(false);
     expect(screen.getByText("Only in B: typical")).toBeTruthy();
     fireEvent.change(tt, { target: { value: "typical" } });
     expect(last.section_map).toEqual({ tt: "typical" });
