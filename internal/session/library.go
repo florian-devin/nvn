@@ -1314,13 +1314,21 @@ func (s *Session) markLibrary(r *run, req api.MarkExpectedRequest) (api.WaiverLi
 	row := rows[req.Row]
 	path := r.waivers.path
 	r.mu.RUnlock()
+	// Card parameters are waived one by one on a model pair that differs
+	// by its parameters only; other rows are waived whole.
+	perParam := row.Kind == library.KindModel && row.UnderlyingStatus == diff.Mismatch && !row.Structural && len(row.Changed) > 0
 	switch {
 	case path == "":
 		return api.WaiverList{}, errorf(409, "CMP-E-WAIVER-FILE", "no waiver file: choose one in the waivers panel")
-	case row.Waived && req.Param == "":
+	case row.Waived:
 		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "this row is already marked as expected")
 	case row.UnderlyingStatus == diff.Identical:
 		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "this row is identical: there is nothing to mark")
+	case req.Param != "" && !perParam:
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED",
+			"a parameter is marked as expected only on a model whose card parameters differ: mark the whole row instead")
+	case req.Param != "" && !containsFold(row.Changed, req.Param):
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "parameter %s does not differ in this row", req.Param)
 	}
 	t := &waiver.Target{Kind: row.Kind, Section: orSection(&row), Name: row.Name}
 	if row.Kind == library.KindSection {
@@ -1353,29 +1361,39 @@ func (s *Session) markLibrary(r *run, req api.MarkExpectedRequest) (api.WaiverLi
 		}
 		return &waiver.Expect{}
 	}
+	s.waiverMu.Lock()
+	defer s.waiverMu.Unlock()
+	f, err := waiver.Load(path)
+	if err != nil {
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVER-FILE", "%v", err)
+	}
+	// The parameters already covered by a waiver applied to the row, so
+	// that marking again adds no duplicate.
+	var waived []string
+	for _, id := range row.WaivedBy {
+		if w := f.Get(id); w != nil && w.Param != "" {
+			waived = append(waived, w.Param)
+		}
+	}
 	var ws []waiver.Waiver
 	switch {
 	case row.Kind == library.KindParam && len(row.Params) > 0:
 		ws = append(ws, waiver.Waiver{Target: t, Expect: expect(row.Params[0].Name), Reason: reason, Created: created})
-	case row.Kind == library.KindModel && row.UnderlyingStatus == diff.Mismatch && !row.Structural && len(row.Changed) > 0:
-		params := row.Changed
-		if req.Param != "" {
-			if !containsFold(row.Changed, req.Param) {
-				return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "parameter %s does not differ in this row", req.Param)
+	case perParam:
+		params := []string{}
+		for _, p := range row.Changed {
+			if (req.Param == "" || strings.EqualFold(p, req.Param)) && !containsFold(waived, p) {
+				params = append(params, p)
 			}
-			params = []string{req.Param}
+		}
+		if len(params) == 0 {
+			return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "already marked as expected")
 		}
 		for _, p := range params {
 			ws = append(ws, waiver.Waiver{Target: t, Param: p, Expect: expect(p), Reason: reason, Created: created})
 		}
 	default:
 		ws = append(ws, waiver.Waiver{Target: t, Reason: reason, Created: created})
-	}
-	s.waiverMu.Lock()
-	defer s.waiverMu.Unlock()
-	f, err := waiver.Load(path)
-	if err != nil {
-		return api.WaiverList{}, errorf(409, "CMP-E-WAIVER-FILE", "%v", err)
 	}
 	if _, err := f.Add(ws...); err != nil {
 		return api.WaiverList{}, errorf(500, "CMP-E-WAIVER-FILE", "cannot write %s: %v", path, err)

@@ -120,6 +120,12 @@ func TestLibraryRunInSession(t *testing.T) {
 			wl.Waivers[0].Param != "vth0" || wl.Waivers[0].Target.Range == "" {
 			t.Fatalf("waivers = %+v, %v", wl, err)
 		}
+		// Marking again adds no duplicate, with or without a parameter.
+		for _, param := range []string{"vth0", ""} {
+			if _, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: bin.Detail, Library: true, Param: param, Reason: "again"}); err == nil {
+				t.Errorf("marked a waived row again (param %q)", param)
+			}
+		}
 		after, _ := s.LibraryRows(id, LibraryQuery{Parent: -1})
 		if after.Total != 2 {
 			t.Errorf("after waiver: %d rows", after.Total)
@@ -205,5 +211,27 @@ func TestLibraryOptionsRoundTrip(t *testing.T) {
 	if len(got.Sections) != 0 || len(got.SectionMap) != 0 || len(got.ModelMap) != 0 {
 		t.Errorf("after the round trip: sections %v, section_map %v, model_map %v (%s)",
 			got.Sections, got.SectionMap, got.ModelMap, data)
+	}
+}
+
+// A parameter is marked as expected only on a model whose card
+// parameters differ: a structural pair is waived whole, and a Param the
+// row cannot honour is refused rather than ignored.
+func TestLibraryMarkStructural(t *testing.T) {
+	s, id := libraryRun(t, 1, "lib-structural", nil)
+	page, err := s.LibraryRows(id, LibraryQuery{Parent: -1, Q: "structural:true"})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("structural rows = %+v, %v", page, err)
+	}
+	row := page.Rows[0].Detail
+	if _, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: row, Library: true, Param: "vth0", Reason: "x"}); err == nil {
+		t.Error("a parameter waiver on a structural pair was accepted")
+	}
+	wl, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: row, Library: true, Reason: "new model level"})
+	if err != nil || len(wl.Waivers) != 1 || wl.Waivers[0].Param != "" || wl.Waivers[0].Status != "applied" {
+		t.Fatalf("waivers = %+v, %v", wl, err)
+	}
+	if _, err := s.MarkExpected(api.MarkExpectedRequest{Run: id, Row: row, Library: true, Reason: "again"}); err == nil {
+		t.Error("marked a waived row again")
 	}
 }

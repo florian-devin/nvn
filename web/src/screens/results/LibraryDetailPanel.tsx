@@ -61,9 +61,15 @@ export const LibraryDetailPanel = forwardRef<HTMLElement, LibraryDetailPanelProp
     const differing = others.filter((p) => !p.equal && !p.ignored);
     const identical = others.filter((p) => p.equal || p.ignored);
     const markable = !!row && row.status !== "identical" && row.status !== "waived";
-    // Card parameters are marked one by one on a model or bin that differs.
+    // Card parameters are marked one by one on a model or bin whose card
+    // parameters differ; a structural pair or a family is marked whole
+    // (as the server does).
     const perParam =
-      markable && row?.status === "mismatch" && (row.kind === "model" || row.kind === "family");
+      markable &&
+      row?.status === "mismatch" &&
+      row.kind === "model" &&
+      !row.structural &&
+      row.changed.length > 0;
     const section = row ? sectionLabel(row.section_a, row.section_b) : "";
 
     return (
