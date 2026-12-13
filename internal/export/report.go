@@ -214,9 +214,12 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 		}
 	}
 	d.DiagCounts = fmt.Sprintf("%d errors, %d warnings", errs, warns)
-	d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
+	// In library mode Keep indexes library rows: the device tables are
+	// not built (libraryReport sets the tables).
 	if r.Library != nil {
 		libraryReport(&d, r, o)
+	} else {
+		d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
 	}
 	return tmpl.Execute(w, d)
 }

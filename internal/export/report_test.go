@@ -8,6 +8,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/compare/library"
 )
 
 func sampleResult() *compare.Result {
@@ -75,5 +76,29 @@ func TestReportCap(t *testing.T) {
 	}
 	if strings.Contains(s, ">MN1<") {
 		t.Error("row outside the view listed")
+	}
+}
+
+// A library report filtered by a view: Keep indexes library rows, so it
+// must not be applied to the devices of the macro-model cells, which can
+// outnumber the rows.
+func TestLibraryReportKeepIndexesRows(t *testing.T) {
+	r := sampleResult()
+	r.Library = &library.Result{SectionsA: []string{"tt"}, SectionsB: []string{"tt"}, Rows: []library.Row{
+		{ID: "model:tt:nch", Kind: library.KindModel, SectionA: "tt", SectionB: "tt", Name: "nch", NameA: "nch", NameB: "nch",
+			Status: diff.Mismatch, UnderlyingStatus: diff.Mismatch, Summary: "vth0 0.4 → 0.41"},
+	}}
+	keep := func(i int) bool {
+		if i >= len(r.Library.Rows) {
+			t.Fatalf("Keep(%d) called with %d library rows", i, len(r.Library.Rows))
+		}
+		return true
+	}
+	var b bytes.Buffer
+	if err := WriteHTML(&b, r, ReportOptions{Keep: keep}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "vth0 0.4 → 0.41") {
+		t.Error("library row missing from the report")
 	}
 }
