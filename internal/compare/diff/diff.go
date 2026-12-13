@@ -84,6 +84,17 @@ type Row struct {
 	// Terminals are listed for rows that are not identical (an identical
 	// pair has every pin on paired nets).
 	Terminals []Terminal `json:"terminals,omitempty"`
+	// ModelChanged is set when the model cards of the pair differ;
+	// ModelCard lists the differing card fields and parameters, and
+	// ModelCardSummary describes them. CardA and CardB name the compared
+	// cards (bins). ModelCardReason says why the cards were not compared
+	// (REQ-CMP-090).
+	ModelChanged     bool     `json:"model_changed,omitempty"`
+	ModelCard        []string `json:"modelcard,omitempty"`
+	ModelCardSummary string   `json:"modelcard_summary,omitempty"`
+	CardA            string   `json:"card_a,omitempty"`
+	CardB            string   `json:"card_b,omitempty"`
+	ModelCardReason  string   `json:"modelcard_reason,omitempty"`
 }
 
 // Context gives access to the matching for one comparison.

@@ -95,6 +95,32 @@ type Device struct {
 	// and the model key used for matching.
 	NormPath string
 	ModelKey string
+	// Card is the model card selected for the device by normalisation
+	// when model cards are compared (REQ-CMP-090): a card number (> 0)
+	// of the side's card set, CardNone, or a reason the cards of the
+	// device are not compared (CardNoGeometry, …).
+	Card int32
+}
+
+// Card values of a device that has no selected card.
+const (
+	// CardNone: no card is loaded for the device's model.
+	CardNone int32 = 0
+	// CardNoGeometry: the geometry that selects a bin cannot be evaluated.
+	CardNoGeometry int32 = -1
+	// CardNoBin: no bin of the family contains the geometry.
+	CardNoBin int32 = -2
+	// CardOverlap: more than one bin contains the geometry.
+	CardOverlap int32 = -3
+	// CardMixed: the device merges devices with different cards.
+	CardMixed int32 = -4
+)
+
+// MergeCard records in head the card of a device merged into it.
+func MergeCard(head *Device, other *Device) {
+	if head.Card != other.Card {
+		head.Card = CardMixed
+	}
 }
 
 // CapPair is the capacitance between two flat nets (Nets[0] < Nets[1],

@@ -1,0 +1,11 @@
+* b: the same netlist, vth0 of bin nch.1 changed (REQ-CMP-090)
+.param dvt=0
+.model nch.1 nmos level=54 lmin=20n lmax=1u wmin=100n wmax=10u vth0='0.43+dvt' toxe=1.8n
+.model nch.2 nmos level=54 lmin=1u lmax=20u wmin=100n wmax=10u vth0=0.40 toxe=1.8n
+.model pch pmos level=54 vth0=-0.40 toxe=1.8n
+.subckt top a b vdd vss
+M1 b a vss vss nch w=1u l=100n
+M2 b a vdd vdd pch w=2u l=100n
+M3 a b vss vss nch w=1u l=2u
+M4 vdd a b vss nch w=1u l=30u
+.ends

@@ -145,6 +145,7 @@ func mergeParallel(d *elab.Design, o Options, sel func(*elab.Device) bool, merge
 		}
 		for _, j := range g[1:] {
 			devs[0].Origin = append(devs[0].Origin, d.Devices[j].Origin...)
+			elab.MergeCard(devs[0], &d.Devices[j])
 			drop[j] = true
 			n++
 		}
@@ -289,6 +290,7 @@ func mergeSeries(d *elab.Design) int {
 		normalize.Set(head, "m", 1)
 		for _, i := range all[1:] {
 			head.Origin = append(head.Origin, d.Devices[i].Origin...)
+			elab.MergeCard(head, &d.Devices[i])
 			drop[i] = true
 			n++
 		}
@@ -432,6 +434,7 @@ func mergeMOS(d *elab.Design, o Options) int {
 			}
 			for _, i := range c[1:] {
 				d.Devices[c[0]].Origin = append(d.Devices[c[0]].Origin, d.Devices[i].Origin...)
+				elab.MergeCard(&d.Devices[c[0]], &d.Devices[i])
 				drop[i] = true
 				n++
 			}

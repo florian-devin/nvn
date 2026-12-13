@@ -99,6 +99,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 		return n
 	}
+	c.loadCards(a, b, fold, env)
 	cellMap := map[string]string{}
 	for k, v := range o.CellMap {
 		cellMap[key(k)] = key(v)
@@ -206,7 +207,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		if p.State == CellUnused {
 			continue
 		}
-		sub := &Compare{Options: o, pool: c.pool}
+		sub := &Compare{Options: o, pool: c.pool, cards: c.cards}
 		sub.Options.ModelMap = modelMap
 		sub.Options.NetMap = portMap(o.NetMap, p.a, p.b, key)
 		elabCell := func(nl *ir.Netlist, s *ir.Subckt, po *parse.Options) *elab.Design {

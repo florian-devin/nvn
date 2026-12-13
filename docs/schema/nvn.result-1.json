@@ -279,6 +279,12 @@
             }
           ]
         },
+        "card_a": {
+          "type": "string"
+        },
+        "card_b": {
+          "type": "string"
+        },
         "changed": {
           "items": {
             "type": "string"
@@ -307,6 +313,24 @@
           "type": "string"
         },
         "method": {
+          "type": "string"
+        },
+        "model_changed": {
+          "type": "boolean"
+        },
+        "modelcard": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "modelcard_reason": {
+          "type": "string"
+        },
+        "modelcard_summary": {
           "type": "string"
         },
         "params": {
@@ -680,6 +704,9 @@
         "min_cap": {
           "type": "number"
         },
+        "model_cards": {
+          "type": "string"
+        },
         "model_map": {
           "additionalProperties": {
             "type": "string"
@@ -853,6 +880,7 @@
         "merge_parallel_r",
         "merge_series_r",
         "min_cap",
+        "model_cards",
         "model_map",
         "model_param_defaults",
         "mos_width_convention",

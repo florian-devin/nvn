@@ -1,0 +1,6 @@
+* a: models
+.lib tt
+.param dvt=0
+.model nch.1 nmos level=54 lmin=20n lmax=1u wmin=100n wmax=1u vth0='0.42+dvt' toxe=1.8n
+.model nch.2 nmos level=54 lmin=20n lmax=1u wmin=1u wmax=10u vth0='0.40+dvt' toxe=1.8n
+.endl tt
