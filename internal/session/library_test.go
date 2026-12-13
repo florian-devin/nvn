@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
 
@@ -269,6 +270,36 @@ func TestLibraryNameSides(t *testing.T) {
 		page, err := s.LibraryRows(id, LibraryQuery{Parent: -1, Group: "none", Q: "status:identical " + q})
 		if err != nil || page.Error != nil || page.Total != want {
 			t.Errorf("%s: %d rows, want %d (%v %v)", q, page.Total, want, err, page.Error)
+		}
+	}
+}
+
+// sharded returns the shard results in order whatever the number of
+// workers, so the library scans built on it do not depend on scheduling.
+func TestShardedOrder(t *testing.T) {
+	n := 3*shard + 17
+	collect := func(workers int) []int {
+		var out []int
+		for _, part := range sharded(parallel.New(workers), n, func(lo, hi int) []int {
+			var xs []int
+			for i := lo; i < hi; i++ {
+				if i%7 == 0 {
+					xs = append(xs, i)
+				}
+			}
+			return xs
+		}) {
+			out = append(out, part...)
+		}
+		return out
+	}
+	one, four := collect(1), collect(4)
+	if len(one) != (n+6)/7 || len(one) != len(four) {
+		t.Fatalf("lengths %d, %d", len(one), len(four))
+	}
+	for i := range one {
+		if one[i] != four[i] || i > 0 && one[i] <= one[i-1] {
+			t.Fatalf("order differs at %d: %d, %d", i, one[i], four[i])
 		}
 	}
 }

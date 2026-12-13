@@ -676,6 +676,16 @@ func (l *libList) filter(p query.Predicate, keep func(i int) bool) []int {
 	return out
 }
 
+// sharded runs fn over fixed shards of [0, n) on the pool and returns
+// the shard results in order: the work split and the result do not
+// depend on the number of workers.
+func sharded[T any](pool *parallel.Pool, n int, fn func(lo, hi int) T) []T {
+	shards := parallel.Shards(n, shard)
+	out := make([]T, len(shards))
+	pool.For(len(shards), func(si int) { out[si] = fn(shards[si][0], shards[si][1]) })
+	return out
+}
+
 // LibraryQuery is a listing of library rows (GET /runs/{run}/library/rows).
 type LibraryQuery struct {
 	Q string
@@ -737,12 +747,19 @@ func (s *Session) LibraryRows(id string, lq LibraryQuery) (api.LibraryPage, erro
 	offset, limit := pageLimits(lq.Offset, lq.Limit)
 	out.Offset = offset
 	secs := map[string]bool{}
-	for _, i := range hits {
-		for _, k := range l.rows(i) {
-			row := &v.res.Rows[k]
-			if row.Status != diff.Identical {
-				secs[row.SectionA+"\x00"+row.SectionB] = true
+	for _, part := range sharded(v.pool, len(hits), func(lo, hi int) map[string]bool {
+		set := map[string]bool{}
+		for _, i := range hits[lo:hi] {
+			for _, k := range l.rows(i) {
+				if row := &v.res.Rows[k]; row.Status != diff.Identical {
+					set[row.SectionA+"\x00"+row.SectionB] = true
+				}
 			}
+		}
+		return set
+	}) {
+		for k := range part {
+			secs[k] = true
 		}
 	}
 	out.Sections = len(secs)
@@ -771,6 +788,32 @@ func hasKind(n query.Node) bool { return query.HasField(n, func(f string) bool {
 var libFacetFields = map[string]string{"status": "status", "kind": "kind", "section": "section", "type": "type", "changed": "changed"}
 
 func (v *libView) countFacet(l *libList, name string, hits []int) []api.FacetValue {
+	counts := map[string]int{}
+	for _, part := range sharded(v.pool, len(hits), func(lo, hi int) map[string]int {
+		return v.countFacetRange(l, name, hits[lo:hi])
+	}) {
+		for k, c := range part {
+			counts[k] += c
+		}
+	}
+	out := make([]api.FacetValue, 0, len(counts))
+	for k, c := range counts {
+		out = append(out, api.FacetValue{Value: k, Count: c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Value < out[j].Value
+	})
+	if len(out) > 200 {
+		out = out[:200]
+	}
+	return out
+}
+
+// countFacetRange counts the facet values of some items.
+func (v *libView) countFacetRange(l *libList, name string, hits []int) map[string]int {
 	counts := map[string]int{}
 	for _, i := range hits {
 		seen := map[string]bool{}
@@ -812,20 +855,7 @@ func (v *libView) countFacet(l *libList, name string, hits []int) []api.FacetVal
 			}
 		}
 	}
-	out := make([]api.FacetValue, 0, len(counts))
-	for k, c := range counts {
-		out = append(out, api.FacetValue{Value: k, Count: c})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Value < out[j].Value
-	})
-	if len(out) > 200 {
-		out = out[:200]
-	}
-	return out
+	return counts
 }
 
 func orSection(row *library.Row) string {
@@ -864,7 +894,14 @@ func sortLib(l *libList, hits []int, key string, desc bool) {
 		asc := less
 		less = func(a, b int) bool { return asc(b, a) }
 	}
-	sort.SliceStable(hits, func(x, y int) bool { return less(hits[x], hits[y]) })
+	xs := make([]int32, len(hits))
+	for x, i := range hits {
+		xs[x] = int32(i)
+	}
+	parallel.SortStable(l.v.pool, xs, func(a, b int32) bool { return less(int(a), int(b)) })
+	for x, i := range xs {
+		hits[x] = int(i)
+	}
 }
 
 // detail is the per-section row the detail panel opens for an item: the
@@ -1066,11 +1103,21 @@ func (v *libView) coverage(k int) *api.LibraryCoverage {
 	}
 	var bins []bin
 	var dims [][2]string
-	for x := range v.res.Rows {
-		br := &v.res.Rows[x]
-		if br.Kind != library.KindModel || br.Pair() != row.Pair() || br.Family == "" || !strings.EqualFold(br.Family, row.Family) {
-			continue
+	var binRows []int
+	for _, part := range sharded(v.pool, len(v.res.Rows), func(lo, hi int) []int {
+		var xs []int
+		for x := lo; x < hi; x++ {
+			br := &v.res.Rows[x]
+			if br.Kind == library.KindModel && br.Pair() == row.Pair() && br.Family != "" && strings.EqualFold(br.Family, row.Family) {
+				xs = append(xs, x)
+			}
 		}
+		return xs
+	}) {
+		binRows = append(binRows, part...)
+	}
+	for _, x := range binRows {
+		br := &v.res.Rows[x]
 		bounds := br.Bounds()
 		if dims == nil {
 			dims = rangeDims(bounds)
@@ -1179,23 +1226,31 @@ func (v *libView) moves(k int) []api.LibraryMove {
 	if err != nil {
 		return out
 	}
-	for x := range v.res.Rows {
-		mr := &v.res.Rows[x]
-		if mr.Pair() != row.Pair() || mr.Kind != library.KindModel {
-			continue
-		}
-		for _, p := range mr.Params {
-			if p.Equal || !re.MatchString(p.ExprA) && !re.MatchString(p.ExprB) {
+	// Each shard keeps its first 200 moves: the first 200 in row order
+	// are among them.
+	for _, part := range sharded(v.pool, len(v.res.Rows), func(lo, hi int) []api.LibraryMove {
+		var ms []api.LibraryMove
+		for x := lo; x < hi && len(ms) < 200; x++ {
+			mr := &v.res.Rows[x]
+			if mr.Pair() != row.Pair() || mr.Kind != library.KindModel {
 				continue
 			}
-			a, _ := apiValue(p.A)
-			b, _ := apiValue(p.B)
-			out = append(out, api.LibraryMove{Row: x, Model: export.ItemName(mr.Kind, mr.Name, mr.Range), Name: cmp.Or(mr.NameA, mr.NameB, mr.Name),
-				Param: p.Name, A: a, B: b})
-			if len(out) >= 200 {
-				return out
+			for _, p := range mr.Params {
+				if p.Equal || !re.MatchString(p.ExprA) && !re.MatchString(p.ExprB) {
+					continue
+				}
+				a, _ := apiValue(p.A)
+				b, _ := apiValue(p.B)
+				ms = append(ms, api.LibraryMove{Row: x, Model: export.ItemName(mr.Kind, mr.Name, mr.Range), Name: cmp.Or(mr.NameA, mr.NameB, mr.Name),
+					Param: p.Name, A: a, B: b})
 			}
 		}
+		return ms
+	}) {
+		out = append(out, part...)
+	}
+	if len(out) > 200 {
+		out = out[:200]
 	}
 	return out
 }
@@ -1237,17 +1292,23 @@ func (s *Session) LibraryMatrix(id string, q string, offset, limit int) (api.Lib
 		}
 		out.Rows = append(out.Rows, mr)
 	}
-	for k := range v.res.Rows {
-		row := &v.res.Rows[k]
-		if row.Kind != library.KindParam || row.Status == diff.Identical {
-			continue
+	for _, part := range sharded(v.pool, len(v.res.Rows), func(lo, hi int) []api.LibraryParamChange {
+		var pcs []api.LibraryParamChange
+		for k := lo; k < hi; k++ {
+			row := &v.res.Rows[k]
+			if row.Kind != library.KindParam || row.Status == diff.Identical {
+				continue
+			}
+			pc := api.LibraryParamChange{Row: k, Section: export.SectionLabel(row.SectionA, row.SectionB), Name: row.Name, Status: row.Status}
+			if len(row.Params) > 0 {
+				pc.A, _ = apiValue(row.Params[0].A)
+				pc.B, _ = apiValue(row.Params[0].B)
+			}
+			pcs = append(pcs, pc)
 		}
-		pc := api.LibraryParamChange{Row: k, Section: export.SectionLabel(row.SectionA, row.SectionB), Name: row.Name, Status: row.Status}
-		if len(row.Params) > 0 {
-			pc.A, _ = apiValue(row.Params[0].A)
-			pc.B, _ = apiValue(row.Params[0].B)
-		}
-		out.Params = append(out.Params, pc)
+		return pcs
+	}) {
+		out.Params = append(out.Params, part...)
 	}
 	return out, nil
 }
