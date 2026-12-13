@@ -79,9 +79,6 @@ type sideLibrary struct {
 	epoch int
 	key   string
 	lib   *parse.Library
-	// notLibrary is why the side cannot be a library without reading it
-	// in library mode ("" when it was read).
-	notLibrary string
 }
 
 // libraryOf returns the side read in library mode, reading it when the
