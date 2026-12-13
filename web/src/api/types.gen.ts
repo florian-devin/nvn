@@ -1198,6 +1198,11 @@ export interface DeviceRow {
    * BadRoles are the pin roles whose nets do not correspond.
    */
   bad_roles: string[];
+  /**
+   * ModelChanged is set when the model cards of the pair differ
+   * (REQ-CMP-090).
+   */
+  model_changed: boolean;
 }
 
 /**
@@ -1240,6 +1245,11 @@ export interface DeviceDetail {
   origins_a: Origin[];
   origins_b: Origin[];
   score: number;
+  /**
+   * ModelCard is the comparison of the model cards of the pair, nil
+   * when they were not compared (REQ-CMP-090).
+   */
+  model_card: ModelCard | null;
 }
 
 /**
@@ -1289,6 +1299,29 @@ export interface Origin {
    * Text is the source line as written (first line of the statement).
    */
   text: string;
+}
+
+/**
+ * ModelCard is the comparison of the model cards of a device pair
+ * (REQ-CMP-090).
+ */
+export interface ModelCard {
+  /**
+   * CardA and CardB name the compared cards (the selected bins), set
+   * when they differ.
+   */
+  card_a: string;
+  card_b: string;
+  /**
+   * Changed lists the differing card fields and parameters; Summary
+   * describes them.
+   */
+  changed: string[];
+  summary: string;
+  /**
+   * Reason says why the cards were not compared ("no bin in B", …).
+   */
+  reason: string;
 }
 
 /**

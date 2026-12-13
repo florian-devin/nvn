@@ -7,6 +7,7 @@ import {
   DeltaBadge,
   EmptyState,
   FacetGroup,
+  OutlineBadge,
   StatusBadge,
   StatusMarker,
   type FacetOption,
@@ -447,6 +448,9 @@ function Row({
       <td>
         <div className={styles.diff}>
           <span>{row.summary}</span>
+          {row.model_changed && (
+            <OutlineBadge title={strings.devices.modelCardHint}>{strings.devices.modelCard}</OutlineBadge>
+          )}
           <DeltaBadge delta={delta} />
         </div>
       </td>

@@ -50,8 +50,10 @@ type srow struct {
 	delta   float64
 	changed []string
 	waived  bool
-	sides   [2]*end
-	params  []param
+	// modelChanged: the model cards of the pair differ (REQ-CMP-090).
+	modelChanged bool
+	sides        [2]*end
+	params       []param
 }
 
 // store holds the device rows of one classification.
@@ -120,7 +122,7 @@ func newStore(rows []compare.DeviceRow, pool *parallel.Pool, caseSensitive bool,
 		for k := shards[si][0]; k < shards[si][1]; k++ {
 			r := &rows[k]
 			sr := srow{status: statusRank[r.Status], typ: query.DeviceType(string(r.Kind)), method: string(r.Method),
-				delta: r.DeltaMax, changed: r.Changed, waived: r.Waived}
+				delta: r.DeltaMax, changed: r.Changed, waived: r.Waived, modelChanged: r.ModelChanged}
 			if sr.method == "" {
 				sr.method = "unmatched"
 			}
@@ -379,7 +381,10 @@ func (st *store) Number(ref query.Ref) func(int, func(float64) bool) bool {
 	}
 }
 
-func (st *store) Bool(query.Ref) func(int) bool {
+func (st *store) Bool(ref query.Ref) func(int) bool {
+	if ref.Field.Name == "modelchanged" {
+		return func(i int) bool { return st.rows[i].modelChanged }
+	}
 	return func(i int) bool { return st.rows[i].waived }
 }
 
@@ -684,7 +689,8 @@ func (st *store) apiRow(i int) api.DeviceRow {
 	r := &st.src[i]
 	sr := &st.rows[i]
 	out := api.DeviceRow{ID: r.ID, Status: r.Status, UnderlyingStatus: r.UnderlyingStatus, Type: sr.typ,
-		Summary: r.Summary, DeltaMax: r.DeltaMax, Changed: r.Changed, Method: sr.method, Waived: sr.waived, BadRoles: []string{}}
+		Summary: r.Summary, DeltaMax: r.DeltaMax, Changed: r.Changed, Method: sr.method, Waived: sr.waived, BadRoles: []string{},
+		ModelChanged: r.ModelChanged}
 	if out.Changed == nil {
 		out.Changed = []string{}
 	}

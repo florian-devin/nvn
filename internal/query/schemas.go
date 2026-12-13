@@ -48,6 +48,7 @@ func DeviceSchema(params map[string]bool) *Schema {
 		&Field{Name: "merged", Type: Number, Sided: true, Doc: "number of origin elements"},
 		&Field{Name: "method", Type: Enum, Values: Methods, Doc: "pairing method"},
 		&Field{Name: "waived", Type: Bool, Doc: "covered by a waiver"},
+		&Field{Name: "modelchanged", Type: Bool, Doc: "the model cards of the pair differ"},
 	)
 	return &Schema{Name: "devices", Fields: fields, FieldAliases: map[string]string{"kind": "type"},
 		Params: params, ParamSided: true}

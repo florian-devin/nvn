@@ -316,6 +316,8 @@ export const strings = {
     scope: (a: number, b: number, q: string) => `Excluded ${a} in A and ${b} in B by ${q}`,
   },
   devices: {
+    modelCard: "card",
+    modelCardHint: "The model cards of this pair differ (modelchanged:true)",
     query: "Instance, net, model or query",
     queryLabel: "Filter devices",
     clearQuery: "Clear filter",
@@ -544,6 +546,10 @@ export const strings = {
     notFoundIn: (side: string) => `Not found in ${side}.`,
     score: (s: string) => `match score ${s}`,
     noSourceText: "(source not available)",
+    modelCard: "Model card",
+    modelCardChanged: (a: string, b: string, summary: string) =>
+      `The model cards differ (${a === b ? a : `${a} ↔ ${b}`}): ${summary}.`,
+    modelCardNotCompared: (reason: string) => `Model cards not compared: ${reason}.`,
   },
   savedFilters: {
     button: "Saved filters",

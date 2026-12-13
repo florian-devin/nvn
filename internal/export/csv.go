@@ -97,7 +97,8 @@ func netsText(s *compare.DeviceSide) string {
 func WriteDevices(w io.Writer, r *compare.Result, keep func(int) bool, params []string) error {
 	cw := csv.NewWriter(w)
 	head := []string{"status", "underlying_status", "kind", "model_a", "model_b", "path_a", "path_b", "nets_a", "nets_b",
-		"changed", "delta_max", "summary", "waived", "method", "merged_a", "merged_b", "source_a", "source_b"}
+		"changed", "delta_max", "summary", "waived", "method", "merged_a", "merged_b", "source_a", "source_b",
+		"model_changed", "modelcard"}
 	for _, p := range params {
 		head = append(head, p+"_a", p+"_b")
 	}
@@ -126,7 +127,8 @@ func WriteDevices(w io.Writer, r *compare.Result, keep func(int) bool, params []
 			netsText(d.A), netsText(d.B), strings.Join(d.Changed, ";"), num(d.DeltaMax), d.Summary,
 			boolText(d.Waived), string(d.Method), side(d.A, merged), side(d.B, merged),
 			side(d.A, func(s *compare.DeviceSide) string { return sourceText(r, "a", s.Source) }),
-			side(d.B, func(s *compare.DeviceSide) string { return sourceText(r, "b", s.Source) }))
+			side(d.B, func(s *compare.DeviceSide) string { return sourceText(r, "b", s.Source) }),
+			boolText(d.ModelChanged), strings.Join(d.ModelCard, ";"))
 		for _, p := range params {
 			a, b := "", ""
 			for _, x := range d.Params {

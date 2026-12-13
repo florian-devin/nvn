@@ -339,7 +339,7 @@ func TestGlob(t *testing.T) {
 func TestComplete(t *testing.T) {
 	_, schema := loadToy(t)
 	c := Complete(schema, "type:nmos mod", 13, nil)
-	if c.Start != 10 || len(c.Candidates) != 1 || c.Candidates[0].Text != "model" {
+	if c.Start != 10 || len(c.Candidates) != 2 || c.Candidates[0].Text != "model" || c.Candidates[1].Text != "modelchanged" {
 		t.Errorf("field completion = %+v", c)
 	}
 	c = Complete(schema, "-status:a", 9, nil)

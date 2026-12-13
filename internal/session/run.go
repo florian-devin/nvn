@@ -990,6 +990,10 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	d := api.DeviceDetail{Row: r.st.apiRow(row), Explanation: src.Explanation, Closest: src.Closest, ClosestID: -1,
 		WaivedBy:  append([]string{}, src.WaivedBy...),
 		Terminals: []api.Terminal{}, Params: []api.Param{}, OriginsA: []api.Origin{}, OriginsB: []api.Origin{}, Score: src.Score}
+	if src.ModelChanged || src.ModelCardReason != "" {
+		d.ModelCard = &api.ModelCard{CardA: src.CardA, CardB: src.CardB, Changed: append([]string{}, src.ModelCard...),
+			Summary: src.ModelCardSummary, Reason: src.ModelCardReason}
+	}
 	ia, ib := devIndex(r.cmp, r.st, row)
 	a, b := r.cmp.A.Design, r.cmp.B.Design
 	// Terminals: from the diff for differing rows, from the pins otherwise.
