@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -145,5 +146,102 @@ func TestModelCardsDeclarationsOnly(t *testing.T) {
 	}
 	if s := out.String(); strings.Contains(s, "model_changed") || strings.Contains(s, "modelcard") {
 		t.Errorf("cards compared without model_libraries = full")
+	}
+}
+
+// summaryCase writes two netlists with 25 resistor mismatches and 23
+// missing includes on side A: 24 diagnostics with the partial-match
+// warning, which has no location.
+func summaryCase(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	var a, b strings.Builder
+	for i := 1; i <= 25; i++ {
+		fmt.Fprintf(&a, "R%d n%d n%d 1k\n", i, i, i+1)
+		fmt.Fprintf(&b, "R%d n%d n%d 2k\n", i, i, i+1)
+	}
+	for i := 1; i <= 23; i++ {
+		fmt.Fprintf(&a, ".include missing%d.sp\n", i)
+	}
+	for side, text := range map[string]string{"a": a.String(), "b": b.String()} {
+		if err := os.MkdirAll(filepath.Join(dir, side), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, side, "top.sp"), []byte("* "+side+"\n"+text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(dir, "a"), filepath.Join(dir, "b")
+}
+
+// The lists of the text summary: 20 lines by default, --max-differences
+// and --max-diagnostics change the limit (0: no limit), --no-diagnostics
+// leaves the Diagnostics section out.
+func TestSummaryLimits(t *testing.T) {
+	a, b := summaryCase(t)
+	run := func(extra ...string) (int, string, string) {
+		e, out, errb := env(append(append([]string{"compare", "-j", "1"}, extra...), a, b), nil)
+		return Main(e), out.String(), errb.String()
+	}
+	count := func(out, prefix string) int {
+		n := 0
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasPrefix(l, prefix) {
+				n++
+			}
+		}
+		return n
+	}
+	cases := []struct {
+		args                     []string
+		diffs, diags             int
+		more, moreDiags, diagHdr bool
+	}{
+		{nil, 20, 20, true, true, true},
+		{[]string{"--max-differences", "5"}, 5, 20, true, true, true},
+		{[]string{"--max-diagnostics", "5"}, 20, 5, true, true, true},
+		{[]string{"--max-differences=0", "--max-diagnostics", "0"}, 25, 23, false, false, true},
+		{[]string{"--max-differences", "25", "--max-diagnostics", "24"}, 25, 23, false, false, true},
+		{[]string{"--no-diagnostics"}, 20, 0, true, false, false},
+	}
+	for _, c := range cases {
+		code, out, errb := run(c.args...)
+		if code != ExitDifferences {
+			t.Fatalf("%v: exit %d: %s", c.args, code, errb)
+		}
+		if n := count(out, "  mismatch "); n != c.diffs {
+			t.Errorf("%v: %d differences listed, want %d", c.args, n, c.diffs)
+		}
+		if n := count(out, "  "+a); n != c.diags {
+			t.Errorf("%v: %d diagnostics listed, want %d", c.args, n, c.diags)
+		}
+		if got := strings.Contains(out, "--max-differences 0 lists them all"); got != c.more {
+			t.Errorf("%v: more line = %v, want %v", c.args, got, c.more)
+		}
+		if got := strings.Contains(out, "--max-diagnostics 0 lists them all"); got != c.moreDiags {
+			t.Errorf("%v: diagnostics more line = %v, want %v", c.args, got, c.moreDiags)
+		}
+		if c.moreDiags && !strings.Contains(out, fmt.Sprintf("  … %d more (--max-diagnostics 0", 24-c.diags)) {
+			t.Errorf("%v: wrong count of diagnostics not listed:\n%s", c.args, out)
+		}
+		if got := strings.Contains(out, "Diagnostics ("); got != c.diagHdr {
+			t.Errorf("%v: Diagnostics section = %v, want %v", c.args, got, c.diagHdr)
+		}
+		if got := strings.Contains(out, "Diagnostics  24 errors and warnings (hidden by --no-diagnostics)"); got == c.diagHdr {
+			t.Errorf("%v: hidden diagnostics line = %v, want %v", c.args, got, !c.diagHdr)
+		}
+	}
+	// --strict with the diagnostics hidden still says why it fails.
+	if code, out, errb := run("--strict", "--no-diagnostics"); code != ExitInput ||
+		!strings.Contains(errb, "--strict: 24 errors and warnings") || strings.Contains(out, "missing1.sp") {
+		t.Errorf("--strict --no-diagnostics: exit %d\nstdout:\n%s\nstderr:\n%s", code, out, errb)
+	}
+	for _, bad := range []string{"-1", "x", ""} {
+		if code, _, errb := run("--max-differences=" + bad); code != ExitUsage || !strings.Contains(errb, "invalid --max-differences") {
+			t.Errorf("--max-differences=%q: exit %d: %s", bad, code, errb)
+		}
+	}
+	if code, _, _ := run("--max-diagnostics=-2"); code != ExitUsage {
+		t.Errorf("--max-diagnostics=-2: exit %d", code)
 	}
 }

@@ -280,3 +280,21 @@ func TestLibraryCellTopology(t *testing.T) {
 		t.Errorf("topology change in a cell: exit %d\n%s%s", code, out.String(), errb.String())
 	}
 }
+
+// Library mode uses the same summary limits.
+func TestLibrarySummaryLimits(t *testing.T) {
+	_, out, _ := libCase(t, "lib-corner-param", "--max-differences", "1")
+	if !strings.Contains(out, "dvth_n") || strings.Contains(out, "vth0 0.39") ||
+		!strings.Contains(out, "… 2 more (--max-differences 0 lists them all") {
+		t.Errorf("--max-differences 1:\n%s", out)
+	}
+	_, out, _ = libCase(t, "lib-coverage-gap")
+	if !strings.Contains(out, "LIB-W-BIN-GAP") {
+		t.Errorf("default: no diagnostics:\n%s", out)
+	}
+	_, out, _ = libCase(t, "lib-coverage-gap", "--no-diagnostics")
+	if strings.Contains(out, "Diagnostics (") || strings.Contains(out, "LIB-W-BIN-GAP") ||
+		!strings.Contains(out, "errors and warnings (hidden by --no-diagnostics)") {
+		t.Errorf("--no-diagnostics:\n%s", out)
+	}
+}

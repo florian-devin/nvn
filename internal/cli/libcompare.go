@@ -95,19 +95,15 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 		t.w = env.Stderr
 	}
 	if !o.noSummary && !toStdout {
-		printLibrarySummary(t, env.Version, alloc, libs, res)
+		printLibrarySummary(t, env.Version, alloc, libs, res, o.summaryLimits())
 	}
-	if o.strict {
-		for _, d := range res.Diagnostics {
-			if d.Severity != ir.SevInfo {
-				return ExitInput
-			}
-		}
+	if strictFailure(env, o, res.Diagnostics) {
+		return ExitInput
 	}
 	return exitFor(o.failOn, res)
 }
 
-func printLibrarySummary(t term, version string, a resources.Allocation, libs [2]*parse.Library, r *compare.Result) {
+func printLibrarySummary(t term, version string, a resources.Allocation, libs [2]*parse.Library, r *compare.Result, lim summaryLimits) {
 	t.line(t.style("1", "nvn "+version))
 	t.field("CPU", a.CPULine())
 	t.field("Memory", a.MemoryLine())
@@ -183,8 +179,8 @@ func printLibrarySummary(t term, version string, a resources.Allocation, libs [2
 			t.line("")
 			t.line(t.style("1", "Differences (by item)"))
 		}
-		if shown == 20 {
-			t.line(fmt.Sprintf("  … %d more (see --json)", total-shown))
+		if reached(shown, lim.differences) {
+			t.line(fmt.Sprintf("  … %d more (--max-differences 0 lists them all; see also --json)", total-shown))
 			break
 		}
 		shown++
@@ -212,12 +208,14 @@ func printLibrarySummary(t term, version string, a resources.Allocation, libs [2
 			warn = append(warn, d)
 		}
 	}
-	if len(warn) > 0 {
+	if len(warn) > 0 && lim.noDiagnostics {
+		printHiddenDiagnostics(t, len(warn))
+	} else if len(warn) > 0 {
 		t.line("")
 		t.line(t.style("1", fmt.Sprintf("Diagnostics (%d errors and warnings)", len(warn))))
 		for i, d := range warn {
-			if i == 20 {
-				t.line(fmt.Sprintf("  … %d more (see --json)", len(warn)-i))
+			if reached(i, lim.diagnostics) {
+				t.line(fmt.Sprintf("  … %d more (--max-diagnostics 0 lists them all; see also --json)", len(warn)-i))
 				break
 			}
 			lib := libs[0]

@@ -117,6 +117,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
 | `--view QUERY` | Apply a view filter to the exported rows ([query language](../filtering/query-language.md)). |
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
+| `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
+| `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
+| `--no-diagnostics` | Replace the *Diagnostics* list of the text summary with one line that counts them. The diagnostics still count for `--strict` and are in the JSON result. |
 | `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
@@ -228,7 +231,8 @@ KEY=VALUE` for every [comparison option](../config/presets-and-config.md#compari
 `kind.name` keys for `param_aliases` and `param_defaults`, and
 `model=param|param` for `ignore_params_for`), `--json FILE` (`-` for
 standard output, which suppresses the summary), `--summary` /
-`--no-summary`, `--fail-on` and `--strict`. With `--fail-on any`,
+`--no-summary`, `--max-differences`, `--max-diagnostics`,
+`--no-diagnostics`, `--fail-on` and `--strict`. With `--fail-on any`,
 capacitance pairs outside tolerance also count as differences.
 `hierarchy = per_subckt` with a flat side is refused with a usage error
 (`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
@@ -243,7 +247,17 @@ FILE` uses that file in the UI (it is created by the first *Mark as
 expected*); without it, the default file of REQ-CMP-071 is used. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
-differences and the first 20 warnings and errors.
+differences and the first 20 warnings and errors. `--max-differences N`
+and `--max-diagnostics N` change these limits (`0`: no limit, a negative
+or non-numeric value is a usage error), and `--no-diagnostics` replaces the
+list of warnings and errors with one line that counts them
+(`Diagnostics  N errors and warnings (hidden by --no-diagnostics)`); a truncated list ends with
+`… K more (--max-differences 0 lists them all; see also --json)`. These
+options change only the text summary, never the JSON, CSV or HTML
+outputs nor the exit code. When `--strict` fails (exit code 3), nvn
+also writes `nvn: --strict: N errors and warnings in the inputs` to
+standard error, so the reason is shown even when the summary hides the
+diagnostics or is not printed.
 
 ## Environment variables
 
