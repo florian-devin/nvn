@@ -88,6 +88,7 @@ give a warning; invalid values give an error with the file and line.
 | `tolerance_per_param`, `abs_tolerance_per_param` | `{}` |
 | `ignore_params`, `compare_params` | `[]` |
 | `cap_tolerance`, `cap_abs_tolerance` | `tolerance`, `0.01f` |
+| `res_tolerance`, `res_abs_tolerance` | `tolerance`, `1` |
 | `top_contributors` | `16` |
 | `exclude` | `[]` |
 

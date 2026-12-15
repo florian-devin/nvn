@@ -15,7 +15,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--csv DIR` | One CSV file per table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`). |
 | `--view QUERY` | Export only the device rows that match a query. |
 | `--waivers FILE` | Apply a waiver file. |
-| `--fail-on any\|topology\|never` | Which unwaived differences give exit code 1 (default `any`). |
+| `--fail-on any\|topology\|never` | Which unwaived differences give exit code 1 (default `any`: device differences, capacitance pairs and net resistances outside tolerance). |
 | `--strict` | Treat warnings (missing include, unknown statement) as input errors. |
 | `--summary` / `--no-summary` | Print the text summary (default on). |
 | `--max-differences N` | List at most N differences in the summary (default 20; `0` lists them all). |
