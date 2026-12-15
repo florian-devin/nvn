@@ -167,17 +167,19 @@ report. Point-to-point resistance stays a candidate.
 
 ## 1.4 — Embedded window (proposed)
 
-Open the UI in nvn's own window on the host's WebKitGTK, with Firefox as
-the fallback ([embedded window](cli/embedded-window.md),
-[ADR-0009](adr/0009-embedded-window-on-system-webkitgtk.md),
-REQ-CLI-010…020, REQ-UI-021, REQ-UI-022). Open questions OQ-20…22.
+Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
+with nvn, on hosts with no browser installed; Firefox stays the fallback
+([embedded window](cli/embedded-window.md),
+[ADR-0009](adr/0009-embedded-chromium-window.md), REQ-CLI-010…022,
+REQ-UI-021…023, REQ-API-002). Open questions OQ-20…22.
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
 | 1 | `spec/embedded-window` | This specification and ADR-0009. | Merged; ADR-0009 accepted. |
-| 2 | `feat/ui-webkit` | UI fixes for WebKitGTK, `beforeunload` while a job runs, Playwright WebKit in the end-to-end matrix (REQ-UI-021, REQ-UI-022). | Suite green in Firefox, Chromium and WebKit. |
-| 3 | `feat/window-helper` | `cmd/nvn-window` with purego, vendored, the three WebKitGTK APIs, protocol, navigation, downloads, rendering (REQ-CLI-013…018). | Helper unit tests and binary check green. |
-| 4 | `feat/window-launch` | Embedding, memfd launch, selection order and modes, options, config key, lifecycle, terminal output, user guide and man page (REQ-CLI-010…012, 019, 020). | Window smoke tests green on pull requests and nightly on the three APIs. |
+| 2 | `feat/ui-window-mode` | `beforeunload` while a job runs; `client = "window"`: server-side file browser for every file input, server-side export and preset endpoints (REQ-UI-022, REQ-UI-023, REQ-API-002). | Suite green in Firefox and Chromium, also with the window mode forced. |
+| 3 | `chore/cef-runtime` | `third_party/cef/cef.lock`, Rocky Linux 8 build container, library bundling, `MANIFEST`, `ldd` and glibc checks on amd64 and arm64 (REQ-CLI-013, REQ-CLI-014). | Runtime check green in a bare Rocky Linux 8 container on both architectures. |
+| 4 | `feat/window-helper` | `cmd/nvn-window` (cgo, CEF C API): protocol, navigation, network switches, rendering, sandbox, test build tag (REQ-CLI-015…019, 022). | Helper tests green; release check refuses a debugging port. |
+| 5 | `feat/window-launch` | Runtime lookup, selection order and modes, options, config key, lifecycle, terminal output, full and `nvn-cli` archives, user guide and man page (REQ-CLI-010…012, 020, 021). | Window smoke tests and the end-to-end suite in the real window green on both architectures. |
 
 ## After 1.0 (candidates)
 

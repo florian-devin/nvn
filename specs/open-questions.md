@@ -11,9 +11,9 @@ New questions are added here as
 
 | ID | Question | Default until decided | Affects |
 | --- | --- | --- | --- |
-| OQ-20 | Should the embedded window be the default when available, or only used when Firefox is missing? | Window first (`window = "auto"`), Firefox as the fallback. | [embedded window](cli/embedded-window.md#choosing-how-the-ui-opens), REQ-CLI-010 |
-| OQ-21 | Is EPEL's `webkitgtk6.0` acceptable on RHEL 10 hosts, or must those hosts keep using Firefox? | Supported when installed; Firefox otherwise. | [embedded window](cli/embedded-window.md#loading-webkitgtk), [ADR-0009](adr/0009-embedded-window-on-system-webkitgtk.md) |
-| OQ-22 | Which WebKitGTK version do the team's RHEL 8 and 9 hosts have (`rpm -q webkit2gtk3`)? | 2.38 minimum (REQ-UI-021). | [embedded window](cli/embedded-window.md#availability) |
+| OQ-20 | Should the embedded window be the default when available, or only used when no browser is found? | Window first (`window = "auto"`), Firefox as the fallback. | [embedded window](cli/embedded-window.md#choosing-how-the-ui-opens), REQ-CLI-010 |
+| OQ-21 | Is a download of about 100 MB per architecture acceptable for the default archive, with a small `nvn-cli` archive for batch use? | Yes, two archives. | [archives](cli/embedded-window.md#archives), [ADR-0009](adr/0009-embedded-chromium-window.md) |
+| OQ-22 | Do the team's hosts allow unprivileged user namespaces (`sysctl user.max_user_namespaces` > 0), so that the window runs sandboxed? | Sandbox when allowed, otherwise run without it (REQ-CLI-019). | [rendering and sandbox](cli/embedded-window.md#rendering-and-sandbox) |
 
 ## Resolved
 

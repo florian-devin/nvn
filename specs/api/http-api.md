@@ -118,6 +118,7 @@ with heartbeats, and `POST /quit`.
 | --- | --- |
 | `GET`/`PUT /config` | User configuration. |
 | `GET /presets`, `GET`/`PUT`/`DELETE /presets/{name}` | Presets. |
+| `POST /presets/import`, `POST /presets/{name}/export` | Planned: read or write a preset file at a server-side `path` ([REQ-API-002](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)). |
 | `GET`/`PUT`/`DELETE /saved-filters/{view}/{name}` | Saved filters. |
 | `GET /waivers`, `POST /waivers`, `PATCH`/`DELETE /waivers/{id}`, `PUT /waivers/file` | Waivers and the waiver file in use. |
 

@@ -54,8 +54,9 @@ The CPU and memory lines follow [parallelism and resources](../architecture/para
 ### Browser launch
 
 > Planned: nvn will first try its own [embedded window](embedded-window.md)
-> (WebKitGTK) between steps 2 and 3 below, and fall back to Firefox when
-> the window is unavailable (REQ-CLI-010…020, Draft). Until that is
+> (a Chromium engine shipped with nvn) between steps 2 and 3 below, and
+> fall back to Firefox when the window is unavailable (REQ-CLI-010…022,
+> Draft). Until that is
 > implemented, the order below applies; afterwards it is the order with
 > `--no-window`.
 
@@ -273,7 +274,7 @@ diagnostics or is not printed.
 | Variable | Meaning |
 | --- | --- |
 | `NVN_BROWSER` | Browser command (see above). |
-| `NVN_WINDOW`, `NVN_WINDOW_GPU`, `NVN_WINDOW_DEVTOOLS` | [Embedded window](embedded-window.md#options-and-environment) mode and debugging switches (planned). |
+| `NVN_WINDOW`, `NVN_RUNTIME`, `NVN_WINDOW_GPU`, `NVN_WINDOW_DEVTOOLS` | [Embedded window](embedded-window.md#options-and-environment) mode and debugging switches (planned). |
 | `NVN_INCLUDE_PATH` | Colon-separated extra include directories, appended after `-I`. |
 | `NVN_JOBS` | Default for `--jobs`. |
 | `NVN_MEMORY_LIMIT` | Default for `--memory-limit`. |

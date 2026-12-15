@@ -22,7 +22,7 @@ The initial request, and where each point is addressed:
 | SR-03 | Frequent commits, work in branches, pull requests. | [CONTRIBUTING](../../CONTRIBUTING.md), [roadmap](../roadmap.md) |
 | SR-04 | A Markdown spec architecture that keeps the project maintainable. | [specs/README](../README.md), [ADR-0001](../adr/0001-spec-first-markdown.md) |
 | SR-05 | Runs on Linux without any internet access. | REQ-GEN-001…008, [offline and packaging](../architecture/offline-and-packaging.md) |
-| SR-06 | The `nvn` command opens Firefox (planned: its own window when WebKitGTK is present, Firefox otherwise). | REQ-CLI-001, REQ-CLI-003, REQ-CLI-004, REQ-CLI-010…020 |
+| SR-06 | The `nvn` command opens Firefox (planned: its own window with a bundled engine, no browser needed; Firefox as fallback). | REQ-CLI-001, REQ-CLI-003, REQ-CLI-004, REQ-CLI-010…022 |
 | SR-07 | Inputs can be files or a folder. | REQ-IN-001…005, [sources](../input/sources.md) |
 | SR-08 | Netlist formats: Eldo, Spectre, HSPICE, DSPF, SPI (some are redundant). | [format detection](../input/format-detection.md), [dialects](../parsing/dialects/) |
 | SR-09 | Includes are read. | REQ-INC-001…008, [includes](../input/includes-and-libraries.md) |
@@ -89,15 +89,17 @@ The initial request, and where each point is addressed:
 | REQ-CLI-007 | Exit codes. | [CLI](../cli/nvn-command.md) | M1 | Implemented |
 | REQ-CLI-010 | Open the UI: `--browser`, `NVN_BROWSER`, embedded window, then Firefox, firefox-esr, xdg-open. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 | REQ-CLI-011 | Window mode `auto`/`always`/`never`: `--window`, `--no-window`, `NVN_WINDOW`, config `window`. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-012 | Window unavailable: reason printed, Firefox fallback in `auto`, none in `always`; 5 s check. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-013 | `nvn-window` helper: Go + purego, `CGO_ENABLED=0`, glibc only (≤ 2.28), embedded in the static `nvn`, run from a memfd. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-014 | Launch URL and token given to the helper on stdin only. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-015 | Window loads only the session origin; same-origin new tabs open new windows. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-016 | Downloads through the native save dialog. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-017 | Ephemeral web data, no proxy, no WebKit network feature. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-018 | Software rendering by default (`NVN_WINDOW_GPU=1` to change). | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-019 | Closing the last window asks the page, then stops nvn unless another tab is connected. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-020 | Stopping nvn closes the helper (stdin, `SIGTERM` after 1 s, `SIGKILL` after 2 s). | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-012 | Window unavailable: reason printed, Firefox fallback in `auto`, none in `always`; 15 s limit. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-013 | Window runs on a host with only glibc ≥ 2.28 and a display; every other library bundled (`RUNPATH=$ORIGIN/lib`). | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-014 | Runtime build: pinned CEF (SHA-256), cgo helper and libraries from Rocky Linux 8 on native runners, `ldd`/glibc checks; `nvn` stays static. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-015 | Launch URL and token given to the helper on stdin only. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-016 | Window loads only the session origin; same-origin new tabs open new windows. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-017 | In-memory profile, `--no-proxy-server`, every Chromium network feature off. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-018 | Software rendering by default (`NVN_WINDOW_GPU=1` to change); audio muted. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-019 | Namespace sandbox when allowed, else no sandbox with a note; never setuid. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-020 | Closing the last window asks the page, then stops nvn unless another tab is connected. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-021 | Stopping nvn closes the helper and CEF processes (stdin, `SIGTERM` after 1 s, `SIGKILL` after 3 s). | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-022 | Remote debugging and test switches only in `window_test` builds; release check. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 
 ### Inputs and includes
 
@@ -219,9 +221,11 @@ The initial request, and where each point is addressed:
 | REQ-UI-011 | Side panels, drawers and the source split resizable with the mouse. | [interaction](../ui/interaction-and-accessibility.md#resizable-panels) | 1.1 | Implemented |
 | REQ-UI-012 | Library mode: Models and Sections tabs in the results shell. | [Models screen](../ui/screens/models.md) | 1.2 | Implemented |
 | REQ-UI-020 | *Pair with…* adds a manual device pair and re-runs. | [Devices view](../ui/screens/devices.md#pairing-devices-by-hand) | 1.3 | Implemented |
-| REQ-UI-021 | UI works in WebKitGTK 2.38+ as well as Firefox ESR 115+. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-UI-021 | UI works in the runtime's Chromium and Firefox ESR 115+. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 | REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Draft |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
+| REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Draft |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Implemented |

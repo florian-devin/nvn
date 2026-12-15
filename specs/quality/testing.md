@@ -253,51 +253,46 @@ For the planned [embedded window](../cli/embedded-window.md):
 - **Go unit tests** (`internal/cli`, `internal/window`): the order of
   REQ-CLI-010 and the modes of REQ-CLI-011 as a table over flags,
   environment, config and fake availability results; usage errors; the
-  helper protocol (each message, silence for 5 s, early exit, exit code
-  10); the memfd then private-directory launch of REQ-CLI-013 with each
-  step forced to fail; the URL written on stdin and absent from the
-  helper's argv and environment (REQ-CLI-014); the stop sequence of
-  REQ-CLI-020 against a fake helper that ignores stdin and `SIGTERM`.
-- **Helper unit tests** (`cmd/nvn-window`): library order and GTK
-  pairing, version check and missing-symbol reasons with a fake loader;
-  navigation policy (REQ-CLI-015) on a table of URLs.
-- **Binary check** (CI, both architectures): `readelf` shows only
-  `libc.so.6` and the dynamic loader as `DT_NEEDED` and no glibc symbol
-  version above `GLIBC_2.28`; `nvn` stays static; the release script
-  fails when the helper is missing (REQ-CLI-013).
-- **UI engine coverage** (REQ-UI-021): the end-to-end suite also runs in
-  Playwright's WebKit (`NVN_E2E_BROWSER=webkit`), offline like the
-  others.
+  runtime lookup and `MANIFEST` checks; the helper protocol (each
+  message, silence for 15 s, early exit, exit code 10); the URL written
+  on stdin and absent from the helper's argv and environment
+  (REQ-CLI-015); the stop sequence of REQ-CLI-021 against a fake helper
+  that ignores stdin and `SIGTERM`.
+- **Helper tests** (`cmd/nvn-window`): navigation policy (REQ-CLI-016)
+  on a table of URLs; the CEF switch list of REQ-CLI-017 and REQ-CLI-018
+  (golden); sandbox detection (REQ-CLI-019).
+- **Runtime check** (CI, amd64 and arm64 native runners): in a minimal
+  Rocky Linux 8 container with no X11, GTK, NSS, fonts or browser, `ldd`
+  resolves every library of `nvn-window` and `libcef.so` inside the
+  runtime, no binary needs a glibc symbol version above 2.28, the
+  `MANIFEST` matches, and the release helper refuses
+  `--remote-debugging-port` (REQ-CLI-013, REQ-CLI-014, REQ-CLI-022).
 - **Window smoke tests** (`internal/window/e2e_test.go`, build tag
-  `window_e2e`): the real `nvn` and helper under `xvfb-run`, inside
-  `scripts/offline-run.sh`, on `testdata` inputs. Test-only variables of
-  the helper (`NVN_WINDOW_TEST_CLOSE=load`, `NVN_WINDOW_TEST_DOWNLOAD_DIR`,
-  `NVN_WINDOW_TEST_FOLLOW=<path>`) close the window after the first load,
-  accept a download without a dialog, or follow a link; they are ignored
-  unless `NVN_WINDOW_TEST=1`. Scenarios:
-  1. `nvn` (mode `auto`) prints `Opening the nvn window (WebKitGTK …)`,
-     and the server sees an authenticated event stream within 20 s.
+  `window_e2e`): the real `nvn` and a `window_test` helper under
+  `xvfb-run` (Xvfb from the test image only, not in the runtime), in that
+  bare Rocky Linux 8 container and inside `scripts/offline-run.sh`, on
+  `testdata` inputs:
+  1. `nvn` (mode `auto`) prints `Opening the nvn window`, and the server
+     sees an authenticated event stream within 30 s.
   2. Closing the window makes `nvn` exit with code 0 within 5 s
-     (REQ-CLI-019); with a second event stream open it keeps running.
-  3. `SIGTERM` to `nvn`: the helper's process group is gone within 3 s
-     (REQ-CLI-020).
-  4. WebKitGTK hidden (`LD_LIBRARY_PATH` pointing to an empty directory
-     and a library list override): `auto` prints the REQ-CLI-012 warning
-     and starts a fake `firefox` from `PATH` (a script that records its
-     arguments); `--window` prints the reason and the URL and starts
-     nothing.
-  5. The token is in neither `/proc/<helper>/cmdline` nor
-     `/proc/<helper>/environ` (REQ-CLI-014).
-  6. An export downloads into the test directory with the server's file
-     name (REQ-CLI-016); following a link to another origin loads
-     nothing and is logged (REQ-CLI-015).
-  7. No request leaves `127.0.0.1` (REQ-CLI-017, REQ-GEN-008).
-- **Pull requests** run the smoke tests on Ubuntu 24.04
-  (`libwebkit2gtk-4.1-0`). **Nightly** runs them in a Rocky Linux 8
-  container (`webkit2gtk3`, API 4.0) and in a Fedora container
-  (`webkitgtk6.0`, API 6.0), so every API of the
-  [loading order](../cli/embedded-window.md#loading-webkitgtk) is
-  covered.
+     (REQ-CLI-020); with a second event stream open it keeps running.
+  3. `SIGTERM` to `nvn`: the helper and every CEF process are gone within
+     4 s (REQ-CLI-021).
+  4. Runtime removed or `NVN_RUNTIME` pointing to an incomplete copy:
+     `auto` prints the REQ-CLI-012 warning and starts a fake `firefox`
+     from `PATH` (a script that records its arguments); `--window` prints
+     the reason and the URL and starts nothing.
+  5. The token is in neither the command line nor the environment of the
+     helper or any CEF sub-process (REQ-CLI-015).
+  6. A link to another origin loads nothing and is logged (REQ-CLI-016);
+     no file chooser or download reaches the helper (REQ-UI-023).
+  7. No request leaves `127.0.0.1` (REQ-CLI-017, REQ-GEN-008), checked
+     also with a packet capture on every interface but `lo`.
+- **End-to-end suite in the real window** (REQ-UI-021): Playwright
+  connects to the `window_test` helper through its loopback debugging
+  port (`connectOverCDP`) and runs the whole suite with `client =
+  "window"`, on amd64 for every pull request and on arm64 nightly.
+  Firefox and Chromium runs of the suite stay as they are.
 
 ## Requirement traceability
 
