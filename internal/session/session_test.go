@@ -602,3 +602,24 @@ func TestModelCardFlag(t *testing.T) {
 		t.Errorf("modelchanged:false = %d rows", all.Total)
 	}
 }
+
+// Covers: REQ-CMP-090, REQ-CMP-002
+func TestReclassifyModelCards(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "model-card-changed/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "model-card-changed/b/top.cir"))
+	id := runCompare(t, s, s.InitialOptions())
+	mode := "mismatch"
+	sum, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &mode})
+	if err != nil || sum.Options.Extra[len(sum.Options.Extra)-1] != "model_cards=mismatch" {
+		t.Fatalf("reclassify: %+v %v", sum.Options.Extra, err)
+	}
+	page, _ := s.Devices(id, DeviceQuery{})
+	if page.Total != 1 || page.Rows[0].Status != "mismatch" || !page.Rows[0].ModelChanged {
+		t.Errorf("model_cards = mismatch: %+v", page.Rows)
+	}
+	bad := "sometimes"
+	if _, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &bad}); err == nil {
+		t.Error("invalid model_cards accepted")
+	}
+}

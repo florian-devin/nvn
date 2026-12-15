@@ -280,21 +280,33 @@ func deviceTable(r *compare.Result, keep func(int) bool) reportTable {
 			label += " (" + statusLabel[d.UnderlyingStatus] + ")"
 		}
 		class := ""
-		if d.Status == diff.Identical {
+		if d.Status == diff.Identical && !d.ModelChanged {
 			class = "identical"
+		}
+		summary := d.Summary
+		if d.ModelChanged && !strings.Contains(summary, "model card: ") {
+			// model_cards = flag: the status is unchanged, the card
+			// difference is shown (REQ-CMP-090).
+			if summary != "" {
+				summary += ", "
+			}
+			summary += "model card: " + d.ModelCardSummary
 		}
 		t.Rows = append(t.Rows, reportRow{Class: class, Cells: []reportCell{
 			{Text: label, Class: "st-" + d.Status}, text(string(d.Kind)), {Text: pa, Class: "mono a"}, {Text: pb, Class: "mono b"},
-			{Text: model, Class: "mono"}, text(d.Summary), numCell(math.Abs(d.DeltaMax), delta), {Text: strings.Join(d.WaivedBy, ", "), Class: "mono"}}})
+			{Text: model, Class: "mono"}, text(summary), numCell(math.Abs(d.DeltaMax), delta), {Text: strings.Join(d.WaivedBy, ", "), Class: "mono"}}})
 	}
 	differences := 0
 	for pass := 0; pass < 2; pass++ {
 		for i := range r.Devices {
 			d := &r.Devices[i]
-			if (d.Status == diff.Identical) != (pass == 1) || keep != nil && !keep(i) {
+			// Identical pairs whose model cards differ are listed with the
+			// differences, shown but not counted as differences.
+			first := d.Status != diff.Identical || d.ModelChanged
+			if first != (pass == 0) || keep != nil && !keep(i) {
 				continue
 			}
-			if pass == 0 {
+			if pass == 0 && d.Status != diff.Identical {
 				differences++
 			}
 			add(i, d)

@@ -840,6 +840,22 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 			r.opts.IgnoreParamsFor = append(r.opts.IgnoreParamsFor, m)
 		}
 	}
+	if p.ModelCards != nil {
+		if err := o.Set("model_cards", *p.ModelCards); err != nil {
+			r.mu.Unlock()
+			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+		// The option has no Load screen control: it travels as an extra
+		// KEY=VALUE line.
+		extra := []string{}
+		for _, x := range r.opts.Extra {
+			if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != "model_cards" {
+				extra = append(extra, x)
+			}
+		}
+		r.opts.Extra = append(extra, "model_cards="+o.ModelCards)
+		r.cmpOptions.ModelCards = o.ModelCards
+	}
 	if r.lib != nil {
 		r.lib.Options = o
 	} else {

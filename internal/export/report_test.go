@@ -102,3 +102,22 @@ func TestLibraryReportKeepIndexesRows(t *testing.T) {
 		t.Error("library row missing from the report")
 	}
 }
+
+// Covers: REQ-CMP-090
+func TestReportShowsModelCards(t *testing.T) {
+	r := sampleResult()
+	r.Devices = append(r.Devices, compare.DeviceRow{A: &compare.DeviceSide{Path: "MN7", Model: "nch"}, B: &compare.DeviceSide{Path: "MN7", Model: "nch"},
+		Kind: "nmos", Row: diff.Row{Status: diff.Identical, ModelChanged: true, ModelCardSummary: "vth0 0.42 → 0.43"}})
+	var b bytes.Buffer
+	if err := WriteHTML(&b, r, ReportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	if !strings.Contains(s, "model card: vth0 0.42 → 0.43") || !strings.Contains(s, "Topology differs · 1 differences") {
+		t.Error("flagged pair not shown, or counted as a difference")
+	}
+	// Listed with the differences, before the identical rows.
+	if strings.Index(s, ">MN7<") > strings.Index(s, ">MN1<") {
+		t.Error("flagged identical pair listed with the identical rows")
+	}
+}

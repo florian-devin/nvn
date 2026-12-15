@@ -1140,6 +1140,10 @@ export interface ClassificationPatch {
   tolerance: number | null;
   ignore_params: string[] | null;
   ignore_params_for: ModelIgnore[] | null;
+  /**
+   * ModelCards is ignore, flag or mismatch (REQ-CMP-090).
+   */
+  model_cards: string | null;
 }
 
 /**

@@ -206,6 +206,8 @@ type ClassificationPatch struct {
 	Tolerance       *float64       `json:"tolerance"`
 	IgnoreParams    *[]string      `json:"ignore_params"`
 	IgnoreParamsFor *[]ModelIgnore `json:"ignore_params_for"`
+	// ModelCards is ignore, flag or mismatch (REQ-CMP-090).
+	ModelCards *string `json:"model_cards"`
 }
 
 // DeviceEnd is one side of a device row.
