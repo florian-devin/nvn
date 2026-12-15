@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/compare/reduce"
@@ -387,7 +388,7 @@ func (c *Context) Device(ia, ib int32) Row {
 			parts = append(parts, fmt.Sprintf("+%d more", len(chs)-2))
 			break
 		}
-		part := c.summaryOf(r.Params, x.name, a.Kind, merged)
+		part := c.summaryOf(r.Params, x.name, a.Kind, merged, a.Merges|b.Merges)
 		sigma = sigma || strings.HasPrefix(part, "Σ")
 		parts = append(parts, part)
 	}
@@ -411,7 +412,22 @@ func netName(d *elab.Design, n elab.NetID) string {
 
 var unit = map[string]string{"r": " Ω", "c": " F"}
 
-func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int) string {
+// summed reports whether a reduction merge summed the parameter
+// (specs/comparison/reduction.md): w, nf, c and r of parallel devices,
+// r of series resistors and l of MOS stacks.
+func summed(name string, k ir.DeviceKind, m elab.MergeKind) bool {
+	switch {
+	case m&elab.MergedParallel != 0 && (name == "w" || name == "nf" || name == "c" || name == "r"):
+		return true
+	case m&elab.MergedSeries != 0 && name == "r" && k == ir.KindRes:
+		return true
+	case m&elab.MergedSeries != 0 && name == "l" && classify.IsMOS(k):
+		return true
+	}
+	return false
+}
+
+func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int, m elab.MergeKind) string {
 	for _, p := range ps {
 		if p.Name != name {
 			continue
@@ -422,7 +438,7 @@ func (c *Context) summaryOf(ps []Param, name string, k ir.DeviceKind, merged int
 			u = " H"
 		}
 		prefix := ""
-		if merged > 1 && (name == "w" || name == "nf" || name == "c" || name == "r") {
+		if merged > 1 && summed(name, k, m) {
 			prefix = "Σ"
 		}
 		return fmt.Sprintf("%s%s %s → %s%s", prefix, name, a, b, u)

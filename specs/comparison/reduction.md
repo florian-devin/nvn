@@ -152,10 +152,78 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   `MN_sa3 (m=2, w=0.8u)` on side A matches `MN41 + MN42` (0.76u each) on side B
   as `Σw 1.6u → 1.52u (2 merged)`.
 
+## 8. Merge series MOS stacks
+
+- `merge_series_mos` (default off; no built-in preset turns it on). A
+  layout often draws a long-channel transistor as a **stack** of devices
+  in series sharing the gate, where the schematic has one device:
+
+  ```spice
+  * schematic
+  MN1 out in vss vss nch w=1u l=0.4u
+  * layout
+  MN1a out in x1 vss nch w=1u l=0.2u
+  MN1b x1 in vss vss nch w=1u l=0.2u
+  ```
+
+- Two MOS devices are **stacked** when they share a **stack net** and are
+  **compatible**:
+  - a stack net is not a port, a global or the ground, and exactly two pins
+    of the design use it: a `d` or `s` pin of each of the two devices;
+  - compatible devices are designed (not `parasitic`), and have the same
+    kind and model, the same nets on `g`, `b` and any other pin but `d`
+    and `s`, the same `w`, `m` and `nf` (within tolerance), and every other
+    parameter equal within tolerance (a parameter present on one device
+    only prevents the merge), except `l`, the diffusion parameters `ad`,
+    `as`, `pd`, `ps` and the per-finger extraction parameters `nrd`,
+    `nrs`, `sa`, `sb`, `sd`. Devices with different `nf` (mixed
+    fingering, such as a 2-finger device in series with a 1-finger
+    device) are therefore not merged;
+  - the placeholder bulk nets of 3-terminal MOS
+    ([REQ-PAR-034](../parsing/device-classification.md)) count as the same
+    `b` net, so a stack of 3-terminal devices merges; a placeholder and a
+    real bulk net differ.
+- A **stack** is a maximal chain of stacked devices. Its **end nets** are
+  the two nets of its `d`/`s` pins that are not stack nets of the chain.
+- **REQ-CMP-034** A stack of two or more devices whose two end nets differ,
+  whose devices are all compatible with its first device (in source order)
+  and whose `l` are all numeric, MUST be replaced by one device where:
+  - the pins `d` and `s` are the two end nets: `d` is the end net reached
+    by walking the chain from the first device through its `d` pin, `s`
+    the other one; `g`, `b` and other pins are those of the first device;
+  - `l` = Σ `l`; `w`, `m` and `nf` are those of the first device;
+  - `ad` and `pd` are those of the device that touches the new `d` end net,
+    taken from its pin on that net (`ad`/`pd` for a `d` pin, `as`/`ps` for
+    an `s` pin); `as` and `ps` likewise for the `s` end net; a value
+    missing on that device is dropped;
+  - `nrd`, `nrs`, `sa`, `sb`, `sd` are kept only when every device of the
+    stack has the same value (within tolerance), and dropped otherwise;
+  - the stack nets are left without pins.
+
+  A ring of stacked devices (no end net) or a chain whose two ends are the
+  same net is not merged. Neighbours are joined when they are compatible,
+  but every device must also be compatible with the first one: when
+  values drift along the chain beyond the tolerance (each step within it,
+  the ends not), the whole chain is left unmerged rather than split.
+- The rules do not depend on `ignore_params` or `compare_params`, so that
+  the merge stays valid when parameters are reclassified.
+- With `merge_parallel_mos` on, parallel MOS are merged before stacks
+  (two fingers on each side of a shared stack net become one device each,
+  then a stack) and again after (two parallel stacks become one device).
+  Parallel merges of both passes count as `merged_mos`.
+- A side-A device `l=0.4u` therefore matches the side-B stack
+  `MN1a + MN1b`. The difference summary puts `Σ` only on the parameters
+  that a merge of the device summed: `w`, `nf`, `c` and `r` after a
+  parallel merge, `r` after a series resistor merge, `l` after a stack
+  merge, so that a stack whose length differs reads
+  `Σl 400n → 500n (2 merged)` and one whose width differs
+  `w 1u → 2u` (the merge count follows a `Σ` part only).
+
 ## Reporting
 
 The run summary lists, per side: folded nets and sub-nodes, dropped caps,
-dropped shorted devices, and merges per kind. These counts appear in the run
+dropped shorted devices, and merges per kind (`merged_mos_stacks` counts
+the devices that series MOS stack merging removed). These counts appear in the run
 header tooltip and in exports.
 
 ### Implementation notes (M4)
@@ -172,3 +240,9 @@ cluster whose first device has every other parameter equal within
 `nrd`, `nrs`, `sa`, `sb` and `sd` excepted. The merge does not depend on
 `ignore_params` or `compare_params`, so reclassification keeps it valid.
 The keys are computed in parallel over fixed shards.
+
+Series MOS stacks (step 8) are found like series resistors: a stack key
+(kind, model, `g`, `b`, other pins) is computed in parallel over fixed
+shards, adjacent devices with the same key and compatible parameters
+are joined with a union-find over the stack nets, and each chain is then
+walked from its first device in source order.

@@ -279,6 +279,7 @@ export interface CompareOptions {
   merge_caps: boolean;
   merge_parallel_mos: boolean;
   merge_series_r: boolean;
+  merge_series_mos: boolean;
   min_cap: number;
   /**
    * Tolerance is relative (0.005 = 0.5 %).
@@ -1065,6 +1066,7 @@ export interface Reduction {
   merged_caps: number;
   merged_mos: number;
   merged_series_r: number;
+  merged_mos_stacks: number;
   dropped_shorted: number;
   folded_resistors: number;
   dropped_caps: number;

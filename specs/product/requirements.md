@@ -155,6 +155,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-031 | Folding never merges two named nets. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Implemented |
 | REQ-CMP-033 | Parasitic elements reduced while parsing, never stored. | [reduction](../comparison/reduction.md) | M3 | Implemented |
+| REQ-CMP-034 | Series MOS stack merge rules (`merge_series_mos`). | [reduction](../comparison/reduction.md#8-merge-series-mos-stacks) | 1.3 | Implemented |
 | REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Implemented |

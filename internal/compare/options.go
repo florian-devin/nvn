@@ -52,6 +52,7 @@ type Options struct {
 	MergeSeriesR       bool    `json:"merge_series_r"`
 	MergeParallelR     bool    `json:"merge_parallel_r"`
 	MergeParallelMOS   bool    `json:"merge_parallel_mos"`
+	MergeSeriesMOS     bool    `json:"merge_series_mos"`
 	ExcludeSources     bool    `json:"exclude_sources"`
 
 	Tolerance            float64            `json:"tolerance"`
@@ -376,6 +377,7 @@ var setters = map[string]func(o *Options, v string) error{
 	"merge_series_r":       func(o *Options, v string) (err error) { o.MergeSeriesR, err = parseBool(v); return },
 	"merge_parallel_r":     func(o *Options, v string) (err error) { o.MergeParallelR, err = parseBool(v); return },
 	"merge_parallel_mos":   func(o *Options, v string) (err error) { o.MergeParallelMOS, err = parseBool(v); return },
+	"merge_series_mos":     func(o *Options, v string) (err error) { o.MergeSeriesMOS, err = parseBool(v); return },
 	"exclude_sources":      func(o *Options, v string) (err error) { o.ExcludeSources, err = parseBool(v); return },
 	"tolerance":            func(o *Options, v string) (err error) { o.Tolerance, err = parsePercent(v); return },
 	"tolerance_per_param": func(o *Options, v string) error {

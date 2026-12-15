@@ -64,6 +64,7 @@ Three columns, as in the design:
 | | Switch *Merge capacitors per net pair* — "Parallel caps between the same two nets are summed" | `merge_caps` |
 | | Switch *Merge parallel MOS* — "Same nets and L → one device, W·m·nf summed" | `merge_parallel_mos` |
 | | Switch *Merge series resistors* — "Collapse R chains through 2-pin internal nets" | `merge_series_r` |
+| | Switch *Merge series MOS stacks* — "Same gate and W in series → one device, L summed" *(added)* | `merge_series_mos` |
 | | *Drop caps below* `UnitInput` (fF) | `min_cap` |
 | **Parameters** | *Relative tolerance* `UnitInput` (%) | `tolerance` |
 | | *Ignored parameters*: removable chips + *+ Add* (completion from parameter names found in A and B) | `ignore_params` |
@@ -77,7 +78,7 @@ partial-match threshold, exclude-from-comparison queries (validated as you
 type), per-side include search paths.
 An *Other options* line that sets an option with its own switch
 (`ignore_instance_names`, `match_model`, `merge_caps`,
-`merge_parallel_mos`, `merge_series_r`) to `true` or `false`, or that sets
+`merge_parallel_mos`, `merge_series_r`, `merge_series_mos`) to `true` or `false`, or that sets
 `path_separators`, is moved into that control when the field loses focus,
 with the note "Set with its control above: match_model", so that no line
 overrides a control out of sight.

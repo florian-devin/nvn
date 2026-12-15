@@ -16,6 +16,7 @@ const options = {
   merge_caps: true,
   merge_parallel_mos: true,
   merge_series_r: false,
+  merge_series_mos: false,
   min_cap: 0,
   tolerance: 0.005,
   ignore_params: [],

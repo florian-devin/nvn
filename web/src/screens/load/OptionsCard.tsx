@@ -27,6 +27,7 @@ const switchKeys = [
   "merge_caps",
   "merge_parallel_mos",
   "merge_series_r",
+  "merge_series_mos",
 ] as const;
 
 // The values Go's strconv.ParseBool accepts (the --set syntax).
@@ -323,6 +324,14 @@ export function OptionsCard({
                   hint={t.mergeRHint}
                   checked={options.merge_series_r}
                   onChange={(v) => set("merge_series_r", v)}
+                />
+              </div>
+              <div {...origin("merge_series_mos")}>
+                <Switch
+                  label={t.mergeStacks}
+                  hint={t.mergeStacksHint}
+                  checked={options.merge_series_mos}
+                  onChange={(v) => set("merge_series_mos", v)}
                 />
               </div>
               <div {...origin("min_cap")}>
