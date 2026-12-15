@@ -404,6 +404,7 @@ export function ResultsScreen({
 function reductionText(r: RunSummary): string {
   const side = (n: string, x: RunSummary["reduction_a"]) =>
     `${n}: ${x.merged_caps} caps merged, ${x.merged_mos} MOS merged, ${x.merged_series_r} series R merged, ` +
+    `${x.merged_mos_stacks} MOS stack devices merged, ` +
     `${x.dropped_shorted} shorted dropped, ${x.folded_resistors} parasitic R folded, ${x.dropped_caps} caps below min_cap`;
   const diags =
     r.errors + r.warnings > 0

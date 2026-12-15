@@ -28,6 +28,7 @@ type CompareOptions struct {
 	MergeCaps        bool    `json:"merge_caps"`
 	MergeParallelMOS bool    `json:"merge_parallel_mos"`
 	MergeSeriesR     bool    `json:"merge_series_r"`
+	MergeSeriesMOS   bool    `json:"merge_series_mos"`
 	MinCap           float64 `json:"min_cap"`
 	// Tolerance is relative (0.005 = 0.5 %).
 	Tolerance       float64       `json:"tolerance"`
@@ -145,6 +146,7 @@ type Reduction struct {
 	MergedCaps     int   `json:"merged_caps"`
 	MergedMOS      int   `json:"merged_mos"`
 	MergedSeriesR  int   `json:"merged_series_r"`
+	MergedStacks   int   `json:"merged_mos_stacks"`
 	DroppedShorted int   `json:"dropped_shorted"`
 	FoldedR        int64 `json:"folded_resistors"`
 	DroppedCaps    int64 `json:"dropped_caps"`

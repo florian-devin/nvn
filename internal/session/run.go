@@ -34,7 +34,7 @@ func APIOptions(o compare.Options) api.CompareOptions {
 	out := api.CompareOptions{
 		Preset: o.Preset, IgnoreInstanceNames: o.IgnoreInstanceNames, NetNames: o.NetNames, Hierarchy: o.Hierarchy,
 		FoldParasitics: o.ParasiticResistors != "keep", MergeCaps: o.MergeCaps, MergeParallelMOS: o.MergeParallelMOS,
-		MergeSeriesR: o.MergeSeriesR, MinCap: o.MinCap, Tolerance: o.Tolerance,
+		MergeSeriesR: o.MergeSeriesR, MergeSeriesMOS: o.MergeSeriesMOS, MinCap: o.MinCap, Tolerance: o.Tolerance,
 		IgnoreParams: append([]string{}, o.IgnoreParams...), IgnoreParamsFor: []api.ModelIgnore{},
 		Exclude: append([]string{}, o.Exclude...), Extra: []string{},
 	}
@@ -265,6 +265,7 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 		o.ParasiticResistors = "fold"
 	}
 	o.MergeCaps, o.MergeParallelMOS, o.MergeSeriesR = a.MergeCaps, a.MergeParallelMOS, a.MergeSeriesR
+	o.MergeSeriesMOS = a.MergeSeriesMOS
 	if a.MinCap < 0 || math.IsNaN(a.MinCap) {
 		return o, errorf(400, "CFG-E-OPTION", "min_cap must not be negative")
 	}
@@ -706,7 +707,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	}
 	red := func(ss compare.SideSummary) api.Reduction {
 		return api.Reduction{MergedCaps: ss.Reduction.MergedCaps, MergedMOS: ss.Reduction.MergedMOS,
-			MergedSeriesR: ss.Reduction.MergedSeriesR, DroppedShorted: ss.Reduction.Shorted,
+			MergedSeriesR: ss.Reduction.MergedSeriesR, MergedStacks: ss.Reduction.MergedStacks, DroppedShorted: ss.Reduction.Shorted,
 			FoldedR: ss.FoldedR, DroppedCaps: ss.DroppedCaps}
 	}
 	out.ReductionA, out.ReductionB = red(sum.SidesA), red(sum.SidesB)
