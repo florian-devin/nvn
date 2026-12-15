@@ -433,7 +433,7 @@
         "l"
       ],
       "delta_max": 0.25,
-      "summary": "l 400n → 500n",
+      "summary": "Σl 400n → 500n (2 merged)",
       "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
       "params": [
         {

@@ -90,7 +90,10 @@ type Device struct {
 	// parameter names are case-sensitive).
 	Spectre   bool
 	Parasitic bool
-	Origin    []Origin
+	// Merges records how reduction merged other devices into this one
+	// (specs/comparison/reduction.md), for the Σ of the summary.
+	Merges MergeKind
+	Origin []Origin
 	// NormPath and ModelKey are set by normalisation: the normalised path
 	// and the model key used for matching.
 	NormPath string
@@ -141,6 +144,18 @@ func localModel(cell *ir.Subckt, name string, spectre bool) bool {
 	}
 	return false
 }
+
+// MergeKind is a set of reduction merges.
+type MergeKind uint8
+
+const (
+	// MergedParallel: devices in parallel were merged (w, nf, c or r
+	// summed, r as conductances).
+	MergedParallel MergeKind = 1 << iota
+	// MergedSeries: devices in series were merged (r of series
+	// resistors, l of a MOS stack summed).
+	MergedSeries
+)
 
 // MergeCard records in head the card of a device merged into it.
 func MergeCard(head *Device, other *Device) {

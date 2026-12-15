@@ -39,7 +39,7 @@ takes the space otherwise).
 | Type | Kind label; model in mono below (`nch_svt`). |
 | Instance A → B | A path (side-A text colour) above B path (side-B text colour); `—` when absent; merges shown as `MN_sa3 (m=2)` / `MN41 + MN42`. |
 | Connections | A nets in pin order (mono); for `conn` rows the differing nets are highlighted. |
-| Difference | Summary text (`w 420n → 450n`, `Not found in B`, `Σw 1.6u → 1.52u (2 merged)`) + `DeltaBadge`. |
+| Difference | Summary text (`w 420n → 450n`, `Not found in B`, `Σw 1.6u → 1.52u (2 merged)`; `Σ` marks a parameter that a [merge](../../comparison/reduction.md#8-merge-series-mos-stacks) summed) + `DeltaBadge`. |
 
 - Default sort: status (`conn`, `mismatch`, `a-only`, `b-only`, `waived`,
   `identical`), then `delta` descending. Headers Status, Type, Instance and

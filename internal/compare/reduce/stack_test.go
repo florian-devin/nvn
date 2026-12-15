@@ -107,6 +107,9 @@ func TestStackAndParallel(t *testing.T) {
 	if st.MergedStacks != 2 || st.MergedMOS != 1 || len(d.Devices) != 1 {
 		t.Fatalf("separate stack nets: stats %+v, %d devices", st, len(d.Devices))
 	}
+	if h := &d.Devices[0]; h.Merges != elab.MergedSeries|elab.MergedParallel {
+		t.Errorf("merges %d", h.Merges)
+	}
 	if h := &d.Devices[0]; get(h, "w") != 2e-6 || get(h, "l") != 2e-6 || len(h.Origin) != 4 {
 		t.Errorf("w %g l %g origins %d", get(h, "w"), get(h, "l"), len(h.Origin))
 	}
@@ -120,5 +123,24 @@ func TestStackAndParallel(t *testing.T) {
 	}
 	if h := &d.Devices[0]; get(h, "w") != 2e-6 || get(h, "l") != 2e-6 {
 		t.Errorf("w %g l %g", get(h, "w"), get(h, "l"))
+	}
+}
+
+// 3-terminal MOS have a placeholder bulk net each (REQ-PAR-034): they
+// still form a stack, and the merge records a series merge.
+func TestStackThreeTerminal(t *testing.T) {
+	d := build(mosg("M1", 1, 2, 5, 1e-6, 1e-6), mosg("M2", 5, 2, 3, 1e-6, 1e-6))
+	d.Nets[7].Placeholder, d.Nets[8].Placeholder = true, true
+	d.Devices[0].Pins[3].Net, d.Devices[1].Pins[3].Net = 7, 8
+	st := Run(d, Options{MergeSeriesMOS: true})
+	if st.MergedStacks != 1 || len(d.Devices) != 1 || d.Devices[0].Merges != elab.MergedSeries {
+		t.Fatalf("stats %+v, %d devices, merges %d", st, len(d.Devices), d.Devices[0].Merges)
+	}
+	// A real bulk net differs from a placeholder.
+	d = build(mosg("M1", 1, 2, 5, 1e-6, 1e-6), mosg("M2", 5, 2, 3, 1e-6, 1e-6))
+	d.Nets[7].Placeholder = true
+	d.Devices[0].Pins[3].Net = 7
+	if st := Run(d, Options{MergeSeriesMOS: true}); st.MergedStacks != 0 {
+		t.Errorf("placeholder and real bulk merged: %+v", st)
 	}
 }

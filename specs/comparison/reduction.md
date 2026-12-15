@@ -173,7 +173,13 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
     parameter equal within tolerance (a parameter present on one device
     only prevents the merge), except `l`, the diffusion parameters `ad`,
     `as`, `pd`, `ps` and the per-finger extraction parameters `nrd`,
-    `nrs`, `sa`, `sb`, `sd`.
+    `nrs`, `sa`, `sb`, `sd`. Devices with different `nf` (mixed
+    fingering, such as a 2-finger device in series with a 1-finger
+    device) are therefore not merged;
+  - the placeholder bulk nets of 3-terminal MOS
+    ([REQ-PAR-034](../parsing/device-classification.md)) count as the same
+    `b` net, so a stack of 3-terminal devices merges; a placeholder and a
+    real bulk net differ.
 - A **stack** is a maximal chain of stacked devices. Its **end nets** are
   the two nets of its `d`/`s` pins that are not stack nets of the chain.
 - **REQ-CMP-034** A stack of two or more devices whose two end nets differ,
@@ -192,7 +198,10 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   - the stack nets are left without pins.
 
   A ring of stacked devices (no end net) or a chain whose two ends are the
-  same net is not merged.
+  same net is not merged. Neighbours are joined when they are compatible,
+  but every device must also be compatible with the first one: when
+  values drift along the chain beyond the tolerance (each step within it,
+  the ends not), the whole chain is left unmerged rather than split.
 - The rules do not depend on `ignore_params` or `compare_params`, so that
   the merge stays valid when parameters are reclassified.
 - With `merge_parallel_mos` on, parallel MOS are merged before stacks
@@ -200,7 +209,12 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   then a stack) and again after (two parallel stacks become one device).
   Parallel merges of both passes count as `merged_mos`.
 - A side-A device `l=0.4u` therefore matches the side-B stack
-  `MN1a + MN1b` as `Σl 0.4u (2 merged)`.
+  `MN1a + MN1b`. The difference summary puts `Σ` only on the parameters
+  that a merge of the device summed: `w`, `nf`, `c` and `r` after a
+  parallel merge, `r` after a series resistor merge, `l` after a stack
+  merge, so that a stack whose length differs reads
+  `Σl 400n → 500n (2 merged)` and one whose width differs
+  `w 1u → 2u` (the merge count follows a `Σ` part only).
 
 ## Reporting
 

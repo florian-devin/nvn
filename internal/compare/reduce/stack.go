@@ -19,8 +19,9 @@ func stackSkip(name string) bool { return stackFree[name] || isLayout(name) }
 
 // stackKey is the key of a MOS device that may be part of a stack: kind,
 // model and the nets of every pin but d and s, which must be present
-// once each.
-func stackKey(dev *elab.Device) (string, bool) {
+// once each. The placeholder bulk nets of 3-terminal devices
+// (REQ-PAR-034) all compare equal.
+func stackKey(d *elab.Design, dev *elab.Device) (string, bool) {
 	var nd, ns int
 	var g, b, e string
 	for _, p := range dev.Pins {
@@ -33,6 +34,9 @@ func stackKey(dev *elab.Device) (string, bool) {
 			g = strconv.Itoa(int(p.Net))
 		case "b":
 			b = strconv.Itoa(int(p.Net))
+			if p.Net >= 0 && d.Nets[p.Net].Placeholder {
+				b = "-"
+			}
 		default:
 			e += p.Role + "=" + strconv.Itoa(int(p.Net)) + ";"
 		}
@@ -90,7 +94,7 @@ func mergeStacks(d *elab.Design, o Options) int {
 		for i := shards[si][0]; i < shards[si][1]; i++ {
 			dev := &d.Devices[i]
 			if classify.IsMOS(dev.Kind) && !dev.Parasitic {
-				keys[i], okk[i] = stackKey(dev)
+				keys[i], okk[i] = stackKey(d, dev)
 			}
 		}
 	})
@@ -170,6 +174,7 @@ func mergeStacks(d *elab.Design, o Options) int {
 		sort.Ints(chain)
 		for _, i := range chain[1:] {
 			head.Origin = append(head.Origin, d.Devices[i].Origin...)
+			head.Merges |= elab.MergedSeries | d.Devices[i].Merges
 			elab.MergeCard(head, &d.Devices[i])
 			drop[i] = true
 			n++
@@ -214,7 +219,7 @@ func walkStack(d *elab.Design, head int, uses [][]pinUse, stackNet []bool) ([]in
 			dev, role = next.dev, other[next.role]
 		}
 	}
-	if ends[0].net < 0 || ends[0].net == ends[1].net {
+	if ends[0].net < 0 || ends[1].net < 0 || ends[0].net == ends[1].net {
 		return nil, ends, false
 	}
 	return chain, ends, true
