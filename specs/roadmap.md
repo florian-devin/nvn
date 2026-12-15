@@ -171,7 +171,8 @@ Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
 with nvn, on hosts with no browser installed; Firefox stays the fallback
 ([embedded window](cli/embedded-window.md),
 [ADR-0009](adr/0009-embedded-chromium-window.md), REQ-CLI-010…022,
-REQ-UI-021…023, REQ-API-002). Open questions OQ-20…22.
+REQ-UI-021…023, REQ-API-002). Questions OQ-20…23 answered by the
+product owner on 2026-12-15.
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |

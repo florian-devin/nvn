@@ -6,13 +6,8 @@ Points that need a decision or input from users. When a question is answered,
 the relevant spec file is updated and the question is moved to *Resolved* with
 a link to the pull request.
 
-New questions are added here as
+No open question at the moment. New questions are added here as
 `| ID | Question | Default until decided | Affects |` rows.
-
-| ID | Question | Default until decided | Affects |
-| --- | --- | --- | --- |
-| OQ-20 | Should the embedded window be the default when available, or only used when no browser is found? | Window first (`window = "auto"`), Firefox as the fallback. | [embedded window](cli/embedded-window.md#choosing-how-the-ui-opens), REQ-CLI-010 |
-| OQ-21 | Is a download of about 100 MB per architecture acceptable for the default archive, with a small `nvn-cli` archive for batch use? | Yes, two archives. | [archives](cli/embedded-window.md#archives), [ADR-0009](adr/0009-embedded-chromium-window.md) |
 
 ## Resolved
 
@@ -42,3 +37,5 @@ Unanswered questions were resolved by accepting their proposed default
 | OQ-19 | When a netlist device has fingers (`nf > 1`), is its bin selected with the total width W or the width per finger W/NF? | Total width W (product owner, 2026-12-12) — [model cards in netlist comparisons](comparison/model-libraries.md#model-cards-in-netlist-comparisons) ([#20](https://github.com/florian-devin/nvn/pull/20)). |
 | OQ-22 | Do the team's hosts allow unprivileged user namespaces, so that the embedded window runs sandboxed? | Yes (product owner, 2026-12-15: `user.max_user_namespaces` is non-zero): the window runs with Chromium's namespace sandbox; the unsandboxed mode of REQ-CLI-019 stays for other sites — [rendering and sandbox](cli/embedded-window.md#rendering-and-sandbox) ([#31](https://github.com/florian-devin/nvn/pull/31)). |
 | OQ-23 | Which glibc do the team's hosts have? | 2.28 (product owner, 2026-12-15: `ldd --version`), exactly the RHEL 8 minimum: no binary of the window runtime may need a newer symbol version, which the runtime check enforces (REQ-CLI-013, REQ-CLI-014) — [host baseline](cli/embedded-window.md#contents-and-host-baseline) ([#31](https://github.com/florian-devin/nvn/pull/31)). |
+| OQ-20 | Should the embedded window be the default when available, or only used when no browser is found? | Window first (product owner, 2026-12-15): `window = "auto"` tries the embedded window before Firefox — [embedded window](cli/embedded-window.md#choosing-how-the-ui-opens), REQ-CLI-010 ([#31](https://github.com/florian-devin/nvn/pull/31)). |
+| OQ-21 | Is a download of about 100 MB per architecture acceptable for the default archive? | Yes (product owner, 2026-12-15): the full archive with the window runtime is the default download; `nvn-cli` stays for batch use — [archives](cli/embedded-window.md#archives) ([#31](https://github.com/florian-devin/nvn/pull/31)). |
