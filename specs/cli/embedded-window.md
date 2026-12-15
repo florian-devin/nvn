@@ -130,7 +130,8 @@ nvn-<version>-linux-<arch>/
 - **REQ-CLI-013** The window MUST run on a host that provides only the
   following, and nothing else (no browser, web engine, GTK, X11 client
   library, font or font configuration):
-  - Linux kernel ≥ 4.18 and glibc ≥ 2.28 (RHEL 8) for its architecture,
+  - Linux kernel ≥ 4.18 and glibc ≥ 2.28 (RHEL 8; the team's hosts have
+    exactly 2.28, OQ-23) for its architecture,
     with `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`,
     `librt.so.1` and the dynamic loader;
   - a display: an X server reachable through `DISPLAY` (local, VNC,
