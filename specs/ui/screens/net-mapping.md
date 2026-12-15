@@ -1,7 +1,7 @@
 # Screen: Net mapping tab
 
 > Status: Draft
-> Related: [matching](../../comparison/matching.md#pairing-methods), [capacitance](../../comparison/capacitance.md#per-net-totals)
+> Related: [matching](../../comparison/matching.md#pairing-methods), [capacitance](../../comparison/capacitance.md#per-net-totals), [resistance](../../comparison/resistance.md)
 > Design reference: not designed; follows the Devices and Capacitance tabs.
 
 Shows how every net of A was paired with a net of B, and which nets have no
@@ -22,7 +22,13 @@ Devices tab.
 ## Summary cards
 
 Nets paired `1,031 / 1,036` · Anchored by name or port `48` · Auto-mapped
-`983` · Unmatched in A `2` · Unmatched in B `5`.
+`983` · Unmatched in A `2` · Unmatched in B `5` · Total R outside ±1% `3 / 1,029`.
+
+The resistance card ([resistance per net](../../comparison/resistance.md#reporting))
+counts the paired nets whose total resistance is outside tolerance, of
+those compared; clicking it writes `routside:true` in the query. When the
+analysis is not compared, the card reads *Total R: not compared* with the
+reason as its hint.
 
 ## Table
 
@@ -34,6 +40,7 @@ Nets paired `1,031 / 1,036` · Anchored by name or port `48` · Auto-mapped
 | Pins A / B | Connected device pins per side. |
 | Sub-nodes | Number of sub-nodes folded into the net (usually B). |
 | Total C, A → B | Per-net total capacitance (mono), with `DeltaBadge`. |
+| Total R, A → B | Per-net total parasitic resistance (mono, ohms), with `DeltaBadge`; the badge is in the danger colour when the net is outside tolerance, and a `waived` outline badge follows a waived net. Empty when neither side has resistance. |
 
 ## Detail panel
 
@@ -44,6 +51,8 @@ Nets paired `1,031 / 1,036` · Anchored by name or port `48` · Auto-mapped
   the Devices tab.
 - Largest capacitance pairs involving this net; link to the Capacitance tab
   filtered with `net:"<name>"`.
+- Total resistance and resistor count per side, Δ, and whether the net is
+  outside tolerance (or waived, with the waiver IDs).
 
 ## Implementation notes (M6)
 

@@ -52,6 +52,7 @@ specs/
 │   ├── matching.md            topology matching algorithm
 │   ├── parameter-diff.md      tolerance and statuses
 │   ├── capacitance.md         net-pair capacitance analysis
+│   ├── resistance.md          per-net parasitic resistance analysis
 │   ├── waivers.md             "mark as expected"
 │   └── model-libraries.md     comparing two SPICE model libraries
 ├── filtering/

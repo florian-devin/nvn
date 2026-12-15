@@ -17,7 +17,7 @@ Stages run in this order:
 | 5 | Reduction: folding, drops, merges | yes | [reduction](reduction.md) |
 | 6 | Matching: pair nets and devices | joint | [matching](matching.md) |
 | 7 | Diff: parameters, connections, statuses | joint | [parameter diff](parameter-diff.md) |
-| 8 | Capacitance per net pair | joint | [capacitance](capacitance.md) |
+| 8 | Capacitance per net pair, resistance per net | joint | [capacitance](capacitance.md), [resistance](resistance.md) |
 | 9 | Waivers | joint | [waivers](waivers.md) |
 | 10 | Result store: indexes, facets, summary | joint | [filtering](../filtering/overview.md), [HTTP API](../api/http-api.md) |
 
@@ -25,7 +25,8 @@ Stages run in this order:
 
 - **Designed devices** (everything not classified as parasitic) are matched
   and appear in the *Devices* view.
-- **Parasitic resistors** are folded away by default; with
+- **Parasitic resistors** are folded away by default, their values summed
+  per net for the [resistance analysis](resistance.md); with
   `parasitic_resistors = "keep"` they become ordinary `res` devices.
 - **Parasitic capacitors** never enter the matching graph. They contribute to
   the *Capacitance* view only.
@@ -49,6 +50,7 @@ re-runs stages 7–10 on the stored matching (fast), not the full pipeline:
 | Option | Re-runs |
 | --- | --- |
 | `tolerance`, per-parameter tolerances | 7–10 |
+| `cap_tolerance`, `cap_abs_tolerance`, `res_tolerance`, `res_abs_tolerance` | 7–10 |
 | `ignore_params`, `compare_params`, per-model ignores | 7–10 |
 | waivers | 9–10 |
 | capacitance view settings (unit, ground merge, only-outside-tolerance) | view only |
@@ -73,6 +75,7 @@ Cancelling leaves the previous result untouched.
 | `differences` | Number of unwaived device pairs whose status is not `identical`. |
 | `devices` | Counts per status, matched count / total. |
 | `capacitance` | Net pairs compared, outside tolerance, capacitor counts per side, total C per side. |
+| `resistance` | Whether compared (and why not), nets compared, outside tolerance, resistor counts per side, total R per side ([resistance](resistance.md#reporting)). |
 | `nets`, `subcircuits` | Counts per pairing method / status. |
 | `elapsed`, `options`, `inputs` | For the run header and exports. |
 

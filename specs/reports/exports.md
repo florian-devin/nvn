@@ -41,7 +41,7 @@ buttons) and from batch mode.
 | --- | --- |
 | `devices.csv` | `status, underlying_status, kind, model_a, model_b, path_a, path_b, nets_a, nets_b, changed, delta_max, summary, waived, method, merged_a, merged_b, source_a, source_b, model_changed, modelcard` (+ `<param>_a, <param>_b` for parameters requested with `--csv-params w,l,nf`) |
 | `capacitance.csv` | `net_a1, net_a2, net_b1, net_b2, c_a, c_b, count_a, count_b, delta, outside, unmatched, waived` |
-| `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a` |
+| `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a, rtotal_a, rtotal_b, rcount_a, rcount_b, r_outside, r_waived` |
 | `subcircuits.csv` | `cell_a, cell_b, path, status, devices_a, devices_b, differences` |
 
 ## Library mode
@@ -142,8 +142,9 @@ are described in the M7 notes below.
   are `<details>` (collapsible): Diagnostics (up to 200 listed),
   Devices (differences and waived rows, then identical pairs hidden
   behind *Include identical pairs*), Capacitance (pairs outside
-  tolerance and waived ones), Net mapping (counts per method and the
-  unmatched nets), Subcircuits, Waivers, Scope exclusions, Input files
+  tolerance and waived ones), Net mapping (counts per method, the
+  unmatched nets and the nets whose total resistance is outside
+  tolerance or waived), Subcircuits, Waivers, Scope exclusions, Input files
   (with digests, times and resources when recorded) and Options (with
   the layer that set each one). Every table sorts by column (click or
   Enter) and has a text filter; tables stop at 50,000 rows with a note.
