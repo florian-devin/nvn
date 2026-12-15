@@ -77,6 +77,7 @@ export const strings = {
     topology: "Matched by connectivity",
     "tie-break": "Tie-break among symmetric candidates",
     partial: "Partial match",
+    manual: "Paired by hand",
     unmatched: "Unmatched",
   },
   load: {

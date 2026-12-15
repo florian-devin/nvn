@@ -7,7 +7,7 @@ var Statuses = []string{"identical", "mismatch", "conn", "a-only", "b-only", "wa
 var DeviceTypes = []string{"nmos", "pmos", "res", "cap", "ind", "diode", "bjt", "jfet", "blackbox", "other"}
 
 // Methods are the device pairing methods (specs/comparison/matching.md).
-var Methods = []string{"anchor-name", "anchor-port", "anchor-user", "topology", "tie-break", "partial", "unmatched"}
+var Methods = []string{"anchor-name", "anchor-port", "anchor-user", "topology", "tie-break", "partial", "manual", "unmatched"}
 
 func typeField() *Field {
 	return &Field{Name: "type", Type: Enum, Values: DeviceTypes, Sided: true,

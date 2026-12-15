@@ -202,6 +202,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		portRoles[key(p.b.Name)] = roles
 	}
 	var subs []*Compare
+	devMapUsed := make([]bool, len(o.DeviceMap))
 	for i := range pairs {
 		p := &pairs[i]
 		if p.State == CellUnused {
@@ -210,6 +211,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		sub := &Compare{Options: o, pool: c.pool, cards: c.cards}
 		sub.Options.ModelMap = modelMap
 		sub.Options.NetMap = portMap(o.NetMap, p.a, p.b, key)
+		sub.Options.DeviceMap, sub.deviceMapShown = cellDeviceMap(o.DeviceMap, p.A, p.B, key, devMapUsed)
 		elabCell := func(nl *ir.Netlist, s *ir.Subckt, po *parse.Options) *elab.Design {
 			if s == nil {
 				return emptyDesign(nl)
@@ -249,6 +251,12 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 	}
 	c.join(subs, names, a, b, ha, hb)
+	for i, used := range devMapUsed {
+		if !used {
+			e := o.DeviceMap[i]
+			c.Diags.Addf("CMP-W-DEVICE-MAP", nil, "device_map %s = %s skipped: the paths name no compared cell pair (write them with the cell prefix, as in the rows)", e[0], e[1])
+		}
+	}
 	if h := c.Match.Stats.Heuristic; h > 0 {
 		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
 	}

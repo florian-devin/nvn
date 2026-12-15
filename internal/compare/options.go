@@ -22,12 +22,15 @@ type Options struct {
 	// AllCells is set by Run when a side has no top cell: every
 	// subcircuit is compared with the one of the same name (REQ-CMP-022).
 	// It is not an option of the configuration.
-	AllCells              bool              `json:"all_cells,omitempty"`
-	MatchModel            bool              `json:"match_model"`
-	NetMap                map[string]string `json:"net_map"`
-	ModelMap              map[string]string `json:"model_map"`
-	CellMap               map[string]string `json:"cell_map"`
-	PartialMatchThreshold float64           `json:"partial_match_threshold"`
+	AllCells   bool              `json:"all_cells,omitempty"`
+	MatchModel bool              `json:"match_model"`
+	NetMap     map[string]string `json:"net_map"`
+	ModelMap   map[string]string `json:"model_map"`
+	CellMap    map[string]string `json:"cell_map"`
+	// DeviceMap are the manual device pairs (A path, B path), anchors of
+	// matching (specs/comparison/matching.md#manual-device-pairs).
+	DeviceMap             [][2]string `json:"device_map,omitempty"`
+	PartialMatchThreshold float64     `json:"partial_match_threshold"`
 
 	NameCase           string                        `json:"name_case"`
 	PathSeparators     []string                      `json:"path_separators"`
@@ -97,6 +100,7 @@ func Defaults() Options {
 		NetMap:                map[string]string{},
 		ModelMap:              map[string]string{},
 		CellMap:               map[string]string{},
+		DeviceMap:             [][2]string{},
 		PartialMatchThreshold: 0.5,
 		NameCase:              "auto",
 		PathSeparators:        []string{".", "/"},
@@ -275,6 +279,7 @@ var setters = map[string]func(o *Options, v string) error{
 	"net_map":     func(o *Options, v string) (err error) { o.NetMap, err = parseMap(v); return },
 	"model_map":   func(o *Options, v string) (err error) { o.ModelMap, err = parseMap(v); return },
 	"cell_map":    func(o *Options, v string) (err error) { o.CellMap, err = parseMap(v); return },
+	"device_map":  func(o *Options, v string) (err error) { o.DeviceMap, err = parsePairs(v); return },
 	"partial_match_threshold": func(o *Options, v string) error {
 		f, err := strconv.ParseFloat(v, 64)
 		if err != nil || f < 0 || f > 1 {

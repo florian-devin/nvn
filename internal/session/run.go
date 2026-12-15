@@ -53,6 +53,10 @@ func APIOptions(o compare.Options) api.CompareOptions {
 		out.ModelMap[k] = v
 	}
 	out.BinRangeParams = append([]string{}, o.BinRangeParams...)
+	out.DeviceMap = []api.DevicePair{}
+	for _, p := range o.DeviceMap {
+		out.DeviceMap = append(out.DeviceMap, api.DevicePair{A: p[0], B: p[1]})
+	}
 	csp := o.CompareSectionParams
 	out.CompareSectionParams = &csp
 	return out
@@ -285,6 +289,16 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 	}
 	if err := libraryOptions(a, &o); err != nil {
 		return o, err
+	}
+	if a.DeviceMap != nil {
+		o.DeviceMap = [][2]string{}
+		for _, p := range a.DeviceMap {
+			pa, pb := strings.TrimSpace(p.A), strings.TrimSpace(p.B)
+			if pa == "" || pb == "" {
+				return o, errorf(400, "CFG-E-OPTION", "device_map: expected an A path and a B path")
+			}
+			o.DeviceMap = append(o.DeviceMap, [2]string{pa, pb})
+		}
 	}
 	for _, line := range a.Extra {
 		line = strings.TrimSpace(line)

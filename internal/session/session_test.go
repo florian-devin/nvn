@@ -300,6 +300,33 @@ func TestOptionsRoundTrip(t *testing.T) {
 	}
 }
 
+// Covers: REQ-UI-020 (device_map in the run options)
+func TestDeviceMapOption(t *testing.T) {
+	o := Presets()[0].Options
+	o.DeviceMap = []api.DevicePair{{A: " MN12 ", B: "XI3.M0"}}
+	co, err := CompareOptions(o)
+	if err != nil || len(co.DeviceMap) != 1 || co.DeviceMap[0] != [2]string{"MN12", "XI3.M0"} {
+		t.Fatalf("device_map: %v %v", co.DeviceMap, err)
+	}
+	if back := APIOptions(co); len(back.DeviceMap) != 1 || back.DeviceMap[0] != (api.DevicePair{A: "MN12", B: "XI3.M0"}) {
+		t.Errorf("round trip: %+v", back.DeviceMap)
+	}
+	// Absent keeps the base value; an empty list clears it.
+	base := func(string) (compare.Options, bool) { return co, true }
+	o.DeviceMap = nil
+	if c2, err := compareOptions(o, base); err != nil || len(c2.DeviceMap) != 1 {
+		t.Errorf("absent: %v %v", c2.DeviceMap, err)
+	}
+	o.DeviceMap = []api.DevicePair{}
+	if c2, err := compareOptions(o, base); err != nil || len(c2.DeviceMap) != 0 {
+		t.Errorf("empty: %v %v", c2.DeviceMap, err)
+	}
+	o.DeviceMap = []api.DevicePair{{A: "MN12"}}
+	if _, err := CompareOptions(o); err == nil {
+		t.Error("device_map entry without a B path accepted")
+	}
+}
+
 func TestFsListAndComplete(t *testing.T) {
 	dir := t.TempDir()
 	for _, n := range []string{"b10.sp", "b9.scs", ".hidden"} {

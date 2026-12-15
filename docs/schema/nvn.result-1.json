@@ -635,6 +635,20 @@
         "compare_section_params": {
           "type": "boolean"
         },
+        "device_map": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "drop_shorted_devices": {
           "type": "boolean"
         },

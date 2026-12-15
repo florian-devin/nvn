@@ -437,6 +437,7 @@ var methodText = map[match.Method]string{
 	match.Topology:   "Matched by connectivity",
 	match.TieBreak:   "Chosen among symmetric candidates",
 	match.Partial:    "Partially matched by connectivity",
+	match.Manual:     "Paired by hand",
 }
 
 func explain(c *Context, ia int32, a, b *elab.Device, okPins int) string {

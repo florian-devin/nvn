@@ -52,6 +52,16 @@ type CompareOptions struct {
 	// CompareSectionParams compares section parameters; absent is the
 	// preset's value.
 	CompareSectionParams *bool `json:"compare_section_params,omitempty"`
+	// DeviceMap are the manual device pairs (device_map); absent keeps the
+	// value of the preset and option files.
+	DeviceMap []DevicePair `json:"device_map,omitempty"`
+}
+
+// DevicePair is a manual device pair: the A and B paths as the Devices
+// view shows them.
+type DevicePair struct {
+	A string `json:"a"`
+	B string `json:"b"`
 }
 
 // ModelIgnore ignores parameters for the models matching a glob.

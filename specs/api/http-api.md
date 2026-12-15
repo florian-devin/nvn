@@ -250,7 +250,7 @@ loaded; an invalid query answers `error` with every device).
 
 - The run options take `device_map`, a list of `{a, b}` device paths
   ([manual device pairs](../comparison/matching.md#manual-device-pairs));
-  `null` keeps the value of the preset and option files. `GET /session`
+  absent (or `null`) keeps the value of the preset and option files. `GET /session`
   and run summaries return it. Pairing by hand is a new `POST /runs` with
   the changed list: there is no endpoint of its own.
 - Device rows and details have the method `manual`; the `method` facet
