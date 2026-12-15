@@ -1,6 +1,6 @@
 // Package reduce removes electrically irrelevant differences before
 // matching: shorted devices, and merges of capacitors, series and
-// parallel resistors and parallel MOS devices
+// parallel resistors, parallel MOS devices and series MOS stacks
 // (specs/comparison/reduction.md). Parasitic folding is done while
 // parsing (internal/parse/para).
 package reduce
@@ -25,6 +25,7 @@ type Options struct {
 	MergeSeriesR     bool
 	MergeParallelR   bool
 	MergeParallelMOS bool
+	MergeSeriesMOS   bool
 	// Tolerance is the relative tolerance used to decide that parameters
 	// of parallel MOS devices are equal.
 	Tolerance float64
@@ -38,6 +39,7 @@ type Stats struct {
 	MergedSeriesR  int `json:"merged_series_r"`
 	MergedParallel int `json:"merged_parallel_r"`
 	MergedMOS      int `json:"merged_mos"`
+	MergedStacks   int `json:"merged_mos_stacks"`
 }
 
 // Run applies the reductions to d in the order of the spec.
@@ -60,6 +62,13 @@ func Run(d *elab.Design, o Options) Stats {
 	}
 	if o.MergeParallelMOS {
 		st.MergedMOS = mergeMOS(d, o)
+	}
+	if o.MergeSeriesMOS {
+		st.MergedStacks = mergeStacks(d, o)
+		// Parallel stacks become parallel devices (REQ-CMP-034).
+		if st.MergedStacks > 0 && o.MergeParallelMOS {
+			st.MergedMOS += mergeMOS(d, o)
+		}
 	}
 	return st
 }
@@ -365,7 +374,12 @@ func Text(v ir.Value) string {
 }
 
 func compatible(a, b *elab.Device, rel float64) bool {
-	skip := func(name string) bool { return mosFixed[name] || isLayout(name) }
+	return compatibleSkip(a, b, rel, func(name string) bool { return mosFixed[name] || isLayout(name) })
+}
+
+// compatibleSkip reports whether every parameter that skip does not
+// select is present on both devices and equal within rel.
+func compatibleSkip(a, b *elab.Device, rel float64, skip func(string) bool) bool {
 	i, j := 0, 0
 	pa, pb := a.Params, b.Params
 	for i < len(pa) || j < len(pb) {
