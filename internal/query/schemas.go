@@ -129,6 +129,9 @@ func NetSchema() *Schema {
 	}
 	fields = append(fields, sidedNumber("pins", "number of connected device pins")...)
 	fields = append(fields, sidedNumber("ctotal", "total capacitance of the net")...)
+	fields = append(fields, sidedNumber("rtotal", "total parasitic resistance of the net")...)
+	fields = append(fields, &Field{Name: "rdelta", Type: Number, Doc: "relative change of the total resistance"},
+		&Field{Name: "routside", Type: Bool, Doc: "total resistance outside tolerance"})
 	fields = append(fields, &Field{Name: "subnodes", Type: Number, Doc: "sub-nodes and aliases folded into the net"})
 	return &Schema{Name: "nets", Fields: fields}
 }

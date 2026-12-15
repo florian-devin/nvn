@@ -27,8 +27,9 @@ Nets paired `1,031 / 1,036` · Anchored by name or port `48` · Auto-mapped
 The resistance card ([resistance per net](../../comparison/resistance.md#reporting))
 counts the paired nets whose total resistance is outside tolerance, of
 those compared; clicking it writes `routside:true` in the query. When the
-analysis is not compared, the card reads *Total R: not compared* with the
-reason as its hint.
+analysis is not compared while a side has resistance, the card reads
+*Total R: not compared* with the reason below; without any parasitic
+resistance it is not shown.
 
 ## Table
 
@@ -40,7 +41,7 @@ reason as its hint.
 | Pins A / B | Connected device pins per side. |
 | Sub-nodes | Number of sub-nodes folded into the net (usually B). |
 | Total C, A → B | Per-net total capacitance (mono), with `DeltaBadge`. |
-| Total R, A → B | Per-net total parasitic resistance (mono, ohms), with `DeltaBadge`; the badge is in the danger colour when the net is outside tolerance, and a `waived` outline badge follows a waived net. Empty when neither side has resistance. |
+| Total R, A → B | Per-net total parasitic resistance (mono, ohms with a SPICE suffix), with a `DeltaBadge` (or *new*) when the net is outside tolerance and a `waived` outline badge, whose tooltip names the waivers, when a waiver covers it. Empty when neither side has resistance. |
 
 ## Detail panel
 
