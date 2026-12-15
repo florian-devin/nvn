@@ -393,7 +393,7 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   ([OQ-19](../open-questions.md#resolved)). When that geometry cannot be
   evaluated, or no bin or more than one bin contains it, the cards of
   that pair are not compared: the pair gets no `model_changed` flag and
-  `modelcard` gives the reason (`geometry not evaluated`, `no bin`,
+  `modelcard_reason` gives the reason (`geometry not evaluated`, `no bin`,
   `bins overlap`).
 
 ## Implementation notes (1.2 step 3)
@@ -489,12 +489,18 @@ cards themselves are loaded, a change in a card is otherwise invisible.
 - **Loaded cards.** A card is loaded when its `.model` statement is in a
   file read in full: a netlist file, or a model library with
   `model_libraries = full`. Cards of libraries read for declarations
-  only are not compared. Only global cards are compared: a `.model`
-  local to a subcircuit is not. Cards are compared only when both sides
-  load at least one card, and a device is compared only when a card is
-  found for its model on both sides; a bin may then compare with an
-  unbinned card of the same name (its structural fields and parameters
-  are compared as usual).
+  only are not compared. Only global cards are compared: a device whose
+  model resolves to a `.model` local to its subcircuit (or to an
+  enclosing definition), as a model or as a bin family of that name, is
+  marked by elaboration and gets the reason `local model card`; it is
+  never compared with a global card of the same name. Cards are
+  compared only when both sides load at least one card, and a device is
+  compared only when a card is found for its model on both sides; a bin
+  may then compare with an unbinned card of the same name (its
+  structural fields and parameters are compared as usual). A pair with a
+  card on one side only gets `card not loaded` for the other side; a
+  pair with no card on either side (a black box, a model of a library
+  read for declarations) gets no reason.
 - **Evaluation.** The cards of a side are evaluated once, in its global
   scope (top-level `.param`, *Parameters* boxes, `-D`), as a section of
   a library comparison; values that depend on no parameter are shared
@@ -520,18 +526,25 @@ cards themselves are loaded, a change in a card is otherwise invisible.
   (`vth0 0.42 → 0.43`), `card_a` and `card_b` (the compared cards) when
   the cards differ, and `modelcard_reason` when they could not be
   compared (`no bin`, `geometry not evaluated`, `bins overlap`,
-  `merged devices use different cards`, followed by ` in A` or ` in B`
-  when only one side gives the reason). With `model_cards = mismatch`, a
+  `merged devices use different cards`, `local model card`, `card not
+  loaded`): one reason when both sides give the same one, otherwise the
+  reason of each side that has one, followed by ` in A` or ` in B` and
+  joined by commas (`no bin in A, bins overlap in B`). With `model_cards = mismatch`, a
   differing pair also lists `modelcard` in `changed`, an `identical` pair
   becomes `mismatch` and the summary ends with
   `model card: vth0 0.42 → 0.43`.
 - **Interface and exports.** The Devices view shows a *card* marker,
   the detail panel a *Model card* section, and the query field
   `modelchanged` filters pairs; `devices.csv` has `model_changed` and
-  `modelcard` columns. `model_cards` is set through the Load screen's
-  extra options.
-- Golden cases `model-card-changed` (flag) and `model-card-library`
-  (library section, `mismatch`, per-finger width, merged devices).
+  `modelcard` columns. The HTML report lists pairs whose cards differ
+  with the differences (an `identical` pair is not counted as one) and
+  adds `model card: …` to their difference text. `model_cards` is set
+  through the Load screen's extra options and can be changed on a
+  finished run (`PATCH /runs/{run}/classification`), which reclassifies
+  without re-running.
+- Golden cases `model-card-changed` (flag), `model-card-library`
+  (library section, `mismatch`, per-finger width, merged devices) and
+  `model-card-local` (cards local to subcircuits).
 
 ## Not compared
 
