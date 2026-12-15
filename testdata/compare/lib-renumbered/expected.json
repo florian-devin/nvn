@@ -101,6 +101,8 @@
       "vss",
       "vss!"
     ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
     "top_contributors": 16,
     "exclude": [],
     "compare_mode": "auto",
@@ -157,6 +159,15 @@
       "outside": 0,
       "caps_a": 0,
       "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "resistance": {
+      "compared": false,
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
       "total_a": 0,
       "total_b": 0
     },

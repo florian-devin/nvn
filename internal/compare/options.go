@@ -65,7 +65,11 @@ type Options struct {
 	CapTolerance    float64  `json:"cap_tolerance"`
 	CapAbsTolerance float64  `json:"cap_abs_tolerance"`
 	CapGroundNames  []string `json:"cap_ground_names"`
-	TopContributors int      `json:"top_contributors"`
+	// ResTolerance < 0 means "same as tolerance"
+	// (specs/comparison/resistance.md#comparison).
+	ResTolerance    float64 `json:"res_tolerance"`
+	ResAbsTolerance float64 `json:"res_abs_tolerance"`
+	TopContributors int     `json:"top_contributors"`
 
 	// Exclude are the scope filter queries (stage 4,
 	// specs/filtering/overview.md#scope-filters).
@@ -127,6 +131,8 @@ func Defaults() Options {
 		CapTolerance:          -1,
 		CapAbsTolerance:       0.01e-15,
 		CapGroundNames:        []string{"0", "gnd", "gnd!", "vss", "vss!"},
+		ResTolerance:          -1,
+		ResAbsTolerance:       1,
 		TopContributors:       16,
 		Exclude:               []string{},
 		CompareMode:           "auto",
@@ -181,6 +187,14 @@ func (o *Options) EffectiveCapTolerance() float64 {
 		return o.Tolerance
 	}
 	return o.CapTolerance
+}
+
+// EffectiveResTolerance is res_tolerance, or tolerance when unset.
+func (o *Options) EffectiveResTolerance() float64 {
+	if o.ResTolerance < 0 {
+		return o.Tolerance
+	}
+	return o.ResTolerance
 }
 
 // Keys lists the option keys accepted by Set.
@@ -410,6 +424,8 @@ var setters = map[string]func(o *Options, v string) error{
 	"cap_tolerance":     func(o *Options, v string) (err error) { o.CapTolerance, err = parsePercent(v); return },
 	"cap_abs_tolerance": func(o *Options, v string) (err error) { o.CapAbsTolerance, err = parseValue(v); return },
 	"cap_ground_names":  func(o *Options, v string) error { o.CapGroundNames = parseList(v); return nil },
+	"res_tolerance":     func(o *Options, v string) (err error) { o.ResTolerance, err = parsePercent(v); return },
+	"res_abs_tolerance": func(o *Options, v string) (err error) { o.ResAbsTolerance, err = parseValue(v); return },
 	// exclude takes queries separated by ";" (queries contain commas).
 	"exclude": func(o *Options, v string) error {
 		o.Exclude = []string{}

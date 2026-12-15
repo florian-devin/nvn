@@ -189,6 +189,9 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 		{"Net-pair caps differing", groupDigits(int64(sum.Capacitance.Outside)) + " / " + groupDigits(int64(sum.Capacitance.Pairs)), "outside ±" + pct(r.Options.CapTolerance), "mismatch"},
 		{"Unmatched nets", groupDigits(int64(sum.Nets.UnpairedA)) + " / " + groupDigits(int64(sum.Nets.UnpairedB)), "in A / in B", "warn"},
 	}
+	if rs := sum.Resistance; rs.Compared {
+		d.Cards = append(d.Cards, reportCard{"Net resistance differing", groupDigits(int64(rs.Outside)) + " / " + groupDigits(int64(rs.Nets)), "outside ±" + pct(r.Options.ResTolerance), "mismatch"})
+	}
 	var errs, warns int
 	for _, dg := range r.Diagnostics {
 		switch dg.Severity {
@@ -219,7 +222,7 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 	if r.Library != nil {
 		libraryReport(&d, r, o)
 	} else {
-		d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
+		d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), resTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
 	}
 	return tmpl.Execute(w, d)
 }
@@ -369,6 +372,39 @@ func netTable(r *compare.Result) reportTable {
 		}
 		t.Rows = append(t.Rows, reportRow{Cells: []reportCell{{Text: orDash(x.A), Class: "mono a"}, {Text: orDash(x.B), Class: "mono b"},
 			numCell(float64(x.PinsA), strconv.Itoa(x.PinsA)), numCell(float64(x.PinsB), strconv.Itoa(x.PinsB))}})
+	}
+	return t
+}
+
+// resTable lists the nets whose total resistance is outside tolerance,
+// and the waived ones (specs/comparison/resistance.md#reporting).
+func resTable(r *compare.Result) reportTable {
+	rs := r.Summary.Resistance
+	note := "Not compared: " + rs.Reason + "."
+	if rs.Compared {
+		note = fmt.Sprintf("Nets whose total parasitic resistance is outside ±%s or %sΩ (and waived ones), of %s compared; total %sΩ → %sΩ.",
+			pct(r.Options.ResTolerance), units.Format(r.Options.ResAbsTolerance), groupDigits(int64(rs.Nets)), units.Format(rs.TotalA), units.Format(rs.TotalB))
+	}
+	t := reportTable{ID: "resistance", Title: "Net resistance", Empty: "No net outside tolerance.", Note: note,
+		Head: []reportCol{{"Net A", false}, {"Net B", false}, {"R A", true}, {"R B", true}, {"Δ", true}, {"Resistors A", true}, {"Resistors B", true}, {"Waived by", false}}}
+	for i := range r.Nets {
+		x := &r.Nets[i]
+		if !x.ROutside && !x.RWaived {
+			continue
+		}
+		if len(t.Rows) >= maxRows {
+			t.Hidden++
+			continue
+		}
+		d := compare.ResDelta(x.RTotalA, x.RTotalB)
+		shown := signedPct(d)
+		if math.IsInf(d, 1) {
+			shown = "new"
+		}
+		t.Rows = append(t.Rows, reportRow{Cells: []reportCell{{Text: x.A, Class: "mono a"}, {Text: x.B, Class: "mono b"},
+			numCell(x.RTotalA, units.Format(x.RTotalA)+"Ω"), numCell(x.RTotalB, units.Format(x.RTotalB)+"Ω"), numCell(math.Abs(d), shown),
+			numCell(float64(x.RCountA), strconv.FormatInt(x.RCountA, 10)), numCell(float64(x.RCountB), strconv.FormatInt(x.RCountB, 10)),
+			{Text: strings.Join(x.RWaivedBy, ", "), Class: "mono"}}})
 	}
 	return t
 }

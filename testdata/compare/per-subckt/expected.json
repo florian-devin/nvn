@@ -102,6 +102,8 @@
       "vss",
       "vss!"
     ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
     "top_contributors": 16,
     "exclude": [],
     "compare_mode": "auto",
@@ -171,6 +173,16 @@
       "outside": 0,
       "caps_a": 0,
       "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
       "total_a": 0,
       "total_b": 0
     },
@@ -932,7 +944,11 @@
       "pins_a": 1,
       "pins_b": 1,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.b",
@@ -942,7 +958,11 @@
       "pins_a": 1,
       "pins_b": 1,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.y",
@@ -952,7 +972,11 @@
       "pins_a": 1,
       "pins_b": 1,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.vdd",
@@ -962,7 +986,11 @@
       "pins_a": 3,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.vss",
@@ -972,7 +1000,11 @@
       "pins_a": 3,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.n1",
@@ -981,7 +1013,11 @@
       "pins_a": 3,
       "pins_b": 3,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "top.n2",
@@ -990,7 +1026,11 @@
       "pins_a": 1,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.a",
@@ -1000,7 +1040,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.b",
@@ -1010,7 +1054,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.y",
@@ -1020,7 +1068,11 @@
       "pins_a": 3,
       "pins_b": 3,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.vdd",
@@ -1030,7 +1082,11 @@
       "pins_a": 4,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.vss",
@@ -1040,7 +1096,11 @@
       "pins_a": 3,
       "pins_b": 3,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "nand2.mid",
@@ -1049,7 +1109,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "inv.a",
@@ -1059,7 +1123,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "inv.y",
@@ -1069,7 +1137,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "inv.vdd",
@@ -1079,7 +1151,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "inv.vss",
@@ -1089,7 +1165,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_b": "tie.y",
@@ -1097,7 +1177,11 @@
       "pins_a": 0,
       "pins_b": 1,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_b": "tie.vss",
@@ -1105,7 +1189,11 @@
       "pins_a": 0,
       "pins_b": 3,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     }
   ],
   "capacitance": [],

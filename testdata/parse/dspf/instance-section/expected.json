@@ -140,7 +140,26 @@
           "naming": 0,
           "network": 0
         },
-        "cap_pairs": []
+        "cap_pairs": [],
+        "net_res": [
+          {
+            "net": "A",
+            "sum": {
+              "ohm": 4.5,
+              "units_1e-9": "4500000000"
+            },
+            "count": 3
+          },
+          {
+            "net": "Y",
+            "sum": {
+              "ohm": 4,
+              "units_1e-9": "4000000000"
+            },
+            "count": 2
+          }
+        ],
+        "res_summed": 5
       },
       "loc": "0:4:1"
     }

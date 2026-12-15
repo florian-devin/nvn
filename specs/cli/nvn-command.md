@@ -120,7 +120,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
 | `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
 | `--no-diagnostics` | Replace the *Diagnostics* list of the text summary with one line that counts them. The diagnostics still count for `--strict` and are in the JSON result. |
-| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
+| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches, capacitance and resistance differences. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
 | `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
@@ -233,7 +233,8 @@ KEY=VALUE` for every [comparison option](../config/presets-and-config.md#compari
 standard output, which suppresses the summary), `--summary` /
 `--no-summary`, `--max-differences`, `--max-diagnostics`,
 `--no-diagnostics`, `--fail-on` and `--strict`. With `--fail-on any`,
-capacitance pairs outside tolerance also count as differences.
+capacitance pairs and nets whose [total resistance](../comparison/resistance.md)
+is outside tolerance also count as differences.
 `hierarchy = per_subckt` with a flat side is refused with a usage error
 (`CMP-E-FLAT`, REQ-CMP-021). The comparison options (`--set`,
 `--preset`, `--scope`) are also accepted by `nvn` without a command.

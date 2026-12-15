@@ -108,6 +108,8 @@
 | `ignore_params_for` | list of `{model, params}` | `[]` | parameter diff |
 | `cap_tolerance` | percentage | = `tolerance` | [capacitance](../comparison/capacitance.md) |
 | `cap_abs_tolerance` | value | `0.01f` | capacitance |
+| `res_tolerance` | percentage | = `tolerance` | [resistance](../comparison/resistance.md#comparison) |
+| `res_abs_tolerance` | value | `1` | resistance |
 | `cap_ground_names` | list | `["0", "gnd", "gnd!", "vss", "vss!"]` | capacitance |
 | `top_contributors` | integer | `16` | [capacitance](../comparison/capacitance.md#aggregation-per-side) |
 | `exclude` | list of queries | `[]` | [filtering](../filtering/overview.md#scope-filters) |

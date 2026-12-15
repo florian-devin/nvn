@@ -32,10 +32,16 @@ reason = "Metal resistors added by extraction"
 id = "w-0003"
 target = { kind = "cap", a = ["BL", "BLB"] }
 reason = "Bitline coupling checked in signoff"
+
+[[waiver]]
+id = "w-0006"
+target = { kind = "res", a = "VDD" }
+reason = "Power grid re-routed on M5"
 ```
 
 - `target` identifies one device pair (by A and/or B path), one cap pair (by A
-  net names) or one net pair.
+  net names), the [total resistance](resistance.md#reporting) of one net
+  (`res`, by A and/or B net name) or one net pair.
 - `query` uses the [query language](../filtering/query-language.md) and can
   waive many rows.
 - `param` limits the waiver to one parameter: other parameter differences on
