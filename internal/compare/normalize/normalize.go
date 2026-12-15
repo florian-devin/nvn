@@ -341,7 +341,7 @@ func Devices(d *elab.Design, o *Options) {
 			dev.NormPath = Name(dev.Path, o)
 			dev.Params = params(dev, o)
 			dev.ModelKey = modelKey(d, dev, modelMap, o)
-			if o.Card != nil && dev.Model != "" {
+			if o.Card != nil && dev.Model != "" && dev.Card == elab.CardNone {
 				dev.Card = o.Card(d, dev, classify.IsMOS(dev.Kind) && perFinger(dev.Model, o))
 			}
 			if o.MOSTotals && classify.IsMOS(dev.Kind) {

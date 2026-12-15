@@ -2,6 +2,7 @@ package compare
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/library"
@@ -132,18 +133,8 @@ func (c *Compare) cardDiffs(pool *parallel.Pool) map[[2]int32]library.CardDiff {
 // selected the cards ca and cb; with model_cards = mismatch, a pair whose
 // cards differ becomes mismatch.
 func (c *Compare) applyCards(row *diff.Row, ca, cb int32, diffs map[[2]int32]library.CardDiff) {
-	if ca == elab.CardNone || cb == elab.CardNone {
-		return
-	}
-	if ca < 0 || cb < 0 {
-		n, side := ca, "A"
-		if ca > 0 {
-			n, side = cb, "B"
-		}
-		row.ModelCardReason = library.CardReason(n) + " in " + side
-		if ca < 0 && cb < 0 && ca == cb {
-			row.ModelCardReason = library.CardReason(n)
-		}
+	if ca <= 0 || cb <= 0 {
+		row.ModelCardReason = cardReason(ca, cb)
 		return
 	}
 	d := diffs[[2]int32{ca, cb}]
@@ -165,4 +156,24 @@ func (c *Compare) applyCards(row *diff.Row, ca, cb int32, diffs map[[2]int32]lib
 	} else {
 		row.Summary += ", " + part
 	}
+}
+
+// cardReason says why the cards of a pair are not compared, given the
+// card of each side (one at least is not a card number): the reason of
+// each side that has one, "card not loaded" for a side without a card
+// when the other has one, and "" when neither side has a card.
+func cardReason(ca, cb int32) string {
+	if ca == elab.CardNone && cb == elab.CardNone {
+		return ""
+	}
+	if ca == cb {
+		return library.CardReason(ca)
+	}
+	var parts []string
+	for i, n := range []int32{ca, cb} {
+		if n <= 0 {
+			parts = append(parts, library.CardReason(n)+" in "+"AB"[i:i+1])
+		}
+	}
+	return strings.Join(parts, ", ")
 }

@@ -1,0 +1,15 @@
+* a: cards local to subcircuits are not compared (REQ-CMP-090)
+.model nch nmos level=54 vth0=0.42
+.subckt inv a b vss
+.model nch nmos level=54 vth0=0.30
+M1 b a vss vss nch w=1u l=100n
+.ends
+.subckt buf a b vss
+.model nch nmos level=54 vth0=0.30
+M1 b a vss vss nch w=1u l=100n
+.ends
+.subckt top a b c d vss
+X1 a b vss inv
+X2 b d vss buf
+M2 c b vss vss nch w=1u l=100n
+.ends

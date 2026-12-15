@@ -225,6 +225,10 @@ func CardReason(n int32) string {
 		return "bins overlap"
 	case elab.CardMixed:
 		return "merged devices use different cards"
+	case elab.CardLocal:
+		return "local model card"
+	case elab.CardNone:
+		return "card not loaded"
 	}
 	return ""
 }
