@@ -82,6 +82,7 @@
 | `hierarchy` | `flatten` \| `per_subckt` | `flatten` | [hierarchy](../comparison/hierarchy.md) |
 | `match_model` | bool | `true` | [matching](../comparison/matching.md#graph-model) |
 | `net_map`, `model_map`, `cell_map` | table | `{}` | [matching](../comparison/matching.md), [normalisation](../comparison/normalization.md#models), [hierarchy](../comparison/hierarchy.md) |
+| `device_map` | list of `[A path, B path]` pairs | `[]` | [matching](../comparison/matching.md#manual-device-pairs); with `--set`: `device_map=MN12=XI3.M0,MN13=XI3.M1` |
 | `partial_match_threshold` | float | `0.5` | [matching](../comparison/matching.md) |
 | `name_case` | `auto` \| `sensitive` \| `insensitive` | `auto` | [normalisation](../comparison/normalization.md#names) |
 | `path_separators` | list | `[".", "/"]` | normalisation |

@@ -36,9 +36,53 @@ the Load screen:
 | Ignore instance names (`ignore_instance_names`) | `true` (default) | No device anchors; names only break ties. |
 | | `false` | Devices with equal normalised paths and compatible labels are anchored. |
 | `net_map` | user pairs | Always anchors (e.g. `{ "VDDA" = "VDD" }`). |
+| `device_map` | user pairs | Always anchors ([manual device pairs](#manual-device-pairs)). |
 
 Nets that are anchors on one side but have no counterpart are matched by
 topology like any other net and reported in the *Net mapping* view.
+
+## Manual device pairs
+
+When matching cannot pair two devices that the user knows to be the same
+(a device rebuilt with another topology around it, a symmetric structure
+tie-broken the wrong way), the user pairs them by hand: *Pair with…* in
+the [Devices view](../ui/screens/devices.md#pairing-devices-by-hand), or
+the `device_map` option in a [configuration file](../config/presets-and-config.md#comparison-options)
+or with `--set`.
+
+```toml
+[options]
+device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
+```
+
+- **REQ-CMP-044** Every `device_map` entry `[A path, B path]` whose two
+  devices exist and have the same device kind MUST be an anchor: the two
+  devices are paired whatever their models, parameters and connections,
+  before any other device anchor, and matching continues around them as
+  around any other anchor. The pair records the method `manual`.
+- Paths are written as the Devices view shows them (the A and B paths of
+  a row), and are normalised like device names
+  ([normalisation](normalization.md#names)) before they are looked up. A
+  path also finds a merged device through the path of any element merged
+  into it ([reduction](reduction.md)). In
+  [per-subcircuit mode](hierarchy.md#mode-2-per-subcircuit) the paths carry the cell prefix of
+  the rows (`inv.MN1`); an entry applies to the cell pair whose prefixes
+  both paths start with.
+- **REQ-CMP-045** An entry that cannot be applied MUST NOT stop the
+  comparison: it is skipped and reported with `CMP-W-DEVICE-MAP`, which
+  names the entry and the reason — a path that names no device, devices
+  of different kinds, or a device already paired by an earlier entry
+  (the first entry wins).
+- A manual pair is compared like any other pair: its parameters, model
+  and connections are classified as usual, so pairing two devices whose
+  nets differ gives a `conn` row, not an identical one. The explanation
+  reads "Paired by hand — 3/4 terminals, model differs. Names differ."
+- **REQ-CMP-046** In a circuit without symmetry, comparing with a
+  `device_map` whose entries repeat pairs that matching makes anyway MUST
+  give the same pairs and statuses as comparing without it; only the
+  method of those pairs becomes `manual`.
+- Manual pairs are not heuristic: they do not count in
+  `CMP-W-PARTIAL-MATCH`.
 
 ## Algorithm: anchored colour refinement with local commits
 
@@ -98,7 +142,8 @@ Every device pair and net pair records **how** it was made, shown in the UI
 | --- | --- |
 | `anchor-name` | Anchored by equal name. |
 | `anchor-port` | Anchored as port or global. |
-| `anchor-user` | From `net_map`. |
+| `anchor-user` | Nets only: from `net_map`. |
+| `manual` | Devices only: from `device_map` ([manual device pairs](#manual-device-pairs)). |
 | `topology` | Unique after refinement. |
 | `tie-break` | Chosen within a symmetric class (class size recorded). |
 | `partial` | Local assignment with score < 1 (some terminals differ). |

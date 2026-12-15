@@ -157,7 +157,8 @@ step:
 
 ## After 1.0 (candidates)
 
-- Manual pairing of devices in the UI ("pair these two").
+- ~~Manual pairing of devices in the UI ("pair these two").~~ Done:
+  `device_map` and *Pair with…* ([manual device pairs](comparison/matching.md#manual-device-pairs)).
 - Light theme.
 - SPEF input.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
