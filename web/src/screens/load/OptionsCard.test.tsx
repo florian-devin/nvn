@@ -146,4 +146,22 @@ describe("absorbExtra", () => {
     expect(o.extra).toEqual(["match_model = maybe", "tolerance = 1%", "# match_model = false"]);
     expect(moved).toEqual(["merge_caps"]);
   });
+
+  // REQ-UI-020
+  it("lists the manual device pairs and removes them", () => {
+    const changes: CompareOptions[] = [];
+    const opts = {
+      ...options,
+      device_map: [
+        { a: "MN12", b: "XI3.M0" },
+        { a: "MN13", b: "XI3.M1" },
+      ],
+    };
+    card({}, {}, (o) => changes.push(o), opts);
+    expect(screen.getByText("Manual device pairs")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove MN12 ↔ XI3.M0" }));
+    expect(changes.at(-1)?.device_map).toEqual([{ a: "MN13", b: "XI3.M1" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(changes.at(-1)?.device_map).toEqual([]);
+  });
 });

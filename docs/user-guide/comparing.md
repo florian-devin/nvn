@@ -26,9 +26,11 @@ Devices and nets are paired by connectivity, starting from **anchors**:
 - `net_names = "auto"`: no name anchors at all.
 - `net_map = { VDDA = "VDD" }` pairs nets whose names differ.
 - `ignore_instance_names = false` also anchors devices by name.
+- `device_map = [["MN12", "XI3.M0"]]` pairs two devices by hand (see
+  [Pairing devices by hand](results.md#pairing-devices-by-hand)).
 
 Each pair records how it was made (*anchor*, *topology*, *tie-break*,
-*partial*, *vote*). Symmetric structures (bit slices) need tie-breaks; a
+*partial*, *vote*, *manual*). Symmetric structures (bit slices) need tie-breaks; a
 warning says how many pairs depend on them.
 
 ## Hierarchy

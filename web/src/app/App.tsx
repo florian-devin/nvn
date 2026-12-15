@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage, type SideLetter } from "../api/client";
 import type {
   CompareOptions,
+  DevicePair,
   Job,
   Preset,
   RunEvent,
@@ -17,6 +18,7 @@ import { Callout } from "../components/Callout";
 import { Icon } from "../components/Icon";
 import { LoadScreen } from "../screens/load/LoadScreen";
 import { parseHash, writeHash } from "../lib/nav";
+import { withoutPair, withPair } from "../lib/deviceMap";
 import { ResultsScreen } from "../screens/results/ResultsScreen";
 import { SettingsDialog } from "../screens/settings/SettingsDialog";
 import { ShortcutsDialog } from "../screens/settings/ShortcutsDialog";
@@ -56,6 +58,7 @@ function normalise(o: CompareOptions) {
     path_separators: o.path_separators ? [...o.path_separators].sort() : null,
     exclude: o.exclude.filter((x) => x.trim() !== ""),
     extra: o.extra.filter((x) => x.trim() !== "" && !x.trim().startsWith("#")),
+    device_map: o.device_map ?? [],
   };
 }
 
@@ -73,6 +76,7 @@ export function App() {
   const [run, setRun] = useState<RunSummary | null>(null);
   const [runJob, setRunJob] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [pairFocus, setPairFocus] = useState<DevicePair | null>(null);
   const pendingRun = useRef<string | null>(null);
   // Comparison jobs that ended (job.done or job.failed received).
   const finishedJobs = useRef(new Set<string>());
@@ -192,20 +196,40 @@ export function App() {
     setStopped(true);
   }, []);
 
-  const compare = useCallback(async () => {
-    if (!options) return;
-    try {
-      const started = await api.run(options);
-      pendingRun.current = started.run;
-      setScreen("results");
-      // A quick comparison can end before the answer to POST /runs: its
-      // job.done and run.updated events were already handled.
-      if (finishedJobs.current.has(started.job)) loadRun(started.run, true);
-      else setRunJob(started.job);
-    } catch (e) {
-      setBanner(errorMessage(e));
-    }
-  }, [options, loadRun]);
+  const compare = useCallback(
+    async (with_?: CompareOptions) => {
+      const o = with_ ?? options;
+      if (!o) return;
+      try {
+        const started = await api.run(o);
+        pendingRun.current = started.run;
+        setScreen("results");
+        // A quick comparison can end before the answer to POST /runs: its
+        // job.done and run.updated events were already handled.
+        if (finishedJobs.current.has(started.job)) loadRun(started.run, true);
+        else setRunJob(started.job);
+      } catch (e) {
+        setBanner(errorMessage(e));
+      }
+    },
+    [options, loadRun],
+  );
+
+  // Pair with… and Unpair change device_map and compare again
+  // (specs/ui/screens/devices.md#pairing-devices-by-hand).
+  const pair = useCallback(
+    (a: string, b: string, unpair: boolean) => {
+      if (!options) return;
+      const next = {
+        ...options,
+        device_map: unpair ? withoutPair(options.device_map, a, b) : withPair(options.device_map, a, b),
+      };
+      setOptions(next);
+      setPairFocus(unpair ? null : { a, b });
+      void compare(next);
+    },
+    [options, compare],
+  );
 
   const cancelRun = useCallback(() => {
     if (runJob) void api.cancel(runJob);
@@ -362,6 +386,9 @@ export function App() {
               setOptions((o) => (o ? { ...o, ...classification(r.options) } : o));
             }}
             onError={setBanner}
+            onPair={pair}
+            pairFocus={pairFocus}
+            onPairFocused={() => setPairFocus(null)}
           />
         )}
         {settingsOpen && load.state === "ready" && (

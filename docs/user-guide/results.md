@@ -80,6 +80,31 @@ query = "model:rm1 status:b-only"
 reason = "Metal resistors added by extraction"
 ```
 
+## Pairing devices by hand
+
+When nvn leaves a device unpaired on each side but you know they are the
+same device, or when it chose the wrong partner in a symmetric
+structure, select the row and click *Pair with…* in the detail panel.
+Pick the device of the other side (the list starts with the devices that
+nobody paired; clear the query to search every device) and click *Pair
+and re-run*. Matching then keeps that pair whatever its connections and
+parameters, and compares it like any other pair: a manual pair whose
+nets differ is still a connection mismatch.
+
+Manual pairs show "Paired by hand" and the method *manual*
+(`method:manual`). *Unpair* removes one. They are listed on the Load
+screen with the other options, and are saved with *Save as preset*. In a
+configuration file they are the `device_map` option:
+
+```toml
+[options]
+device_map = [["MN12", "XI3.M0"]]
+```
+
+Write the paths as the Devices view shows them. An entry that names no
+device, pairs devices of different kinds, or reuses a device of an
+earlier entry is skipped with the warning `CMP-W-DEVICE-MAP`.
+
 ## Exports
 
 *Export report* saves the result as:

@@ -232,6 +232,9 @@ export const strings = {
         auto: "No name is trusted: every net is mapped by graph isomorphism.",
       },
       separators: "Hierarchy separators",
+      deviceMap: "Manual device pairs",
+      deviceMapHint: "Made with Pair with… in the device details; matching keeps them.",
+      clearPairs: "Clear",
       separatorsHint:
         "Each one reads as “.” in device and net names: add _ to pair XI289.XXM12 with XI289_XXM12.",
       addSeparator: "Add",
@@ -551,6 +554,22 @@ export const strings = {
     modelCardChanged: (a: string, b: string, summary: string) =>
       `The model cards differ (${a === b ? a : `${a} ↔ ${b}`}): ${summary}.`,
     modelCardNotCompared: (reason: string) => `Model cards not compared: ${reason}.`,
+    pairWith: "Pair with…",
+    unpair: "Unpair",
+    unpairHint: "Removes this manual pair and compares again",
+  },
+  pair: {
+    title: (path: string, side: string) => `Pair ${path} with a device of ${side}`,
+    hint: "Matching keeps this pair whatever its connections and parameters, and compares it like any other pair. The comparison runs again.",
+    query: "Devices query",
+    placeholder: "Instance, net, model or query — clear it to search every device",
+    closest: "closest candidate",
+    pairedWith: (path: string) => `now paired with ${path}`,
+    none: "No device matches this query.",
+    more: (shown: number, total: number) => `Showing ${shown} of ${total}: refine the query to find others.`,
+    loading: "Loading devices…",
+    confirm: "Pair and re-run",
+    list: "Candidate devices",
   },
   savedFilters: {
     button: "Saved filters",

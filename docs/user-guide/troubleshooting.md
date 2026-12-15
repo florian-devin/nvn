@@ -50,7 +50,8 @@ each file. Force the dialect with `--dialect-a D` / `--dialect-b D` or
   through the resistor network; if sub-nodes follow an unusual naming
   scheme, set `netlist.subnode_pattern`.
 - The closest candidate in the detail panel of an unpaired device shows
-  which pins differ.
+  which pins differ. When you know two devices are the same, pair them
+  with *Pair with…* ([pairing by hand](results.md#pairing-devices-by-hand)).
 
 ## Reporting a problem
 

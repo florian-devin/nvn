@@ -9,6 +9,7 @@ import { useResizable } from "../../components/Resize";
 import { eng, signedPercent } from "../../lib/format";
 import { strings } from "../../strings";
 import { MarkExpectedDialog } from "./Waivers";
+import { PairDialog } from "./PairDialog";
 import styles from "./DevicesView.module.css";
 
 interface DetailPanelProps {
@@ -21,6 +22,12 @@ interface DetailPanelProps {
   onSource: (side: "a" | "b", file: string, line: number) => void;
   /** Opens a net of a side in the Net mapping tab. */
   onNet: (side: "a" | "b", net: string) => void;
+  /**
+   * Pairs two devices by hand, or removes a manual pair (unpair), and
+   * compares again (specs/ui/screens/devices.md#pairing-devices-by-hand).
+   * Absent while a comparison runs.
+   */
+  onPair?: (a: string, b: string, unpair: boolean) => void;
 }
 
 /** Width bounds of the detail panel (px). */
@@ -28,13 +35,14 @@ export const panelBounds = { min: 300, max: 900, initial: 380 };
 
 /** Detail panel of the selected pair (specs/ui/screens/devices.md#detail-panel). */
 export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function DetailPanel(
-  { run, id, onClose, onSelect, onReclassify, onSource, onNet },
+  { run, id, onClose, onSelect, onReclassify, onSource, onNet, onPair },
   ref,
 ) {
   const t = strings.detail;
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
+  const [pairing, setPairing] = useState(false);
   useEffect(() => {
     api.device(run.id, id).then(
       (x) => {
@@ -229,6 +237,20 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                 {t.markExpected}
               </Button>
             )}
+            {row.method === "manual" && row.a && row.b ? (
+              <Button
+                size={32}
+                title={t.unpairHint}
+                disabled={!onPair}
+                onClick={() => onPair?.(row.a!.path, row.b!.path, true)}
+              >
+                {t.unpair}
+              </Button>
+            ) : (
+              <Button size={32} disabled={!onPair} onClick={() => setPairing(true)}>
+                {t.pairWith}
+              </Button>
+            )}
           </div>
           {d.waived_by.length > 0 && (
             <p className={styles.faint} role="status">
@@ -236,6 +258,17 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                 ? t.markedBy(d.waived_by.join(", "))
                 : t.partlyWaived(d.waived_by.join(", "))}
             </p>
+          )}
+          {pairing && onPair && (
+            <PairDialog
+              run={run.id}
+              detail={d}
+              onClose={() => setPairing(false)}
+              onPair={(a, b) => {
+                setPairing(false);
+                onPair(a, b, false);
+              }}
+            />
           )}
           {marking && (
             <MarkExpectedDialog
