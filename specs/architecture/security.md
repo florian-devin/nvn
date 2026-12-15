@@ -91,7 +91,10 @@ Netlists may come from third parties. The engine treats them as data:
 ## Process
 
 - The only child process nvn starts is the browser, executed with an argument
-  vector (no shell) — see [CLI](../cli/nvn-command.md#browser-launch).
+  vector (no shell) — see [CLI](../cli/nvn-command.md#browser-launch) — or,
+  once implemented, the [embedded window](../cli/embedded-window.md) helper,
+  which receives the token on stdin, never on its command line
+  (REQ-CLI-014).
 - On `SIGINT`/`SIGTERM` the server stops accepting connections, cancels jobs,
   removes its temporary directory and exits. Open connections get at most
   500 ms to finish (browsers keep pre-connected sockets that would otherwise

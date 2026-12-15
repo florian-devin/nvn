@@ -165,6 +165,20 @@ paired nets when both sides have parasitic resistance, with
 column, summary card and query fields, `nets.csv` columns and the HTML
 report. Point-to-point resistance stays a candidate.
 
+## 1.4 — Embedded window (proposed)
+
+Open the UI in nvn's own window on the host's WebKitGTK, with Firefox as
+the fallback ([embedded window](cli/embedded-window.md),
+[ADR-0009](adr/0009-embedded-window-on-system-webkitgtk.md),
+REQ-CLI-010…020, REQ-UI-021, REQ-UI-022). Open questions OQ-20…22.
+
+| Step | Branch | Content | Exit criteria |
+| --- | --- | --- | --- |
+| 1 | `spec/embedded-window` | This specification and ADR-0009. | Merged; ADR-0009 accepted. |
+| 2 | `feat/ui-webkit` | UI fixes for WebKitGTK, `beforeunload` while a job runs, Playwright WebKit in the end-to-end matrix (REQ-UI-021, REQ-UI-022). | Suite green in Firefox, Chromium and WebKit. |
+| 3 | `feat/window-helper` | `cmd/nvn-window` with purego, vendored, the three WebKitGTK APIs, protocol, navigation, downloads, rendering (REQ-CLI-013…018). | Helper unit tests and binary check green. |
+| 4 | `feat/window-launch` | Embedding, memfd launch, selection order and modes, options, config key, lifecycle, terminal output, user guide and man page (REQ-CLI-010…012, 019, 020). | Window smoke tests green on pull requests and nightly on the three APIs. |
+
 ## After 1.0 (candidates)
 
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:

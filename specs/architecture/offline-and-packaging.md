@@ -32,7 +32,9 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 
 - **REQ-GEN-005** nvn MUST have no runtime dependency other than the Linux
   kernel and, for interactive mode, Firefox. No Python, Node, JVM or shared
-  library is required.
+  library is required. The [embedded window](../cli/embedded-window.md)
+  (planned) uses WebKitGTK when the host has it; its absence is not an
+  error, nvn then opens Firefox.
 
 ## Supported platforms
 
@@ -41,6 +43,7 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 | OS | **RHEL 8 minimum** (and its rebuilds Rocky/Alma 8), RHEL 9 and later; other Linux distributions with kernel ≥ 4.18 are best effort |
 | CPU | x86_64 (amd64), aarch64 (arm64) |
 | Browser | Firefox ESR 115 or later, including the Ubuntu snap package |
+| Embedded window (planned) | WebKitGTK 2.38 or later, API 4.1, 4.0 (RHEL 8/9 `webkit2gtk3`) or 6.0 (RHEL 10 `webkitgtk6.0` from EPEL) — [embedded window](../cli/embedded-window.md#loading-webkitgtk) |
 | Display | The `DISPLAY` of the host where nvn runs (desktop session, VNC/remote desktop, or a display inherited by an LSF job), or headless with SSH port forwarding |
 
 The UI SHOULD also work in recent Chromium-based browsers, but only Firefox is
@@ -61,6 +64,9 @@ tested and launched automatically.
 - The front end is embedded from `web/dist/` by the `web` Go package. When it
   was not built, the binary serves a page saying so; release builds always
   include it.
+- The [embedded window](../cli/embedded-window.md#build-and-packaging)
+  helper (planned) is a second Go program, also built with
+  `CGO_ENABLED=0`, embedded in `nvn` for its architecture (REQ-CLI-013).
 - `make build` builds everything; `make release` builds both architectures
   and the archives below (`scripts/release.sh`), with fixed file order,
   owner and modification time, plus `SHA256SUMS`.
@@ -130,3 +136,4 @@ be added later; they must not add runtime dependencies.
   Playwright test also aborts and reports any request to another host.
 - A Go test asserts that no package outside `internal/server` and
   `internal/cli` (browser launch) imports `net`, `net/http` or `os/exec`.
+  The window helper (`cmd/nvn-window`, planned) imports none of them.

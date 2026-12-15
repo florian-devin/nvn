@@ -16,6 +16,7 @@ accepted; a later ADR may supersede an earlier one.
 | [0006](0006-toml-configuration.md) | TOML for human-edited configuration | Accepted |
 | [0007](0007-streaming-parasitic-reduction.md) | Reduce parasitic elements while parsing instead of storing them | Accepted |
 | [0008](0008-model-library-comparison.md) | Model libraries compared by key, in a mode of their own | Accepted |
+| [0009](0009-embedded-window-on-system-webkitgtk.md) | Embedded window on the system WebKitGTK | Proposed |
 
 ## Template
 

@@ -25,7 +25,8 @@ specs/
 │   ├── parallelism-and-resources.md  multi-core, LSF slots, memory limit
 │   └── performance.md         size classes (up to 100 GB) and targets
 ├── cli/
-│   └── nvn-command.md         command line, browser launch, batch mode
+│   ├── nvn-command.md         command line, browser launch, batch mode
+│   └── embedded-window.md     nvn's own UI window (WebKitGTK), Firefox fallback
 ├── input/
 │   ├── sources.md             files, folders, uploads, paste
 │   ├── format-detection.md    dialect detection rules

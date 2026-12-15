@@ -2,7 +2,8 @@
 
 > Status: Draft
 > Related: [architecture](../architecture/overview.md), [security](../architecture/security.md),
-> [input sources](../input/sources.md), [presets and config](../config/presets-and-config.md), [exports](../reports/exports.md)
+> [input sources](../input/sources.md), [presets and config](../config/presets-and-config.md), [exports](../reports/exports.md),
+> [embedded window](embedded-window.md)
 
 ## Synopsis
 
@@ -51,6 +52,12 @@ Opening Firefox… press Ctrl+C to stop.
 The CPU and memory lines follow [parallelism and resources](../architecture/parallelism-and-resources.md#reporting).
 
 ### Browser launch
+
+> Planned: nvn will first try its own [embedded window](embedded-window.md)
+> (WebKitGTK) between steps 2 and 3 below, and fall back to Firefox when
+> the window is unavailable (REQ-CLI-010…020, Draft). Until that is
+> implemented, the order below applies; afterwards it is the order with
+> `--no-window`.
 
 Firefox is started on the **same host as nvn**, with the `DISPLAY` (or
 `WAYLAND_DISPLAY`) of nvn's environment. Inside an LSF job this is the
@@ -169,6 +176,7 @@ and `--tree` cannot be combined. A duplicate section
 | `--log-file FILE` | Also write logs to a file. |
 
 Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
+`--window`, `--no-window` ([embedded window](embedded-window.md), planned),
 `--port N`, `--host ADDR`, `--allow-remote`, `--idle-timeout DURATION`.
 Using one of them with a sub-command is a usage error.
 
@@ -265,6 +273,7 @@ diagnostics or is not printed.
 | Variable | Meaning |
 | --- | --- |
 | `NVN_BROWSER` | Browser command (see above). |
+| `NVN_WINDOW`, `NVN_WINDOW_GPU`, `NVN_WINDOW_DEVTOOLS` | [Embedded window](embedded-window.md#options-and-environment) mode and debugging switches (planned). |
 | `NVN_INCLUDE_PATH` | Colon-separated extra include directories, appended after `-I`. |
 | `NVN_JOBS` | Default for `--jobs`. |
 | `NVN_MEMORY_LIMIT` | Default for `--memory-limit`. |
