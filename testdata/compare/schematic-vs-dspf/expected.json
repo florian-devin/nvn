@@ -100,6 +100,8 @@
       "vss",
       "vss!"
     ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
     "top_contributors": 16,
     "exclude": [],
     "compare_mode": "auto",
@@ -165,6 +167,16 @@
       "caps_b": 4,
       "total_a": 2e-15,
       "total_b": 2.6e-15
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "side A has no parasitic resistors",
+      "nets": 2,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 6,
+      "total_a": 0,
+      "total_b": 6.6
     },
     "matching": {
       "rounds": 3,
@@ -559,7 +571,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 1e-16
+      "ctotal_b": 1e-16,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "out",
@@ -569,7 +585,11 @@
       "pins_a": 3,
       "pins_b": 3,
       "ctotal_a": 2e-15,
-      "ctotal_b": 2.2e-15
+      "ctotal_b": 2.2e-15,
+      "rtotal_a": 0,
+      "rtotal_b": 2,
+      "rcount_a": 0,
+      "rcount_b": 2
     },
     {
       "net_a": "vdd",
@@ -579,7 +599,11 @@
       "pins_a": 4,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "vss",
@@ -589,7 +613,11 @@
       "pins_a": 5,
       "pins_b": 5,
       "ctotal_a": 2e-15,
-      "ctotal_b": 2.5e-15
+      "ctotal_b": 2.5e-15,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "mid",
@@ -598,7 +626,11 @@
       "pins_a": 4,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 4e-16
+      "ctotal_b": 4e-16,
+      "rtotal_a": 0,
+      "rtotal_b": 4.6,
+      "rcount_a": 0,
+      "rcount_b": 4
     }
   ],
   "capacitance": [

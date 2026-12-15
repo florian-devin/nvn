@@ -207,6 +207,8 @@ func Nets(d *elab.Design, o *Options) NetStats {
 			m.Port = m.Port || src.Port
 			m.Global = m.Global || src.Global
 			m.Internal = m.Internal && src.Internal
+			m.Res.AddSum(src.Res)
+			m.ResCount += src.ResCount
 		}
 	}
 	if ground >= 0 {

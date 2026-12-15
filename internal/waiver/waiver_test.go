@@ -59,7 +59,7 @@ func TestDecodeErrors(t *testing.T) {
 		{"version = 1\n[[waiver]]\nid = \"x\"\nquery = \"(model:x\"", "w.toml:2: waiver x: query:"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"device\", a = \"M1\" }\nexpect = { a = \"1\", b = \"2\" }", "w.toml:2: waiver x: expect needs param"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"cap\", a = \"N1\" }", "w.toml:4: target: a cap target names the two nets"},
-		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap, net or a library row kind"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap, res, net or a library row kind"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"model\", a = \"nch\" }", "w.toml:4: target: a model target takes name and section"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"family\", name = \"nch\", range = { lmin = \"1u\" } }", "w.toml:4: target: range and ordinal apply to model targets only"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"param\", name = \"dvth\" }\nparam = \"x\"", "w.toml:2: waiver x: a param target takes expect but not param"},
@@ -150,6 +150,8 @@ func TestApply(t *testing.T) {
 		row(4, diff.AOnly, "MP5", "", nil),
 	}
 	r.Capacitance = []compare.CapRow{{A: &compare.CapSide{Nets: [2]string{"BLB", "BL"}}, Outside: true}, {A: &compare.CapSide{Nets: [2]string{"X", "Y"}}}}
+	r.Nets = []compare.NetRow{{A: "VDD", B: "vdd", RTotalA: 10, RTotalB: 20, ROutside: true}, {A: "OUT", B: "OUT", RTotalA: 5, RTotalB: 5}}
+	r.Summary.Resistance = compare.ResSummary{Compared: true, Nets: 2, Outside: 1}
 	f, err := Decode("w.toml", []byte(specExample+`
 [[waiver]]
 id = "w-0004"
@@ -183,6 +185,21 @@ reason = "within tolerance"
 id = "w-0009"
 query = "nonsense"
 reason = "bad"
+
+[[waiver]]
+id = "w-0010"
+target = { kind = "res", a = "vdd" }
+reason = "power grid re-routed"
+
+[[waiver]]
+id = "w-0011"
+target = { kind = "res", b = "OUT" }
+reason = "within tolerance"
+
+[[waiver]]
+id = "w-0012"
+target = { kind = "res", a = "GONE" }
+reason = "gone"
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -198,6 +215,7 @@ reason = "bad"
 	want := map[string]string{
 		"w-0001": "applied", "w-0002": "applied", "w-0003": "applied", "w-0004": "applied",
 		"w-0005": "stale", "w-0006": "stale", "w-0007": "unused", "w-0008": "unused", "w-0009": "invalid",
+		"w-0010": "applied", "w-0011": "unused", "w-0012": "stale",
 	}
 	for _, st := range r.Waivers {
 		if st.Status != want[st.ID] {
@@ -219,6 +237,9 @@ reason = "bad"
 	}
 	if !r.Capacitance[0].Waived || r.Capacitance[0].Outside || r.Summary.Capacitance.Outside != 0 {
 		t.Errorf("caps %+v", r.Capacitance)
+	}
+	if n := r.Nets[0]; !n.RWaived || n.ROutside || strings.Join(n.RWaivedBy, ",") != "w-0010" || r.Summary.Resistance.Outside != 0 {
+		t.Errorf("resistance %+v %+v", r.Nets, r.Summary.Resistance)
 	}
 	if r.Summary.Differences != 2 || r.Summary.Devices.ByStatus["waived"] != 2 || r.Summary.Topology != "differs" {
 		t.Errorf("summary %+v", r.Summary)

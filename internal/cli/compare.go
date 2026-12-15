@@ -378,7 +378,7 @@ func exitFor(failOn string, r *compare.Result) int {
 		}
 		return ExitOK
 	}
-	if r.Summary.Topology != "matches" || r.Summary.Differences > 0 || r.Summary.Capacitance.Outside > 0 {
+	if r.Summary.Topology != "matches" || r.Summary.Differences > 0 || r.Summary.Capacitance.Outside > 0 || r.Summary.Resistance.Outside > 0 {
 		return ExitDifferences
 	}
 	return ExitOK
@@ -508,6 +508,12 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 	cs := sum.Capacitance
 	t.line(fmt.Sprintf("Capacitance  %d net pairs, %d outside ±%s; total %sF → %sF", cs.Pairs, cs.Outside,
 		pct(r.Options.CapTolerance), units.Format(cs.TotalA), units.Format(cs.TotalB)))
+	if rs := sum.Resistance; rs.Compared {
+		t.line(fmt.Sprintf("Resistance   %d nets, %d outside ±%s; total %sΩ → %sΩ", rs.Nets, rs.Outside,
+			pct(r.Options.ResTolerance), units.Format(rs.TotalA), units.Format(rs.TotalB)))
+	} else if rs.ResistorsA+rs.ResistorsB > 0 {
+		t.line("Resistance   not compared: " + rs.Reason)
+	}
 	for _, sr := range sum.Scope {
 		t.line(fmt.Sprintf("Excluded     %d in A, %d in B by %s", sr.ExcludedA, sr.ExcludedB, sr.Query))
 	}

@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"encoding/json"
 	"math/rand"
 	"testing"
 )
@@ -49,5 +50,26 @@ func TestCapSumExactAndOrderFree(t *testing.T) {
 	big.Add(1)
 	if f := big.Float64(); f < 0.999999 || f > 1.000001 {
 		t.Errorf("1 F: %s", big.Units())
+	}
+}
+
+// Covers: REQ-CMP-064
+func TestResSum(t *testing.T) {
+	var s ResSum
+	for i := 0; i < 10; i++ {
+		s.Add(0.1)
+	}
+	if s.Units() != "1000000000" || s.Float64() != 1 {
+		t.Errorf("10 × 0.1 Ω = %s units, %g Ω", s.Units(), s.Float64())
+	}
+	var big ResSum
+	big.Add(1e12) // beyond 2⁶² units
+	big.AddSum(ResUnits(-1e12))
+	if !big.IsZero() {
+		t.Errorf("1 TΩ − 1 TΩ = %s", big.Units())
+	}
+	b, err := json.Marshal(s)
+	if err != nil || string(b) != `{"ohm":1,"units_1e-9":"1000000000"}` {
+		t.Errorf("JSON %s %v", b, err)
 	}
 }

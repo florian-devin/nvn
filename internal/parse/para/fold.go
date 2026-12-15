@@ -256,6 +256,9 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			add(ab[0], ab[1], p)
 		}
 		for _, d := range r.Deferred {
+			if d.Res {
+				continue
+			}
 			c, ok := 0.0, false
 			if sc.Eval != nil {
 				c, ok = sc.Eval(d.Value)
@@ -281,6 +284,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			}
 		}
 	}
+	f.resistance()
 	f.probe(rules)
 	f.collect(rules)
 	ids := make([][2]int32, 0, len(pairs))
@@ -302,6 +306,105 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	}
 	f.P.Unfolded = len(f.Kept)
 	return f
+}
+
+// resistance sums the folded resistors per net (REQ-CMP-063): those
+// folded in their chunk, deferred ones once evaluated, and the network
+// edges whose two ends ended in one component. A kept edge joins two
+// components that hold different named nets, which are never merged, so
+// its ends stay apart.
+func (f *Folding) resistance() {
+	if !f.rules.Fold {
+		return
+	}
+	sums := map[int32]*Res{}
+	add := func(k string, s ir.ResSum, n int64) {
+		x := f.rep[f.find(f.resolve(k))]
+		t := sums[x]
+		if t == nil {
+			t = &Res{}
+			sums[x] = t
+		}
+		t.Sum.AddSum(s)
+		t.Count += n
+	}
+	for _, r := range f.sc.Runs {
+		for k, s := range r.Res {
+			add(k, s.Sum, s.Count)
+		}
+		for ei := range r.Edges {
+			e := &r.Edges[ei]
+			if e.Inductor {
+				continue
+			}
+			x, y := f.rep[f.find(f.resolve(e.A))], f.rep[f.find(f.resolve(e.B))]
+			if x != y {
+				continue
+			}
+			v, ok := ResValue(e.Value, e.M, e.HasM)
+			if !ok {
+				v, ok = f.eval(e.Value, e.M, e.HasM)
+			}
+			if !ok {
+				if e.Value.Raw != "" || e.Value.Expr != nil {
+					l := e.Loc
+					f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic resistor %s: value %q could not be evaluated; left out of the net's total resistance", e.Name, e.Value.Raw)
+				}
+				continue
+			}
+			add(e.A, ir.ResUnits(v), 1)
+		}
+		for _, d := range r.Deferred {
+			if !d.Res {
+				continue
+			}
+			v, ok := f.eval(d.Value, d.M, d.HasM)
+			if !ok {
+				l := d.Loc
+				f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic resistor %s: value %q could not be evaluated; left out of the net's total resistance", d.Name, d.Value.Raw)
+				continue
+			}
+			add(d.A, ir.ResUnits(v), 1)
+		}
+	}
+	ids := make([]int32, 0, len(sums))
+	for x := range sums {
+		ids = append(ids, x)
+	}
+	sort.Slice(ids, func(i, j int) bool { return f.keys[ids[i]] < f.keys[ids[j]] })
+	for _, x := range ids {
+		t := sums[x]
+		f.P.Summed += t.Count
+		f.P.NetRes = append(f.P.NetRes, ir.NetRes{Net: f.names[x], Sum: t.Sum, Count: t.Count})
+	}
+}
+
+// eval evaluates a resistor value and multiplier with the scope's
+// parameters: r / m.
+func (f *Folding) eval(v, m ir.Value, hasM bool) (float64, bool) {
+	if f.sc.Eval == nil {
+		return 0, false
+	}
+	r, ok := v.Num, v.IsNum
+	if !ok {
+		r, ok = f.sc.Eval(v)
+	}
+	if !ok {
+		return 0, false
+	}
+	if hasM {
+		mv, mok := m.Num, m.IsNum
+		if !mok {
+			mv, mok = f.sc.Eval(m)
+		}
+		if !mok {
+			return 0, false
+		}
+		if mv != 0 {
+			r /= mv
+		}
+	}
+	return r, true
 }
 
 func scopeName(s string) string {
