@@ -74,6 +74,7 @@
     "merge_series_r": false,
     "merge_parallel_r": false,
     "merge_parallel_mos": true,
+    "merge_series_mos": false,
     "exclude_sources": true,
     "tolerance": 0.01,
     "tolerance_per_param": {},
@@ -201,7 +202,8 @@
         "merged_caps": 0,
         "merged_series_r": 0,
         "merged_parallel_r": 0,
-        "merged_mos": 0
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
       },
       "parasitic_endpoints": {
         "section": 12,
@@ -226,7 +228,8 @@
         "merged_caps": 0,
         "merged_series_r": 0,
         "merged_parallel_r": 0,
-        "merged_mos": 0
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
       },
       "parasitic_endpoints": {
         "section": 12,
