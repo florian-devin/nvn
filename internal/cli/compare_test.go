@@ -150,7 +150,8 @@ func TestModelCardsDeclarationsOnly(t *testing.T) {
 }
 
 // summaryCase writes two netlists with 25 resistor mismatches and 23
-// missing includes on side A.
+// missing includes on side A: 24 diagnostics with the partial-match
+// warning, which has no location.
 func summaryCase(t *testing.T) (string, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -192,15 +193,16 @@ func TestSummaryLimits(t *testing.T) {
 		return n
 	}
 	cases := []struct {
-		args          []string
-		diffs, diags  int
-		more, diagHdr bool
+		args                     []string
+		diffs, diags             int
+		more, moreDiags, diagHdr bool
 	}{
-		{nil, 20, 20, true, true},
-		{[]string{"--max-differences", "5"}, 5, 20, true, true},
-		{[]string{"--max-differences=0", "--max-diagnostics", "0"}, 25, 23, false, true},
-		{[]string{"--max-differences", "25", "--max-diagnostics", "23"}, 25, 23, false, true},
-		{[]string{"--no-diagnostics"}, 20, 0, true, false},
+		{nil, 20, 20, true, true, true},
+		{[]string{"--max-differences", "5"}, 5, 20, true, true, true},
+		{[]string{"--max-diagnostics", "5"}, 20, 5, true, true, true},
+		{[]string{"--max-differences=0", "--max-diagnostics", "0"}, 25, 23, false, false, true},
+		{[]string{"--max-differences", "25", "--max-diagnostics", "24"}, 25, 23, false, false, true},
+		{[]string{"--no-diagnostics"}, 20, 0, true, false, false},
 	}
 	for _, c := range cases {
 		code, out, errb := run(c.args...)
@@ -216,9 +218,23 @@ func TestSummaryLimits(t *testing.T) {
 		if got := strings.Contains(out, "--max-differences 0 lists them all"); got != c.more {
 			t.Errorf("%v: more line = %v, want %v", c.args, got, c.more)
 		}
+		if got := strings.Contains(out, "--max-diagnostics 0 lists them all"); got != c.moreDiags {
+			t.Errorf("%v: diagnostics more line = %v, want %v", c.args, got, c.moreDiags)
+		}
+		if c.moreDiags && !strings.Contains(out, fmt.Sprintf("  … %d more (--max-diagnostics 0", 24-c.diags)) {
+			t.Errorf("%v: wrong count of diagnostics not listed:\n%s", c.args, out)
+		}
 		if got := strings.Contains(out, "Diagnostics ("); got != c.diagHdr {
 			t.Errorf("%v: Diagnostics section = %v, want %v", c.args, got, c.diagHdr)
 		}
+		if got := strings.Contains(out, "Diagnostics  24 errors and warnings (hidden by --no-diagnostics)"); got == c.diagHdr {
+			t.Errorf("%v: hidden diagnostics line = %v, want %v", c.args, got, !c.diagHdr)
+		}
+	}
+	// --strict with the diagnostics hidden still says why it fails.
+	if code, out, errb := run("--strict", "--no-diagnostics"); code != ExitInput ||
+		!strings.Contains(errb, "--strict: 24 errors and warnings") || strings.Contains(out, "missing1.sp") {
+		t.Errorf("--strict --no-diagnostics: exit %d\nstdout:\n%s\nstderr:\n%s", code, out, errb)
 	}
 	for _, bad := range []string{"-1", "x", ""} {
 		if code, _, errb := run("--max-differences=" + bad); code != ExitUsage || !strings.Contains(errb, "invalid --max-differences") {

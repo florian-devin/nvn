@@ -97,12 +97,8 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 	if !o.noSummary && !toStdout {
 		printLibrarySummary(t, env.Version, alloc, libs, res, o.summaryLimits())
 	}
-	if o.strict {
-		for _, d := range res.Diagnostics {
-			if d.Severity != ir.SevInfo {
-				return ExitInput
-			}
-		}
+	if strictFailure(env, o, res.Diagnostics) {
+		return ExitInput
 	}
 	return exitFor(o.failOn, res)
 }
@@ -212,7 +208,9 @@ func printLibrarySummary(t term, version string, a resources.Allocation, libs [2
 			warn = append(warn, d)
 		}
 	}
-	if len(warn) > 0 && !lim.noDiagnostics {
+	if len(warn) > 0 && lim.noDiagnostics {
+		printHiddenDiagnostics(t, len(warn))
+	} else if len(warn) > 0 {
 		t.line("")
 		t.line(t.style("1", fmt.Sprintf("Diagnostics (%d errors and warnings)", len(warn))))
 		for i, d := range warn {

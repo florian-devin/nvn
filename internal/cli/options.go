@@ -75,12 +75,10 @@ type options struct {
 	run        bool
 	noSummary  bool
 	// Lines of the text summary; see summaryLimits.
-	maxDifferences    int
-	maxDifferencesSet bool
-	maxDiagnostics    int
-	maxDiagnosticsSet bool
-	noDiagnostics     bool
-	failOn            string
+	maxDifferences int
+	maxDiagnostics int
+	noDiagnostics  bool
+	failOn         string
 	// compareMode is set by --libraries and --netlists; sectionNames by
 	// --section and sectionMap by --section-map.
 	compareMode  string
@@ -89,7 +87,8 @@ type options struct {
 }
 
 func defaultOptions() options {
-	return options{logLevel: "warn", host: "127.0.0.1", idleTimeout: 15 * time.Minute}
+	return options{logLevel: "warn", host: "127.0.0.1", idleTimeout: 15 * time.Minute,
+		maxDifferences: defaultSummaryLimit, maxDiagnostics: defaultSummaryLimit}
 }
 
 var optionTable = []option{
@@ -224,16 +223,16 @@ var parseOptions = []option{
 	{long: "max-differences", arg: "N", command: "compare", help: "List at most N differences in the text summary (default 20; 0 lists them all).",
 		set: func(o *options, v string) error {
 			n, err := parseLimit("--max-differences", v)
-			o.maxDifferences, o.maxDifferencesSet = n, true
+			o.maxDifferences = n
 			return err
 		}},
 	{long: "max-diagnostics", arg: "N", command: "compare", help: "List at most N errors and warnings in the text summary (default 20; 0 lists them all).",
 		set: func(o *options, v string) error {
 			n, err := parseLimit("--max-diagnostics", v)
-			o.maxDiagnostics, o.maxDiagnosticsSet = n, true
+			o.maxDiagnostics = n
 			return err
 		}},
-	{long: "no-diagnostics", command: "compare", help: "Leave the Diagnostics section out of the text summary.",
+	{long: "no-diagnostics", command: "compare", help: "Do not list the errors and warnings in the text summary (one line counts them).",
 		set: func(o *options, _ string) error { o.noDiagnostics = true; return nil }},
 	{long: "fail-on", arg: "WHAT", command: "compare", help: "Differences that give exit code 1: any (default), topology or never.",
 		set: func(o *options, v string) error {
@@ -293,14 +292,7 @@ type summaryLimits struct {
 }
 
 func (o *options) summaryLimits() summaryLimits {
-	l := summaryLimits{differences: defaultSummaryLimit, diagnostics: defaultSummaryLimit, noDiagnostics: o.noDiagnostics}
-	if o.maxDifferencesSet {
-		l.differences = o.maxDifferences
-	}
-	if o.maxDiagnosticsSet {
-		l.diagnostics = o.maxDiagnostics
-	}
-	return l
+	return summaryLimits{differences: o.maxDifferences, diagnostics: o.maxDiagnostics, noDiagnostics: o.noDiagnostics}
 }
 
 // reached reports whether a list limited to max lines (0: no limit) is

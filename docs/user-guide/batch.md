@@ -20,7 +20,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--summary` / `--no-summary` | Print the text summary (default on). |
 | `--max-differences N` | List at most N differences in the summary (default 20; `0` lists them all). |
 | `--max-diagnostics N` | List at most N errors and warnings in the summary (default 20; `0` lists them all). |
-| `--no-diagnostics` | Leave the Diagnostics section out of the summary. |
+| `--no-diagnostics` | Do not list the errors and warnings in the summary (one line still counts them). |
 | `--timestamps` | Add the date to the reports (off: identical inputs give identical files). |
 
 All options of the interactive mode that describe the netlists and the

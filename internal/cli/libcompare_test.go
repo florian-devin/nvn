@@ -293,7 +293,8 @@ func TestLibrarySummaryLimits(t *testing.T) {
 		t.Errorf("default: no diagnostics:\n%s", out)
 	}
 	_, out, _ = libCase(t, "lib-coverage-gap", "--no-diagnostics")
-	if strings.Contains(out, "Diagnostics") || strings.Contains(out, "LIB-W-BIN-GAP") {
+	if strings.Contains(out, "Diagnostics (") || strings.Contains(out, "LIB-W-BIN-GAP") ||
+		!strings.Contains(out, "errors and warnings (hidden by --no-diagnostics)") {
 		t.Errorf("--no-diagnostics:\n%s", out)
 	}
 }

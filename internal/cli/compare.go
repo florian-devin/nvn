@@ -276,12 +276,8 @@ func runCompare(env Env, o options) int {
 	if !o.noSummary && !toStdout {
 		printSummary(t, env.Version, alloc, cmp, res, o.summaryLimits())
 	}
-	if o.strict {
-		for _, d := range res.Diagnostics {
-			if d.Severity != ir.SevInfo {
-				return ExitInput
-			}
-		}
+	if strictFailure(env, o, res.Diagnostics) {
+		return ExitInput
 	}
 	return exitFor(o.failOn, res)
 }
@@ -434,6 +430,33 @@ func printDiags(w io.Writer, nl *ir.Netlist, ds []ir.Diagnostic) {
 	}
 }
 
+// strictFailure reports whether --strict turns the diagnostics into an
+// input error and, if so, says why on stderr: the summary may not show
+// them (--no-summary, --no-diagnostics, --json -).
+func strictFailure(env Env, o options, ds []ir.Diagnostic) bool {
+	if !o.strict {
+		return false
+	}
+	n := 0
+	for _, d := range ds {
+		if d.Severity != ir.SevInfo {
+			n++
+		}
+	}
+	if n == 0 {
+		return false
+	}
+	fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs\n", n)
+	return true
+}
+
+// printHiddenDiagnostics prints the line that replaces the Diagnostics
+// section under --no-diagnostics.
+func printHiddenDiagnostics(t term, n int) {
+	t.line("")
+	t.line(fmt.Sprintf("Diagnostics  %d errors and warnings (hidden by --no-diagnostics)", n))
+}
+
 func printSummary(t term, version string, a resources.Allocation, c *compare.Compare, r *compare.Result, lim summaryLimits) {
 	t.line(t.style("1", "nvn "+version))
 	t.field("CPU", a.CPULine())
@@ -530,7 +553,9 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 			warn = append(warn, d)
 		}
 	}
-	if len(warn) > 0 && !lim.noDiagnostics {
+	if len(warn) > 0 && lim.noDiagnostics {
+		printHiddenDiagnostics(t, len(warn))
+	} else if len(warn) > 0 {
 		t.line("")
 		t.line(t.style("1", fmt.Sprintf("Diagnostics (%d errors and warnings)", len(warn))))
 		for i, d := range warn {
