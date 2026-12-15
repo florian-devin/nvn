@@ -117,7 +117,8 @@
       "nfmax"
     ],
     "compare_section_params": true,
-    "model_param_defaults": []
+    "model_param_defaults": [],
+    "model_cards": "flag"
   },
   "run": {
     "option_origins": {

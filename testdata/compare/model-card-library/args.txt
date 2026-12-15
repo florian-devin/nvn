@@ -1,0 +1,3 @@
+--set netlist.model_libraries=full
+--set model_cards=mismatch
+--set mos_width_convention=per_finger

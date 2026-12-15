@@ -39,7 +39,7 @@ buttons) and from batch mode.
 
 | File | Columns |
 | --- | --- |
-| `devices.csv` | `status, underlying_status, kind, model_a, model_b, path_a, path_b, nets_a, nets_b, changed, delta_max, summary, waived, method, merged_a, merged_b, source_a, source_b` (+ `<param>_a, <param>_b` for parameters requested with `--csv-params w,l,nf`) |
+| `devices.csv` | `status, underlying_status, kind, model_a, model_b, path_a, path_b, nets_a, nets_b, changed, delta_max, summary, waived, method, merged_a, merged_b, source_a, source_b, model_changed, modelcard` (+ `<param>_a, <param>_b` for parameters requested with `--csv-params w,l,nf`) |
 | `capacitance.csv` | `net_a1, net_a2, net_b1, net_b2, c_a, c_b, count_a, count_b, delta, outside, unmatched, waived` |
 | `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a` |
 | `subcircuits.csv` | `cell_a, cell_b, path, status, devices_a, devices_b, differences` |

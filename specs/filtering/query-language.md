@@ -94,6 +94,7 @@ side (`a.name`, `b.model`, `b.w`).
 | `merged` | number | Number of origin elements (1 when not merged). |
 | `method` | enum | Pairing method ([matching](../comparison/matching.md#pairing-methods)). |
 | `waived` | boolean | Covered by a waiver. |
+| `modelchanged` | boolean | The model cards of the pair differ ([REQ-CMP-090](../comparison/model-libraries.md#model-cards-in-netlist-comparisons)). |
 | `file`, `line` | text, number | Source location. |
 
 ## Fields — Capacitance view

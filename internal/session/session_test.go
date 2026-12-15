@@ -582,3 +582,44 @@ func TestMergeUnused(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// Covers: REQ-CMP-090
+func TestModelCardFlag(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "model-card-changed/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "model-card-changed/b/top.cir"))
+	id := runCompare(t, s, s.InitialOptions())
+	page, err := s.Devices(id, DeviceQuery{Q: "modelchanged:true status:identical,mismatch"})
+	if err != nil || page.Error != nil || page.Total != 1 || !page.Rows[0].ModelChanged || page.Rows[0].Status != "identical" {
+		t.Fatalf("modelchanged:true = %+v %v", page, err)
+	}
+	d, err := s.DeviceDetail(id, page.Rows[0].ID)
+	if err != nil || d.ModelCard == nil || d.ModelCard.CardA != "nch.1" || d.ModelCard.Summary != "vth0 0.42 → 0.43" {
+		t.Fatalf("detail = %+v %v", d.ModelCard, err)
+	}
+	all, _ := s.Devices(id, DeviceQuery{Q: "modelchanged:false status:identical"})
+	if all.Total != 3 {
+		t.Errorf("modelchanged:false = %d rows", all.Total)
+	}
+}
+
+// Covers: REQ-CMP-090, REQ-CMP-002
+func TestReclassifyModelCards(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "model-card-changed/a/top.cir"))
+	load(t, s, "b", filepath.Join(fixtures, "model-card-changed/b/top.cir"))
+	id := runCompare(t, s, s.InitialOptions())
+	mode := "mismatch"
+	sum, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &mode})
+	if err != nil || sum.Options.Extra[len(sum.Options.Extra)-1] != "model_cards=mismatch" {
+		t.Fatalf("reclassify: %+v %v", sum.Options.Extra, err)
+	}
+	page, _ := s.Devices(id, DeviceQuery{})
+	if page.Total != 1 || page.Rows[0].Status != "mismatch" || !page.Rows[0].ModelChanged {
+		t.Errorf("model_cards = mismatch: %+v", page.Rows)
+	}
+	bad := "sometimes"
+	if _, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &bad}); err == nil {
+		t.Error("invalid model_cards accepted")
+	}
+}

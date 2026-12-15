@@ -40,7 +40,12 @@ type Options struct {
 	ModelMap map[string]string
 	// TopContributors is the number of largest capacitors kept per pair.
 	TopContributors int
-	Pool            *parallel.Pool
+	// Card, when set, selects the model card of a device with a model
+	// (REQ-CMP-090). It is called with the instance's parameters
+	// normalised and before MOS totals, so that the geometry is the
+	// instance's own; perFinger says that its w is per finger.
+	Card func(d *elab.Design, dev *elab.Device, perFinger bool) int32
+	Pool *parallel.Pool
 }
 
 // Name returns the normalised form of a name (REQ-CMP-010): Spectre
@@ -336,6 +341,9 @@ func Devices(d *elab.Design, o *Options) {
 			dev.NormPath = Name(dev.Path, o)
 			dev.Params = params(dev, o)
 			dev.ModelKey = modelKey(d, dev, modelMap, o)
+			if o.Card != nil && dev.Model != "" && dev.Card == elab.CardNone {
+				dev.Card = o.Card(d, dev, classify.IsMOS(dev.Kind) && perFinger(dev.Model, o))
+			}
 			if o.MOSTotals && classify.IsMOS(dev.Kind) {
 				Totals(dev, perFinger(dev.Model, o))
 			}

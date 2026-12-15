@@ -75,6 +75,9 @@ type Options struct {
 	BinRangeParams       []string                `json:"bin_range_params"`
 	CompareSectionParams bool                    `json:"compare_section_params"`
 	ModelParamDefaults   []library.ModelDefaults `json:"model_param_defaults"`
+	// ModelCards compares the model cards of paired devices in netlist
+	// mode (REQ-CMP-090): ignore, flag or mismatch.
+	ModelCards string `json:"model_cards"`
 }
 
 // DefaultPreset is the preset applied when none is chosen
@@ -128,6 +131,7 @@ func Defaults() Options {
 		BinRangeParams:        append([]string{}, library.DefaultBinRangeParams...),
 		CompareSectionParams:  true,
 		ModelParamDefaults:    []library.ModelDefaults{},
+		ModelCards:            "flag",
 	}
 }
 
@@ -448,6 +452,13 @@ var setters = map[string]func(o *Options, v string) error{
 			}
 			o.ModelParamDefaults = append(o.ModelParamDefaults, d)
 		}
+		return nil
+	},
+	"model_cards": func(o *Options, v string) error {
+		if v != "ignore" && v != "flag" && v != "mismatch" {
+			return fmt.Errorf("expected ignore, flag or mismatch")
+		}
+		o.ModelCards = v
 		return nil
 	},
 	"top_contributors": func(o *Options, v string) error {

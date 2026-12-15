@@ -1,0 +1,9 @@
+* a: model cards read from a library section (REQ-CMP-090)
+.lib 'models.lib' tt
+.subckt top a b c vss
+M1 b a vss vss nch w=600n l=100n nf=2
+M2 a b vss vss nch w=500n l=100n
+M3 c a vss vss nch w=500n l=100n
+M4 c a vss vss nch w=2u l=100n
+M5 vss c a vss nch w=1u
+.ends

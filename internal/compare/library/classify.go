@@ -639,37 +639,8 @@ func (c *Compare) modelRow(p *pair, mp *modelPair, o Classification) Row {
 			paramsB = cardParams(mp.b, mp.fam.dims)
 		}
 	}
-	nStructural := 0
-	if mp.a != nil && mp.b != nil {
-		row.Params = structuralParams(mp.a, mp.b)
-		nStructural = len(row.Params)
-	}
-	// Card parameters: the union of both cards, in name order.
-	i, j := 0, 0
-	for i < len(paramsA) || j < len(paramsB) {
-		var x, y *value
-		switch {
-		case j >= len(paramsB) || i < len(paramsA) && paramsA[i].Name < paramsB[j].Name:
-			x = &paramsA[i]
-			i++
-		case i >= len(paramsA) || paramsB[j].Name < paramsA[i].Name:
-			y = &paramsB[j]
-			j++
-		default:
-			x, y = &paramsA[i], &paramsB[j]
-			i++
-			j++
-		}
-		name := x
-		if name == nil {
-			name = y
-		}
-		var def *float64
-		if mp.a != nil && mp.b != nil && (x == nil || y == nil) {
-			def = modelDefault(o.ModelDefaults, name.Name, names...)
-		}
-		row.Params = append(row.Params, compareParam(o.Diff, name.Name, x, y, o.Diff.Ignored(name.Name, names...), def))
-	}
+	var nStructural int
+	row.Params, nStructural = compareCards(mp.a != nil && mp.b != nil, mp.a, mp.b, paramsA, paramsB, names, o)
 	switch {
 	case mp.b == nil:
 		row.Status, row.Summary = diff.AOnly, "Not found in B"
@@ -880,4 +851,42 @@ func (r *Result) Group() []GroupRow {
 		}
 	}
 	return out
+}
+
+// compareCards compares two cards: the structural fields when both are
+// given (pair), then the union of the card parameters paramsA and
+// paramsB (in name order), in name order. It returns the parameters and
+// the number of structural ones, which come first.
+func compareCards(pair bool, a, b *model, paramsA, paramsB []value, names []string, o Classification) ([]Param, int) {
+	var out []Param
+	if pair {
+		out = structuralParams(a, b)
+	}
+	nStructural := len(out)
+	i, j := 0, 0
+	for i < len(paramsA) || j < len(paramsB) {
+		var x, y *value
+		switch {
+		case j >= len(paramsB) || i < len(paramsA) && paramsA[i].Name < paramsB[j].Name:
+			x = &paramsA[i]
+			i++
+		case i >= len(paramsA) || paramsB[j].Name < paramsA[i].Name:
+			y = &paramsB[j]
+			j++
+		default:
+			x, y = &paramsA[i], &paramsB[j]
+			i++
+			j++
+		}
+		name := x
+		if name == nil {
+			name = y
+		}
+		var def *float64
+		if pair && (x == nil || y == nil) {
+			def = modelDefault(o.ModelDefaults, name.Name, names...)
+		}
+		out = append(out, compareParam(o.Diff, name.Name, x, y, o.Diff.Ignored(name.Name, names...), def))
+	}
+	return out, nStructural
 }

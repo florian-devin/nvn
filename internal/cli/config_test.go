@@ -352,7 +352,7 @@ func TestCompareCSVAndView(t *testing.T) {
 	// The view rule of the UI: no status clause lists the differences
 	// only (review of PR 8), so M2 (identical) is left out.
 	dev := strings.Split(strings.TrimSpace(read("devices.csv")), "\n")
-	if len(dev) != 2 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,w_a,w_b,l_a,l_b" {
+	if len(dev) != 2 || dev[0] != "status,underlying_status,kind,model_a,model_b,path_a,path_b,nets_a,nets_b,changed,delta_max,summary,waived,method,merged_a,merged_b,source_a,source_b,model_changed,modelcard,w_a,w_b,l_a,l_b" {
 		t.Fatalf("devices.csv:\n%s", strings.Join(dev, "\n"))
 	}
 	if html := read("sub/report.html"); !strings.Contains(html, "<title>top vs top — nvn report</title>") || !strings.Contains(html, "type:nmos,pmos") {

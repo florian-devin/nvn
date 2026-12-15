@@ -206,6 +206,8 @@ type ClassificationPatch struct {
 	Tolerance       *float64       `json:"tolerance"`
 	IgnoreParams    *[]string      `json:"ignore_params"`
 	IgnoreParamsFor *[]ModelIgnore `json:"ignore_params_for"`
+	// ModelCards is ignore, flag or mismatch (REQ-CMP-090).
+	ModelCards *string `json:"model_cards"`
 }
 
 // DeviceEnd is one side of a device row.
@@ -237,6 +239,9 @@ type DeviceRow struct {
 	Waived  bool     `json:"waived"`
 	// BadRoles are the pin roles whose nets do not correspond.
 	BadRoles []string `json:"bad_roles"`
+	// ModelChanged is set when the model cards of the pair differ
+	// (REQ-CMP-090).
+	ModelChanged bool `json:"model_changed"`
 }
 
 // FacetValue is a value of a facet with its count.
@@ -323,6 +328,24 @@ type DeviceDetail struct {
 	OriginsA  []Origin   `json:"origins_a"`
 	OriginsB  []Origin   `json:"origins_b"`
 	Score     float64    `json:"score"`
+	// ModelCard is the comparison of the model cards of the pair, nil
+	// when they were not compared (REQ-CMP-090).
+	ModelCard *ModelCard `json:"model_card"`
+}
+
+// ModelCard is the comparison of the model cards of a device pair
+// (REQ-CMP-090).
+type ModelCard struct {
+	// CardA and CardB name the compared cards (the selected bins), set
+	// when they differ.
+	CardA string `json:"card_a"`
+	CardB string `json:"card_b"`
+	// Changed lists the differing card fields and parameters; Summary
+	// describes them.
+	Changed []string `json:"changed"`
+	Summary string   `json:"summary"`
+	// Reason says why the cards were not compared ("no bin in B", …).
+	Reason string `json:"reason"`
 }
 
 // QueryRequest is the body of POST /query/validate.

@@ -132,3 +132,18 @@ func TestScopeExclusionsCounted(t *testing.T) {
 		t.Errorf("bad scope: exit %d: %s", c, errb.String())
 	}
 }
+
+// Covers: REQ-CMP-090
+func TestModelCardsDeclarationsOnly(t *testing.T) {
+	// Without model_libraries = full, the cards of the library are not
+	// loaded: nothing is compared.
+	dir, _ := filepath.Abs(filepath.Join(compareCases, "model-card-library"))
+	e, out, errb := env([]string{"compare", "--json", "-", "--no-summary", "--set", "model_cards=mismatch",
+		filepath.Join(dir, "a"), filepath.Join(dir, "b")}, nil)
+	if code := Main(e); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if s := out.String(); strings.Contains(s, "model_changed") || strings.Contains(s, "modelcard") {
+		t.Errorf("cards compared without model_libraries = full")
+	}
+}

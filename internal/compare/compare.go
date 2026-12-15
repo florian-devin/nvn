@@ -116,6 +116,9 @@ type Compare struct {
 	pool     *parallel.Pool
 	// Cancelled is set when Env.Cancelled stopped the run.
 	Cancelled bool
+	// cards are the model cards of each side, when both sides load some
+	// (REQ-CMP-090).
+	cards [2]*library.Cards
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -168,6 +171,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		return c
 	}
 	fold := o.NameCase == "insensitive" || o.NameCase == "auto" && (c.A.Design.SpiceFamily || c.B.Design.SpiceFamily)
+	c.loadCards(a, b, fold, env)
 	if !c.stages(fold, env, progress) {
 		c.Fatal = true
 		return c
@@ -266,6 +270,7 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 	o := &c.Options
 	progress("normalize")
 	no := o.normalizeOptions(fold, env.Pool)
+	no.Card = c.cardSelector()
 	for _, s := range []*Side{&c.A, &c.B} {
 		s.NetStats = normalize.Nets(s.Design, &no)
 		normalize.Devices(s.Design, &no)
@@ -610,6 +615,7 @@ func (c *Compare) Classify(version string) *Result {
 	if pool == nil {
 		pool = parallel.New(1)
 	}
+	cardDiffs := c.cardDiffs(pool)
 	shards := parallel.Shards(len(jobs), rowShard)
 	pool.For(len(shards), func(si int) {
 		for k := shards[si][0]; k < shards[si][1]; k++ {
@@ -631,6 +637,9 @@ func (c *Compare) Classify(version string) *Result {
 				if cl := m.ClosestB[ib]; cl >= 0 {
 					row.Closest = a.Devices[cl].Path
 				}
+			}
+			if cardDiffs != nil && ia >= 0 && ib >= 0 {
+				c.applyCards(&row.Row, a.Devices[ia].Card, b.Devices[ib].Card, cardDiffs)
 			}
 			row.ID = k
 			row.UnderlyingStatus = row.Status

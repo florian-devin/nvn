@@ -186,6 +186,17 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
             </section>
           )}
 
+          {d.model_card && (
+            <section className={styles.panelSection}>
+              <h3 className={styles.overline}>{t.modelCard}</h3>
+              <p className={d.model_card.reason ? styles.faint : undefined}>
+                {d.model_card.reason
+                  ? t.modelCardNotCompared(d.model_card.reason)
+                  : t.modelCardChanged(d.model_card.card_a, d.model_card.card_b, d.model_card.summary)}
+              </p>
+            </section>
+          )}
+
           {(d.origins_a.length > 1 || d.origins_b.length > 1) && (
             <section className={styles.panelSection}>
               <h3 className={styles.overline}>{t.merged}</h3>

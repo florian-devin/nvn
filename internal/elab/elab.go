@@ -95,6 +95,58 @@ type Device struct {
 	// and the model key used for matching.
 	NormPath string
 	ModelKey string
+	// Card is the model card selected for the device by normalisation
+	// when model cards are compared (REQ-CMP-090): a card number (> 0)
+	// of the side's card set, CardNone, or a reason the cards of the
+	// device are not compared (CardNoGeometry, …).
+	Card int32
+}
+
+// Card values of a device that has no selected card.
+const (
+	// CardNone: no card is loaded for the device's model.
+	CardNone int32 = 0
+	// CardNoGeometry: the geometry that selects a bin cannot be evaluated.
+	CardNoGeometry int32 = -1
+	// CardNoBin: no bin of the family contains the geometry.
+	CardNoBin int32 = -2
+	// CardOverlap: more than one bin contains the geometry.
+	CardOverlap int32 = -3
+	// CardMixed: the device merges devices with different cards.
+	CardMixed int32 = -4
+	// CardLocal: the device's model is a card local to a subcircuit,
+	// which model card comparison does not cover.
+	CardLocal int32 = -5
+)
+
+// localModel reports whether a model name resolves to a card defined in
+// a subcircuit (cell or an enclosing definition) rather than a global
+// one: a model of that name, or a bin of a family of that name.
+func localModel(cell *ir.Subckt, name string, spectre bool) bool {
+	for c := cell; c != nil; c = c.Parent {
+		if len(c.Models) == 0 {
+			continue
+		}
+		if _, ok := c.Models[ir.KeyIn(name, spectre)]; ok {
+			return true
+		}
+		if _, ok := c.Models[ir.Key(name)]; ok {
+			return true
+		}
+		for _, m := range c.Models {
+			if m.BinOf != "" && (m.BinOf == name || !m.Spectre && strings.EqualFold(m.BinOf, name)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// MergeCard records in head the card of a device merged into it.
+func MergeCard(head *Device, other *Device) {
+	if head.Card != other.Card {
+		head.Card = CardMixed
+	}
 }
 
 // CapPair is the capacitance between two flat nets (Nets[0] < Nets[1],
@@ -747,6 +799,9 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		if k, ok := sh.e.o.MOSNames[ir.Key(el.Master)]; ok {
 			dev.Kind = k
 		}
+	}
+	if el.Master != "" && localModel(f.cell, el.Master, el.Spectre) {
+		dev.Card = CardLocal
 	}
 	env := &paramEnv{params: el.Params, scope: f.scope}
 	if el.Value != nil {

@@ -840,6 +840,22 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 			r.opts.IgnoreParamsFor = append(r.opts.IgnoreParamsFor, m)
 		}
 	}
+	if p.ModelCards != nil {
+		if err := o.Set("model_cards", *p.ModelCards); err != nil {
+			r.mu.Unlock()
+			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+		// The option has no Load screen control: it travels as an extra
+		// KEY=VALUE line.
+		extra := []string{}
+		for _, x := range r.opts.Extra {
+			if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != "model_cards" {
+				extra = append(extra, x)
+			}
+		}
+		r.opts.Extra = append(extra, "model_cards="+o.ModelCards)
+		r.cmpOptions.ModelCards = o.ModelCards
+	}
 	if r.lib != nil {
 		r.lib.Options = o
 	} else {
@@ -990,6 +1006,10 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 	d := api.DeviceDetail{Row: r.st.apiRow(row), Explanation: src.Explanation, Closest: src.Closest, ClosestID: -1,
 		WaivedBy:  append([]string{}, src.WaivedBy...),
 		Terminals: []api.Terminal{}, Params: []api.Param{}, OriginsA: []api.Origin{}, OriginsB: []api.Origin{}, Score: src.Score}
+	if src.ModelChanged || src.ModelCardReason != "" {
+		d.ModelCard = &api.ModelCard{CardA: src.CardA, CardB: src.CardB, Changed: append([]string{}, src.ModelCard...),
+			Summary: src.ModelCardSummary, Reason: src.ModelCardReason}
+	}
 	ia, ib := devIndex(r.cmp, r.st, row)
 	a, b := r.cmp.A.Design, r.cmp.B.Design
 	// Terminals: from the diff for differing rows, from the pins otherwise.
