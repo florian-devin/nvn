@@ -163,7 +163,9 @@ export function OptionsCard({
                   ...p.options,
                   exclude: options.exclude,
                   extra: options.extra,
-                  device_map: options.device_map,
+                  // A preset with manual pairs brings them; otherwise the
+                  // pairs made for these netlists stay.
+                  device_map: p.options.device_map?.length ? p.options.device_map : options.device_map,
                 });
             }}
           >
@@ -278,7 +280,7 @@ export function OptionsCard({
                       <RemovableChip
                         key={`${p.a}\u0000${p.b}`}
                         label={`${p.a} ↔ ${p.b}`}
-                        onRemove={() => set("device_map", withoutPair(options.device_map, p.a, p.b))}
+                        onRemove={() => set("device_map", withoutPair(options.device_map, p))}
                       />
                     ))}
                     <Button variant="ghost" size={32} onClick={() => set("device_map", [])}>

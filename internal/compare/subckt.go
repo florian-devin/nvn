@@ -332,6 +332,12 @@ func (c *Compare) join(subs []*Compare, names [][2]string, nla, nlb *ir.Netlist,
 		appendDesign(db, sub.B.Design, names[k][1])
 		c.cellDevs = append(c.cellDevs, [2][2]int{{offDA, len(da.Devices)}, {offDB, len(db.Devices)}})
 		c.cellNets = append(c.cellNets, [2][2]int{{offNA, len(da.Nets)}, {offNB, len(db.Nets)}})
+		for ia, e := range sub.manualEntry {
+			if c.manualEntry == nil {
+				c.manualEntry = map[int32][2]string{}
+			}
+			c.manualEntry[ia+int32(offDA)] = e
+		}
 		sm := sub.Match
 		m.DevA = append(m.DevA, shift(sm.DevA, offDB)...)
 		m.DevB = append(m.DevB, shift(sm.DevB, offDA)...)

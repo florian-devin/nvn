@@ -1221,6 +1221,11 @@ export interface DeviceRow {
    * (REQ-CMP-090).
    */
   model_changed: boolean;
+  /**
+   * DeviceMap is the device_map entry, as written, that made a manual
+   * pair; Unpair removes this entry.
+   */
+  device_map?: DevicePair | null;
 }
 
 /**

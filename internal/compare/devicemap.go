@@ -102,6 +102,10 @@ func (c *Compare) resolveDeviceMap(entries, shown [][2]string, no *normalize.Opt
 		default:
 			usedA[ha.dev], usedB[hb.dev] = true, true
 			out = append(out, [2]int32{ha.dev, hb.dev})
+			if c.manualEntry == nil {
+				c.manualEntry = map[int32][2]string{}
+			}
+			c.manualEntry[ha.dev] = shown[i]
 		}
 	}
 	return out

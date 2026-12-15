@@ -123,6 +123,9 @@ type Compare struct {
 	// Options.DeviceMap holds them without their cell prefixes
 	// (per-subcircuit mode).
 	deviceMapShown [][2]string
+	// manualEntry is the device_map entry (as written) that made the
+	// manual pair of each A device.
+	manualEntry map[int32][2]string
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -373,6 +376,10 @@ type DeviceRow struct {
 	// Section is the library section of a device of a macro-model
 	// subcircuit in a library comparison (REQ-CMP-087).
 	Section string `json:"section,omitempty"`
+	// DeviceMapEntry is the device_map entry, as written, that made a
+	// manual pair (method manual); it may differ from the row's paths
+	// (case, separators, merged element).
+	DeviceMapEntry *[2]string `json:"device_map_entry,omitempty"`
 	diff.Row
 }
 
@@ -658,6 +665,9 @@ func (c *Compare) Classify(version string) *Result {
 					row.Method, row.ClassSize = m.DevMethod[ia], m.DevClass[ia]
 					if row.Method == match.Partial {
 						row.Score = m.DevScore[ia]
+					}
+					if e, ok := c.manualEntry[int32(ia)]; ok && row.Method == match.Manual {
+						row.DeviceMapEntry = &e
 					}
 				} else if cl := m.ClosestA[ia]; cl >= 0 {
 					row.Closest = b.Devices[cl].Path

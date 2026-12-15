@@ -36,8 +36,11 @@ interface ResultsScreenProps {
   onBack: () => void;
   onRun: (r: RunSummary) => void;
   onError: (m: string) => void;
-  /** Adds (or with unpair, removes) a manual device pair and compares again. */
-  onPair: (a: string, b: string, unpair: boolean) => void;
+  /**
+   * Adds a manual device pair (or none) after dropping the given entries,
+   * and compares again.
+   */
+  onPair: (pair: DevicePair | null, drop: DevicePair[]) => void;
   /** The manual pair to select once its run is shown. */
   pairFocus: DevicePair | null;
   onPairFocused: () => void;

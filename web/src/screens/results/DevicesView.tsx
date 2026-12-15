@@ -38,7 +38,7 @@ type SortKey = (typeof sortKeys)[number];
 interface DevicesViewProps extends ViewProps {
   onRun: (r: RunSummary) => void;
   /** Adds or removes a manual pair and compares again; absent while a comparison runs. */
-  onPair?: (a: string, b: string, unpair: boolean) => void;
+  onPair?: (pair: DevicePair | null, drop: DevicePair[]) => void;
   /** The pair to select once the run that made it is shown. */
   pairFocus?: DevicePair | null;
   onPairFocused?: () => void;
@@ -72,7 +72,7 @@ export function DevicesView({
 
   // Once the run that made a manual pair is shown, select its row.
   useEffect(() => {
-    if (!pairFocus || !hasPair(run.options.device_map, pairFocus.a, pairFocus.b)) return;
+    if (!pairFocus || !hasPair(run.options.device_map, pairFocus)) return;
     const { a, b } = pairFocus;
     onPairFocused?.();
     api
@@ -443,10 +443,10 @@ export function DevicesView({
           onReclassify={(p) => void reclassify(p)}
           onPair={
             onPair &&
-            ((a, b, unpair) => {
+            ((pair, drop) => {
               // Row IDs belong to this run: the selection goes with it.
               onView({ ...view, sel: "" });
-              onPair(a, b, unpair);
+              onPair(pair, drop);
             })
           }
         />

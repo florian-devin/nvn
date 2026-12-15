@@ -65,9 +65,15 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
   ([normalisation](normalization.md#names)) before they are looked up. A
   path also finds a merged device through the path of any element merged
   into it ([reduction](reduction.md)). In
-  [per-subcircuit mode](hierarchy.md#mode-2-per-subcircuit) the paths carry the cell prefix of
-  the rows (`inv.MN1`); an entry applies to the cell pair whose prefixes
-  both paths start with.
+  [per-subcircuit mode](hierarchy.md#mode-2-per-subcircuit), and in
+  [all-cells mode](hierarchy.md#all-cells-no-top-cell) (a side without a
+  top cell), the paths carry the cell prefix of the rows (`inv.MN1`); an
+  entry applies to the cell pair whose prefixes both paths start with,
+  and an entry that matches no compared cell pair is skipped with
+  `CMP-W-DEVICE-MAP`.
+- Each manual row reports the entry that made it, as written (it may
+  differ from the row's paths in case, separators, or through a merged
+  element), so that the UI can remove exactly that entry.
 - **REQ-CMP-045** An entry that cannot be applied MUST NOT stop the
   comparison: it is skipped and reported with `CMP-W-DEVICE-MAP`, which
   names the entry and the reason — a path that names no device, devices

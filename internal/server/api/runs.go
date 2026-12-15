@@ -252,6 +252,9 @@ type DeviceRow struct {
 	// ModelChanged is set when the model cards of the pair differ
 	// (REQ-CMP-090).
 	ModelChanged bool `json:"model_changed"`
+	// DeviceMap is the device_map entry, as written, that made a manual
+	// pair; Unpair removes this entry.
+	DeviceMap *DevicePair `json:"device_map,omitempty"`
 }
 
 // FacetValue is a value of a facet with its count.

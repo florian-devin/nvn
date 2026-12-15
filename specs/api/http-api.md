@@ -254,4 +254,5 @@ loaded; an invalid query answers `error` with every device).
   and run summaries return it. Pairing by hand is a new `POST /runs` with
   the changed list: there is no endpoint of its own.
 - Device rows and details have the method `manual`; the `method` facet
-  counts it.
+  counts it. A manual row has `device_map`, the entry that made it as
+  written.

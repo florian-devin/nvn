@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "../../api/client";
-import type { DeviceDetail, DeviceRow, QueryError } from "../../api/types.gen";
+import type { DeviceDetail, DevicePair, DeviceRow, QueryError } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { Dialog } from "../../components/Dialog";
@@ -25,8 +25,11 @@ export function PairDialog({
   run: string;
   detail: DeviceDetail;
   onClose: () => void;
-  /** Called with the A path and the B path of the new pair. */
-  onPair: (a: string, b: string) => void;
+  /**
+   * Called with the new pair and the manual pairs it replaces (entries
+   * as written).
+   */
+  onPair: (pair: DevicePair, drop: DevicePair[]) => void;
 }) {
   const t = strings.pair;
   const row = detail.row;
@@ -34,7 +37,8 @@ export function PairDialog({
   const other = row.a ? "b" : "a";
   const mine = row.a ? "a" : "b";
   const path = (row.a ?? row.b)!.path;
-  const [q, setQ] = useState(`status:${other}-only`);
+  // Only a device of the same kind can be paired (REQ-CMP-045).
+  const [q, setQ] = useState(`status:${other}-only type:${row.type}`);
   const [rows, setRows] = useState<DeviceRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [qError, setQError] = useState<QueryError | null>(null);
@@ -61,10 +65,13 @@ export function PairDialog({
     return () => ctl.abort();
   }, [run, q]);
 
-  // Devices of the other side, the closest candidate first.
-  const candidates = (rows ?? []).filter((r) => r[other] && r.id !== row.id);
+  // Devices of the other side and of the same kind, the closest
+  // candidate first.
+  const candidates = (rows ?? []).filter((r) => r[other] && r.id !== row.id && r.type === row.type);
   const closest = candidates.findIndex((r) => r[other]!.path === detail.closest);
   if (closest > 0) candidates.unshift(...candidates.splice(closest, 1));
+  // A choice that the query no longer lists is not pairable.
+  const picked = candidates.find((r) => r[other]!.path === chosen);
 
   return (
     <Dialog
@@ -77,7 +84,9 @@ export function PairDialog({
         className={styles.body}
         onSubmit={(e) => {
           e.preventDefault();
-          if (chosen) onPair(mine === "a" ? path : chosen, mine === "a" ? chosen : path);
+          if (!picked) return;
+          const drop = [row.device_map, picked.device_map].filter((x): x is DevicePair => !!x);
+          onPair(mine === "a" ? { a: path, b: chosen } : { a: chosen, b: path }, drop);
         }}
       >
         <p className={styles.hint}>{t.hint}</p>
@@ -98,16 +107,13 @@ export function PairDialog({
               const dev = r[other]!;
               const partner = r[mine];
               return (
-                <li
-                  key={r.id}
-                  className={dev.path === chosen ? `${styles.item} ${styles.chosen}` : styles.item}
-                >
+                <li key={r.id} className={r === picked ? `${styles.item} ${styles.chosen}` : styles.item}>
                   <label className={styles.option}>
                     <input
                       type="radio"
                       name="pair-candidate"
                       value={dev.path}
-                      checked={dev.path === chosen}
+                      checked={r === picked}
                       onChange={() => setChosen(dev.path)}
                     />
                     <StatusBadge status={r.status} />
@@ -127,7 +133,7 @@ export function PairDialog({
         {total > (rows?.length ?? 0) && <p className={styles.hint}>{t.more(rows?.length ?? 0, total)}</p>}
         <div className={styles.actions}>
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button type="submit" variant="primary" disabled={!chosen}>
+          <Button type="submit" variant="primary" disabled={!picked}>
             {t.confirm}
           </Button>
         </div>

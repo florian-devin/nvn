@@ -1,6 +1,13 @@
 import { forwardRef, useEffect, useState } from "react";
 import { api, errorMessage } from "../../api/client";
-import type { ClassificationPatch, DeviceDetail, Origin, Param, RunSummary } from "../../api/types.gen";
+import type {
+  ClassificationPatch,
+  DeviceDetail,
+  DevicePair,
+  Origin,
+  Param,
+  RunSummary,
+} from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { DeltaBadge, LinkButton, OutlineBadge } from "../../components/Display";
@@ -27,7 +34,7 @@ interface DetailPanelProps {
    * compares again (specs/ui/screens/devices.md#pairing-devices-by-hand).
    * Absent while a comparison runs.
    */
-  onPair?: (a: string, b: string, unpair: boolean) => void;
+  onPair?: (pair: DevicePair | null, drop: DevicePair[]) => void;
 }
 
 /** Width bounds of the detail panel (px). */
@@ -237,12 +244,12 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                 {t.markExpected}
               </Button>
             )}
-            {row.method === "manual" && row.a && row.b ? (
+            {row.method === "manual" ? (
               <Button
                 size={32}
                 title={t.unpairHint}
-                disabled={!onPair}
-                onClick={() => onPair?.(row.a!.path, row.b!.path, true)}
+                disabled={!onPair || !row.device_map}
+                onClick={() => row.device_map && onPair?.(null, [row.device_map])}
               >
                 {t.unpair}
               </Button>
@@ -264,9 +271,9 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
               run={run.id}
               detail={d}
               onClose={() => setPairing(false)}
-              onPair={(a, b) => {
+              onPair={(pair, drop) => {
                 setPairing(false);
-                onPair(a, b, false);
+                onPair(pair, drop);
               }}
             />
           )}

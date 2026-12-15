@@ -111,6 +111,12 @@ func TestDeviceMapMergedAndNormalisedPaths(t *testing.T) {
 	if !found || hasDiag(r, "CMP-W-DEVICE-MAP") {
 		t.Errorf("merged device not paired by an origin path: %v %v", differences(r), r.Diagnostics)
 	}
+	// The row carries the entry as written, so that Unpair can remove it.
+	for _, d := range r.Devices {
+		if d.Method == match.Manual && (d.DeviceMapEntry == nil || *d.DeviceMapEntry != [2]string{"m2", "ma"}) {
+			t.Errorf("entry of %s: %v", d.A.Path, d.DeviceMapEntry)
+		}
+	}
 }
 
 // Covers: REQ-CMP-044
@@ -122,6 +128,17 @@ func TestDeviceMapPerSubckt(t *testing.T) {
 	d := rowOf(r, "inv.MN", "")
 	if d == nil || d.B == nil || d.B.Path != "inv.MQ" || d.Method != match.Manual || d.Status != diff.Conn {
 		t.Errorf("inv.MN: %+v", d)
+	} else if d.DeviceMapEntry == nil || *d.DeviceMapEntry != [2]string{"inv.MN", "inv.MQ"} {
+		t.Errorf("inv.MN entry: %v", d.DeviceMapEntry)
+	}
+	// All-cells mode (no top cell) uses the same prefixes.
+	other := ".subckt buf in out vdd vss\nMB out in vss vss nch w=1u l=1u\n.ends\n"
+	ra := run(t, header+cell+other, header+cellB+other, 1, "device_map=inv.MN=inv.MQ")
+	if d := rowOf(ra, "inv.MN", ""); d == nil || d.B == nil || d.B.Path != "inv.MQ" || d.Method != match.Manual {
+		t.Errorf("all cells, inv.MN: %+v", d)
+	}
+	if !hasDiag(ra, "CMP-I-ALL-CELLS") {
+		t.Error("expected all-cells mode")
 	}
 	msg := diagText(r, "CMP-W-DEVICE-MAP")
 	if !strings.Contains(msg, "top.MZ = top.MY skipped: no device top.MZ in A") || !strings.Contains(msg, "MN = MQ skipped: the paths name no compared cell pair") {

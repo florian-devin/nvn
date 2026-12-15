@@ -303,6 +303,17 @@
         "delta_max": {
           "type": "number"
         },
+        "device_map_entry": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "explanation": {
           "type": "string"
         },

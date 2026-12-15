@@ -218,14 +218,12 @@ export function App() {
   // Pair with… and Unpair change device_map and compare again
   // (specs/ui/screens/devices.md#pairing-devices-by-hand).
   const pair = useCallback(
-    (a: string, b: string, unpair: boolean) => {
+    (p: DevicePair | null, drop: DevicePair[]) => {
       if (!options) return;
-      const next = {
-        ...options,
-        device_map: unpair ? withoutPair(options.device_map, a, b) : withPair(options.device_map, a, b),
-      };
+      const kept = drop.reduce((m, d) => withoutPair(m, d), options.device_map ?? []);
+      const next = { ...options, device_map: p ? withPair(kept, p) : kept };
       setOptions(next);
-      setPairFocus(unpair ? null : { a, b });
+      setPairFocus(p);
       void compare(next);
     },
     [options, compare],
