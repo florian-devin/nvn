@@ -418,6 +418,8 @@ export const strings = {
       auto: "Auto-mapped",
       unA: "Unmatched in A",
       unB: "Unmatched in B",
+      res: (tol: string) => `Total R outside ±${tol}`,
+      resNotCompared: "Total R: not compared",
     },
     cols: {
       a: "Net A",
@@ -426,6 +428,7 @@ export const strings = {
       pins: "Pins A / B",
       subnodes: "Sub-nodes",
       c: "Total C, A → B",
+      r: "Total R, A → B",
     },
     methodBadge: {
       "anchor-name": "name",
@@ -457,6 +460,15 @@ export const strings = {
     capsTitle: "Largest capacitance pairs",
     openCaps: "Open in Capacitance",
     noCaps: "No capacitor on this net.",
+    resTitle: "Total parasitic resistance",
+    resLine: (a: string, b: string) => `${a} → ${b}`,
+    resCounts: (a: string, b: string) => `${a} → ${b} resistors`,
+    resOutside: (tol: string) => `Outside tolerance (±${tol})`,
+    resWithin: "Within tolerance",
+    resNotCompared: (reason: string) => `Not compared: ${reason}.`,
+    resNew: "new",
+    waived: "waived",
+    waivedBy: (ids: string) => `Waived by ${ids}`,
   },
   subckts: {
     title: "Subcircuits",

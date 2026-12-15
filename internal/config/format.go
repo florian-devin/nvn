@@ -12,8 +12,8 @@ import (
 )
 
 // FormatOptions returns every comparison option as a TOML value, by key.
-// cap_tolerance is left out while it follows tolerance (it has no text
-// form then).
+// cap_tolerance and res_tolerance are left out while they follow
+// tolerance (they have no text form then).
 func FormatOptions(o compare.Options) map[string]string {
 	data, err := json.Marshal(o)
 	if err != nil {
@@ -26,7 +26,7 @@ func FormatOptions(o compare.Options) map[string]string {
 	out := map[string]string{}
 	for _, k := range compare.Keys() {
 		v, ok := m[k]
-		if !ok || k == "cap_tolerance" && o.CapTolerance < 0 {
+		if !ok || k == "cap_tolerance" && o.CapTolerance < 0 || k == "res_tolerance" && o.ResTolerance < 0 {
 			continue
 		}
 		out[k] = tomlValue(v)

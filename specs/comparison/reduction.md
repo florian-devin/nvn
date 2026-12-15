@@ -38,6 +38,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   different named net (`network`, processed in source order), is **not
   folded**: it is kept as a `res` device and `CMP-W-FOLD-MERGES-NETS` reports
   it — usually a designed resistor misclassified as parasitic.
+- Folded resistors add their value to the total resistance of their net
+  ([resistance per net](resistance.md), REQ-CMP-063).
 - Parasitic capacitors are attached to the resolved nets. A capacitor whose
   two ends resolve to the same net is **intra-net**: it is dropped from the
   capacitance analysis and counted.
@@ -57,7 +59,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 - **REQ-CMP-033** In `fold` mode, parasitic elements MUST be reduced while
   their chunk is parsed ([chunked parsing](../parsing/chunked-parsing.md)),
   never stored as objects:
-  - resistors resolved by `section` or `naming` are only counted;
+  - resistors resolved by `section` or `naming` are only counted and
+    their values summed per candidate ([resistance per net](resistance.md));
   - `network` resistors are recorded as compact node-ID pairs for the
     union-find that runs once parsing is complete;
   - capacitors at or above `min_cap` are added to the chunk's aggregates per

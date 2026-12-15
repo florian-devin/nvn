@@ -271,18 +271,29 @@ type Edge struct {
 	Name     string
 	Nodes    [2]string // as written
 	Value    ir.Value
+	M        ir.Value
+	HasM     bool
 	Inductor bool
 	Loc      ir.Loc
 }
 
-// Deferred is a parasitic capacitor whose value is an expression: it is
-// evaluated when the side's parameters are known.
+// Res is the total resistance of the resistors folded in a chunk into
+// one candidate name (both ends have it), per candidate key.
+type Res struct {
+	Sum   ir.ResSum
+	Count int64
+}
+
+// Deferred is a parasitic capacitor, or a resistor folded in its chunk
+// (Res), whose value is an expression: it is evaluated when the side's
+// parameters are known.
 type Deferred struct {
 	A, B  string
 	Name  string
 	Value ir.Value
 	M     ir.Value
 	HasM  bool
+	Res   bool
 	Loc   ir.Loc
 }
 
@@ -295,8 +306,11 @@ type Run struct {
 	SameNet, IntraNet, BelowMin int64
 	Keys                        map[string]*Key
 	Pairs                       map[[2]string]*Pair
-	Edges                       []Edge
-	Deferred                    []Deferred
+	// Res sums the resistors folded in the chunk per candidate key
+	// (REQ-CMP-063).
+	Res      map[string]*Res
+	Edges    []Edge
+	Deferred []Deferred
 	// Collected are the capacitors kept for a re-scan (Rules.Collect).
 	Collected []Collected
 }
@@ -413,12 +427,51 @@ func (rd *Reducer) Add(r *Run, e *Element) {
 		}
 		if a == b {
 			r.SameNet++
+			if e.Kind == 'r' {
+				rd.addRes(r, a, e)
+			}
 			return
 		}
 		r.Edges = append(r.Edges, Edge{A: a, B: b, Name: strings.Clone(e.Name),
 			Nodes: [2]string{strings.Clone(e.Nodes[0]), strings.Clone(e.Nodes[1])},
-			Value: cloneValue(e.Value), Inductor: e.Kind == 'l', Loc: e.Loc})
+			Value: cloneValue(e.Value), M: cloneValue(e.M), HasM: e.HasM, Inductor: e.Kind == 'l', Loc: e.Loc})
 	}
+}
+
+// ResValue is the resistance a parasitic resistor adds to its net: r / m
+// (REQ-CMP-063). ok is false when a value is not numeric.
+func ResValue(v, m ir.Value, hasM bool) (r float64, ok bool) {
+	if !v.IsNum || hasM && !m.IsNum {
+		return 0, false
+	}
+	r = v.Num
+	if hasM && m.Num != 0 {
+		r /= m.Num
+	}
+	return r, true
+}
+
+// addRes adds a resistor whose two ends have the candidate a to its
+// resistance sum; an expression value is deferred.
+func (rd *Reducer) addRes(r *Run, a string, e *Element) {
+	v, ok := ResValue(e.Value, e.M, e.HasM)
+	if !ok {
+		if e.Value.Raw != "" || e.Value.Expr != nil {
+			r.Deferred = append(r.Deferred, Deferred{A: a, B: a, Name: strings.Clone(e.Name),
+				Value: cloneValue(e.Value), M: cloneValue(e.M), HasM: e.HasM, Res: true, Loc: e.Loc})
+		}
+		return
+	}
+	if r.Res == nil {
+		r.Res = map[string]*Res{}
+	}
+	s := r.Res[a]
+	if s == nil {
+		s = &Res{}
+		r.Res[a] = s
+	}
+	s.Sum.Add(v)
+	s.Count++
 }
 
 func cloneValue(v ir.Value) ir.Value {

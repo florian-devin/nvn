@@ -1539,6 +1539,26 @@ export interface NetRow {
    * Delta is the relative change of the total capacitance (0 when ΣA = 0).
    */
   delta: number;
+  /**
+   * RTotalA and RTotalB are the total parasitic resistance of the net
+   * in ohms, RCountA and RCountB the number of resistors
+   * (specs/comparison/resistance.md). RDelta is the relative change
+   * (0 when ΣR_A = 0, RNew then tells whether side B has some);
+   * ROutside is set when it is outside tolerance, RWaived when a
+   * waiver covers it.
+   */
+  rtotal_a: number;
+  rtotal_b: number;
+  rcount_a: number;
+  rcount_b: number;
+  rdelta: number;
+  rnew: boolean;
+  routside: boolean;
+  rwaived: boolean;
+  /**
+   * RWaivedBy lists the waivers covering the net's resistance.
+   */
+  rwaived_by: string[];
 }
 
 /**
@@ -1552,6 +1572,36 @@ export interface NetSummary {
   auto: number;
   unpaired_a: number;
   unpaired_b: number;
+  /**
+   * Resistance is the resistance summary of the run
+   * (specs/comparison/resistance.md#reporting).
+   */
+  resistance: NetResSummary;
+}
+
+/**
+ * NetResSummary is the resistance card of the Net mapping view.
+ */
+export interface NetResSummary {
+  /**
+   * Compared is set when both sides have parasitic resistance;
+   * otherwise Reason says why not.
+   */
+  compared: boolean;
+  reason: string;
+  /**
+   * Nets counts the paired nets with resistance on a side; Outside
+   * those outside tolerance.
+   */
+  nets: number;
+  outside: number;
+  /**
+   * Tolerance and AbsTolerance are res_tolerance and res_abs_tolerance.
+   */
+  tolerance: number;
+  abs_tolerance: number;
+  total_a: number;
+  total_b: number;
 }
 
 /**

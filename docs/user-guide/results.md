@@ -56,6 +56,19 @@ The detail panel lists the largest contributors (`top_contributors`, 16 by
 default); *Show all* reads the side again to list every capacitor of the
 pair. For a DSPF extraction, only the two nets' sections are read.
 
+## Resistance per net
+
+When both sides are extractions, the *Net mapping* tab also compares the
+**total parasitic resistance** of every paired net: the sum of the
+parasitic resistors folded into it (*Total R, A → B*). It is not a
+point-to-point resistance, but it shows routing that became longer,
+narrower or moved to another layer. A net is outside tolerance when the
+difference exceeds both `res_tolerance` (relative, `tolerance` by default)
+and `res_abs_tolerance` (absolute, `1` Ω by default). The *Total R outside*
+card lists those nets (`routside:true`); other fields are `rtotal`
+(`rtotal.b>1k`) and `rdelta`. When one side has no parasitic resistors (a
+schematic), resistance is not compared.
+
 ## Mark as expected (waivers)
 
 *Mark as expected* on a difference writes a **waiver**: the row becomes
@@ -78,7 +91,15 @@ reason = "Upsized in layout for matching"
 id = "w-0002"
 query = "model:rm1 status:b-only"
 reason = "Metal resistors added by extraction"
+
+[[waiver]]
+id = "w-0003"
+target = { kind = "res", a = "VDD" }
+reason = "Power grid re-routed on M5"
 ```
+
+A `res` target covers the total resistance of one net (by its A and/or B
+name); a `cap` target covers one net pair (`a = ["BL", "BLB"]`).
 
 ## Exports
 

@@ -131,3 +131,104 @@ func TestFoldOrderFree(t *testing.T) {
 		}
 	}
 }
+
+// Folded resistors add r / m to the total resistance of their net, those
+// folded in their chunk as well as those folded through the network;
+// kept resistors and inductors are not counted, and expressions are
+// evaluated with the scope's parameters.
+//
+// Covers: REQ-CMP-063
+func TestFoldResistance(t *testing.T) {
+	rules := DefaultRules()
+	rd := &Reducer{Rules: &rules, File: &File{}}
+	r := &Run{}
+	rd.Add(r, elem("R1", 'r', "a", "a:1", 1, 1))   // same candidate: summed in the chunk
+	rd.Add(r, elem("R2", 'r', "a:1", "n7", 2, 2))  // network
+	rd.Add(r, elem("R3", 'r', "n7", "m1:d", 4, 3)) // network
+	rd.Add(r, elem("R4", 'r', "n7", "b", 8, 4))    // joins a and b: kept
+	r5 := elem("R5", 'r', "b", "b:1", 3, 5)
+	r5.M, r5.HasM = ir.Value{Num: 3, IsNum: true}, true
+	rd.Add(r, r5)
+	rd.Add(r, &Element{Name: "R6", Kind: 'r', Nodes: [2]string{"b:1", "b:2"}, Value: ir.Value{Raw: "rv"}, Loc: ir.Loc{Line: 6}})
+	rd.Add(r, &Element{Name: "R7", Kind: 'r', Nodes: [2]string{"x", "x:1"}, Value: ir.Value{Raw: "undef"}, Loc: ir.Loc{Line: 7}})
+	rd.Add(r, elem("L1", 'l', "a", "a:2", 1e-9, 8))
+	rd.Add(r, elem("C1", 'c', "a:1", "b:1", 1e-15, 9))
+	sc := &Scope{Ports: []string{"a", "b", "x"}, Runs: []*Run{r}, Eval: func(v ir.Value) (float64, bool) {
+		if v.Raw == "rv" {
+			return 5, true
+		}
+		return 0, false
+	}}
+	f := Fold(sc, &rules, func(yield func(string)) { yield("m1:d") })
+	got := ""
+	for _, nr := range f.P.NetRes {
+		got += fmt.Sprintf("%s=%g/%d ", nr.Net, nr.Sum.Float64(), nr.Count)
+	}
+	if got != "a=7/3 b=6/2 " || f.P.Summed != 5 {
+		t.Errorf("net resistance: %s(summed %d)", got, f.P.Summed)
+	}
+	if len(f.P.CapPairs) != 1 || f.P.CapPairs[0].Count != 1 {
+		t.Errorf("a deferred resistor is not a capacitor: %+v", f.P.CapPairs)
+	}
+	undefined := 0
+	for _, d := range f.Diags.List {
+		if d.Code == "EXPR-W-UNDEFINED" {
+			undefined++
+		}
+	}
+	if undefined != 1 {
+		t.Errorf("diagnostics: %+v", f.Diags.List)
+	}
+	// keep mode: no total resistance.
+	keep := DefaultRules()
+	keep.Fold = false
+	if f := Fold(&Scope{Ports: []string{"a"}, Runs: []*Run{{}}}, &keep, nil); len(f.P.NetRes) != 0 {
+		t.Errorf("keep: %+v", f.P.NetRes)
+	}
+}
+
+// Resistor statements in any order, split into any runs, give the same
+// exact totals per net.
+//
+// Covers: REQ-CMP-064
+func TestFoldResistanceOrderFree(t *testing.T) {
+	rules := DefaultRules()
+	rng := rand.New(rand.NewSource(11))
+	var els []*Element
+	for i := 0; i < 3000; i++ {
+		n := rng.Intn(25)
+		a := fmt.Sprintf("n%d:%d", n, rng.Intn(40))
+		b := fmt.Sprintf("n%d:%d", n, rng.Intn(40))
+		if rng.Intn(4) == 0 {
+			b = fmt.Sprintf("s%d_%d", n, rng.Intn(5)) // folded through the network
+		}
+		els = append(els, elem(fmt.Sprint("R", i), 'r', a, b, rng.Float64()*100, i+1))
+	}
+	sums := func(runs int) string {
+		rd := &Reducer{Rules: &rules, File: &File{}}
+		rs := make([]*Run, runs)
+		for i := range rs {
+			rs[i] = &Run{}
+		}
+		for i, e := range els {
+			rd.Add(rs[i%runs], e)
+		}
+		ports := []string{}
+		for i := 0; i < 25; i++ {
+			ports = append(ports, fmt.Sprint("n", i))
+		}
+		f := Fold(&Scope{Ports: ports, Runs: rs}, &rules, nil)
+		s := fmt.Sprint(f.P.Summed)
+		for _, p := range f.P.NetRes {
+			s += fmt.Sprintf(" %s=%s/%d", p.Net, p.Sum.Units(), p.Count)
+		}
+		return s
+	}
+	want := sums(1)
+	rng.Shuffle(len(els), func(i, j int) { els[i], els[j] = els[j], els[i] })
+	for _, runs := range []int{1, 4, 23} {
+		if got := sums(runs); got != want {
+			t.Fatalf("%d runs, shuffled: totals differ:\n%s\n%s", runs, got, want)
+		}
+	}
+}

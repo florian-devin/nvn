@@ -88,6 +88,67 @@ func (s CapSum) MarshalJSON() ([]byte, error) {
 	}{s.Float64(), s.Units()})
 }
 
+// ResUnit is the resolution of resistance sums: 10⁻⁹ Ω (REQ-CMP-064).
+const ResUnit = 1e-9
+
+// resScale is 10⁹, exact.
+var resScale = new(big.Float).SetPrec(128).SetFloat64(1e9)
+
+// ResSum is an exact sum of resistances: a signed 128-bit integer number
+// of ResUnit, so that a sum does not depend on chunking, merge order or
+// the number of workers (REQ-CMP-064).
+type ResSum struct{ s CapSum }
+
+// ResUnits rounds a resistance to an integer number of ResUnit, once.
+func ResUnits(r float64) ResSum {
+	x := math.Round(r / ResUnit)
+	if math.Abs(x) < 1<<62 {
+		v := int64(x)
+		return ResSum{CapSum{Hi: v >> 63, Lo: uint64(v)}}
+	}
+	if math.IsInf(x, 0) || math.IsNaN(x) {
+		return ResSum{}
+	}
+	bi, _ := new(big.Float).SetFloat64(x).Int(nil)
+	return ResSum{fromBig(bi)}
+}
+
+// Add adds r, rounded to ResUnit.
+func (s *ResSum) Add(r float64) { s.s.AddSum(ResUnits(r).s) }
+
+// AddSum adds another sum.
+func (s *ResSum) AddSum(o ResSum) { s.s.AddSum(o.s) }
+
+// IsZero reports whether the sum is zero.
+func (s ResSum) IsZero() bool { return s.s.IsZero() }
+
+// Units returns the exact sum in ResUnit as a decimal string.
+func (s ResSum) Units() string { return s.s.Units() }
+
+// Float64 converts the sum to ohms, for comparison and display only.
+func (s ResSum) Float64() float64 {
+	f := new(big.Float).SetPrec(128).SetInt(s.s.big())
+	v, _ := f.Quo(f, resScale).Float64()
+	return v
+}
+
+// MarshalJSON writes the sum in ohms and the exact integer number of
+// 10⁻⁹ Ω.
+func (s ResSum) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Ohm   float64 `json:"ohm"`
+		Units string  `json:"units_1e-9"`
+	}{s.Float64(), s.Units()})
+}
+
+// NetRes is the total resistance of the parasitic resistors folded into
+// one net (REQ-CMP-063).
+type NetRes struct {
+	Net   string `json:"net"`
+	Sum   ResSum `json:"sum"`
+	Count int64  `json:"count"`
+}
+
 // Contributor is one of the largest capacitors of a net pair: its name,
 // value (c × m) and location. The full list is never kept (REQ-CMP-061).
 type Contributor struct {
@@ -142,6 +203,10 @@ type Parasitics struct {
 	// folding (CMP-I-FOLD-NETWORK).
 	NetworkNodes int64     `json:"network_nodes,omitempty"`
 	CapPairs     []CapPair `json:"cap_pairs"`
+	// NetRes is the total resistance of the folded parasitic resistors
+	// per net, in net key order (REQ-CMP-063); Summed counts them.
+	NetRes []NetRes `json:"net_res,omitempty"`
+	Summed int64    `json:"res_summed,omitempty"`
 	// Members and Collected are the results of the two passes of a
 	// capacitance re-scan (para.Rules.Probe and Collect): candidate keys
 	// of the probed nets, and every kept capacitor per net pair.

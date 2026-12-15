@@ -115,7 +115,7 @@ func (o pinOrder) Swap(i, j int) {
 }
 
 // netSortKeys are the sortable columns of the Net mapping view.
-var netSortKeys = []string{"a", "b", "method", "pins", "ctotal", "delta"}
+var netSortKeys = []string{"a", "b", "method", "pins", "ctotal", "delta", "rtotal", "rdelta"}
 
 // netFacets are the facets of the Net mapping view.
 var netFacets = []string{"method", "kind"}
@@ -231,6 +231,9 @@ func (s *Session) newNetView(r *run) *netView {
 		nv.sum.UnpairedB += sm.UnpairedB
 	}
 	nv.sum.NetsA, nv.sum.NetsB = r.res.Summary.Nets.NetsA, r.res.Summary.Nets.NetsB
+	rs := r.res.Summary.Resistance
+	nv.sum.Resistance = api.NetResSummary{Compared: rs.Compared, Reason: rs.Reason, Nets: rs.Nets, Outside: rs.Outside,
+		Tolerance: r.res.Options.ResTolerance, AbsTolerance: r.res.Options.ResAbsTolerance, TotalA: rs.TotalA, TotalB: rs.TotalB}
 	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.NetSchema(), fold: r.cmpOptions.NameCase != "sensitive"}
 	names := func(i, k int) []string {
 		x := &rows[i]
@@ -273,13 +276,25 @@ func (s *Session) newNetView(r *run) *netView {
 				return rows[i].CTotalB, rows[i].B != ""
 			}, y)
 		},
+		"rtotal": func(i int, sd query.Side, y func(float64) bool) bool {
+			return eachSide(sd, func(k int) (float64, bool) {
+				if k == 0 {
+					return rows[i].RTotalA, rows[i].A != ""
+				}
+				return rows[i].RTotalB, rows[i].B != ""
+			}, y)
+		},
+		"rdelta": func(i int, _ query.Side, y func(float64) bool) bool {
+			return y(math.Abs(compare.ResDelta(rows[i].RTotalA, rows[i].RTotalB)))
+		},
 		"subnodes": func(i int, _ query.Side, y func(float64) bool) bool {
 			return y(float64(len(aliases(i, 0)) + len(aliases(i, 1))))
 		},
 	}
 	t.boolean = map[string]func(int) bool{
-		"port":   func(i int) bool { return rows[i].Port },
-		"global": func(i int) bool { return rows[i].Global },
+		"port":     func(i int) bool { return rows[i].Port },
+		"global":   func(i int) bool { return rows[i].Global },
+		"routside": func(i int) bool { return rows[i].ROutside },
 	}
 	t.free = func(i int, y func(string) bool) bool { return y(rows[i].A) || y(rows[i].B) }
 	name := func(i int) string {
@@ -302,6 +317,12 @@ func (s *Session) newNetView(r *run) *netView {
 			return math.Max(rows[x].CTotalA, rows[x].CTotalB) < math.Max(rows[y].CTotalA, rows[y].CTotalB)
 		},
 		"delta": func(x, y int) bool { return math.Abs(netDelta(&rows[x])) < math.Abs(netDelta(&rows[y])) },
+		"rtotal": func(x, y int) bool {
+			return math.Max(rows[x].RTotalA, rows[x].RTotalB) < math.Max(rows[y].RTotalA, rows[y].RTotalB)
+		},
+		"rdelta": func(x, y int) bool {
+			return math.Abs(compare.ResDelta(rows[x].RTotalA, rows[x].RTotalB)) < math.Abs(compare.ResDelta(rows[y].RTotalA, rows[y].RTotalB))
+		},
 	}
 	t.facets = map[string]tableFacet{
 		"method": {fields: fieldIs("method"), values: func(i int, add func(string)) { add(nv.method[i]) }},
@@ -369,7 +390,17 @@ func (s *Session) Nets(id string, nq NetQuery) (api.NetPage, error) {
 func (nv *netView) apiRow(r *run, i int) api.NetRow {
 	x := &nv.rows[i]
 	out := api.NetRow{ID: i, A: x.A, B: x.B, Method: nv.method[i], Port: x.Port, Global: x.Global, Ground: x.Ground,
-		PinsA: x.PinsA, PinsB: x.PinsB, CTotalA: x.CTotalA, CTotalB: x.CTotalB, Delta: netDelta(x)}
+		PinsA: x.PinsA, PinsB: x.PinsB, CTotalA: x.CTotalA, CTotalB: x.CTotalB, Delta: netDelta(x),
+		RTotalA: x.RTotalA, RTotalB: x.RTotalB, RCountA: x.RCountA, RCountB: x.RCountB,
+		ROutside: x.ROutside, RWaived: x.RWaived, RWaivedBy: x.RWaivedBy}
+	if out.RWaivedBy == nil {
+		out.RWaivedBy = []string{}
+	}
+	if d := compare.ResDelta(x.RTotalA, x.RTotalB); math.IsInf(d, 0) {
+		out.RNew = true
+	} else {
+		out.RDelta = d
+	}
 	if n := nv.idx[i][0]; n >= 0 {
 		out.AliasesA = len(r.cmp.A.Design.Nets[n].Aliases)
 	}

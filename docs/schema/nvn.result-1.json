@@ -559,13 +559,44 @@
         },
         "port": {
           "type": "boolean"
+        },
+        "r_outside": {
+          "type": "boolean"
+        },
+        "r_waived": {
+          "type": "boolean"
+        },
+        "r_waived_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rcount_a": {
+          "type": "integer"
+        },
+        "rcount_b": {
+          "type": "integer"
+        },
+        "rtotal_a": {
+          "type": "number"
+        },
+        "rtotal_b": {
+          "type": "number"
         }
       },
       "required": [
         "ctotal_a",
         "ctotal_b",
         "pins_a",
-        "pins_b"
+        "pins_b",
+        "rcount_a",
+        "rcount_b",
+        "rtotal_a",
+        "rtotal_b"
       ],
       "type": "object"
     },
@@ -806,6 +837,12 @@
         "preset": {
           "type": "string"
         },
+        "res_abs_tolerance": {
+          "type": "number"
+        },
+        "res_tolerance": {
+          "type": "number"
+        },
         "section_map": {
           "additionalProperties": {
             "type": "string"
@@ -898,6 +935,8 @@
         "partial_match_threshold",
         "path_separators",
         "preset",
+        "res_abs_tolerance",
+        "res_tolerance",
         "section_map",
         "sections",
         "shorts",
@@ -905,6 +944,45 @@
         "tolerance",
         "tolerance_per_param",
         "top_contributors"
+      ],
+      "type": "object"
+    },
+    "compare.ResSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "compared": {
+          "type": "boolean"
+        },
+        "nets": {
+          "type": "integer"
+        },
+        "outside": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resistors_a": {
+          "type": "integer"
+        },
+        "resistors_b": {
+          "type": "integer"
+        },
+        "total_a": {
+          "type": "number"
+        },
+        "total_b": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "compared",
+        "nets",
+        "outside",
+        "resistors_a",
+        "resistors_b",
+        "total_a",
+        "total_b"
       ],
       "type": "object"
     },
@@ -1101,6 +1179,9 @@
         "nets": {
           "$ref": "#/$defs/compare.NetCounts"
         },
+        "resistance": {
+          "$ref": "#/$defs/compare.ResSummary"
+        },
         "scope": {
           "items": {
             "$ref": "#/$defs/compare.ScopeRule"
@@ -1122,6 +1203,7 @@
         "differences",
         "matching",
         "nets",
+        "resistance",
         "scope",
         "topology"
       ],

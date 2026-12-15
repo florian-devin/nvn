@@ -45,6 +45,10 @@ type Net struct {
 	// Placeholder marks the implicit bulk net of a 3-terminal MOS
 	// (REQ-PAR-034): one per device, never a real net.
 	Placeholder bool `json:"-"`
+	// Res and ResCount are the total resistance of the parasitic
+	// resistors folded into the net and their number (REQ-CMP-063).
+	Res      ir.ResSum `json:"-"`
+	ResCount int64     `json:"-"`
 }
 
 // Pin is a device terminal: its role and net.
@@ -996,12 +1000,17 @@ func definesParam(c *ir.Subckt, name string) bool {
 	return false
 }
 
-// parasitics adds the capacitance aggregates of the frame's cell body,
-// re-keyed to the shard's nets.
+// parasitics adds the capacitance aggregates and the total resistances
+// of the frame's cell body, re-keyed to the shard's nets.
 func (sh *shard) parasitics(f *frame) {
 	p := f.cell.Parasitics
 	if p == nil {
 		return
+	}
+	for _, nr := range p.NetRes {
+		n := &sh.nets[sh.net(f, nr.Net, f.cell.Spectre)]
+		n.Res.AddSum(nr.Sum)
+		n.ResCount += nr.Count
 	}
 	for _, cp := range p.CapPairs {
 		a := sh.net(f, cp.Nets[0], f.cell.Spectre)
@@ -1091,8 +1100,12 @@ func (e *elaborator) merge(outs []*shard) {
 				id = NetID(len(d.Nets))
 				idx[n.Key] = id
 				d.Nets = append(d.Nets, n)
-			} else if n.Port {
-				d.Nets[id].Port = true
+			} else {
+				if n.Port {
+					d.Nets[id].Port = true
+				}
+				d.Nets[id].Res.AddSum(n.Res)
+				d.Nets[id].ResCount += n.ResCount
 			}
 			remap[i] = id
 		}

@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, errorMessage } from "../../api/client";
-import type { NetDetail, NetPage, NetRow, QueryError } from "../../api/types.gen";
+import type { NetDetail, NetPage, NetResSummary, NetRow, QueryError } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { SegmentedControl } from "../../components/Controls";
@@ -15,7 +15,7 @@ import {
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
 import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
-import { count } from "../../lib/format";
+import { count, eng, percent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { clauseValues, setClause } from "../../lib/queryText";
 import { useSettings } from "../../lib/settings";
@@ -27,7 +27,7 @@ import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
 import styles from "./Views.module.css";
 
-const sortKeys = ["a", "b", "method", "pins", "ctotal", "delta"] as const;
+const sortKeys = ["a", "b", "method", "pins", "ctotal", "delta", "rtotal", "rdelta"] as const;
 type SortKey = (typeof sortKeys)[number];
 
 /** Method segments and the method values each one selects. */
@@ -146,7 +146,7 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
               sort: formatSort(
                 active
                   ? { key: k, desc: !sort.desc }
-                  : { key: k, desc: k === "delta" || k === "ctotal" || k === "pins" },
+                  : { key: k, desc: k !== "a" && k !== "b" && k !== "method" },
               ),
             })
           }
@@ -230,6 +230,18 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
             value={count(sum.unpaired_b)}
             onClick={() => set({ q: setClause(q, ["method"], "method", ["unmatched"]) })}
           />
+          {sum.resistance.compared ? (
+            <StatCard
+              label={t.cards.res(percent(sum.resistance.tolerance))}
+              value={count(sum.resistance.outside)}
+              total={count(sum.resistance.nets)}
+              onClick={() => set({ q: setClause(q, ["routside"], "routside", ["true"]) })}
+            />
+          ) : (
+            sum.resistance.total_a + sum.resistance.total_b > 0 && (
+              <StatCard label={t.cards.resNotCompared} value="—" sub={sum.resistance.reason} />
+            )
+          )}
         </div>
       )}
 
@@ -245,6 +257,7 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
                   {sortHeader("pins", t.cols.pins)}
                   <th scope="col">{t.cols.subnodes}</th>
                   {sortHeader("ctotal", t.cols.c)}
+                  {sortHeader("rtotal", t.cols.r)}
                 </tr>
               </thead>
               <tbody>
@@ -300,6 +313,7 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
             runId={run.id}
             version={run.version}
             id={selected}
+            resSum={sum?.resistance}
             go={go}
             onClose={() => {
               select(null);
@@ -378,8 +392,26 @@ function Row({
           {row.ctotal_a > 0 && Math.abs(row.delta) >= 0.0005 && <DeltaBadge delta={row.delta} />}
         </div>
       </td>
+      <td>
+        {row.rcount_a + row.rcount_b > 0 && (
+          <div className={devStyles.diff}>
+            <span className={styles.mono}>
+              {resText(row.rtotal_a)} → {resText(row.rtotal_b)}
+            </span>
+            {row.routside && (row.rnew ? <DeltaBadge text={t.resNew} /> : <DeltaBadge delta={row.rdelta} />)}
+            {row.rwaived && (
+              <OutlineBadge title={t.waivedBy(row.rwaived_by.join(", "))}>{t.waived}</OutlineBadge>
+            )}
+          </div>
+        )}
+      </td>
     </tr>
   );
+}
+
+/** A resistance in ohms with a SPICE suffix: 1250 → "1.25k Ω". */
+function resText(v: number): string {
+  return `${eng(v, 4)} Ω`;
 }
 
 const NetPanel = forwardRef<
@@ -388,10 +420,11 @@ const NetPanel = forwardRef<
     runId: string;
     version: number;
     id: number;
+    resSum?: NetResSummary;
     go: ViewProps["go"];
     onClose: () => void;
   }
->(function NetPanel({ runId, version, id, go, onClose }, ref) {
+>(function NetPanel({ runId, version, id, resSum, go, onClose }, ref) {
   const t = strings.nets;
   const [d, setD] = useState<NetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -479,6 +512,32 @@ const NetPanel = forwardRef<
               </LinkButton>
             )}
           </section>
+          {row.rcount_a + row.rcount_b > 0 && (
+            <section className={devStyles.panelSection}>
+              <h3 className={devStyles.overline}>{t.resTitle}</h3>
+              <ul className={styles.list}>
+                <li>
+                  <span className={styles.value}>
+                    {t.resLine(resText(row.rtotal_a), resText(row.rtotal_b))}
+                  </span>
+                  {row.routside &&
+                    (row.rnew ? <DeltaBadge text={t.resNew} /> : <DeltaBadge delta={row.rdelta} />)}
+                </li>
+                <li className={styles.sub}>{t.resCounts(count(row.rcount_a), count(row.rcount_b))}</li>
+                <li className={styles.sub}>
+                  {row.rwaived
+                    ? t.waivedBy(row.rwaived_by.join(", "))
+                    : !resSum
+                      ? ""
+                      : !resSum.compared
+                        ? t.resNotCompared(resSum.reason)
+                        : row.routside
+                          ? t.resOutside(percent(resSum.tolerance))
+                          : t.resWithin}
+                </li>
+              </ul>
+            </section>
+          )}
           <section className={devStyles.panelSection}>
             <h3 className={devStyles.overline}>{t.capsTitle}</h3>
             {d.caps.length === 0 && <span className={styles.sub}>{t.noCaps}</span>}

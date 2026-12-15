@@ -1,0 +1,33 @@
+*|DSPF 1.3
+*|DESIGN "buf"
+*|PROGRAM "hand-written"
+*|DIVIDER /
+*|DELIMITER :
+.SUBCKT buf in out vdd vss
+*|GROUND_NET vss
+*|NET mid 0.4FF
+*|I (XI1/MP:D XI1/MP D O 0 0 0)
+*|I (XI1/MN:D XI1/MN D O 0 0 0)
+*|I (XI2/MP:G XI2/MP G I 0 0 0)
+*|I (XI2/MN:G XI2/MN G I 0 0 0)
+*|S (mid:1 0 0)
+R1 XI1/MP:D mid:1 1.5
+R2 XI1/MN:D mid:1 1.5
+R3 mid:1 XI2/MP:G 2.0
+R4 mid:1 XI2/MN:G 0.8
+C1 mid:1 vss 0.30f
+C2 mid:1 in 0.10f
+*|NET out 0.2FF
+*|P (out O 0 0 0)
+*|I (XI2/MP:D XI2/MP D O 0 0 0)
+*|I (XI2/MN:D XI2/MN D O 0 0 0)
+R5 XI2/MP:D out 1.02
+R6 XI2/MN:D out 1.0
+C3 out vss 0.20f
+* Instance Section
+XI1/MP XI1/MP:D in vdd vdd pch w=1u l=0.1u
+XI1/MN XI1/MN:D in vss vss nch w=0.5u l=0.1u
+XI2/MP XI2/MP:D XI2/MP:G vdd vdd pch w=1u l=0.1u
+XI2/MN XI2/MN:D XI2/MN:G vss vss nch w=0.5u l=0.1u
+Cload out vss 2f
+.ENDS

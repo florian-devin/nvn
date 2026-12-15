@@ -121,6 +121,38 @@ func TestNetsListingAndDetail(t *testing.T) {
 	}
 }
 
+// Covers: REQ-CMP-065
+func TestNetsResistance(t *testing.T) {
+	s := newTestSession(t, 2)
+	load(t, s, "a", filepath.Join(fixtures, "net-resistance/a/buf.dspf"))
+	load(t, s, "b", filepath.Join(fixtures, "net-resistance/b/buf.dspf"))
+	o := s.InitialOptions()
+	o.Preset = "Post-layout vs post-layout"
+	id := runCompare(t, s, o)
+	page, err := s.Nets(id, NetQuery{Q: "routside:true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := page.Summary.Resistance
+	if !rs.Compared || rs.Outside != 1 || rs.Nets != 2 || rs.Tolerance != o.Tolerance || rs.AbsTolerance != 1 {
+		t.Errorf("summary %+v", rs)
+	}
+	if page.Total != 1 || page.Rows[0].A != "mid" || page.Rows[0].RTotalA != 4.6 || page.Rows[0].RTotalB != 5.8 ||
+		!page.Rows[0].ROutside || page.Rows[0].RCountB != 4 {
+		t.Fatalf("rows %+v", page.Rows)
+	}
+	sorted, err := s.Nets(id, NetQuery{Q: "rtotal.b>1", Sort: "rdelta", Desc: true})
+	if err != nil || sorted.Total != 2 || sorted.Rows[0].A != "mid" || sorted.Rows[1].A != "out" {
+		t.Errorf("sorted by rdelta %+v %v", sorted.Rows, err)
+	}
+	// A schematic against an extraction: not compared.
+	s2, id2 := dspfRun(t, 1)
+	p2, err := s2.Nets(id2, NetQuery{Q: "routside:true"})
+	if err != nil || p2.Total != 0 || p2.Summary.Resistance.Compared || p2.Summary.Resistance.Reason == "" {
+		t.Errorf("schematic vs extraction: %+v %v", p2.Summary.Resistance, err)
+	}
+}
+
 func TestSubcktsTree(t *testing.T) {
 	s := newTestSession(t, 2)
 	load(t, s, "a", filepath.Join(fixtures, "extra-device/a/top.cir"))

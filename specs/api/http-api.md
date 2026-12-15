@@ -233,7 +233,7 @@ loaded; an invalid query answers `error` with every device).
   Re-scan jobs have the kind `rescan` and the stages `locating`, `probing`,
   `scanning`.
 - `GET /runs/{run}/nets`: sort keys `a`, `b`, `method`, `pins`, `ctotal`,
-  `delta`; `facets=method,kind` (`port`, `global`, `internal`);
+  `delta`, `rtotal`, `rdelta`; the page carries the resistance summary; `facets=method,kind` (`port`, `global`, `internal`);
   `ports_only`. `GET /runs/{run}/nets/{id}`: explanation, aliases (first
   20), connected device pairs (first 50) with their row IDs, ten largest
   capacitance pairs.
