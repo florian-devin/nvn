@@ -486,6 +486,22 @@ type NetRow struct {
 	CTotalB  float64 `json:"ctotal_b"`
 	// Delta is the relative change of the total capacitance (0 when ΣA = 0).
 	Delta float64 `json:"delta"`
+	// RTotalA and RTotalB are the total parasitic resistance of the net
+	// in ohms, RCountA and RCountB the number of resistors
+	// (specs/comparison/resistance.md). RDelta is the relative change
+	// (0 when ΣR_A = 0, RNew then tells whether side B has some);
+	// ROutside is set when it is outside tolerance, RWaived when a
+	// waiver covers it.
+	RTotalA  float64 `json:"rtotal_a"`
+	RTotalB  float64 `json:"rtotal_b"`
+	RCountA  int64   `json:"rcount_a"`
+	RCountB  int64   `json:"rcount_b"`
+	RDelta   float64 `json:"rdelta"`
+	RNew     bool    `json:"rnew"`
+	ROutside bool    `json:"routside"`
+	RWaived  bool    `json:"rwaived"`
+	// RWaivedBy lists the waivers covering the net's resistance.
+	RWaivedBy []string `json:"rwaived_by"`
 }
 
 // NetSummary are the summary cards of the Net mapping view.
@@ -497,6 +513,26 @@ type NetSummary struct {
 	Auto      int `json:"auto"`
 	UnpairedA int `json:"unpaired_a"`
 	UnpairedB int `json:"unpaired_b"`
+	// Resistance is the resistance summary of the run
+	// (specs/comparison/resistance.md#reporting).
+	Resistance NetResSummary `json:"resistance"`
+}
+
+// NetResSummary is the resistance card of the Net mapping view.
+type NetResSummary struct {
+	// Compared is set when both sides have parasitic resistance;
+	// otherwise Reason says why not.
+	Compared bool   `json:"compared"`
+	Reason   string `json:"reason"`
+	// Nets counts the paired nets with resistance on a side; Outside
+	// those outside tolerance.
+	Nets    int `json:"nets"`
+	Outside int `json:"outside"`
+	// Tolerance and AbsTolerance are res_tolerance and res_abs_tolerance.
+	Tolerance    float64 `json:"tolerance"`
+	AbsTolerance float64 `json:"abs_tolerance"`
+	TotalA       float64 `json:"total_a"`
+	TotalB       float64 `json:"total_b"`
 }
 
 // NetPage is the answer of GET /runs/{run}/nets.

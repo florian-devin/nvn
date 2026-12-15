@@ -26,6 +26,9 @@ const (
 	KindDevice = "device"
 	KindCap    = "cap"
 	KindNet    = "net"
+	// KindRes covers the total resistance of one net
+	// (specs/comparison/resistance.md#reporting).
+	KindRes = "res"
 )
 
 // libraryKinds are the target kinds of library rows
@@ -38,7 +41,8 @@ func IsLibraryKind(kind string) bool { return libraryKinds[kind] }
 
 // Target identifies one device pair (by A and/or B path), one
 // capacitance pair (by the names of its two nets on A and/or B) or one
-// net pair; in a library comparison, one library row by kind, section
+// net pair, or the total resistance of one net (res); in a library
+// comparison, one library row by kind, section
 // (optional: every section) and key.
 type Target struct {
 	Kind string   `json:"kind"`
@@ -367,7 +371,7 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 		switch k {
 		case "kind":
 			if x.Kind != toml.String {
-				return nil, errf(line, "target.kind: expected device, cap, net or a library row kind")
+				return nil, errf(line, "target.kind: expected device, cap, res, net or a library row kind")
 			}
 			t.Kind = x.Str
 		case "a":
@@ -422,11 +426,11 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 	}
 	max := 1
 	switch t.Kind {
-	case KindDevice:
+	case KindDevice, KindRes:
 	case KindCap, KindNet:
 		max = 2
 	default:
-		return nil, errf(line, "target.kind: expected device, cap, net or a library row kind (section, param, model, family, subckt, encrypted, ahdl)")
+		return nil, errf(line, "target.kind: expected device, cap, res, net or a library row kind (section, param, model, family, subckt, encrypted, ahdl)")
 	}
 	if len(t.A) == 0 && len(t.B) == 0 {
 		return nil, errf(line, "target: give a, b or both")

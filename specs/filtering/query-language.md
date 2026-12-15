@@ -119,6 +119,9 @@ side (`a.name`, `b.model`, `b.w`).
 | `port`, `global` | boolean | Net is a port / global. |
 | `pins`, `pins.a`, `pins.b` | number | Number of connected device pins. |
 | `ctotal`, `ctotal.a`, `ctotal.b` | number | Total capacitance of the net. |
+| `rtotal`, `rtotal.a`, `rtotal.b` | number | [Total resistance](../comparison/resistance.md) of the net, in ohms with suffixes (`rtotal.b>1k`). |
+| `rdelta` | number | Absolute relative change of the total resistance (infinite for a net with resistance on side B only). |
+| `routside` | boolean | Total resistance outside tolerance (unwaived). |
 | `subnodes` | number | Sub-nodes folded into the net (side B usually). |
 
 ## Fields — Subcircuits view
@@ -191,7 +194,7 @@ highlighting and facet sync (`web/src/lib/queryText.ts`).
 
 Implemented in M6: the Capacitance, Net mapping and Subcircuits schemas.
 Per-side numeric fields accept both `a.c` and `c.a` (`count`, `pins`,
-`ctotal` likewise; other arguments are refused). `pair:X,Y` takes exactly
+`ctotal`, `rtotal` likewise; other arguments are refused). `pair:X,Y` takes exactly
 two values, each glob matching a different net of the pair; `pair=X,Y`
 compares exactly. Capacitance `delta` is the absolute relative change and
 is infinite for new pairs. Net mapping `method` accepts the aliases

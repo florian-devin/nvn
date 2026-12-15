@@ -28,7 +28,7 @@ The initial request, and where each point is addressed:
 | SR-09 | Includes are read. | REQ-INC-001…008, [includes](../input/includes-and-libraries.md) |
 | SR-10 | Strong filtering (device names, parameters, etc.). | REQ-FLT-001…011, [filtering](../filtering/overview.md), [query language](../filtering/query-language.md) |
 | SR-11 | Multi-core: detect the cores allocated to the LSF job and use them. | REQ-GEN-030…038, [parallelism and resources](../architecture/parallelism-and-resources.md) |
-| SR-12 | Usable on 100 GB netlists, but no tests at that size. | REQ-GEN-026…029, REQ-PAR-050…053, REQ-CMP-033, REQ-CMP-061, REQ-CMP-062, [performance](../architecture/performance.md), [testing](../quality/testing.md#scaling-tests) |
+| SR-12 | Usable on 100 GB netlists, but no tests at that size. | REQ-GEN-026…029, REQ-PAR-050…053, REQ-CMP-033, REQ-CMP-061, REQ-CMP-062, REQ-CMP-063, REQ-CMP-064, [performance](../architecture/performance.md), [testing](../quality/testing.md#scaling-tests) |
 | SR-13 | Go is the implementation language. | [ADR-0002](../adr/0002-go-single-binary.md) (accepted) |
 | SR-14 | Test netlists come from open-source projects (no proprietary examples). | REQ-GEN-040, REQ-GEN-041, [test corpus](../quality/test-corpus.md), `testdata/external/` |
 | SR-15 | Compare two SPICE model libraries (`.lib`): sections, models, bins, parameters. | REQ-CMP-080…090, REQ-UI-012, [model libraries](../comparison/model-libraries.md), [ADR-0008](../adr/0008-model-library-comparison.md) |
@@ -164,6 +164,9 @@ The initial request, and where each point is addressed:
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Implemented (the re-scan reads the side twice; on a DSPF side, only the header and the two nets' sections since M8) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
+| REQ-CMP-063 | Total parasitic resistance per net, streamed while folding. | [resistance](../comparison/resistance.md#aggregation-per-side) | after 1.2 | Implemented |
+| REQ-CMP-064 | Exact 128-bit fixed-point resistance sums. | [resistance](../comparison/resistance.md#aggregation-per-side) | after 1.2 | Implemented |
+| REQ-CMP-065 | Resistance compared only when both sides have parasitic resistance; tolerance per paired net. | [resistance](../comparison/resistance.md#comparison) | after 1.2 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Implemented (`compare_mode`, `--libraries`/`--netlists`, `LIB-I-MODE` in `nvn compare`; a model file's `.subckt` counts as a macro-model wrapper only when it has parameters or a model card of its own, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-3); Load screen switch in step 5) |

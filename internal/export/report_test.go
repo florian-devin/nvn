@@ -121,3 +121,37 @@ func TestReportShowsModelCards(t *testing.T) {
 		t.Error("flagged identical pair listed with the identical rows")
 	}
 }
+
+// Covers: REQ-CMP-065
+func TestReportAndCSVShowNetResistance(t *testing.T) {
+	r := sampleResult()
+	r.Options.ResTolerance = 0.01
+	r.Summary.Resistance = compare.ResSummary{Compared: true, Nets: 3, Outside: 1, TotalA: 30, TotalB: 45}
+	r.Nets = []compare.NetRow{
+		{A: "mid", B: "mid", RTotalA: 4.6, RTotalB: 5.8, RCountA: 4, RCountB: 4, ROutside: true},
+		{A: "vdd", B: "vdd", RTotalA: 20, RTotalB: 30, RCountA: 9, RCountB: 9, RWaived: true, RWaivedBy: []string{"w-0006"}},
+		{A: "out", B: "out", RTotalA: 2, RTotalB: 2.02, RCountA: 2, RCountB: 2},
+	}
+	var b bytes.Buffer
+	if err := WriteHTML(&b, r, ReportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	for _, want := range []string{"Net resistance differing", "1 / 3", "4.6Ω", "5.8Ω", "w-0006", "total 30Ω → 45Ω"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("report lacks %q", want)
+		}
+	}
+	if strings.Contains(s, "2.02Ω") {
+		t.Error("net within tolerance listed")
+	}
+	b.Reset()
+	if err := WriteNets(&b, r, nil); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(b.String(), "\n")
+	if !strings.HasSuffix(lines[0], ",rtotal_a,rtotal_b,rcount_a,rcount_b,r_outside,r_waived") ||
+		!strings.HasSuffix(lines[1], ",4.6,5.8,4,4,true,false") || !strings.HasSuffix(lines[2], ",20,30,9,9,false,true") {
+		t.Errorf("nets.csv:\n%s", b.String())
+	}
+}

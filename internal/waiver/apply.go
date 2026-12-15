@@ -53,6 +53,7 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 	whole := map[int][]string{}             // row → waivers covering the whole row
 	params := map[int]map[string][]string{} // row → parameter → waivers
 	capBy := map[int][]string{}
+	resBy := map[int][]string{}
 	ix := &index{fold: fold, pool: pool, r: r}
 
 	for i := range f.Waivers {
@@ -100,6 +101,8 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 			default:
 				st.Status = compare.WaiverApplied
 			}
+		case w.Target.Kind == KindRes:
+			st = applyRes(r, w, same, ix.nets(w.Target), resBy)
 		case IsLibraryKind(w.Target.Kind):
 			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets apply to library comparisons only"
 		default:
@@ -136,7 +139,39 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 		c := &r.Capacitance[k]
 		c.Outside, c.Waived, c.WaivedBy = false, true, unique(ids)
 	}
+	for k, ids := range resBy {
+		n := &r.Nets[k]
+		n.ROutside, n.RWaived, n.RWaivedBy = false, true, unique(ids)
+	}
 	r.Recount()
+}
+
+// applyRes applies a res waiver: the net rows it names whose total
+// resistance is outside tolerance.
+func applyRes(r *compare.Result, w *Waiver, same func(a, b string) bool, candidates []int, resBy map[int][]string) compare.WaiverState {
+	st := compare.WaiverState{ID: w.ID, Line: w.Line}
+	t := w.Target
+	found := false
+	for _, k := range candidates {
+		n := &r.Nets[k]
+		if len(t.A) > 0 && !same(n.A, t.A[0]) || len(t.B) > 0 && !same(n.B, t.B[0]) {
+			continue
+		}
+		found = true
+		if n.ROutside {
+			resBy[k] = append(resBy[k], w.ID)
+			st.Rows++
+		}
+	}
+	switch {
+	case !found:
+		st.Status, st.Message = compare.WaiverStale, "net "+targetText(t)+" not found"
+	case st.Rows == 0:
+		st.Status, st.Message = compare.WaiverUnused, "the net's total resistance is within tolerance or not compared"
+	default:
+		st.Status = compare.WaiverApplied
+	}
+	return st
 }
 
 func applyDevice(r *compare.Result, w *Waiver, same func(a, b string) bool, candidates []int, whole map[int][]string, params map[int]map[string][]string) compare.WaiverState {
@@ -325,6 +360,7 @@ type index struct {
 
 	devA, devB []map[string][]int // per shard: path → rows
 	capMaps    [2][]map[string][]int
+	netMaps    [2][]map[string][]int // per shard: net name → net rows
 }
 
 func (ix *index) key(s string) string {
@@ -386,6 +422,39 @@ func (ix *index) devices(t *Target) []int {
 		name = t.A[0]
 	} else if len(t.B) > 0 {
 		maps, name = ix.devB, t.B[0]
+	}
+	var out []int
+	for _, m := range maps {
+		out = append(out, m[ix.key(name)]...)
+	}
+	return out
+}
+
+// nets returns the candidate net rows of a res target: those with its A
+// net name, else its B net name.
+func (ix *index) nets(t *Target) []int {
+	if ix.netMaps[0] == nil {
+		shards := parallel.Shards(len(ix.r.Nets), rowShard)
+		ix.netMaps = [2][]map[string][]int{make([]map[string][]int, len(shards)), make([]map[string][]int, len(shards))}
+		ix.pool.For(len(shards), func(si int) {
+			a, b := map[string][]int{}, map[string][]int{}
+			for k := shards[si][0]; k < shards[si][1]; k++ {
+				n := &ix.r.Nets[k]
+				if n.A != "" {
+					a[ix.key(n.A)] = append(a[ix.key(n.A)], k)
+				}
+				if n.B != "" {
+					b[ix.key(n.B)] = append(b[ix.key(n.B)], k)
+				}
+			}
+			ix.netMaps[0][si], ix.netMaps[1][si] = a, b
+		})
+	}
+	maps, name := ix.netMaps[0], ""
+	if len(t.A) > 0 {
+		name = t.A[0]
+	} else if len(t.B) > 0 {
+		maps, name = ix.netMaps[1], t.B[0]
 	}
 	var out []int
 	for _, m := range maps {

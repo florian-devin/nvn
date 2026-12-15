@@ -240,6 +240,7 @@ func (lc *LibraryCompare) Classify(version string) *Result {
 		Inputs: map[string]SideInfo{"a": libInfo(lc.Lib.A), "b": libInfo(lc.Lib.B)}, Diagnostics: []ir.Diagnostic{},
 		Devices: []DeviceRow{}, Nets: []NetRow{}, Capacitance: []CapRow{}, Subcircuits: []SubcktRow{}}
 	r.Options.CapTolerance = o.EffectiveCapTolerance()
+	r.Options.ResTolerance = o.EffectiveResTolerance()
 	r.Diagnostics = append(r.Diagnostics, lc.Diags.List...)
 	r.Diagnostics = append(r.Diagnostics, lc.Lib.Diags.List...)
 	do := o.diffOptions()

@@ -100,6 +100,8 @@
       "vss",
       "vss!"
     ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
     "top_contributors": 16,
     "exclude": [],
     "compare_mode": "auto",
@@ -165,6 +167,16 @@
       "outside": 0,
       "caps_a": 0,
       "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
       "total_a": 0,
       "total_b": 0
     },
@@ -858,7 +870,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "b",
@@ -868,7 +884,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "c",
@@ -878,7 +898,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "y",
@@ -888,7 +912,11 @@
       "pins_a": 3,
       "pins_b": 4,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "vdd",
@@ -898,7 +926,11 @@
       "pins_a": 8,
       "pins_b": 10,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "vss",
@@ -908,7 +940,11 @@
       "pins_a": 6,
       "pins_b": 6,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "n1",
@@ -917,7 +953,11 @@
       "pins_a": 5,
       "pins_b": 6,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "X1.mid",
@@ -926,7 +966,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     },
     {
       "net_a": "X2.mid",
@@ -935,7 +979,11 @@
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,
-      "ctotal_b": 0
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
     }
   ],
   "capacitance": [],

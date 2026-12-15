@@ -155,14 +155,25 @@ step:
 | 5 | `feat/ui-models` (done) | API, Load screen in library mode, Models and Sections tabs, HTML report (REQ-UI-012). | End-to-end scenario 9 passes in Firefox. |
 | 6 | `feat/model-card-flag` (done) | `model_changed` in netlist comparisons (REQ-CMP-090). | Golden case: same netlist, one card parameter changed. |
 
+## Per-net resistance comparison
+
+Delivered after 1.2 on one branch
+([resistance per net](comparison/resistance.md), REQ-CMP-063…065): total
+parasitic resistance per net streamed while folding, compared between
+paired nets when both sides have parasitic resistance, with
+`res_tolerance`, `res_abs_tolerance`, `res` waivers, the Net mapping
+column, summary card and query fields, `nets.csv` columns and the HTML
+report. Point-to-point resistance stays a candidate.
+
 ## After 1.0 (candidates)
 
 - Manual pairing of devices in the UI ("pair these two").
+- Point-to-point resistance between the pins of a net.
 - Light theme.
 - SPEF input.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
   proprietary names.
-- Series MOS stack merging; per-net resistance comparison.
+- Series MOS stack merging.
 - Parallel parasitic fold (union-find over shards) and parallel
   refinement rounds, to meet REQ-GEN-027 at 16 and 64 workers.
 - Lower memory per device: drop the parsed netlist's elements once a

@@ -380,6 +380,18 @@ type NetRow struct {
 	CTotalA float64      `json:"ctotal_a"`
 	CTotalB float64      `json:"ctotal_b"`
 	Aliases []string     `json:"aliases_a,omitempty"`
+	// RTotalA and RTotalB are the total parasitic resistance of the net
+	// in ohms, RCountA and RCountB the number of resistors
+	// (specs/comparison/resistance.md). ROutside is set when the
+	// resistance is compared and outside tolerance; RWaived when a
+	// waiver covers it (ROutside is then false).
+	RTotalA   float64  `json:"rtotal_a"`
+	RTotalB   float64  `json:"rtotal_b"`
+	RCountA   int64    `json:"rcount_a"`
+	RCountB   int64    `json:"rcount_b"`
+	ROutside  bool     `json:"r_outside,omitempty"`
+	RWaived   bool     `json:"r_waived,omitempty"`
+	RWaivedBy []string `json:"r_waived_by,omitempty"`
 }
 
 // SubcktRow is a row of the Subcircuits view in flatten mode: one
@@ -399,6 +411,7 @@ type Summary struct {
 	Devices     DeviceCounts `json:"devices"`
 	Nets        NetCounts    `json:"nets"`
 	Capacitance CapSummary   `json:"capacitance"`
+	Resistance  ResSummary   `json:"resistance"`
 	Matching    match.Stats  `json:"matching"`
 	Scope       []ScopeRule  `json:"scope"`
 	SidesA      SideSummary  `json:"a"`
@@ -539,6 +552,13 @@ func (r *Result) Recount() {
 		}
 	}
 	r.Summary.Capacitance.Outside = out
+	out = 0
+	for i := range r.Nets {
+		if r.Nets[i].ROutside {
+			out++
+		}
+	}
+	r.Summary.Resistance.Outside = out
 }
 
 func sideInfo(d *elab.Design) SideInfo {
@@ -584,6 +604,7 @@ func (c *Compare) Classify(version string) *Result {
 		Inputs: map[string]SideInfo{}, Diagnostics: []ir.Diagnostic{},
 		Devices: []DeviceRow{}, Nets: []NetRow{}, Capacitance: []CapRow{}, Subcircuits: []SubcktRow{}}
 	r.Options.CapTolerance = c.Options.EffectiveCapTolerance()
+	r.Options.ResTolerance = c.Options.EffectiveResTolerance()
 	c.diagnostics(r)
 	if c.A.Design != nil {
 		r.Inputs["a"] = sideInfo(c.A.Design)
@@ -665,6 +686,7 @@ func (c *Compare) Classify(version string) *Result {
 	}
 	caps := c.capacitance(r)
 	c.nets(r, caps)
+	c.resistance(r)
 	if c.Cells != nil {
 		r.Cells = c.cellRows(r)
 	} else {
@@ -752,9 +774,11 @@ func (c *Compare) nets(r *Result, totals [2][]float64) {
 			continue
 		}
 		nc.NetsA++
-		row := NetRow{A: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsA: pa[i], CTotalA: totals[0][i], Aliases: n.Aliases}
+		row := NetRow{A: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsA: pa[i], CTotalA: totals[0][i], Aliases: n.Aliases,
+			RTotalA: n.Res.Float64(), RCountA: n.ResCount}
 		if j := m.NetA[i]; j >= 0 {
 			row.B, row.Method, row.PinsB, row.CTotalB = b.Nets[j].Name, m.NetMethod[i], pb[j], totals[1][j]
+			row.RTotalB, row.RCountB = b.Nets[j].Res.Float64(), b.Nets[j].ResCount
 			nc.Paired++
 			nc.ByMethod[string(row.Method)]++
 		} else {
@@ -772,7 +796,8 @@ func (c *Compare) nets(r *Result, totals [2][]float64) {
 			continue
 		}
 		nc.UnpairedB++
-		r.Nets = append(r.Nets, NetRow{B: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsB: pb[j], CTotalB: totals[1][j]})
+		r.Nets = append(r.Nets, NetRow{B: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsB: pb[j], CTotalB: totals[1][j],
+			RTotalB: n.Res.Float64(), RCountB: n.ResCount})
 	}
 	r.Summary.Nets = nc
 }
