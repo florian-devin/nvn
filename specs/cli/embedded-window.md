@@ -13,7 +13,8 @@ X11 client libraries. The host only has to provide the Linux kernel, the
 GNU C library and a display to draw on.
 
 The window is a separate program, `nvn-window`, written in Go with cgo
-against the CEF C API. It ships with every library it needs in the nvn
+against the CEF C API, with a small C executable for CEF's
+sub-processes. Both ship with every library they need in the nvn
 *window runtime*, a directory of the release archive. The engine and the
 server are unchanged: they stay in the static `nvn` binary built with
 `CGO_ENABLED=0` ([ADR-0002](../adr/0002-go-single-binary.md)), so batch
@@ -93,9 +94,11 @@ system and `bin/nvn` linked from any directory in `PATH`.
 
   In `always` mode it prints the reason, the URL and
   `Use --no-window to open a browser instead.` and does not start a
-  browser. A helper that has not reported within 15 seconds (CEF start-up
-  on a slow NFS file system included) is stopped and counts as
-  unavailable (`the window did not open within 15 s`).
+  browser. A helper that has not reported within the start-up timeout
+  is stopped and counts as unavailable (`the window did not open within
+  15 s; see NVN_WINDOW_TIMEOUT`). The timeout is 15 seconds by default
+  and is set by `NVN_WINDOW_TIMEOUT` or the config key `window_timeout`
+  (a duration), for runtimes on a slow NFS file system.
 
 ### Terminal output
 
@@ -118,10 +121,13 @@ Chromium versions and the sandbox mode (REQ-CLI-019).
 nvn-<version>-linux-<arch>/
 ├── bin/nvn                       static engine and server (unchanged)
 └── libexec/nvn/                  window runtime
-    ├── nvn-window                helper (cgo, CEF C API); also CEF's sub-process executable
+    ├── nvn-window                helper: CEF browser process (Go + cgo, CEF C API)
+    ├── nvn-window-subprocess     CEF sub-process executable (C, single-threaded)
     ├── libcef.so                 Chromium Embedded Framework, stripped
+    ├── libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json
     ├── *.pak, icudtl.dat, v8_context_snapshot.bin, locales/en-US.pak
     ├── lib/                      private copies of every other shared library
+    ├── gio-modules/              empty: no GIO module of the host is loaded
     ├── fonts/                    fallback fonts and fonts.conf
     ├── MANIFEST                  version, CEF and Chromium versions, files and sizes
     └── THIRD_PARTY_NOTICES.md    CEF, Chromium and bundled library licences
@@ -138,18 +144,31 @@ nvn-<version>-linux-<arch>/
     remote desktop, or the display inherited by an LSF job), or a Wayland
     compositor through `WAYLAND_DISPLAY`.
 
-  Every other library that `libcef.so` or `nvn-window` needs (NSS and
-  NSPR, GLib, D-Bus, ATK and AT-SPI, X11 and XCB libraries,
-  `libxkbcommon`, `libdrm`, `libgbm`, `libwayland-client`, fontconfig,
-  FreeType, expat, ALSA, CUPS where still linked, `libstdc++` and
-  `libgcc_s` for the helper) is a private copy in `lib/`, found through
-  `RUNPATH=$ORIGIN/lib` and never through `LD_LIBRARY_PATH`, so a
-  different version installed on the host is neither needed nor used.
+  Every other library that the runtime needs is a private copy in the
+  runtime, whether it is linked (`DT_NEEDED`) or opened at run time with
+  `dlopen`, which `ldd` does not show:
+  - linked: NSS and NSPR, GLib, D-Bus, ATK and AT-SPI, X11 and XCB
+    libraries, `libxkbcommon`, `libdrm`, `libgbm`, `libwayland-client`,
+    fontconfig, FreeType, expat, ALSA, CUPS where still linked,
+    `libstdc++` and `libgcc_s` for the helper;
+  - opened at run time: the NSS modules `libsoftokn3.so`,
+    `libfreebl3.so`, `libfreeblpriv3.so` and `libnssckbi.so`; `libEGL.so`,
+    `libGLESv2.so`, SwiftShader (`libvk_swiftshader.so` and its ICD file)
+    and `libvulkan.so.1`, which Chromium loads even with
+    `--disable-gpu`.
+
+  The build writes the search path into every ELF file of the runtime
+  with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on the executables and
+  `libcef.so`, `RUNPATH=$ORIGIN` on each library of `lib/`. Libraries are
+  never found through `LD_LIBRARY_PATH`, so a different version installed
+  on the host is neither needed nor used. The CEF `chrome-sandbox` setuid
+  helper is not shipped (REQ-CLI-019).
 - Fonts: the UI uses the web fonts embedded in `nvn` (REQ-GEN-003).
   `fonts/` holds a small fallback set (DejaVu Sans and DejaVu Sans Mono)
-  and a `fonts.conf` that the helper sets as `FONTCONFIG_FILE`, so that
-  text outside the bundled subsets still renders on a host without
-  fonts. System fonts are added when the host has a font configuration.
+  and a `fonts.conf`, set as `FONTCONFIG_FILE`, so that text outside the
+  bundled subsets still renders on a host without fonts. Its
+  `<cachedir>` is in the private temporary directory. System fonts
+  (`/usr/share/fonts`) are added when they exist.
 - The runtime is read-only at run time and can live on a shared,
   read-only file system. Everything CEF writes at run time goes to the
   private temporary directory of the session (REQ-CLI-017).
@@ -166,21 +185,29 @@ nvn-<version>-linux-<arch>/
     with its version and SHA-256 in `third_party/cef/cef.lock`. A build
     whose download does not match the checksum fails.
   - `nvn-window` is built with `CGO_ENABLED=1` against the CEF C API
-    headers of that distribution, in a **Rocky Linux 8 container**, on a
-    native runner of each architecture (no cross-compilation), so that it
-    needs no glibc symbol version newer than `GLIBC_2.28`. The private
-    libraries of `lib/` come from the Rocky Linux 8 packages installed in
-    that same container, for the same reason.
+    headers of that distribution, and `nvn-window-subprocess` with the C
+    compiler, in a **Rocky Linux 8 container**, on a native runner of
+    each architecture (no cross-compilation), so that they need no glibc
+    symbol version newer than `GLIBC_2.28`. The private libraries come
+    from the Rocky Linux 8 packages installed in that same container,
+    for the same reason.
+  - The Go package that uses cgo and the CEF headers (`cmd/nvn-window`)
+    builds only with the `cef` build tag, so that `go build ./...` and
+    `go test -race ./...` work on a machine without CEF.
   - A check fails the build when, in a minimal Rocky Linux 8 container
-    without X11, GTK, fonts or any of the bundled libraries, `ldd` on
-    `nvn-window` and `libcef.so` reports a missing library, or when a
-    binary of the runtime requires a glibc symbol version above 2.28.
+    without X11, GTK, fonts or any of the bundled libraries, `ldd` on an
+    ELF file of the runtime reports a missing library, when one of them
+    lacks its `RUNPATH`, when a library of the run-time list above is
+    missing, or when an ELF file requires a glibc symbol version above
+    2.28. The smoke tests also check what is actually loaded
+    ([embedded window tests](../quality/testing.md#embedded-window-tests)).
   - `nvn` itself is still built with `CGO_ENABLED=0`, cross-compiled,
     and does not link CEF; it learns the expected runtime version at
     build time (`-ldflags -X`).
-  - The CEF version is updated at least once per nvn minor release, and
-    sooner for a Chromium security fix rated *high* or *critical* that
-    affects what the window does (rendering local pages).
+  - The CEF version is kept current: the nightly job compares
+    `cef.lock` with the CEF stable channel and fails when the pinned
+    Chromium major version is more than one behind (about four weeks).
+    An nvn release is not published while that check fails.
 - A machine without network access builds `nvn` and the helper from the
   source archive when given the CEF distribution named in `cef.lock`
   (`CEF_DIST=/path/to/cef_binary_….tar.bz2`) and the Rocky Linux 8
@@ -200,16 +227,33 @@ runtime does not match its `MANIFEST` or its `nvn` version.
 ## Protocol between nvn and the helper
 
 - nvn starts the helper like the browser today (own process group, no
-  shell, stderr to a file in the private temporary directory), with stdin
-  and stdout as pipes, and passes on its command line only the path of
-  the private temporary directory and the CEF switches of REQ-CLI-017 and
-  REQ-CLI-018.
+  shell, stdout and stderr to a file in the private temporary directory,
+  since Chromium writes its own messages there), with stdin as a pipe
+  and a second pipe as file descriptor 3 for the messages below. It
+  passes on the command line only the path of the private temporary
+  directory. The helper sets the Chromium switches of REQ-CLI-017 and
+  REQ-CLI-018 itself, and CEF is initialised with
+  `command_line_args_disabled`, so no switch can be added from outside
+  (REQ-CLI-022).
+- **REQ-CLI-023** nvn MUST start the helper with a private environment:
+  `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and
+  `TMPDIR` point to sub-directories of the private temporary directory,
+  so that nothing Chromium, NSS (`~/.pki/nssdb`), fontconfig
+  (`~/.cache/fontconfig`) or GLib writes reaches the user's home
+  (REQ-CLI-017, REQ-GEN-014). `DISPLAY`, `WAYLAND_DISPLAY`,
+  `XDG_RUNTIME_DIR`, `LANG`, `LC_*` and `TZ` are kept; `XAUTHORITY` is
+  kept, or set to the user's real `~/.Xauthority` when unset and that
+  file exists, so that the X server still accepts the window.
+  `GIO_MODULE_DIR` points to the runtime's empty `gio-modules/`,
+  `GSETTINGS_BACKEND` is `memory`, `FONTCONFIG_FILE` points to the
+  runtime's `fonts.conf`, and `DBUS_SESSION_BUS_ADDRESS` is removed.
+  Every other variable is dropped.
 - **REQ-CLI-015** nvn MUST give the launch URL (with its token,
   REQ-GEN-011) to the helper on **stdin**, as the first line, and never
   on the command line or in the environment, so that other users cannot
   read the token in `/proc/<pid>/cmdline` or `/proc/<pid>/environ`. CEF
   sub-processes never receive it either.
-- The helper writes one JSON object per line on stdout:
+- The helper writes one JSON object per line on file descriptor 3:
 
   | Message | When |
   | --- | --- |
@@ -220,7 +264,7 @@ runtime does not match its `MANIFEST` or its `nvn` version.
 
 - nvn treats the helper as having failed before loading (REQ-CLI-012)
   when it exits, writes `unavailable` or `failed`, or writes nothing
-  within 15 seconds.
+  within the start-up timeout.
 - Closing stdin asks the helper to close its windows and exit at once,
   without asking the page.
 
@@ -264,14 +308,21 @@ server-side writes instead.
     in nvn's file browser in *save* mode (folder, file name, overwrite
     confirmation), and the UI shows the absolute path written;
   - preset import and export, and every other file input or download
-    link of the UI, use the same file browser and a server-side
-    endpoint (REQ-API-002).
+    link of the UI, use the same file browser and a server-side form
+    of their endpoint (REQ-API-002).
 - **REQ-API-002** Every UI action that reads or writes a file MUST have
-  a server-side form that takes a path on the host: `POST
-  /presets/import` (`path`) and `POST /presets/{name}/export` (`path`,
-  `overwrite`), next to the existing `POST /runs/{run}/export`. They
-  follow REQ-GEN-014 (writes only to the path the user chose) and answer
-  the absolute path.
+  a server-side form that takes a path on the host:
+  - `POST /presets/import` keeps its body (`file_name`, `content`,
+    `overwrite`) and also accepts `{ "path", "overwrite" }`, in which case
+    the server reads the file itself (`400 CFG-E-PRESET-FILE` when it
+    cannot);
+  - new `POST /presets/{name}/export` (`path`, `overwrite`) writes the
+    file that `GET /presets/{name}` downloads (`409` when the file exists
+    and `overwrite` is false);
+  - `POST /runs/{run}/export` already exists.
+
+  They follow REQ-GEN-014 (writes only to the path the user chose) and
+  answer the absolute path.
 - As a safety net, the helper cancels any file chooser or download that
   still reaches it and writes it to its error file; the end-to-end tests
   fail when that happens.
@@ -282,9 +333,10 @@ server-side writes instead.
   write of its own:
   - CEF runs with an in-memory profile (empty cache path): cookies,
     cache, local storage and IndexedDB disappear with the helper, and
-    nothing is written in the home directory (REQ-GEN-014). Its
-    remaining scratch files (shared memory, sockets) live in the private
-    temporary directory; crash dumps are disabled;
+    nothing is written in the home directory (REQ-GEN-014, with the
+    private environment of REQ-CLI-023). Its remaining scratch files
+    (shared memory, sockets, NSS and fontconfig databases) live in the
+    private temporary directory; crash dumps are disabled;
   - it runs with `--no-proxy-server` (no PAC or WPAD lookup,
     REQ-GEN-002), and with background networking, component updates,
     Safe Browsing, metrics and crash reporting, spell-check dictionary
@@ -295,8 +347,10 @@ server-side writes instead.
     offline end-to-end tests check (REQ-GEN-008).
 
   The local storage of the UI (panel sizes, REQ-UI-011) does not survive
-  a restart in the window. It does not in Firefox either, since the port
-  and so the origin change at every start.
+  a restart in the window. In Firefox it survives only with a fixed
+  `--port`, since otherwise the port, and so the origin, change at every
+  start. Settings that must persist are kept by the server in the user
+  config, not in the browser.
 
 ### Rendering and sandbox
 
@@ -308,7 +362,13 @@ server-side writes instead.
   host provides the drivers. Audio is muted and no audio device is
   opened.
 - **REQ-CLI-019** The window MUST use Chromium's namespace sandbox when
-  the kernel allows unprivileged user namespaces. When it does not (a
+  the kernel allows unprivileged user namespaces (the case on the team's
+  hosts, OQ-22). Chromium forks its zygote and sandboxed processes from
+  the sub-process executable without `exec`, and the sandbox requires a
+  single-threaded process, which a Go program never is: CEF's
+  `browser_subprocess_path` therefore names `nvn-window-subprocess`, a C
+  program that only calls `cef_execute_process`; Go runs only in the
+  browser process. When it does not (a
   common setting on hardened or LSF hosts), the helper runs without the
   renderer sandbox and says so once on stderr and in the `-v` output
   (`sandbox: off (user namespaces disabled)`). It never uses a setuid
@@ -340,6 +400,11 @@ server-side writes instead.
   `SIGKILL` after 3 seconds, so that no window or CEF process outlives
   the server. After *Quit nvn* the window closes instead of showing
   "nvn has stopped."
+- The launch code (process start, pipes, signals) lives in
+  `internal/cli` with the browser launch; `internal/window` holds the
+  runtime lookup, the `MANIFEST` check and the message parser, and
+  imports neither `os/exec` nor `net` (policy test of
+  [offline and packaging](../architecture/offline-and-packaging.md#offline-verification-ci)).
 - When the helper exits with an error or a signal after `ready`, nvn
   prints a warning with the exit status and the URL
   (`The nvn window closed unexpectedly (signal SIGSEGV). The session is
@@ -352,9 +417,10 @@ server-side writes instead.
 - **REQ-CLI-022** The helper MUST accept test switches (remote debugging
   on a loopback port for Playwright, close after the first load) only
   when it was built with the `window_test` build tag. Release builds do
-  not have the tag, and a release check fails when the shipped helper
-  accepts `--remote-debugging-port`, because a debugging port would let
-  any local user drive the window and read the session.
+  not have the tag and initialise CEF with `command_line_args_disabled`,
+  and a release check fails when the shipped helper opens a debugging
+  port given `--remote-debugging-port`, because a debugging port would
+  let any local user drive the window and read the session.
 
 ## Options and environment
 
@@ -364,6 +430,7 @@ server-side writes instead.
 | `--no-window` | Never use the embedded window (`window = "never"`). |
 | `NVN_WINDOW` | `auto` (default), `always` or `never`. |
 | `NVN_RUNTIME` | Directory of the window runtime, when it is not next to `nvn`. |
+| `NVN_WINDOW_TIMEOUT` | Start-up timeout of the window (default `15s`; config key `window_timeout`). |
 | `NVN_WINDOW_GPU` | `1`: let Chromium use the host's GPU (REQ-CLI-018). |
 | `NVN_WINDOW_DEVTOOLS` | `1`: allow the developer tools in the window. |
 | `window` (user config) | `auto`, `always` or `never` ([general settings](../config/presets-and-config.md#general-settings)). |

@@ -43,14 +43,19 @@ the implementation pull request measures the chosen one.
 ## Decision
 
 Ship a **CEF-based window** with nvn (option A), specified in
-[embedded window](../cli/embedded-window.md) (REQ-CLI-010…022,
+[embedded window](../cli/embedded-window.md) (REQ-CLI-010…023,
 REQ-UI-021…023, REQ-API-002):
 
 - a helper, `nvn-window`, written in Go with cgo against the CEF C API,
-  which is also CEF's sub-process executable;
-- a *window runtime* directory (`libexec/nvn/`) with the helper, a
+  running CEF's browser process only;
+- a small C program, `nvn-window-subprocess`, as CEF's sub-process
+  executable: Chromium forks its zygote and sandboxed processes from it
+  without `exec`, and its sandbox needs a single-threaded process, which
+  a Go program never is;
+- a *window runtime* directory (`libexec/nvn/`) with both programs, a
   pinned CEF minimal distribution and private copies, taken from Rocky
-  Linux 8, of every library they need beyond glibc;
+  Linux 8, of every library they link or `dlopen` beyond glibc, with
+  their `RUNPATH` written by `patchelf`;
 - `nvn` stays static and cgo-free, finds the runtime next to itself, and
   falls back to Firefox (then `xdg-open`) when there is none.
 
@@ -78,10 +83,37 @@ and its running jobs down with it.
   when user namespaces are allowed.
 - With no GTK, there are no native file dialogs: the window relies on the
   server-side file browser and server-side writes that the UI already
-  has, plus two new preset endpoints.
+  has, plus a path form of the preset import and a preset export
+  endpoint (REQ-API-002).
 - The UI must work in the runtime's Chromium as well as Firefox ESR 115
   and later; the end-to-end suite also runs in the real window.
 - Licences: CEF and Chromium are BSD-style with many third-party
-  components; the bundled libraries are mostly LGPL or MIT. The runtime
-  ships their notices, and the LGPL libraries stay separate shared
-  objects that a user may replace.
+  components, and `libcef.so` links **FFmpeg (LGPL-2.1) statically**.
+  The bundled libraries are mostly LGPL or MIT, and NSS is MPL-2.0. The
+  runtime ships every notice; the LGPL libraries of `lib/` stay separate
+  shared objects that a user may replace; for FFmpeg inside `libcef.so`,
+  and for NSS and the LGPL libraries, each release names the exact
+  sources (the CEF and Chromium revision with its build configuration,
+  the Rocky Linux 8 source RPMs with their versions) and the project
+  keeps them available for three years, as the licences require. This
+  needs a legal review before the first release with the runtime.
+
+## Risks
+
+- **Chromium raises its glibc floor.** Chromium's official builds target
+  the glibc 2.26 API today; the team's hosts have exactly 2.28 (OQ-23).
+  If a future Chromium needs more, the runtime check (REQ-CLI-014) fails
+  on the CEF update. Then, in order: keep the last compatible CEF while
+  it still gets fixes on its branch; build CEF ourselves against a glibc
+  2.28 sysroot; fall back to option D (Firefox ESR, which targets an older
+  glibc).
+- **Security updates.** A window that only shows local pages has a small
+  attack surface, but the engine must not age: the nightly freshness
+  check fails when the pinned Chromium is more than one major version
+  behind the stable channel, and no release is published while it fails
+  (REQ-CLI-014).
+- **cgo surface.** The CEF C API is large and callback-driven. Pure-Go
+  bindings that load `libcef.so` with purego instead of cgo (for example
+  the *purego-cef* project) are worth evaluating in step 4 of the
+  [roadmap](../roadmap.md); they would remove the C compiler from the
+  helper's build, not the C sub-process.

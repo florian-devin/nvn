@@ -55,7 +55,7 @@ The CPU and memory lines follow [parallelism and resources](../architecture/para
 
 > Planned: nvn will first try its own [embedded window](embedded-window.md)
 > (a Chromium engine shipped with nvn) between steps 2 and 3 below, and
-> fall back to Firefox when the window is unavailable (REQ-CLI-010…022,
+> fall back to Firefox when the window is unavailable (REQ-CLI-010…023,
 > Draft). Until that is
 > implemented, the order below applies; afterwards it is the order with
 > `--no-window`.

@@ -144,5 +144,6 @@ be added later; they must not add runtime dependencies.
   Playwright test also aborts and reports any request to another host.
 - A Go test asserts that no package outside `internal/server` and
   `internal/cli` (browser launch) imports `net`, `net/http` or `os/exec`.
-  The window helper (`cmd/nvn-window`, planned) is a separate program
-  outside this check; it opens no socket of its own.
+  The window helper (`cmd/nvn-window`, planned) is covered too: it imports
+  none of them, and `internal/window` neither; the window is started from
+  `internal/cli`.
