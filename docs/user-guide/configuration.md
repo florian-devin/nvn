@@ -82,6 +82,7 @@ give a warning; invalid values give an error with the file and line.
 | `min_cap` | `0` |
 | `merge_parallel_mos`, `merge_caps` | `true` |
 | `merge_series_r`, `merge_parallel_r` | `false` |
+| `merge_series_mos` | `false` |
 | `drop_shorted_devices`, `exclude_sources` | `true` |
 | `mos_width_convention` | `total` (`per_finger`) |
 | `tolerance` | `0.5%` |

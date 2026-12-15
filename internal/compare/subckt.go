@@ -383,6 +383,7 @@ func addSide(dst, src *Side) {
 	r.MergedSeriesR += src.Reduction.MergedSeriesR
 	r.MergedParallel += src.Reduction.MergedParallel
 	r.MergedMOS += src.Reduction.MergedMOS
+	r.MergedStacks += src.Reduction.MergedStacks
 }
 
 // appendDesign appends the nets, devices and capacitance of a cell's

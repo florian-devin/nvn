@@ -729,6 +729,9 @@
         "merge_parallel_r": {
           "type": "boolean"
         },
+        "merge_series_mos": {
+          "type": "boolean"
+        },
         "merge_series_r": {
           "type": "boolean"
         },
@@ -915,6 +918,7 @@
         "merge_ground_aliases",
         "merge_parallel_mos",
         "merge_parallel_r",
+        "merge_series_mos",
         "merge_series_r",
         "min_cap",
         "model_cards",
@@ -1956,6 +1960,9 @@
         "merged_mos": {
           "type": "integer"
         },
+        "merged_mos_stacks": {
+          "type": "integer"
+        },
         "merged_parallel_r": {
           "type": "integer"
         },
@@ -1969,6 +1976,7 @@
       "required": [
         "merged_caps",
         "merged_mos",
+        "merged_mos_stacks",
         "merged_parallel_r",
         "merged_series_r",
         "shorted_devices"

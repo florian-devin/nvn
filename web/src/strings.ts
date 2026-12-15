@@ -248,6 +248,8 @@ export const strings = {
       mergeMosHint: "Same nets and L → one device, W·m·nf summed",
       mergeR: "Merge series resistors",
       mergeRHint: "Collapse R chains through 2-pin internal nets",
+      mergeStacks: "Merge series MOS stacks",
+      mergeStacksHint: "Same gate and W in series → one device, L summed",
       minCap: "Drop caps below",
       tolerance: "Relative tolerance",
       ignored: "Ignored parameters",

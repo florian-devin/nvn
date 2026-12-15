@@ -2,6 +2,7 @@ package diff
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare/match"
@@ -121,6 +122,7 @@ func TestStatuses(t *testing.T) {
 		dev(ir.KindRes, "", map[string]float64{"r": 100}, 1, 0), // conn: z moved to x
 	}}
 	b.Devices[1].Origin = append(b.Devices[1].Origin, elab.Origin{})
+	b.Devices[1].Merges = elab.MergedParallel
 	m := &match.Result{DevA: []int32{0, 1, 2}, DevB: []int32{0, 1, 2},
 		DevMethod: []match.Method{match.Topology, match.Topology, match.Partial}, DevClass: []int32{2, 2, 0},
 		NetA: []int32{0, 1, 2}, NetMethod: []match.Method{match.AnchorPort, match.Topology, match.Vote}}
@@ -146,5 +148,30 @@ func TestStatuses(t *testing.T) {
 	}
 	if r := c.Device(2, -1); r.Status != AOnly || r.Summary != "Not found in B" {
 		t.Errorf("a-only %+v", r)
+	}
+}
+
+// REQ-CMP-034: the summary marks with Σ only the parameters the merge
+// summed: l for a MOS stack, w for parallel devices, both for parallel
+// stacks.
+func TestSummaryOfMerges(t *testing.T) {
+	ps := []Param{{Name: "l", A: 0.4e-6, B: 0.5e-6}, {Name: "w", A: 1e-6, B: 2e-6}}
+	c := &Context{}
+	cases := []struct {
+		m    elab.MergeKind
+		k    ir.DeviceKind
+		l, w string
+	}{
+		{elab.MergedSeries, ir.KindNMOS, "Σl", "w"},
+		{elab.MergedParallel, ir.KindNMOS, "l", "Σw"},
+		{elab.MergedSeries | elab.MergedParallel, ir.KindPMOS, "Σl", "Σw"},
+		{elab.MergedSeries, ir.KindInd, "l", "w"},
+		{0, ir.KindNMOS, "l", "w"},
+	}
+	for _, x := range cases {
+		gl, gw := c.summaryOf(ps, "l", x.k, 2, x.m), c.summaryOf(ps, "w", x.k, 2, x.m)
+		if !strings.HasPrefix(gl, x.l+" ") || !strings.HasPrefix(gw, x.w+" ") {
+			t.Errorf("merges %d kind %s: %q, %q", x.m, x.k, gl, gw)
+		}
 	}
 }

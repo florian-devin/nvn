@@ -12,6 +12,7 @@ export const optionKeys: Partial<Record<keyof CompareOptions, string>> = {
   merge_caps: "merge_caps",
   merge_parallel_mos: "merge_parallel_mos",
   merge_series_r: "merge_series_r",
+  merge_series_mos: "merge_series_mos",
   min_cap: "min_cap",
   tolerance: "tolerance",
   ignore_params: "ignore_params",

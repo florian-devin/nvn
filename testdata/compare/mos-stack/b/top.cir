@@ -1,0 +1,18 @@
+* layout
+.model nch nmos level=1
+.model pch pmos level=1
+.subckt bias in out vdd vss
+* MN1: three-device stack, the middle one with drain and source swapped
+MN1a out in x1 vss nch w=1u l=0.2u
+MN1b x2 in x1 vss nch w=1u l=0.2u
+MN1c x2 in vss vss nch w=1u l=0.2u
+* MP1: two parallel stacks of two devices
+MP1a out in y1 vdd pch w=2u l=0.2u
+MP1b y1 in vdd vdd pch w=2u l=0.2u
+MP1c out in y2 vdd pch w=2u l=0.2u
+MP1d y2 in vdd vdd pch w=2u l=0.2u
+* MN2: the stack is 0.5u long instead of 0.4u
+MN2a tail in z1 vss nch w=1u l=0.25u
+MN2b z1 in vss vss nch w=1u l=0.25u
+MN3 out tail vss vss nch w=1u l=0.1u
+.ends

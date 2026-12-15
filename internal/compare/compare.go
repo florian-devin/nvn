@@ -286,7 +286,8 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 	progress("reduce")
 	ro := reduce.Options{
 		DropShorted: o.DropShortedDevices, MergeCaps: o.MergeCaps, MergeSeriesR: o.MergeSeriesR,
-		MergeParallelR: o.MergeParallelR, MergeParallelMOS: o.MergeParallelMOS, Tolerance: o.Tolerance, Pool: env.Pool,
+		MergeParallelR: o.MergeParallelR, MergeParallelMOS: o.MergeParallelMOS,
+		MergeSeriesMOS: o.MergeSeriesMOS, Tolerance: o.Tolerance, Pool: env.Pool,
 	}
 	for _, s := range []*Side{&c.A, &c.B} {
 		s.Reduction = reduce.Run(s.Design, ro)
