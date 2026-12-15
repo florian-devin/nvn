@@ -142,9 +142,9 @@ are described in the M7 notes below.
   are `<details>` (collapsible): Diagnostics (up to 200 listed),
   Devices (differences and waived rows, then identical pairs hidden
   behind *Include identical pairs*), Capacitance (pairs outside
-  tolerance and waived ones), Net mapping (counts per method, the
-  unmatched nets and the nets whose total resistance is outside
-  tolerance or waived), Subcircuits, Waivers, Scope exclusions, Input files
+  tolerance and waived ones), Net mapping (counts per method and the
+  unmatched nets), Net resistance (nets whose total resistance is
+  outside tolerance and waived ones, or why it was not compared), Subcircuits, Waivers, Scope exclusions, Input files
   (with digests, times and resources when recorded) and Options (with
   the layer that set each one). Every table sorts by column (click or
   Enter) and has a text filter; tables stop at 50,000 rows with a note.

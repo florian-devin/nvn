@@ -176,7 +176,8 @@ func WriteCapacitance(w io.Writer, r *compare.Result, keep func(int) bool) error
 // WriteNets writes nets.csv.
 func WriteNets(w io.Writer, r *compare.Result, keep func(int) bool) error {
 	cw := csv.NewWriter(w)
-	if err := cw.Write([]string{"net_a", "net_b", "method", "port", "global", "ground", "pins_a", "pins_b", "ctotal_a", "ctotal_b", "aliases_a"}); err != nil {
+	if err := cw.Write([]string{"net_a", "net_b", "method", "port", "global", "ground", "pins_a", "pins_b", "ctotal_a", "ctotal_b", "aliases_a",
+		"rtotal_a", "rtotal_b", "rcount_a", "rcount_b", "r_outside", "r_waived"}); err != nil {
 		return err
 	}
 	for i := range r.Nets {
@@ -185,7 +186,8 @@ func WriteNets(w io.Writer, r *compare.Result, keep func(int) bool) error {
 		}
 		n := &r.Nets[i]
 		if err := cw.Write([]string{n.A, n.B, string(n.Method), boolText(n.Port), boolText(n.Global), boolText(n.Ground),
-			strconv.Itoa(n.PinsA), strconv.Itoa(n.PinsB), num(n.CTotalA), num(n.CTotalB), strings.Join(n.Aliases, ";")}); err != nil {
+			strconv.Itoa(n.PinsA), strconv.Itoa(n.PinsB), num(n.CTotalA), num(n.CTotalB), strings.Join(n.Aliases, ";"),
+			num(n.RTotalA), num(n.RTotalB), strconv.FormatInt(n.RCountA, 10), strconv.FormatInt(n.RCountB, 10), boolText(n.ROutside), boolText(n.RWaived)}); err != nil {
 			return err
 		}
 	}

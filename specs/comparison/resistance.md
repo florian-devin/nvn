@@ -85,9 +85,8 @@ them change `ΣR`.
 - [Net mapping view](../ui/screens/net-mapping.md): *Total R, A → B* column,
   summary card and query fields `rtotal`, `rdelta`, `routside`
   ([query language](../filtering/query-language.md#fields--net-mapping-view)).
-- Exports: `nets.csv` columns, the HTML report's stat card and the nets
-  outside tolerance in its Net mapping section
-  ([exports](../reports/exports.md)).
+- Exports: `nets.csv` columns, and the HTML report's stat card and *Net
+  resistance* section ([exports](../reports/exports.md)).
 
 Changing `res_tolerance` or `res_abs_tolerance` re-runs stages 7–10 only
 ([re-evaluation](pipeline.md#re-evaluation-without-re-matching)).
