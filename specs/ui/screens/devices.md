@@ -71,11 +71,53 @@ For the selected pair, top to bottom:
 6. **Merged from** *(when merged)* — origin elements of each side with their
    values.
 7. Actions — *Ignore "w" for this model* (adds a per-model ignore for the
-   first differing parameter; menu for others) and *Mark as expected*
-   ([waivers](../../comparison/waivers.md)).
+   first differing parameter; menu for others), *Mark as expected*
+   ([waivers](../../comparison/waivers.md)), and *Pair with…* or *Unpair*
+   ([below](#pairing-devices-by-hand)).
 
 Keyboard: `↑`/`↓` move the selection, `Enter` focuses the panel, `Esc` closes
 it, `n`/`p` jump to the next/previous difference.
+
+## Pairing devices by hand
+
+Manual pairs are anchors of matching
+([manual device pairs](../../comparison/matching.md#manual-device-pairs)).
+They are options of the comparison (`device_map`), so a new pair needs a
+new run.
+
+- *Pair with…* is shown for every row that is not a manual pair. It opens
+  the **Pair with** dialog for the device of the row: on an `a-only` row,
+  or a pair, it picks a device of side B for the A device; on a `b-only`
+  row, a device of side A for the B device.
+- The dialog lists the devices of the other side with a `QueryBox`
+  (a Devices query, see [query language](../../filtering/query-language.md))
+  that starts as `status:b-only type:<kind>` (or `status:a-only …`), so
+  that the devices no one paired come first; the user may clear it to
+  search every device. Only devices of the same kind are listed, since
+  other kinds cannot be paired. The closest candidate, when there is
+  one, is listed first and selected; a choice that the query no longer
+  lists cannot be paired. Each line shows the status, kind, model and path of the
+  device and, for a device that is already paired, its current partner
+  ("now paired with `MN40`").
+- **REQ-UI-020** *Pair and re-run* MUST add the pair to the `device_map`
+  of the session's options, removing the entries of the manual pairs
+  that used either device, and start a new comparison with those
+  options; the new run selects the row of the new pair. *Cancel* changes
+  nothing. The new entry is put first, so that it wins over any other
+  entry that names one of its devices.
+- On a manual pair, the explanation reads "Paired by hand" and *Unpair*
+  removes the entry that made the pair, as written (reported on the row,
+  see [matching](../../comparison/matching.md#manual-device-pairs)), and
+  re-runs; the two devices are then matched as if the entry had never
+  existed.
+- The manual pairs of the options are listed on the Load screen in the
+  options card (one removable chip per pair, and *Clear*), and are saved
+  with *Save as preset* like the other options. Choosing a preset that
+  has manual pairs takes its pairs; choosing one without keeps the
+  current pairs, which belong to the netlists rather than to a preset. Entries that could not be
+  applied are reported with `CMP-W-DEVICE-MAP` in the diagnostics.
+- The `method` facet and field have the value `manual`
+  (`method:manual` lists every manual pair).
 
 ## Implementation notes (M7)
 

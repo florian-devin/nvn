@@ -160,6 +160,9 @@ The initial request, and where each point is addressed:
 | REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-043 | Matching complexity bound. | [matching](../comparison/matching.md) | M4 | Implemented (partition refinement processing the smaller halves) |
+| REQ-CMP-044 | `device_map` entries are anchors with method `manual`. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
+| REQ-CMP-045 | Inapplicable `device_map` entries skipped with `CMP-W-DEVICE-MAP`. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
+| REQ-CMP-046 | Manual pairs that repeat automatic pairs change nothing else. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
 | REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Implemented |
 | REQ-CMP-052 | Relative difference of expressions that cannot be evaluated, when independent of the undefined names. | [parameter diff](../comparison/parameter-diff.md#expressions-that-cannot-be-evaluated) | 1.1 | Implemented |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
@@ -204,6 +207,7 @@ The initial request, and where each point is addressed:
 | REQ-UI-010 | Source view fetches line ranges only. | [source view](../ui/screens/source.md) | M6 | Implemented |
 | REQ-UI-011 | Side panels, drawers and the source split resizable with the mouse. | [interaction](../ui/interaction-and-accessibility.md#resizable-panels) | 1.1 | Implemented |
 | REQ-UI-012 | Library mode: Models and Sections tabs in the results shell. | [Models screen](../ui/screens/models.md) | 1.2 | Implemented |
+| REQ-UI-020 | *Pair with…* adds a manual device pair and re-runs. | [Devices view](../ui/screens/devices.md#pairing-devices-by-hand) | 1.3 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |

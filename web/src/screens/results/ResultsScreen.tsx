@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RunSummary } from "../../api/types.gen";
+import type { DevicePair, RunSummary } from "../../api/types.gen";
 import { optionsDiffer, type AppState } from "../../app/App";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
@@ -36,6 +36,14 @@ interface ResultsScreenProps {
   onBack: () => void;
   onRun: (r: RunSummary) => void;
   onError: (m: string) => void;
+  /**
+   * Adds a manual device pair (or none) after dropping the given entries,
+   * and compares again.
+   */
+  onPair: (pair: DevicePair | null, drop: DevicePair[]) => void;
+  /** The manual pair to select once its run is shown. */
+  pairFocus: DevicePair | null;
+  onPairFocused: () => void;
 }
 
 type Views = Record<TabId, ViewState>;
@@ -70,6 +78,9 @@ export function ResultsScreen({
   onBack,
   onRun,
   onError,
+  onPair,
+  pairFocus,
+  onPairFocused,
 }: ResultsScreenProps) {
   const t = strings.results;
   const { run, runJob } = state;
@@ -317,6 +328,9 @@ export function ResultsScreen({
                 go={go}
                 onRun={onRun}
                 onError={onError}
+                onPair={runJob ? undefined : onPair}
+                pairFocus={pairFocus}
+                onPairFocused={onPairFocused}
               />
             )}
             {tab === "capacitance" && (

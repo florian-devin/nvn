@@ -76,6 +76,7 @@ give a warning; invalid values give an error with the file and line.
 | `hierarchy` | `flatten` (`per_subckt`) |
 | `match_model` | `true` |
 | `net_map`, `model_map`, `cell_map` | `{}` |
+| `device_map` | `[]` (pairs of device paths, A then B) |
 | `name_case` | `auto` (`sensitive`, `insensitive`) |
 | `merge_ground_aliases`, `ground_aliases` | `true`, `["0", "gnd", "gnd!"]` |
 | `parasitic_resistors` | `fold` (`keep`) |

@@ -10,8 +10,10 @@ import {
   Switch,
   UnitInput,
 } from "../../components/Controls";
+import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { optionOrigin } from "../../lib/origins";
+import { withoutPair } from "../../lib/deviceMap";
 import { pairedSection, type Libraries } from "./library";
 import { strings } from "../../strings";
 import styles from "./LoadScreen.module.css";
@@ -157,7 +159,15 @@ export function OptionsCard({
             value={options.preset}
             onChange={(e) => {
               const p = presets.find((x) => x.name === e.target.value);
-              if (p) onChange({ ...p.options, exclude: options.exclude, extra: options.extra });
+              if (p)
+                onChange({
+                  ...p.options,
+                  exclude: options.exclude,
+                  extra: options.extra,
+                  // A preset with manual pairs brings them; otherwise the
+                  // pairs made for these netlists stay.
+                  device_map: p.options.device_map?.length ? p.options.device_map : options.device_map,
+                });
             }}
           >
             {[
@@ -263,6 +273,24 @@ export function OptionsCard({
                 )}
                 {allCellsNote && <span className={styles.hint}>{allCellsNote}</span>}
               </div>
+              {(options.device_map?.length ?? 0) > 0 && (
+                <div className={styles.field} {...origin("device_map")}>
+                  <span className={styles.fieldLabel}>{t.deviceMap}</span>
+                  <div className={styles.chipRow}>
+                    {options.device_map!.map((p) => (
+                      <RemovableChip
+                        key={`${p.a}\u0000${p.b}`}
+                        label={`${p.a} ↔ ${p.b}`}
+                        onRemove={() => set("device_map", withoutPair(options.device_map, p))}
+                      />
+                    ))}
+                    <Button variant="ghost" size={32} onClick={() => set("device_map", [])}>
+                      {t.clearPairs}
+                    </Button>
+                  </div>
+                  <span className={styles.hint}>{t.deviceMapHint}</span>
+                </div>
+              )}
             </div>
             <div className={styles.column}>
               <Overline>{t.reduction}</Overline>

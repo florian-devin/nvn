@@ -691,6 +691,9 @@ func (st *store) apiRow(i int) api.DeviceRow {
 	out := api.DeviceRow{ID: r.ID, Status: r.Status, UnderlyingStatus: r.UnderlyingStatus, Type: sr.typ,
 		Summary: r.Summary, DeltaMax: r.DeltaMax, Changed: r.Changed, Method: sr.method, Waived: sr.waived, BadRoles: []string{},
 		ModelChanged: r.ModelChanged}
+	if e := r.DeviceMapEntry; e != nil {
+		out.DeviceMap = &api.DevicePair{A: e[0], B: e[1]}
+	}
 	if out.Changed == nil {
 		out.Changed = []string{}
 	}

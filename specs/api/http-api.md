@@ -245,3 +245,14 @@ loaded; an invalid query answers `error` with every device).
   for the source tab.
 - Rows are filtered, sorted and counted on the server in parallel over
   fixed shards of 16,384 rows (REQ-GEN-023).
+
+## Implementation notes (1.3)
+
+- The run options take `device_map`, a list of `{a, b}` device paths
+  ([manual device pairs](../comparison/matching.md#manual-device-pairs));
+  absent (or `null`) keeps the value of the preset and option files. `GET /session`
+  and run summaries return it. Pairing by hand is a new `POST /runs` with
+  the changed list: there is no endpoint of its own.
+- Device rows and details have the method `manual`; the `method` facet
+  counts it. A manual row has `device_map`, the entry that made it as
+  written.

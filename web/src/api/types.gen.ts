@@ -318,6 +318,11 @@ export interface CompareOptions {
    * preset's value.
    */
   compare_section_params?: boolean | null;
+  /**
+   * DeviceMap are the manual device pairs (device_map); absent keeps the
+   * value of the preset and option files.
+   */
+  device_map?: DevicePair[];
 }
 
 /**
@@ -326,6 +331,15 @@ export interface CompareOptions {
 export interface ModelIgnore {
   model: string;
   params: string[];
+}
+
+/**
+ * DevicePair is a manual device pair: the A and B paths as the Devices
+ * view shows them.
+ */
+export interface DevicePair {
+  a: string;
+  b: string;
 }
 
 /**
@@ -1209,6 +1223,11 @@ export interface DeviceRow {
    * (REQ-CMP-090).
    */
   model_changed: boolean;
+  /**
+   * DeviceMap is the device_map entry, as written, that made a manual
+   * pair; Unpair removes this entry.
+   */
+  device_map?: DevicePair | null;
 }
 
 /**

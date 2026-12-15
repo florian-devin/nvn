@@ -92,7 +92,7 @@ side (`a.name`, `b.model`, `b.w`).
 | `<param>` or `param.<param>` | number/text | Parameter value, e.g. `w`, `l`, `nf`, `m`, `r`, `c`. `param.` is required when the parameter name collides with a field name. |
 | `has` | text | Device has the parameter: `has:ad`. |
 | `merged` | number | Number of origin elements (1 when not merged). |
-| `method` | enum | Pairing method ([matching](../comparison/matching.md#pairing-methods)). |
+| `method` | enum | Pairing method ([matching](../comparison/matching.md#pairing-methods)); `manual` for [manual pairs](../comparison/matching.md#manual-device-pairs), `unmatched` for one-sided rows. |
 | `waived` | boolean | Covered by a waiver. |
 | `modelchanged` | boolean | The model cards of the pair differ ([REQ-CMP-090](../comparison/model-libraries.md#model-cards-in-netlist-comparisons)). |
 | `file`, `line` | text, number | Source location. |

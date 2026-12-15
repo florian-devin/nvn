@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api, errorMessage } from "../../api/client";
-import type { DevicePage, DeviceRow, QueryError, RunSummary } from "../../api/types.gen";
+import type { DevicePage, DevicePair, DeviceRow, QueryError, RunSummary } from "../../api/types.gen";
+import { hasPair } from "../../lib/deviceMap";
 import { Button } from "../../components/Button";
 import { ParamChip, RangeSlider } from "../../components/Controls";
 import {
@@ -36,10 +37,25 @@ type SortKey = (typeof sortKeys)[number];
 
 interface DevicesViewProps extends ViewProps {
   onRun: (r: RunSummary) => void;
+  /** Adds or removes a manual pair and compares again; absent while a comparison runs. */
+  onPair?: (pair: DevicePair | null, drop: DevicePair[]) => void;
+  /** The pair to select once the run that made it is shown. */
+  pairFocus?: DevicePair | null;
+  onPairFocused?: () => void;
 }
 
 /** Devices tab (specs/ui/screens/devices.md). */
-export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesViewProps) {
+export function DevicesView({
+  run,
+  view,
+  onView,
+  go,
+  onRun,
+  onError,
+  onPair,
+  pairFocus,
+  onPairFocused,
+}: DevicesViewProps) {
   const pageSize = useSettings().settings.page_size;
   const t = strings.devices;
   const q = view.q ?? "";
@@ -53,6 +69,37 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
   const panelRef = useRef<HTMLElement>(null);
   const setSort = (s: { key: SortKey; desc: boolean }) => onView({ ...view, sort: formatSort(s) });
   const setSelected = (id: number | null) => onView({ ...view, sel: id === null ? "" : String(id) });
+
+  // Once the run that made a manual pair is shown, select its row.
+  useEffect(() => {
+    if (!pairFocus || !hasPair(run.options.device_map, pairFocus)) return;
+    const { a, b } = pairFocus;
+    onPairFocused?.();
+    api
+      .devices(run.id, {
+        q: `a.path=${quote(a)}`,
+        sort: "instance",
+        desc: false,
+        offset: 0,
+        limit: 1000,
+        facets: [],
+      })
+      .then(
+        (p) => {
+          const r = p.rows.find((x) => x.a?.path === a && x.b?.path === b);
+          if (!r) return;
+          const hidden = r.status === "identical" || r.status === "waived";
+          onView({
+            ...view,
+            q: hidden ? "status:identical,mismatch,conn,a-only,b-only" : (view.q ?? ""),
+            sel: String(r.id),
+          });
+        },
+        () => {},
+      );
+    // Only when the run or the pair changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.id, pairFocus]);
 
   // A new query or sort starts at the first page.
   const key = `${q}|${view.sort ?? ""}`;
@@ -394,6 +441,14 @@ export function DevicesView({ run, view, onView, go, onRun, onError }: DevicesVi
           }
           onNet={(side, net) => go("nets", { q: `${side}.net=${quote(net)}` })}
           onReclassify={(p) => void reclassify(p)}
+          onPair={
+            onPair &&
+            ((pair, drop) => {
+              // Row IDs belong to this run: the selection goes with it.
+              onView({ ...view, sel: "" });
+              onPair(pair, drop);
+            })
+          }
         />
       )}
     </div>

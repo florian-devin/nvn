@@ -167,7 +167,8 @@ report. Point-to-point resistance stays a candidate.
 
 ## After 1.0 (candidates)
 
-- Manual pairing of devices in the UI ("pair these two").
+- ~~Manual pairing of devices in the UI ("pair these two").~~ Done:
+  `device_map` and *Pair with…* ([manual device pairs](comparison/matching.md#manual-device-pairs)).
 - Point-to-point resistance between the pins of a net.
 - Light theme.
 - SPEF input.

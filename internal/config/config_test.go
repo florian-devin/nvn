@@ -197,6 +197,7 @@ func TestTextForms(t *testing.T) {
 	f := mustDecode(t, KindOptions, `version = 1
 [options]
 shorts = [["VDD", "VDDA"], ["VSS", "GND"]]
+device_map = [["MN12", "XI3.M0"], ["X1/MP1", "X1/MP1_2"]]
 param_aliases = { mos = { wf = "w" } }
 param_defaults = { mos = { nf = 1 } }
 ignore_params_for = [{ model = "nch*", params = ["sa", "sb"] }]
@@ -215,6 +216,12 @@ recursive = true
 		if err := co.Set(s.Key, s.Value); err != nil {
 			t.Fatalf("%s = %q: %v", s.Key, s.Value, err)
 		}
+	}
+	if len(co.DeviceMap) != 2 || co.DeviceMap[1] != [2]string{"X1/MP1", "X1/MP1_2"} {
+		t.Errorf("device_map: %v", co.DeviceMap)
+	}
+	if got := FormatOptions(co)["device_map"]; got != `[["MN12", "XI3.M0"], ["X1/MP1", "X1/MP1_2"]]` {
+		t.Errorf("device_map written as %s", got)
 	}
 	if len(co.Shorts) != 2 || co.Shorts[1] != [2]string{"VSS", "GND"} || co.ParamAliases["mos"]["wf"] != "w" ||
 		co.IgnoreParamsFor[0].Model != "nch*" || len(co.IgnoreParamsFor[0].Params) != 2 ||

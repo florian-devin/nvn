@@ -97,6 +97,24 @@ describe("OptionsCard", () => {
     expect(got?.preset).toBe("Renamed models");
   });
 
+  // REQ-UI-020
+  it("keeps the manual pairs on a preset change, unless the preset has some", () => {
+    const changes: CompareOptions[] = [];
+    const mine = [{ a: "MN12", b: "XI3.M0" }];
+    const theirs = [{ a: "M1", b: "M2" }];
+    const presets: Preset[] = [
+      { name: "Default", user: false, options: { ...options, preset: "Default" } },
+      { name: "Plain", user: true, options: { ...options, preset: "Plain" } },
+      { name: "Pairs", user: true, options: { ...options, preset: "Pairs", device_map: theirs } },
+    ];
+    card({}, {}, (o) => changes.push(o), { ...options, preset: "Default", device_map: mine }, presets);
+    const select = screen.getAllByRole("combobox")[0]!;
+    fireEvent.change(select, { target: { value: "Plain" } });
+    expect(changes.at(-1)?.device_map).toEqual(mine);
+    fireEvent.change(select, { target: { value: "Pairs" } });
+    expect(changes.at(-1)?.device_map).toEqual(theirs);
+  });
+
   it("moves an Other options line that has a switch into the switch", () => {
     let got: CompareOptions | undefined;
     card({}, {}, (o) => (got = o));
@@ -146,5 +164,23 @@ describe("absorbExtra", () => {
     expect(o.match_model).toBe(true);
     expect(o.extra).toEqual(["match_model = maybe", "tolerance = 1%", "# match_model = false"]);
     expect(moved).toEqual(["merge_caps"]);
+  });
+
+  // REQ-UI-020
+  it("lists the manual device pairs and removes them", () => {
+    const changes: CompareOptions[] = [];
+    const opts = {
+      ...options,
+      device_map: [
+        { a: "MN12", b: "XI3.M0" },
+        { a: "MN13", b: "XI3.M1" },
+      ],
+    };
+    card({}, {}, (o) => changes.push(o), opts);
+    expect(screen.getByText("Manual device pairs")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove MN12 ↔ XI3.M0" }));
+    expect(changes.at(-1)?.device_map).toEqual([{ a: "MN13", b: "XI3.M1" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(changes.at(-1)?.device_map).toEqual([]);
   });
 });

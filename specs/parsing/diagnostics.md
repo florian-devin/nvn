@@ -91,6 +91,7 @@ New codes are added here in the pull request that introduces them.
 | `RES-W-MEMORY` | warning | Estimated peak memory exceeds 90 % of the memory limit. |
 | `IN-I-GZIP-SERIAL` | info | Gzip file decompressed in a single stream; parsing is parallel but throughput is limited by decompression. |
 | `CMP-W-PARTIAL-MATCH` | warning | Matching ended with ambiguous classes resolved by heuristics. |
+| `CMP-W-DEVICE-MAP` | warning | A `device_map` entry was skipped: a path names no device, the two devices have different kinds, or a device is already in an earlier entry ([manual device pairs](../comparison/matching.md#manual-device-pairs)). |
 | `CMP-W-AMBIGUOUS-NAME` | warning | One side read an ambiguous name as a transistor and the other as a cell; both read it as the transistor ([ambiguous names](device-classification.md#ambiguous-names)). |
 | `CMP-I-GROUND-ALIAS` | info | Nets merged as ground aliases. |
 | `CMP-I-ALL-CELLS` | info | A side has no top cell: every subcircuit is compared with the subcircuit of the same name (REQ-CMP-022). |

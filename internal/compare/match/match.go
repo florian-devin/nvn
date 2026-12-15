@@ -36,6 +36,9 @@ const (
 	TieBreak   Method = "tie-break"
 	Partial    Method = "partial"
 	Vote       Method = "vote"
+	// Manual pairs come from device_map
+	// (specs/comparison/matching.md#manual-device-pairs).
+	Manual Method = "manual"
 )
 
 // Options are the matching options.
@@ -45,7 +48,10 @@ type Options struct {
 	IgnoreInstanceNames bool
 	MatchModel          bool
 	// NetMap pairs side-A net names with side-B net names (normalised).
-	NetMap           map[string]string
+	NetMap map[string]string
+	// DevicePairs are manual device pairs (A device, B device), already
+	// resolved and checked by the caller: each device appears once.
+	DevicePairs      [][2]int32
 	PartialThreshold float64
 	// Pool runs the linear parts (graph and labels) in parallel; nil runs
 	// on one worker.
@@ -429,6 +435,12 @@ func (m *matcher) anchors() [][3]int32 {
 			addPair(va, vb, AnchorUser)
 		}
 	}
+	// Manual device pairs come before the device anchors by name.
+	for _, p := range m.o.DevicePairs {
+		if p[0] >= 0 && p[0] < m.nda && p[1] >= 0 && p[1] < m.ndb {
+			addPair(p[0], m.devB(p[1]), Manual)
+		}
+	}
 	ga, gb := int32(-1), int32(-1)
 	for i := range m.a.Nets {
 		if m.a.Nets[i].Ground {
@@ -476,7 +488,7 @@ func (m *matcher) anchors() [][3]int32 {
 	return out
 }
 
-var methods = []Method{None, AnchorName, AnchorPort, AnchorUser, Topology, TieBreak, Partial, Vote}
+var methods = []Method{None, AnchorName, AnchorPort, AnchorUser, Topology, TieBreak, Partial, Vote, Manual}
 
 func methodCode(x Method) int32 {
 	for i, y := range methods {
