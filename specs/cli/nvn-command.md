@@ -117,6 +117,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
 | `--view QUERY` | Apply a view filter to the exported rows ([query language](../filtering/query-language.md)). |
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
+| `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
+| `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
+| `--no-diagnostics` | Leave the *Diagnostics* section out of the text summary. The diagnostics still count for `--strict` and are in the JSON result. |
 | `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches and capacitance differences. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
@@ -243,7 +246,13 @@ FILE` uses that file in the UI (it is created by the first *Mark as
 expected*); without it, the default file of REQ-CMP-071 is used. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
-differences and the first 20 warnings and errors.
+differences and the first 20 warnings and errors. `--max-differences N`
+and `--max-diagnostics N` change these limits (`0`: no limit, a negative
+or non-numeric value is a usage error), and `--no-diagnostics` leaves the
+warnings and errors out; a truncated list ends with
+`… K more (--max-differences 0 lists them all; see also --json)`. These
+options change only the text summary, never the JSON, CSV or HTML
+outputs nor the exit code.
 
 ## Environment variables
 

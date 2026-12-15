@@ -74,7 +74,13 @@ type options struct {
 	scope      []string
 	run        bool
 	noSummary  bool
-	failOn     string
+	// Lines of the text summary; see summaryLimits.
+	maxDifferences    int
+	maxDifferencesSet bool
+	maxDiagnostics    int
+	maxDiagnosticsSet bool
+	noDiagnostics     bool
+	failOn            string
 	// compareMode is set by --libraries and --netlists; sectionNames by
 	// --section and sectionMap by --section-map.
 	compareMode  string
@@ -215,6 +221,20 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.noSummary = false; return nil }},
 	{long: "no-summary", command: "compare", help: "Do not print the text summary.",
 		set: func(o *options, _ string) error { o.noSummary = true; return nil }},
+	{long: "max-differences", arg: "N", command: "compare", help: "List at most N differences in the text summary (default 20; 0 lists them all).",
+		set: func(o *options, v string) error {
+			n, err := parseLimit("--max-differences", v)
+			o.maxDifferences, o.maxDifferencesSet = n, true
+			return err
+		}},
+	{long: "max-diagnostics", arg: "N", command: "compare", help: "List at most N errors and warnings in the text summary (default 20; 0 lists them all).",
+		set: func(o *options, v string) error {
+			n, err := parseLimit("--max-diagnostics", v)
+			o.maxDiagnostics, o.maxDiagnosticsSet = n, true
+			return err
+		}},
+	{long: "no-diagnostics", command: "compare", help: "Leave the Diagnostics section out of the text summary.",
+		set: func(o *options, _ string) error { o.noDiagnostics = true; return nil }},
 	{long: "fail-on", arg: "WHAT", command: "compare", help: "Differences that give exit code 1: any (default), topology or never.",
 		set: func(o *options, v string) error {
 			if v != "any" && v != "topology" && v != "never" {
@@ -251,6 +271,41 @@ var parseOptions = []option{
 			return nil
 		}},
 }
+
+// parseLimit reads the value of a --max-… option: a count >= 0.
+func parseLimit(name, v string) (int, error) {
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("invalid %s %q (expected a number >= 0; 0 means no limit)", name, v)
+	}
+	return n, nil
+}
+
+// defaultSummaryLimit is the number of differences and of diagnostics
+// the text summary lists when no --max-… option is given.
+const defaultSummaryLimit = 20
+
+// summaryLimits are the list lengths of the nvn compare text summary.
+type summaryLimits struct {
+	differences   int // 0: no limit
+	diagnostics   int // 0: no limit
+	noDiagnostics bool
+}
+
+func (o *options) summaryLimits() summaryLimits {
+	l := summaryLimits{differences: defaultSummaryLimit, diagnostics: defaultSummaryLimit, noDiagnostics: o.noDiagnostics}
+	if o.maxDifferencesSet {
+		l.differences = o.maxDifferences
+	}
+	if o.maxDiagnosticsSet {
+		l.diagnostics = o.maxDiagnostics
+	}
+	return l
+}
+
+// reached reports whether a list limited to max lines (0: no limit) is
+// full after shown lines.
+func reached(shown, max int) bool { return max > 0 && shown == max }
 
 func addDefine(list *[]string, v string) error {
 	if n, _, ok := strings.Cut(v, "="); !ok || strings.TrimSpace(n) == "" {

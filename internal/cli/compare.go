@@ -274,7 +274,7 @@ func runCompare(env Env, o options) int {
 		return ExitInput
 	}
 	if !o.noSummary && !toStdout {
-		printSummary(t, env.Version, alloc, cmp, res)
+		printSummary(t, env.Version, alloc, cmp, res, o.summaryLimits())
 	}
 	if o.strict {
 		for _, d := range res.Diagnostics {
@@ -434,7 +434,7 @@ func printDiags(w io.Writer, nl *ir.Netlist, ds []ir.Diagnostic) {
 	}
 }
 
-func printSummary(t term, version string, a resources.Allocation, c *compare.Compare, r *compare.Result) {
+func printSummary(t term, version string, a resources.Allocation, c *compare.Compare, r *compare.Result, lim summaryLimits) {
 	t.line(t.style("1", "nvn "+version))
 	t.field("CPU", a.CPULine())
 	t.field("Memory", a.MemoryLine())
@@ -510,8 +510,8 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 			t.line("")
 			t.line(t.style("1", "Differences"))
 		}
-		if shown == 20 {
-			t.line(fmt.Sprintf("  … %d more (see --json)", sum.Differences-shown))
+		if reached(shown, lim.differences) {
+			t.line(fmt.Sprintf("  … %d more (--max-differences 0 lists them all; see also --json)", sum.Differences-shown))
 			break
 		}
 		shown++
@@ -530,12 +530,12 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 			warn = append(warn, d)
 		}
 	}
-	if len(warn) > 0 {
+	if len(warn) > 0 && !lim.noDiagnostics {
 		t.line("")
 		t.line(t.style("1", fmt.Sprintf("Diagnostics (%d errors and warnings)", len(warn))))
 		for i, d := range warn {
-			if i == 20 {
-				t.line(fmt.Sprintf("  … %d more (see --json)", len(warn)-i))
+			if reached(i, lim.diagnostics) {
+				t.line(fmt.Sprintf("  … %d more (--max-diagnostics 0 lists them all; see also --json)", len(warn)-i))
 				break
 			}
 			nl := c.A.Design.Netlist

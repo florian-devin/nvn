@@ -18,6 +18,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--fail-on any\|topology\|never` | Which unwaived differences give exit code 1 (default `any`). |
 | `--strict` | Treat warnings (missing include, unknown statement) as input errors. |
 | `--summary` / `--no-summary` | Print the text summary (default on). |
+| `--max-differences N` | List at most N differences in the summary (default 20; `0` lists them all). |
+| `--max-diagnostics N` | List at most N errors and warnings in the summary (default 20; `0` lists them all). |
+| `--no-diagnostics` | Leave the Diagnostics section out of the summary. |
 | `--timestamps` | Add the date to the reports (off: identical inputs give identical files). |
 
 All options of the interactive mode that describe the netlists and the
