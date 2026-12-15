@@ -99,6 +99,7 @@
 | `merge_caps` | bool | `true` | reduction |
 | `merge_series_r`, `merge_parallel_r` | bool | `false` | reduction |
 | `merge_parallel_mos` | bool | `true` | reduction |
+| `merge_series_mos` | bool | `false` | [reduction](../comparison/reduction.md#8-merge-series-mos-stacks) |
 | `exclude_sources` | bool | `true` | [pipeline](../comparison/pipeline.md) |
 | `tolerance` | percentage | `0.5%` | [parameter diff](../comparison/parameter-diff.md) |
 | `tolerance_per_param`, `abs_tolerance_per_param` | table | `{}` | parameter diff |
