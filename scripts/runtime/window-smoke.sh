@@ -126,7 +126,7 @@ wait_line() { # pattern seconds
 # arguments separated by spaces: match a word, not a line.
 has_renderer() {
   for p in $(runtime_pids "$rt"); do
-    tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null || true
+    { tr '\0' '\n' <"/proc/$p/cmdline"; } 2>/dev/null || true
   done | grep -qE -- '(^| )--type=renderer( |$)'
 }
 
