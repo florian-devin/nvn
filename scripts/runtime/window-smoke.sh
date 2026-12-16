@@ -13,7 +13,7 @@
 #   6. the token is in neither the command line nor the environment of any
 #      of them (REQ-CLI-015);
 #   4. SIGTERM to nvn: every one of them is gone within 4 s (REQ-CLI-021);
-#   8. HOME is still empty and nvn's temporary directory is gone
+#   8. HOME holds nothing but nvn's state and nvn's temporary directory is gone
 #      (REQ-CLI-017, REQ-CLI-023);
 #   5. NVN_RUNTIME on an incomplete copy: auto prints the warning of
 #      REQ-CLI-012 and starts a fake firefox; --window prints the reason
@@ -98,9 +98,16 @@ wait "$nvn_pid" 2>/dev/null || true
 ok "SIGTERM stops nvn, the helper and every CEF process within 4 s"
 
 # 8. Nothing written in HOME; the temporary directory removed.
-[ -z "$(ls -A "$work/home")" ] || fail "HOME is not empty: $(ls -A "$work/home")"
+# nvn's own state (recent paths, REQ-CFG state file) is the only thing
+# allowed: ~/.local/state/nvn/.
+other=$(ls -A "$work/home" | grep -vx '.local' || true)
+[ -z "$other" ] || fail "HOME has $other"
+if [ -d "$work/home/.local" ]; then
+  [ "$(ls -A "$work/home/.local")" = state ] && [ "$(ls -A "$work/home/.local/state")" = nvn ] ||
+    fail "HOME/.local has more than nvn's state: $(ls -RA "$work/home/.local")"
+fi
 [ -z "$(ls -A "$work/tmp")" ] || fail "nvn left files in TMPDIR: $(ls -A "$work/tmp")"
-ok "HOME is still empty and the temporary directory is gone"
+ok "HOME has nothing but nvn's own state, and the temporary directory is gone"
 
 # 5. An incomplete runtime: auto falls back to Firefox, --window does not.
 broken="$work/broken"

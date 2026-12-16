@@ -311,9 +311,9 @@ For the planned [embedded window](../cli/embedded-window.md):
      helper or any CEF sub-process (REQ-CLI-015).
   4. `SIGTERM` to `nvn`: `nvn`, the helper and every CEF process are gone
      within 4 s (REQ-CLI-021).
-  5. After `nvn` exits, `HOME` is still empty (no `.pki`, `.cache`,
-     `.config`) and nvn's temporary directory is gone (REQ-CLI-017,
-     REQ-CLI-023).
+  5. After `nvn` exits, `HOME` holds nothing but nvn's own state file
+     (`~/.local/state/nvn/`; no `.pki`, `.cache`, `.config`) and nvn's
+     temporary directory is gone (REQ-CLI-017, REQ-CLI-023).
   6. `NVN_RUNTIME` pointing to an incomplete copy: `auto` prints the
      REQ-CLI-012 warning and starts a fake `firefox` from `PATH`;
      `--window` prints the reason and the URL and starts nothing.
