@@ -45,7 +45,7 @@ func Switches(o Options) []string {
 		// IP address, and the packet capture of the window smoke tests
 		// found the component updater contacting update.googleapis.com
 		// and clients2.google.com despite --disable-component-update.
-		"--host-resolver-rules=MAP * ~NOTFOUND",
+		"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
 		"--metrics-recording-only",
 		"--no-default-browser-check",
 		"--no-first-run",

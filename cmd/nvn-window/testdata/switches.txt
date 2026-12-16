@@ -9,7 +9,7 @@
 --disable-breakpad
 --no-pings
 --dns-prefetch-disable
---host-resolver-rules=MAP * ~NOTFOUND
+--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1
 --metrics-recording-only
 --no-default-browser-check
 --no-first-run
