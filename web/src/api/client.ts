@@ -42,6 +42,7 @@ import type {
   SourceLines,
   SubcktPage,
   WaiverList,
+  WrittenFile,
 } from "./types.gen";
 
 /** Base path of the local API (specs/api/http-api.md). */
@@ -53,6 +54,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Extra fields of the error, e.g. `path` of API-E-EXISTS. */
+    readonly details: Record<string, string> = {},
   ) {
     super(message);
     this.name = "ApiRequestError";
@@ -78,14 +81,16 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   if (!res.ok) {
     let code = "API-E-HTTP";
     let message = `${res.status} ${res.statusText}`;
+    let details: Record<string, string> = {};
     try {
       const err = (await res.json()) as ApiError;
       code = err.error.code;
       message = err.error.message;
+      details = err.error.details ?? {};
     } catch {
       // Not a JSON error body.
     }
-    throw new ApiRequestError(res.status, code, message);
+    throw new ApiRequestError(res.status, code, message, details);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -173,7 +178,13 @@ export const api = {
   deletePreset: (name: string) => request<Preset[]>("DELETE", `/presets/${enc(name)}`),
   presetFileUrl: (name: string) => `${apiBase}/presets/${enc(name)}`,
   importPreset: (fileName: string, content: string, overwrite: boolean) =>
-    request<Preset[]>("POST", "/presets/import", { file_name: fileName, content, overwrite }),
+    request<Preset[]>("POST", "/presets/import", { file_name: fileName, content, path: "", overwrite }),
+  /** Import a preset file that the server reads on the host (REQ-API-002). */
+  importPresetPath: (path: string, overwrite: boolean) =>
+    request<Preset[]>("POST", "/presets/import", { file_name: "", content: "", path, overwrite }),
+  /** Write a preset file on the host (REQ-API-002). */
+  exportPresetTo: (name: string, path: string, overwrite: boolean) =>
+    request<WrittenFile>("POST", `/presets/${enc(name)}/export`, { path, overwrite }),
   waivers: (run?: string) =>
     request<WaiverList>("GET", "/waivers" + (run ? `?run=${encodeURIComponent(run)}` : "")),
   markExpected: (body: MarkExpectedRequest) => request<WaiverList>("POST", "/waivers", body),
@@ -244,6 +255,20 @@ export const api = {
     if (q) p.set("q", q);
     return `${apiBase}/runs/${enc(run)}/export?${p.toString()}`;
   },
+  /** Write an export on the host, at a path chosen in nvn's file browser (REQ-UI-023). */
+  exportTo: (
+    run: string,
+    e: { format: "json" | "html" | "csv"; view?: string; q?: string },
+    path: string,
+    overwrite: boolean,
+  ) =>
+    request<WrittenFile>("POST", `/runs/${enc(run)}/export`, {
+      format: e.format,
+      view: e.view ?? "",
+      q: e.q ?? "",
+      path,
+      overwrite,
+    }),
 
   validate: (view: string, q: string, run: string) =>
     request<QueryValidation>("POST", "/query/validate", { view, q, run }),

@@ -208,7 +208,9 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 }
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.cfg.Session())
+	sess := s.cfg.Session()
+	sess.Client = s.client(r)
+	writeJSON(w, http.StatusOK, sess)
 }
 
 func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {

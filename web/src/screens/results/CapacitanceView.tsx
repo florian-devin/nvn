@@ -16,7 +16,9 @@ import { QueryBox } from "../../components/QueryBox";
 import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
 import { count, percent, signedPercent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
+import { useInWindow } from "../../lib/client";
 import { useSettings } from "../../lib/settings";
+import { SaveFileDialog } from "../load/dialogs";
 import { strings } from "../../strings";
 import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
@@ -41,6 +43,8 @@ function pairOf(r: CapRow): [string, string] {
 
 /** Capacitance tab (specs/ui/screens/capacitance.md). */
 export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
+  const inWindow = useInWindow();
+  const [savingCsv, setSavingCsv] = useState(false);
   const pageSize = useSettings().settings.page_size;
   const t = strings.capacitance;
   const q = view.q ?? "";
@@ -341,14 +345,29 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
           >
             {strings.devices.next}
           </Button>
-          <a
-            className={styles.exportLink}
-            href={api.exportUrl(run.id, "csv", "capacitance")}
-            download
-            title={t.exportCsvHint}
-          >
-            {t.exportCsv}
-          </a>
+          {inWindow ? (
+            <Button size={32} title={t.exportCsvHint} onClick={() => setSavingCsv(true)}>
+              {t.exportCsv}
+            </Button>
+          ) : (
+            <a
+              className={styles.exportLink}
+              href={api.exportUrl(run.id, "csv", "capacitance")}
+              download
+              title={t.exportCsvHint}
+            >
+              {t.exportCsv}
+            </a>
+          )}
+          {savingCsv && (
+            <SaveFileDialog
+              what={t.saveCsv}
+              save={(path, overwrite) =>
+                api.exportTo(run.id, { format: "csv", view: "capacitance" }, path, overwrite)
+              }
+              onClose={() => setSavingCsv(false)}
+            />
+          )}
         </footer>
       </section>
 

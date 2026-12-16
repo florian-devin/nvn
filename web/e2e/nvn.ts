@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +16,13 @@ export interface Nvn {
   exited: Promise<number | null>;
   output: () => string;
 }
+
+/**
+ * NVN_E2E_CLIENT=window runs the suite with the window mode forced: the
+ * launch URL carries client=window as the embedded window's does, so the
+ * UI has no upload, download or external drop (REQ-UI-023).
+ */
+export const inWindow = process.env.NVN_E2E_CLIENT === "window";
 
 const binary = process.env.NVN_BIN ?? resolve(dirname(fileURLToPath(import.meta.url)), "../../bin/nvn");
 
@@ -56,7 +63,7 @@ export async function startNvn(args: string[] = []): Promise<Nvn> {
   });
   const parsed = new URL(url);
   return {
-    url,
+    url: inWindow ? url + "&client=window" : url,
     origin: parsed.origin,
     token: parsed.searchParams.get("t") ?? "",
     process: proc,
@@ -98,5 +105,27 @@ export const test = base.extend<{ nvn: Nvn; outside: string[] }>({
     expect(outside, "requests leaving 127.0.0.1").toEqual([]);
   },
 });
+
+/**
+ * Saves a file through nvn's file browser in save mode (REQ-UI-023): opens
+ * the folder, keeps the default file name, and returns the path written.
+ */
+export async function saveOnHost(page: Page, folder: string): Promise<string> {
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByRole("textbox", { name: "Folder" });
+  await field.fill(folder);
+  await field.press("Enter");
+  await expect(dialog.getByRole("list", { name: folder })).toBeVisible();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const status = page.getByRole("status").filter({ hasText: "Saved to" });
+  await expect(status).toBeVisible();
+  const path = (await status.locator("code").textContent()) ?? "";
+  await page
+    .getByRole("dialog", { name: "File saved" })
+    .getByRole("button", { name: "Close" })
+    .last()
+    .click();
+  return path;
+}
 
 export { expect };

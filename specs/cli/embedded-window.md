@@ -317,6 +317,25 @@ server-side writes instead.
   - preset import and export, and every other file input or download
     link of the UI, use the same file browser and a server-side form
     of their endpoint (REQ-API-002).
+
+  nvn gives the helper the launch URL with `client=window` next to the
+  token. When the token is valid, the server moves the mark, like the
+  token, into a cookie (`nvn_client_<session id>`, `HttpOnly`,
+  `SameSite=Strict`) and removes it from the address bar; `GET /session`
+  answers `client = "window"` to requests that carry that cookie and
+  `"browser"` to every other. The mark lives in the window's in-memory
+  profile only, so a Firefox tab of the same session (for example
+  through SSH port forwarding) keeps uploads and downloads. The
+  end-to-end suite runs once more with the mark on every launch URL
+  (`NVN_E2E_CLIENT=window`), in Firefox and in Chromium.
+
+  The file browser in *save* mode shows the folder, its files and a file
+  name field; clicking a file takes its name, and an empty name lets the
+  server use the default name of the file in that folder. When the file
+  exists, the server answers `409 API-E-EXISTS` with the path in
+  `details.path`, and the UI asks before it sends the request again with
+  `overwrite`. After the write the UI shows the absolute path. The next
+  save starts in the folder of the last one.
 - **REQ-API-002** Every UI action that reads or writes a file MUST have
   a server-side form that takes a path on the host:
   - `POST /presets/import` keeps its body (`file_name`, `content`,
@@ -329,7 +348,14 @@ server-side writes instead.
   - `POST /runs/{run}/export` already exists.
 
   They follow REQ-GEN-014 (writes only to the path the user chose) and
-  answer the absolute path.
+  answer the absolute path (`{ "path" }`). The `path` of a write is an
+  absolute file path, or an existing folder, in which case the file gets
+  its default name there (the name a download would have). Errors:
+  `400 API-E-PATH` for a relative path, a missing folder or a path that
+  is not a regular file, `409 API-E-EXISTS` (with `details.path`) when
+  the file exists and `overwrite` is false. Without `overwrite` the file
+  is created exclusively; a write that fails part-way removes the file,
+  so no partial export is left at the chosen path.
 - As a safety net, the helper cancels any file chooser or download that
   still reaches it and writes it to its error file; the end-to-end tests
   fail when that happens.

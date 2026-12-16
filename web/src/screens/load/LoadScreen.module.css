@@ -644,3 +644,8 @@
 .sectionTable td select {
   width: 100%;
 }
+
+.writtenPath {
+  font-family: var(--font-mono);
+  word-break: break-all;
+}

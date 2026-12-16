@@ -109,6 +109,50 @@ func TestTokenMovesToCookie(t *testing.T) {
 	}
 }
 
+// Covers: REQ-UI-023
+func TestWindowClientMark(t *testing.T) {
+	s := newTestServer(t, nil)
+	w := do(s, req{target: "/?t=" + testToken + "&client=window"})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
+		t.Fatalf("status %d, location %q", w.Code, w.Header().Get("Location"))
+	}
+	var mark *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "nvn_client_0123456789abcdef" {
+			mark = c
+		}
+	}
+	if mark == nil || mark.Value != "window" || !mark.HttpOnly || mark.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookies %+v", w.Result().Cookies())
+	}
+	client := func(extra *http.Cookie) api.Client {
+		r := httptest.NewRequest("GET", "/api/v1/session", nil)
+		r.Host = "127.0.0.1:43127"
+		r.AddCookie(&http.Cookie{Name: s.CookieName(), Value: testToken})
+		if extra != nil {
+			r.AddCookie(extra)
+		}
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		var sess api.Session
+		if err := json.Unmarshal(w.Body.Bytes(), &sess); err != nil {
+			t.Fatal(err)
+		}
+		return sess.Client
+	}
+	if c := client(mark); c != api.ClientWindow {
+		t.Errorf("window profile: %q", c)
+	}
+	// A browser tab of the same session has no mark.
+	if c := client(nil); c != api.ClientBrowser {
+		t.Errorf("browser tab: %q", c)
+	}
+	// Without a valid token, client=window sets nothing.
+	if w := do(s, req{target: "/?t=deadbeef&client=window"}); len(w.Result().Cookies()) != 0 {
+		t.Errorf("cookies without a token: %+v", w.Result().Cookies())
+	}
+}
+
 // Covers: REQ-GEN-012
 func TestEveryRequestAuthenticated(t *testing.T) {
 	s := newTestServer(t, nil)

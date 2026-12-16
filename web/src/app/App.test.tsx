@@ -25,6 +25,7 @@ const session: Session = {
   auto_run: false,
   prelude: "",
   option_origins: { tolerance: "command line" },
+  client: "browser",
 };
 
 function side(state: Side["state"], paths: string[]): Side {
@@ -238,5 +239,43 @@ describe("App", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Preset" })).toHaveValue("My PEX");
     expect(screen.getByRole("option", { name: "My PEX" })).toBeInTheDocument();
+  });
+
+  // Covers: REQ-UI-022
+  it("asks before the page closes while a job runs", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    // Side A is loading.
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it("lets the page close when no job runs", async () => {
+    const idle = { ...session, sides: { a: side("empty", []), b: side("empty", []) } };
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === "/api/v1/session" ? new Response(JSON.stringify(idle)) : base(url, init),
+    );
+    render(<App />);
+    await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+
+  // Covers: REQ-UI-023
+  it("has no drop zone or upload in the embedded window", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === "/api/v1/session"
+        ? new Response(JSON.stringify({ ...session, client: "window" }))
+        : base(url, init),
+    );
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { name: "Compare two SPICE netlists" });
+    expect(screen.queryByText("Drop a netlist file or folder")).toBeNull();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Browse/ }).length).toBeGreaterThan(0);
   });
 });

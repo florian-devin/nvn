@@ -5,6 +5,7 @@ import type { AppState } from "../../app/App";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
+import { useInWindow } from "../../lib/client";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
 import { isLibraryMode, useLibraries } from "./library";
@@ -64,9 +65,11 @@ export function LoadScreen({
     [onError],
   );
 
+  const inWindow = useInWindow();
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    if (inWindow) return;
     const files = await droppedFiles(e.dataTransfer);
     if (files.length === 0) return;
     if (a.state === "empty") void upload("a", files);
@@ -123,7 +126,8 @@ export function LoadScreen({
     <main
       className={`${styles.page} ${dragging ? styles.dragging : ""}`}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
+        // No drop from outside the page in the embedded window (REQ-UI-023).
+        if (!inWindow && e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           setDragging(true);
         }

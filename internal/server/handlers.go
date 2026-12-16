@@ -184,6 +184,18 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, res)
 		return nil
 	})))
+	mux.HandleFunc(p+"/presets/{name}/export", method(http.MethodPost, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		var req api.PresetExportRequest
+		if err := readJSON(r, &req); err != nil {
+			return err
+		}
+		res, err := a.ExportPresetTo(r.PathValue("name"), req)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, res)
+		return nil
+	})))
 	mux.HandleFunc(p+"/presets/{name}", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		name := r.PathValue("name")
 		switch r.Method {
@@ -273,7 +285,25 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, d)
 		return nil
 	})))
-	mux.HandleFunc(p+"/runs/{run}/export", method(http.MethodGet, s.app(s.handleExport)))
+	mux.HandleFunc(p+"/runs/{run}/export", s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		switch r.Method {
+		case http.MethodGet:
+			return s.handleExport(w, r, a)
+		case http.MethodPost:
+			var req api.ExportToPath
+			if err := readJSON(r, &req); err != nil {
+				return err
+			}
+			path, err := a.ExportTo(r.PathValue("run"), session.ExportRequest{Format: req.Format, View: req.View, Q: req.Q}, req.Path, req.Overwrite)
+			if err != nil {
+				return err
+			}
+			writeJSON(w, http.StatusOK, api.WrittenFile{Path: path})
+			return nil
+		default:
+			return methodErr(r, "GET, POST")
+		}
+	}))
 	mux.HandleFunc(p+"/runs/{run}/caps", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		q := r.URL.Query()
 		lq := listQuery(q)
@@ -484,7 +514,7 @@ func (s *Server) app(h appHandler) http.HandlerFunc {
 					writeError(w, e.Status, e.Code, "method "+r.Method+" is not allowed here")
 					return
 				}
-				writeError(w, e.Status, e.Code, e.Message)
+				writeJSON(w, e.Status, api.Error{Error: api.ErrorDetail{Code: e.Code, Message: e.Message, Details: e.Details}})
 				return
 			}
 			writeError(w, http.StatusInternalServerError, "API-E-INTERNAL", err.Error())

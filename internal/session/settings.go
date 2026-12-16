@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -431,9 +432,17 @@ func (s *Session) ExportPreset(name string) (string, []byte, error) {
 }
 
 // ImportPreset adds a user preset from a file (POST /presets/import).
+// With Path set, the server reads the file itself (REQ-API-002).
 func (s *Session) ImportPreset(req api.PresetImport) ([]api.Preset, error) {
 	if s.cfg.Presets == nil {
 		return nil, errorf(409, "CFG-E-PRESET-SAVE", "presets cannot be imported in this session")
+	}
+	if p := strings.TrimSpace(req.Path); p != "" {
+		content, err := readPresetFile(p)
+		if err != nil {
+			return nil, err
+		}
+		req.FileName, req.Content = filepath.Base(p), content
 	}
 	if len(req.Content) > 1<<20 {
 		return nil, errorf(400, "CFG-E-PRESET-FILE", "a preset file is at most 1 MiB")
@@ -452,6 +461,47 @@ func (s *Session) ImportPreset(req api.PresetImport) ([]api.Preset, error) {
 		return nil, errorf(400, "CFG-E-PRESET-FILE", "%v", err)
 	}
 	return s.Presets(), nil
+}
+
+// readPresetFile reads a preset file named by its path on the host.
+func readPresetFile(p string) (string, error) {
+	if !filepath.IsAbs(p) {
+		return "", errorf(400, "CFG-E-PRESET-FILE", "give an absolute path")
+	}
+	f, err := os.Open(filepath.Clean(p))
+	if err != nil {
+		return "", errorf(400, "CFG-E-PRESET-FILE", "cannot read %s: %v", p, unwrapPath(err))
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return "", errorf(400, "CFG-E-PRESET-FILE", "%s is not a regular file", p)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 1<<20+1))
+	if err != nil {
+		return "", errorf(400, "CFG-E-PRESET-FILE", "cannot read %s: %v", p, unwrapPath(err))
+	}
+	if len(data) > 1<<20 {
+		return "", errorf(400, "CFG-E-PRESET-FILE", "a preset file is at most 1 MiB")
+	}
+	return string(data), nil
+}
+
+// ExportPresetTo writes the file of a user preset at a path on the host
+// (POST /presets/{name}/export, REQ-API-002): an absolute file path, or
+// a folder where the file gets its default name.
+func (s *Session) ExportPresetTo(name string, req api.PresetExportRequest) (api.WrittenFile, error) {
+	file, data, err := s.ExportPreset(name)
+	if err != nil {
+		return api.WrittenFile{}, err
+	}
+	p, err := writeChosen(req.Path, req.Overwrite, file, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+	if err != nil {
+		return api.WrittenFile{}, err
+	}
+	return api.WrittenFile{Path: p}, nil
 }
 
 // userPreset returns the name of a user preset as stored.

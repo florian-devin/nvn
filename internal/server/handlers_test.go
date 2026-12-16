@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -170,6 +171,43 @@ func TestLoadCompareOverHTTP(t *testing.T) {
 		if w := get(base + bad); w.Code != 400 || w.Header().Get("Content-Disposition") != "" {
 			t.Errorf("%s: %d", bad, w.Code)
 		}
+	}
+	// Covers: REQ-UI-023 (exports written at a path chosen on the host)
+	dir := t.TempDir()
+	var wf api.WrittenFile
+	if code := call(t, s, "POST", base, `{"format":"html","q":"type:nmos","path":"`+dir+`"}`, &wf); code != 200 ||
+		filepath.Dir(wf.Path) != dir || !strings.HasPrefix(filepath.Base(wf.Path), "nvn-top-vs-top-") || !strings.HasSuffix(wf.Path, ".html") {
+		t.Fatalf("export to a folder: %d %+v", code, wf)
+	}
+	if b, err := os.ReadFile(wf.Path); err != nil || !strings.Contains(string(b), "type:nmos") {
+		t.Errorf("written report: %v", err)
+	}
+	named := filepath.Join(dir, "devices.csv")
+	body := `{"format":"csv","view":"devices","path":"` + named + `"}`
+	if code := call(t, s, "POST", base, body, &wf); code != 200 || wf.Path != named {
+		t.Errorf("export to a file: %d %+v", code, wf)
+	}
+	var e api.Error
+	if code := call(t, s, "POST", base, body, &e); code != 409 || e.Error.Code != "API-E-EXISTS" || e.Error.Details["path"] != named {
+		t.Errorf("existing file: %d %+v", code, e)
+	}
+	if code := call(t, s, "POST", base, `{"format":"json","overwrite":true,"path":"`+named+`"}`, &wf); code != 200 {
+		t.Errorf("overwrite: %d", code)
+	}
+	if b, _ := os.ReadFile(named); !json.Valid(b) {
+		t.Errorf("overwritten file is not the JSON export")
+	}
+	for _, bad := range []string{`{"format":"pdf","path":"` + filepath.Join(dir, "x.pdf") + `"}`, `{"path":"rel.json"}`,
+		`{"path":"` + filepath.Join(dir, "no", "x.json") + `"}`, `{"format":"csv","q":"modle:x","path":"` + filepath.Join(dir, "y.csv") + `"}`} {
+		if code := call(t, s, "POST", base, bad, nil); code != 400 {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 2 {
+		t.Errorf("files written: %d, want 2", len(ents))
+	}
+	if code := call(t, s, "PUT", base, `{}`, nil); code != 405 {
+		t.Errorf("PUT export: %d", code)
 	}
 	if code := call(t, s, "GET", "/api/v1/runs/r99", "", nil); code != 404 {
 		t.Errorf("unknown run: %d", code)
@@ -393,5 +431,12 @@ func TestPresetFilesOverHTTP(t *testing.T) {
 	}
 	if code := call(t, s, "POST", "/api/v1/presets/import", `{"file_name":"x.toml","content":"version = 1\n"}`, &e); code != 409 {
 		t.Errorf("import without a store: %d %+v", code, e)
+	}
+	// Covers: REQ-API-002 (routes; the session tests cover the files)
+	if code := call(t, s, "POST", "/api/v1/presets/Mine/export", `{"path":"/tmp"}`, &e); code != 409 || e.Error.Code != "CFG-E-PRESET-SAVE" {
+		t.Errorf("export to a path without a store: %d %+v", code, e)
+	}
+	if code := call(t, s, "GET", "/api/v1/presets/Mine/export", "", nil); code != 405 {
+		t.Errorf("GET preset export: %d", code)
 	}
 }
