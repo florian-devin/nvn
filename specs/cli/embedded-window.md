@@ -247,7 +247,11 @@ nvn-<version>-linux-<arch>/
     runtime of the machine's architecture with Docker: the build
     container (`scripts/runtime/builder.Dockerfile`, Rocky Linux 8.10
     with the libraries above, `patchelf` from EPEL) runs
-    `scripts/runtime/bundle.sh`, which copies CEF (never
+    `scripts/runtime/build-helper.sh`, which builds `nvn-window` (with
+    the host's Go toolchain mounted read-only) and
+    `nvn-window-subprocess` against the CEF headers and `libcef.so`, once
+    for the runtime and once with the `window_test` tag for the check
+    below, then `scripts/runtime/bundle.sh`, which copies CEF (never
     `chrome-sandbox`), the `dlopen` list, then every library that `ldd`
     shows for an ELF file of the runtime, recursively, sets the
     `RUNPATH`, adds the fonts and notices and writes the `MANIFEST`;
@@ -257,6 +261,15 @@ nvn-<version>-linux-<arch>/
     check fails when it checks none). A negative test runs the same check
     on a copy of the runtime without `libnss3.so`, once in full and once
     with the loader check alone, and fails the build if either passes.
+    Then `scripts/runtime/helper-check.sh` runs the helper in the same
+    bare container, against Xvfb in another container
+    (`scripts/runtime/xvfb.Dockerfile`) that shares only its socket
+    directory and its shared memory, with `nvn --no-browser` serving the
+    page: the helper must report `ready` with `--remote-debugging-port`
+    on its command line, open no debugging port, and exit with code 0
+    when its stdin closes. The same run with the `window_test` helper
+    must find the port open, which proves the check sees one
+    (REQ-CLI-022).
     Both images are pinned by digest; the packages of the build
     container come from the Rocky Linux 8.10 repositories, and their
     exact versions are recorded in `BUILDINFO` and the notices. Every
@@ -311,7 +324,8 @@ runtime does not match its `MANIFEST` or its `nvn` version.
   `GIO_MODULE_DIR` points to the runtime's empty `gio-modules/`,
   `GSETTINGS_BACKEND` is `memory`, `FONTCONFIG_FILE` points to the
   runtime's `fonts.conf`, and `DBUS_SESSION_BUS_ADDRESS` is removed.
-  Every other variable is dropped.
+  `NVN_WINDOW_GPU` and `NVN_WINDOW_DEVTOOLS` are kept when set. Every
+  other variable is dropped.
 - **REQ-CLI-015** nvn MUST give the launch URL (with its token,
   REQ-GEN-011) to the helper on **stdin**, as the first line, and never
   on the command line or in the environment, so that other users cannot
@@ -331,6 +345,17 @@ runtime does not match its `MANIFEST` or its `nvn` version.
   within the start-up timeout.
 - Closing stdin asks the helper to close its windows and exit at once,
   without asking the page.
+- The helper's command line is `nvn-window PRIVATE_TMP_DIR`; it finds the
+  runtime from its own path and reads the CEF and Chromium versions it
+  reports from the `MANIFEST`. CEF's root cache directory and its log
+  file (`cef.log`) are in the private temporary directory. It reads
+  `NVN_WINDOW_GPU` and `NVN_WINDOW_DEVTOOLS` from its environment, so the
+  private environment of REQ-CLI-023 keeps these two when they are set.
+  URLs written to its error file have their query removed (the launch
+  URL's query holds the token).
+- After `ready`, a load error or a renderer crash is only written to the
+  error file; before `ready`, it is reported as `failed` and the helper
+  closes its windows and exits.
 
 ## Window behaviour
 
@@ -466,7 +491,9 @@ server-side writes instead.
   `browser_subprocess_path` therefore names `nvn-window-subprocess`, a C
   program that only calls `cef_execute_process`; Go runs only in the
   browser process. When the kernel does not allow unprivileged user
-  namespaces (a common setting on hardened or LSF hosts), the helper runs without the
+  namespaces (a common setting on hardened or LSF hosts), or when a child
+  process cannot create one (a container's seccomp profile, which no
+  sysctl shows), the helper runs without the
   renderer sandbox and says so once on stderr and in the `-v` output
   (`sandbox: off (user namespaces disabled)`). It never uses a setuid
   sandbox helper. Running without the sandbox is acceptable here because
@@ -517,7 +544,10 @@ server-side writes instead.
   not have the tag and initialise CEF with `command_line_args_disabled`,
   and a release check fails when the shipped helper opens a debugging
   port given `--remote-debugging-port`, because a debugging port would
-  let any local user drive the window and read the session.
+  let any local user drive the window and read the session. The test
+  switches are `--remote-debugging-port=N` (CEF's debugging port on the
+  loopback interface) and `--close-after-load`, given after the private
+  temporary directory; a release helper ignores every argument after it.
 
 ## Options and environment
 

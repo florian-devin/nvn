@@ -34,6 +34,8 @@ jobs:
         run: make check-gentypes
       - name: Unit, policy and CLI tests (race detector on)
         run: go test -race ./...
+      - name: Window helper test switches (window_test tag, REQ-CLI-022)
+        run: go test -tags window_test ./cmd/nvn-window
       - name: Requirement traceability
         run: make reqcheck
       - name: Cross-compile arm64
