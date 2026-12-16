@@ -12,38 +12,95 @@ not by instance name.
 nvn schematic.cir layout_pex.scs
 ```
 
-The command starts a local server and opens the user interface in **Firefox**.
+The command starts a local server and opens the user interface in **Firefox**
+(from 1.4, in a window of its own when its runtime is installed).
 Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-Milestones **M1 (skeleton)**, **M2 (SPICE family parsing)**, **M3
-(Spectre, DSPF, folders, streaming reduction)** and **M4 (comparison
-engine)** are implemented: `nvn`
-detects the CPU and memory allocated to it (LSF, cgroups, affinity), starts
-the authenticated local server, opens Firefox and serves the embedded UI
-shell; `nvn parse` reads SPICE, HSPICE, Eldo, CDL, Spectre and DSPF
-netlists and SPEF parasitics, gzipped or not (files or folders), with
-their includes and libraries, detects the
-dialect of every file, folds parasitic resistors and sums parasitic
-capacitors per net pair while parsing, in parallel chunks, and prints what
-it read (`--tree` for the include tree, `--json` for the parsed netlist).
-`nvn compare` elaborates and flattens both sides, normalises names and
-parameters, merges parallel devices, matches devices and nets by
-topology, compares parameters and capacitance per net pair, prints a
-summary and writes the result as JSON. The results screens come next
-([roadmap](specs/roadmap.md)). The full
-specification lives in [`specs/`](specs/README.md).
+The latest release is **v1.3.0**. Milestones M1 to M8 of the
+[roadmap](specs/roadmap.md) and releases 1.1, 1.2 and 1.3 are delivered.
+The full specification lives in [`specs/`](specs/README.md).
+
+### Implemented features
+
+Available in the latest release (v1.3.0):
+
+- **Inputs**: one or more files, or a folder, per side; gzipped files;
+  entry files of a folder discovered automatically.
+- **Dialects**: generic SPICE (ngspice-style), HSPICE, Eldo, CDL
+  (`.spi`, `.cdl`), Spectre, DSPF and SPEF, detected per file.
+- **Includes and libraries**: `.include`, `.lib` and Spectre `include`
+  statements resolved, with include paths and an include tree
+  (`nvn parse --tree`).
+- **Very large extractions**: files are parsed in parallel chunks and
+  parasitic resistors and capacitors are folded and summed per net pair
+  while parsing, so that memory stays flat as parasitics grow.
+- **Comparison engine**: elaboration and flattening, name and parameter
+  normalisation, reductions (parallel MOS, parallel and series R,
+  capacitors per net pair, parasitic sub-node folding, optional series
+  MOS stack merging), graph-based topology matching with net-name
+  anchoring, parameter differences with tolerances, capacitance per net
+  pair, total parasitic resistance per net, and manual device pairs.
+- **Hierarchy**: flatten mode, per-subcircuit mode, and cell-by-cell
+  comparison of sides that have no top cell.
+- **Model library comparison**: two SPICE model libraries compared
+  section by section, model by model and bin by bin
+  (`nvn compare --libraries`).
+- **User interface** (opened in Firefox): Load & configure screen,
+  Devices, Capacitance, Net mapping, Subcircuits and Side-by-side source
+  tabs, Models and Sections tabs in library mode, detail panel,
+  reclassification, cross-links and URL state.
+- **Filter query language** over device names, types, models, nets,
+  parameters and differences, with facets and saved filters, shared by
+  the UI and the batch mode.
+- **Configuration**: user config, presets, project options file
+  (`nvn.toml`), Settings dialog, waivers (*Mark as expected*).
+- **Exports and batch mode**: self-contained HTML report, CSV, JSON (with
+  its [JSON Schema](docs/schema/nvn.result-1.json)), exit codes for CI.
+- **Multi-core and memory aware**: uses every CPU core allocated to the
+  job (LSF slots, cgroup quota, affinity) and never more, and checks the
+  job's memory limit before loading.
+- **Offline**: the UI, fonts and icons are embedded in the binary; nvn
+  never uses the network. Embedded user guide (`/docs`), man page, and
+  bash, zsh and tcsh completions.
 
 ```bash
 nvn parse top.sp -I cells/ --set netlist.scale=1e-6
 nvn parse --tree top.sp
 nvn parse --json - top.sp > top.json
 nvn parse -r extraction/          # a folder: its entry files are discovered
-nvn compare schematic.cdl layout.dspf --json result.json
+nvn compare schematic.cdl layout.dspf --json result.json --report report.html
 nvn compare a.sp b.scs --preset "Schematic vs schematic" --set tolerance=1%
 go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
 ```
+
+### In progress
+
+- **Embedded window (1.4)**: nvn opens its UI in a window of its own,
+  drawn by a Chromium engine shipped in the release archive, on hosts with
+  no browser installed; Firefox stays the fallback
+  ([spec](specs/cli/embedded-window.md)). Implemented on `main`, not yet
+  released.
+- **Parallel efficiency targets**: the parasitic fold and the matching
+  refinement still run sequentially, so the parallel efficiency target
+  (REQ-GEN-027) is not met yet; class L and XL runs on a reference host
+  (REQ-GEN-021) are still to be made.
+
+### Planned features
+
+Candidates, not scheduled yet ([roadmap](specs/roadmap.md#after-10-candidates)):
+
+- Point-to-point resistance between the pins of a net.
+- Back-annotation of SPEF parasitics onto a schematic netlist of the same
+  cell.
+- Net waiver targets, device type rules and workers in the Settings
+  dialog, settings applied without restarting nvn.
+- Light theme.
+- Netlist anonymiser (`nvn anonymize`) to share bug reports without
+  proprietary names.
+- Parallel parasitic fold and parallel refinement rounds.
+- Lower memory per device.
 
 ## Building
 
@@ -53,23 +110,6 @@ make check        # lint, unit tests, offline bundle check, traceability
 make e2e          # end-to-end tests in a loopback-only network namespace
 make release      # archives in dist/
 ```
-
-## Key capabilities (planned)
-
-- Inputs: one or more files, or a folder, per side.
-- Netlist dialects: HSPICE, Eldo, Spectre, CDL (`.spi`, `.cdl`), DSPF, and
-  generic SPICE (ngspice-style).
-- Full resolution of `.include` / `.lib` / Spectre `include` statements.
-- Topology matching (graph-based), with net-name anchoring modes.
-- Reductions: parallel MOS, parallel/series R, capacitors per net pair,
-  parasitic sub-node folding.
-- A filter query language over device names, types, models, nets, parameters
-  and differences, shared by the UI and the batch mode.
-- Multi-core: uses every CPU core allocated to the job (LSF slots, cgroup
-  quota, affinity), and stays within the job's memory limit.
-- Built for very large extractions: files up to 100 GB are parsed in parallel
-  chunks and parasitic elements are reduced on the fly.
-- Exports: self-contained HTML report, CSV, JSON. Batch mode for CI.
 
 ## Documentation map
 

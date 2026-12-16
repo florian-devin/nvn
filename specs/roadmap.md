@@ -175,7 +175,7 @@ sections, coupling capacitors counted once, black-box instances built from
 Back-annotation of a SPEF file onto the netlist of the same cell stays a
 candidate.
 
-## 1.4 — Embedded window (proposed)
+## 1.4 — Embedded window (implemented, not yet released)
 
 Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
 with nvn, on hosts with no browser installed; Firefox stays the fallback
@@ -186,7 +186,7 @@ product owner on 2026-12-15.
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
-| 1 | `spec/embedded-window` | This specification and ADR-0009. | Merged; ADR-0009 accepted. |
+| 1 | `spec/embedded-window` (done) | This specification and ADR-0009. | Merged; ADR-0009 accepted. |
 | 2 | `feat/ui-window-mode` (done) | `beforeunload` while a job runs; `client = "window"`: server-side file browser for every file input, server-side export, path form of `POST /presets/import` and `POST /presets/{name}/export` (REQ-UI-022, REQ-UI-023, REQ-API-002). | Suite green in Firefox and Chromium, also with the window mode forced. |
 | 3 | `chore/cef-runtime` (done) | `third_party/cef/cef.lock`, Rocky Linux 8 build container, library bundling, `MANIFEST`, `ldd` and glibc checks on amd64 and arm64 (REQ-CLI-013, REQ-CLI-014). | Runtime check green in a bare Rocky Linux 8 container on both architectures. |
 | 4 | `feat/window-helper` (done) | `cmd/nvn-window` (cgo, CEF C API, `cef` tag) and `nvn-window-subprocess` (C): protocol on fd 3, navigation, network switches, rendering, sandbox, test build tag (REQ-CLI-015…019, 022). | Helper tests green; release check refuses a debugging port. |
@@ -203,7 +203,8 @@ product owner on 2026-12-15.
   of SPEF parasitics onto a schematic netlist of the same cell.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
   proprietary names.
-- Series MOS stack merging.
+- ~~Series MOS stack merging.~~ Done: `merge_series_mos`
+  ([reduction](comparison/reduction.md)).
 - Parallel parasitic fold (union-find over shards) and parallel
   refinement rounds, to meet REQ-GEN-027 at 16 and 64 workers.
 - Lower memory per device: drop the parsed netlist's elements once a
