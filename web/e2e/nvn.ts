@@ -162,7 +162,8 @@ export async function saveOnHost(page: Page, folder: string): Promise<string> {
   await field.press("Enter");
   await expect(dialog.getByRole("list", { name: folder })).toBeVisible();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  const status = page.getByRole("status").filter({ hasText: "Saved to" });
+  // Not the footer's "Preset … saved to …" line, which may still show.
+  const status = page.getByRole("status").filter({ hasText: /^Saved to / });
   await expect(status).toBeVisible();
   const path = (await status.locator("code").textContent()) ?? "";
   await page
