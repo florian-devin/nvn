@@ -165,6 +165,16 @@ paired nets when both sides have parasitic resistance, with
 column, summary card and query fields, `nets.csv` columns and the HTML
 report. Point-to-point resistance stays a candidate.
 
+## SPEF input
+
+Delivered after 1.2 on one branch ([SPEF](parsing/dialects/spef.md),
+REQ-DIA-010…016): SPEF and gzipped SPEF files are detected and read in
+parallel chunks (name map, units, `*D_NET` sections reduced like DSPF net
+sections, coupling capacitors counted once, black-box instances built from
+`*I` records). Gzipped DSPF files (`.dspf.gz`) are covered by tests.
+Back-annotation of a SPEF file onto the netlist of the same cell stays a
+candidate.
+
 ## 1.4 — Embedded window (proposed)
 
 Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
@@ -188,7 +198,8 @@ product owner on 2026-12-15.
   `device_map` and *Pair with…* ([manual device pairs](comparison/matching.md#manual-device-pairs)).
 - Point-to-point resistance between the pins of a net.
 - Light theme.
-- SPEF input.
+- ~~SPEF input.~~ Done ([SPEF](parsing/dialects/spef.md)). Back-annotation
+  of SPEF parasitics onto a schematic netlist of the same cell.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
   proprietary names.
 - Series MOS stack merging.

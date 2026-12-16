@@ -83,6 +83,8 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-W-PIN-SWAP` | warning | A `pin_swap` item names a cell but finds fewer than two of its pins: it does nothing for that cell (REQ-PAR-037). Once per item and cell, on the side that declared the item. |
 | `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |
+| `SPEF-W-UNDEFINED-NAME` | warning | A SPEF `*<index>` reference that the name map does not define; kept as written. |
+| `SPEF-W-COUPLING-MISMATCH` | warning | The coupling capacitors between two nets differ by more than 0.1 % between the `*CAP` sections of the two nets; the section of the net that sorts first is used. |
 | `CMP-W-FOLD-MERGES-NETS` | warning | A parasitic resistor joins two distinct named nets; it is kept as a device. |
 | `CMP-I-FOLD-NETWORK` | info | Parasitic nodes resolved by network folding (count and memory used). |
 | `RES-W-NO-SLOTS` | warning | LSF job without slot information; 1 worker used. |

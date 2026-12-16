@@ -24,7 +24,7 @@ The initial request, and where each point is addressed:
 | SR-05 | Runs on Linux without any internet access. | REQ-GEN-001…008, [offline and packaging](../architecture/offline-and-packaging.md) |
 | SR-06 | The `nvn` command opens Firefox (planned: its own window with a bundled engine, no browser needed; Firefox as fallback). | REQ-CLI-001, REQ-CLI-003, REQ-CLI-004, REQ-CLI-010…023 |
 | SR-07 | Inputs can be files or a folder. | REQ-IN-001…005, [sources](../input/sources.md) |
-| SR-08 | Netlist formats: Eldo, Spectre, HSPICE, DSPF, SPI (some are redundant). | [format detection](../input/format-detection.md), [dialects](../parsing/dialects/) |
+| SR-08 | Netlist formats: Eldo, Spectre, HSPICE, DSPF, SPI (some are redundant); SPEF, and gzipped SPEF and DSPF. | [format detection](../input/format-detection.md), [dialects](../parsing/dialects/) |
 | SR-09 | Includes are read. | REQ-INC-001…008, [includes](../input/includes-and-libraries.md) |
 | SR-10 | Strong filtering (device names, parameters, etc.). | REQ-FLT-001…011, [filtering](../filtering/overview.md), [query language](../filtering/query-language.md) |
 | SR-11 | Multi-core: detect the cores allocated to the LSF job and use them. | REQ-GEN-030…038, [parallelism and resources](../architecture/parallelism-and-resources.md) |
@@ -153,6 +153,13 @@ The initial request, and where each point is addressed:
 | REQ-PAR-053 | Sparse line checkpoints every 64 KiB. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented |
 | REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapped to `.` by name normalisation since M4) |
+| REQ-DIA-010 | SPEF header read from the head; units applied, typical value of triplets. | [SPEF](../parsing/dialects/spef.md#header) | 1.3 | Implemented |
+| REQ-DIA-011 | SPEF name map references resolved everywhere. | [SPEF](../parsing/dialects/spef.md#name-map) | 1.3 | Implemented |
+| REQ-DIA-012 | SPEF file read as the `*DESIGN` cell with `*PORTS` as ports. | [SPEF](../parsing/dialects/spef.md#design-cell-and-ports) | 1.3 | Implemented |
+| REQ-DIA-013 | SPEF `*D_NET` sections read like DSPF net sections, parasitics reduced. | [SPEF](../parsing/dialects/spef.md#net-sections) | 1.3 | Implemented |
+| REQ-DIA-014 | SPEF coupling capacitors listed in both nets counted once. | [SPEF](../parsing/dialects/spef.md#net-sections) | 1.3 | Implemented |
+| REQ-DIA-015 | SPEF instances built as black boxes from `*I` records. | [SPEF](../parsing/dialects/spef.md#instances) | 1.3 | Implemented |
+| REQ-DIA-016 | SPEF parsed in parallel chunks, result independent of chunking. | [SPEF](../parsing/dialects/spef.md#parallel-parsing) | 1.3 | Implemented |
 
 ### Comparison
 

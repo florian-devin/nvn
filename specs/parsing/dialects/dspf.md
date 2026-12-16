@@ -113,7 +113,8 @@ re-reads a section from its line through the line checkpoints.
 
 - Reduced SPF (RSPF, pi-models per driver) — detected and reported as
   `PAR-W-UNSUPPORTED`.
-- SPEF.
+
+SPEF has its own parser: [SPEF](spef.md).
 
 ## Fixtures
 

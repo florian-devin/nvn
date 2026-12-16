@@ -44,7 +44,8 @@ specs/
 │       ├── eldo.md
 │       ├── cdl.md
 │       ├── spectre.md
-│       └── dspf.md
+│       ├── dspf.md
+│       └── spef.md
 ├── comparison/
 │   ├── pipeline.md            stages and their order
 │   ├── normalization.md       names, units, aliases, globals

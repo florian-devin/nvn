@@ -160,7 +160,7 @@ and `--tree` cannot be combined. A duplicate section
 | Option | Meaning |
 | --- | --- |
 | `-a PATH`, `-b PATH` | Add an input path to side A / B (repeatable). |
-| `--dialect-a D`, `--dialect-b D` | Force the dialect: `auto` (default), `spice`, `hspice`, `eldo`, `cdl`, `spectre`, `dspf`. |
+| `--dialect-a D`, `--dialect-b D` | Force the dialect: `auto` (default), `spice`, `hspice`, `eldo`, `cdl`, `spectre`, `dspf`, `spef`. |
 | `--top-a CELL`, `--top-b CELL` | Top cell (default: automatic, see [hierarchy](../comparison/hierarchy.md#top-cell-selection)). |
 | `-I DIR`, `--include-path DIR` | Extra include search directory for both sides (repeatable). `--include-path-a`, `--include-path-b` for one side. |
 | `-r`, `--recursive` | Scan input folders recursively. |
