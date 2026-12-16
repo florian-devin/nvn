@@ -185,6 +185,7 @@ static void close_window_of(cef_browser_t* browser) {
 }
 
 static void create_window(const char* url);
+static cef_client_t client;
 
 // --- life span ------------------------------------------------------------
 
@@ -512,8 +513,6 @@ static int CEF_CALLBACK on_jsdialog(cef_jsdialog_handler_t* self,
 }
 
 // --- client -----------------------------------------------------------------------
-
-static cef_client_t client;
 
 #define GETTER(name, type, var)                                         \
   static type* CEF_CALLBACK name(cef_client_t* self) {                  \
