@@ -1,11 +1,15 @@
 package main
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/florian-devin/nvn/internal/window"
+)
 
 // Sandbox modes reported in the "ready" message and with -v.
 const (
-	SandboxNamespace = "namespace"
-	SandboxOff       = "off"
+	SandboxNamespace = window.SandboxNamespace
+	SandboxOff       = window.SandboxOff
 )
 
 // sysctls are the kernel settings that forbid unprivileged user

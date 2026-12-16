@@ -136,6 +136,77 @@ func TestWindowClosedStopsNvn(t *testing.T) {
 	}
 }
 
+// Covers: REQ-CLI-020 (a non-zero exit after the last window closed is
+// not a crash; nvn still stops)
+func TestWindowClosedThenExitNonZero(t *testing.T) {
+	rt := fakeRuntime(t, "read url\n"+ready+"\nsleep 0.3\necho '{\"event\":\"closed\"}' >&3\nexit 3")
+	vars, mod := windowEnv(rt, nil)
+	r := startInteractive(t, nil, vars, mod)
+	if c := r.wait(t); c != ExitOK {
+		t.Errorf("exit %d: %s", c, r.out.String())
+	}
+	if out := r.out.String(); strings.Contains(out, "unexpectedly") || !strings.Contains(out, "The nvn window was closed.") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
+// Covers: REQ-CLI-020 (the closed event alone: nvn waits for the helper's
+// exit at most 5 s)
+func TestWindowClosedHelperStaysUp(t *testing.T) {
+	rt := fakeRuntime(t, "read url\n"+ready+"\necho '{\"event\":\"closed\"}' >&3\ncat >/dev/null")
+	vars, mod := windowEnv(rt, nil)
+	start := time.Now()
+	r := startInteractive(t, nil, vars, mod)
+	var c int
+	select {
+	case c = <-r.code:
+	case <-time.After(12 * time.Second):
+		t.Fatal("nvn did not stop")
+	}
+	if c != ExitOK {
+		t.Errorf("exit %d: %s", c, r.out.String())
+	}
+	if d := time.Since(start); d < 4500*time.Millisecond || d > 10*time.Second {
+		t.Errorf("stopped after %s, want about 5 s", d)
+	}
+}
+
+// Covers: REQ-CLI-019 (the reason for no sandbox reaches the user)
+func TestWindowSandboxOffNote(t *testing.T) {
+	rt := fakeRuntime(t, `read url
+echo '{"event":"ready","cef":"1.2.3","chromium":"4.5.6","sandbox":"off","reason":"user namespaces restricted by AppArmor"}' >&3
+cat >/dev/null`)
+	vars, mod := windowEnv(rt, nil)
+	r := startInteractive(t, nil, vars, mod)
+	waitFor(t, "the window line", func() bool { return strings.Contains(r.out.String(), "Opening the nvn window") })
+	if !strings.Contains(r.out.String(), "without Chromium's sandbox (user namespaces restricted by AppArmor)") {
+		t.Errorf("output:\n%s", r.out.String())
+	}
+	r.sig <- syscall.SIGTERM
+	r.wait(t)
+}
+
+// Covers: REQ-CLI-021 (a helper that dies at start-up leaves no process
+// of its group behind)
+func TestWindowEarlyExitSweepsGroup(t *testing.T) {
+	marks := t.TempDir()
+	rt := fakeRuntime(t, `read url
+sh -c 'trap "" TERM; echo $$ > `+marks+`/child.txt; while :; do sleep 0.1; done' &
+while [ ! -s `+marks+`/child.txt ]; do sleep 0.05; done
+exit 1`)
+	vars, mod := windowEnv(rt, nil)
+	r := startInteractive(t, nil, vars, mod)
+	waitFor(t, "the fallback", func() bool { return strings.Contains(r.out.String(), "Window unavailable") })
+	b, _ := os.ReadFile(filepath.Join(marks, "child.txt"))
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	if pid <= 0 {
+		t.Fatalf("no child pid")
+	}
+	waitFor(t, "the child's end", func() bool { return syscall.Kill(pid, 0) != nil })
+	r.sig <- syscall.SIGTERM
+	r.wait(t)
+}
+
 // Covers: REQ-CLI-012
 func TestWindowFallsBackToFirefox(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -269,19 +340,20 @@ while :; do sleep 0.1; done`)
 
 // Covers: REQ-CLI-021 (a crash after ready is reported, nvn keeps running)
 func TestWindowCrashAfterReady(t *testing.T) {
-	rt := fakeRuntime(t, "read url\n"+ready+"\nsleep 0.2\nkill -SEGV $$")
+	rt := fakeRuntime(t, "read url\n"+ready+"\necho 'FATAL: renderer went away'\nsleep 0.2\nkill -SEGV $$")
 	vars, mod := windowEnv(rt, nil)
 	r := startInteractive(t, nil, vars, mod)
 	waitFor(t, "the warning", func() bool {
 		return strings.Contains(r.out.String(), "The nvn window closed unexpectedly (signal SIGSEGV). The session is still running: open "+r.url)
 	})
+	waitFor(t, "the log tail", func() bool { return strings.Contains(r.out.String(), "  FATAL: renderer went away") })
 	r.sig <- syscall.SIGTERM
 	r.wait(t)
 }
 
 // Covers: REQ-CLI-020 (another tab keeps nvn running)
 func TestWindowClosedWithAnotherTab(t *testing.T) {
-	rt := fakeRuntime(t, "read url\n"+ready+"\nsleep 0.5\necho '{\"event\":\"closed\"}' >&3\ncat >/dev/null")
+	rt := fakeRuntime(t, "read url\n"+ready+"\nsleep 0.5\necho '{\"event\":\"closed\"}' >&3")
 	vars, mod := windowEnv(rt, nil)
 	r := startInteractive(t, nil, vars, mod)
 	u, _ := neturl.Parse(r.url)

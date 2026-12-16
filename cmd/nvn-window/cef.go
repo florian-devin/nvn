@@ -37,6 +37,7 @@ type helper struct {
 	cef      string
 	chromium string
 	sandbox  string
+	whyOff   string
 	test     testOptions
 }
 
@@ -90,6 +91,9 @@ func run(args []string) int {
 
 	mode, reason := DetectSandbox(os.ReadFile, userNamespacesWork)
 	h.sandbox = mode
+	if mode == SandboxOff {
+		h.whyOff = reason
+	}
 	if mode == SandboxOff {
 		fmt.Fprintf(os.Stderr, "nvn-window: sandbox: off (%s)\n", reason)
 	}
@@ -176,7 +180,7 @@ func goAllow(target *C.char, newWindow C.int) C.int {
 
 //export goReady
 func goReady() {
-	send(window.Message{Event: window.EventReady, CEF: h.cef, Chromium: h.chromium, Sandbox: h.sandbox})
+	send(window.Message{Event: window.EventReady, CEF: h.cef, Chromium: h.chromium, Sandbox: h.sandbox, Reason: h.whyOff})
 	if h.test.closeAfterLoad {
 		C.nvn_close_all(0)
 	}

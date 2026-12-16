@@ -337,7 +337,9 @@ func runInteractive(env Env, o options) int {
 	useWindow := !o.noBrowser && hasDisplay(env.Getenv) &&
 		(winMode == window.Always || (winMode == window.Auto && !browserAsked))
 	if useWindow {
-		if winMode == window.Always && strings.TrimSpace(env.Getenv("NVN_BROWSER")) != "" {
+		if winMode == window.Always && o.browserSet {
+			log.Info("--browser is ignored: window = always")
+		} else if winMode == window.Always && strings.TrimSpace(env.Getenv("NVN_BROWSER")) != "" {
 			log.Info("NVN_BROWSER is ignored: window = always")
 		}
 		h, sig, err := startWindow(env, url, tmp, winTimeout, signals)
@@ -359,7 +361,13 @@ func runInteractive(env Env, o options) int {
 			}
 		default:
 			win = h
-			log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox)
+			if h.ready.Sandbox == window.SandboxOff {
+				log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox, "reason", h.ready.Reason)
+				// REQ-CLI-019: say why the renderer runs unsandboxed.
+				t.line(sandboxNote(h.ready.Reason))
+			} else {
+				log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox)
+			}
 			t.line("Opening the nvn window… press Ctrl+C to stop.")
 		}
 	}
@@ -401,10 +409,11 @@ func runInteractive(env Env, o options) int {
 	}
 
 	var winEvents <-chan window.Message
-	var winExited <-chan error
+	var winDone <-chan struct{}
 	var winClosed <-chan time.Time
+	closedSeen := false
 	if win != nil {
-		winEvents, winExited = win.events, win.exited
+		winEvents, winDone = win.events, win.done
 	}
 
 	grace := time.After(browserFailureGrace)
@@ -431,10 +440,12 @@ loop:
 				winEvents = nil
 				continue
 			}
-			if m.Event == window.EventClosed {
-				// REQ-CLI-020: stop unless another tab still holds an
-				// event stream once the window's own one has closed.
-				winClosed = time.After(time.Second)
+			if m.Event == window.EventClosed && !closedSeen {
+				// REQ-CLI-020: the window's own event stream closes when
+				// its renderer is gone, so wait for the helper's exit,
+				// then 1 s; give up waiting for the exit after 5 s.
+				closedSeen = true
+				winClosed = time.After(windowExitWait)
 			}
 		case <-winClosed:
 			winClosed = nil
@@ -443,10 +454,29 @@ loop:
 				break loop
 			}
 			t.line("The nvn window was closed; another tab is still connected.")
-		case err, ok := <-winExited:
-			winExited = nil
-			if ok && winClosed == nil && err != nil {
-				t.warn(fmt.Sprintf("The nvn window closed unexpectedly (%s). The session is still running: open %s", windowExit(err), url))
+		case <-winDone:
+			winDone = nil
+			win.sweep()
+			if !closedSeen {
+				// The exit can be seen before the closed event is read.
+				closedSeen = drainClosed(winEvents)
+				winEvents = nil
+				if closedSeen {
+					winClosed = time.After(time.Second)
+					continue
+				}
+			} else if winClosed != nil {
+				winClosed = time.After(time.Second)
+				continue
+			}
+			if !closedSeen && win.err != nil {
+				t.warn(fmt.Sprintf("The nvn window closed unexpectedly (%s). The session is still running: open %s", windowExit(win.err), url))
+				if tail := win.logTail(5); len(tail) > 0 {
+					t.line("Last lines of the window's log:")
+					for _, l := range tail {
+						t.line("  " + l)
+					}
+				}
 			}
 		case sig := <-signals:
 			log.Info("stopping", "signal", sig.String())

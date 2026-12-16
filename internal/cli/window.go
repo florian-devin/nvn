@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,7 +53,9 @@ type helper struct {
 	cmd    *exec.Cmd
 	stdin  *os.File // nvn's end of the helper's stdin; nil once closed
 	events chan window.Message
-	exited chan error // receives the exit error once, then is closed
+	done   chan struct{} // closed once the helper has exited and been reaped
+	err    error         // the helper's exit error, set before done is closed
+	swept  bool          // its process group was emptied: never signal it again
 	ready  window.Message
 	log    string // the helper's stdout and stderr
 }
@@ -86,41 +89,42 @@ func startWindow(env Env, url, tmp string, timeout time.Duration, signals <-chan
 	if _, err := h.stdin.WriteString(url + "\n"); err != nil {
 		// The helper is already gone (the dynamic loader failed, for
 		// example): its exit says why better than the broken pipe.
-		select {
-		case exitErr := <-h.exited:
-			return nil, nil, h.exitReason(exitErr)
-		case <-time.After(2 * time.Second):
-			h.stop()
-			return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + err.Error()}
+		if h.waitDone(2 * time.Second) {
+			return nil, nil, h.exitReason()
 		}
+		h.stop()
+		return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + err.Error()}
 	}
 
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-	select {
-	case m, ok := <-h.events:
-		switch {
-		case ok && m.Event == window.EventReady:
-			h.ready = m
-			return h, nil, nil
-		case ok && (m.Event == window.EventUnavailable || m.Event == window.EventFailed):
+	events := h.events
+	for {
+		select {
+		case m, ok := <-events:
+			switch {
+			case !ok:
+				// The event pipe closed: wait for the exit below.
+				events = nil
+			case m.Event == window.EventReady:
+				h.ready = m
+				return h, nil, nil
+			case m.Event == window.EventUnavailable || m.Event == window.EventFailed:
+				h.stop()
+				return nil, nil, &window.Unavailable{Reason: m.Reason}
+			default:
+				h.stop()
+				return nil, nil, &window.Unavailable{Reason: "the window helper reported " + m.Event + " before it was ready"}
+			}
+		case <-h.done:
+			return nil, nil, h.exitReason()
+		case <-timer.C:
 			h.stop()
-			return nil, nil, &window.Unavailable{Reason: m.Reason}
-		case ok:
+			return nil, nil, &window.Unavailable{Reason: fmt.Sprintf("the window did not open within %s; see NVN_WINDOW_TIMEOUT", durationText(timeout))}
+		case s := <-signals:
 			h.stop()
-			return nil, nil, &window.Unavailable{Reason: "the window helper reported " + m.Event + " before it was ready"}
+			return nil, s, nil
 		}
-		// The event pipe closed: the helper exited without a message.
-		err := <-h.exited
-		return nil, nil, h.exitReason(err)
-	case err := <-h.exited:
-		return nil, nil, h.exitReason(err)
-	case <-timer.C:
-		h.stop()
-		return nil, nil, &window.Unavailable{Reason: fmt.Sprintf("the window did not open within %s; see NVN_WINDOW_TIMEOUT", durationText(timeout))}
-	case s := <-signals:
-		h.stop()
-		return nil, s, nil
 	}
 }
 
@@ -161,7 +165,7 @@ func spawnHelper(path, priv string, envv []string, logPath string) (*helper, err
 		evR.Close()
 		return nil, err
 	}
-	h := &helper{cmd: cmd, stdin: inW, events: make(chan window.Message, 8), exited: make(chan error, 1), log: logPath}
+	h := &helper{cmd: cmd, stdin: inW, events: make(chan window.Message, 8), done: make(chan struct{}), log: logPath}
 	go func() {
 		defer close(h.events)
 		defer evR.Close()
@@ -174,36 +178,38 @@ func spawnHelper(path, priv string, envv []string, logPath string) (*helper, err
 			h.events <- m
 		}
 	}()
-	go func() { h.exited <- cmd.Wait(); close(h.exited) }()
+	go func() { h.err = cmd.Wait(); close(h.done) }()
 	return h, nil
 }
 
 // exitReason is the reason after an early exit: the helper's own
 // "unavailable" or "failed" message when it wrote one before exiting
 // (the exit can be seen before the message is read), else the exit.
-func (h *helper) exitReason(err error) *window.Unavailable {
+// What is left of its process group is killed.
+func (h *helper) exitReason() *window.Unavailable {
+	h.stop()
 	timeout := time.After(time.Second)
 	for {
 		select {
 		case m, ok := <-h.events:
 			if !ok {
-				return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+				return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText()}
 			}
 			if (m.Event == window.EventUnavailable || m.Event == window.EventFailed) && m.Reason != "" {
 				return &window.Unavailable{Reason: m.Reason}
 			}
 		case <-timeout:
-			return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+			return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText()}
 		}
 	}
 }
 
 // exitText describes an early exit, with the first line of the helper's
 // output (the dynamic loader's error, for example).
-func (h *helper) exitText(err error) string {
+func (h *helper) exitText() string {
 	text := "exited"
-	if err != nil {
-		text = describeExit(err)
+	if h.err != nil {
+		text = describeExit(h.err)
 	}
 	if head := strings.TrimSpace(firstLine(readHead(h.log, 2048))); head != "" {
 		text += ": " + head
@@ -228,9 +234,44 @@ func (h *helper) closeStdin() {
 
 // stop is REQ-CLI-021: stdin closed, SIGTERM to the process group after
 // 1 s, SIGKILL after 3 s, so that neither the helper nor a CEF
-// sub-process outlives nvn.
+// sub-process outlives nvn. It is safe to call more than once, and after
+// the helper has exited.
 func (h *helper) stop() {
 	h.closeStdin()
+	pgid := h.cmd.Process.Pid
+	if !h.waitDone(1 * time.Second) {
+		// The helper has not been reaped, so its pid is still the group's.
+		_ = syscall.Kill(-pgid, syscall.SIGTERM)
+		if !h.waitDone(2 * time.Second) {
+			_ = syscall.Kill(-pgid, syscall.SIGKILL)
+			<-h.done
+		}
+	}
+	h.sweep()
+}
+
+// waitDone waits up to d for the helper to exit.
+func (h *helper) waitDone(d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-h.done:
+		return true
+	case <-t.C:
+		return false
+	}
+}
+
+// sweep kills what is left of the helper's process group once the helper
+// has exited: CEF sub-processes get 1 s to follow it, then SIGKILL. The
+// group id cannot be reused while a member is alive; once the group is
+// seen empty it is never signalled again, so a later process that gets
+// the same pid is never hit.
+func (h *helper) sweep() {
+	if h.swept {
+		return
+	}
+	<-h.done
 	pgid := h.cmd.Process.Pid
 	alive := func() bool { return syscall.Kill(-pgid, 0) == nil }
 	deadline := time.Now().Add(1 * time.Second)
@@ -238,18 +279,70 @@ func (h *helper) stop() {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if alive() {
-		_ = syscall.Kill(-pgid, syscall.SIGTERM)
-		deadline = time.Now().Add(2 * time.Second)
-		for time.Now().Before(deadline) && alive() {
-			time.Sleep(20 * time.Millisecond)
-		}
-		if alive() {
-			_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	}
+	h.swept = true
+}
+
+// logTail is the end of the helper's output, at most n lines, for a crash
+// report: window.log is deleted with the private temporary directory.
+func (h *helper) logTail(n int) []string {
+	f, err := os.Open(h.log)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	const max = 16 << 10
+	if st, err := f.Stat(); err == nil && st.Size() > max {
+		_, _ = f.Seek(st.Size()-max, io.SeekStart)
+	}
+	data, _ := io.ReadAll(io.LimitReader(f, max))
+	var lines []string
+	for _, l := range strings.Split(string(data), "\n") {
+		if l = strings.TrimRight(l, " \r\t"); l != "" {
+			lines = append(lines, l)
 		}
 	}
-	// Reap the helper (its exit status goes to exited, read or not).
-	for range h.exited {
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
 	}
+	return lines
+}
+
+// windowExitWait bounds the wait for the helper's exit after its last
+// window closed (REQ-CLI-020).
+const windowExitWait = 5 * time.Second
+
+// drainClosed reads the events the helper wrote before it exited and
+// reports whether one of them is "closed": a non-zero exit after the last
+// window closed is not a crash.
+func drainClosed(events <-chan window.Message) bool {
+	if events == nil {
+		return false
+	}
+	timeout := time.After(500 * time.Millisecond)
+	for {
+		select {
+		case m, ok := <-events:
+			if !ok {
+				return false
+			}
+			if m.Event == window.EventClosed {
+				return true
+			}
+		case <-timeout:
+			return false
+		}
+	}
+}
+
+// sandboxNote is the terminal line when the window runs without the
+// renderer sandbox (REQ-CLI-019).
+func sandboxNote(reason string) string {
+	if reason == "" {
+		reason = "unknown reason"
+	}
+	return "Note: the nvn window runs without Chromium's sandbox (" + reason + "); see the troubleshooting guide."
 }
 
 // durationText writes 15s as "15 s".
