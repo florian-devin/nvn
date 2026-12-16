@@ -40,6 +40,7 @@ export const strings = {
     cdl: "CDL",
     spectre: "Spectre",
     dspf: "DSPF",
+    spef: "SPEF",
   },
   status: {
     badge: {
@@ -92,6 +93,7 @@ export const strings = {
       { label: "Spectre", hint: "Cadence Spectre native syntax" },
       { label: "CDL / SPI", hint: "Circuit Description Language, .spi and .cdl files" },
       { label: "DSPF", hint: "Detailed standard parasitic format, e.g. Calibre PEX output" },
+      { label: "SPEF", hint: "Standard parasitic exchange format (IEEE 1481), parasitic nets only" },
       { label: "SPICE", hint: "Generic SPICE, e.g. ngspice" },
     ],
     sideA: "Reference",

@@ -47,10 +47,11 @@ const (
 	CDL     Dialect = "cdl"
 	Spectre Dialect = "spectre"
 	DSPF    Dialect = "dspf"
+	SPEF    Dialect = "spef"
 )
 
 // Dialects lists every dialect in display order.
-var Dialects = []Dialect{Spice, HSpice, Eldo, CDL, Spectre, DSPF}
+var Dialects = []Dialect{Spice, HSpice, Eldo, CDL, Spectre, DSPF, SPEF}
 
 // ParseDialect returns the dialect named s (case-insensitive).
 func ParseDialect(s string) (Dialect, bool) {
@@ -62,7 +63,8 @@ func ParseDialect(s string) (Dialect, bool) {
 	return "", false
 }
 
-// SpiceFamily reports whether d uses the SPICE family lexical rules.
+// SpiceFamily reports whether d uses the SPICE family name rules (names
+// compare without case). SPEF, read by its own parser, follows them too.
 func (d Dialect) SpiceFamily() bool { return d != Spectre && d != "" }
 
 // Confidence says how a file's dialect was chosen (REQ-IN-012).

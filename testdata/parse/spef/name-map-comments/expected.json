@@ -1,0 +1,147 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 391,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 41
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "nm": {
+      "name": "nm",
+      "ports": [
+        "na",
+        "nb",
+        "nc"
+      ],
+      "port_dirs": [
+        "I",
+        "I",
+        "I"
+      ],
+      "body": "full",
+      "elements": [],
+      "parasitics": {
+        "resistors": 2,
+        "same_net": 2,
+        "capacitors": 2,
+        "aggregated": 2,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 4,
+          "naming": 1,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "nc"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@nc",
+                "value": 1e-16,
+                "loc": "0:38:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "na",
+              "nb"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@na",
+                "value": 1e-16,
+                "loc": "0:31:1"
+              }
+            ]
+          }
+        ],
+        "net_res": [
+          {
+            "net": "na",
+            "sum": {
+              "ohm": 1,
+              "units_1e-9": "1000000000"
+            },
+            "count": 1
+          },
+          {
+            "net": "nc",
+            "sum": {
+              "ohm": 1,
+              "units_1e-9": "1000000000"
+            },
+            "count": 1
+          }
+        ],
+        "res_summed": 2
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "nm",
+      "R_UNIT": "1 OHM",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "nets": [
+      {
+        "name": "na",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [],
+        "sub_nodes": 0,
+        "loc": "0:29:1"
+      },
+      {
+        "name": "nc",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [],
+        "sub_nodes": 0,
+        "loc": "0:36:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 14
+  },
+  "diagnostics": []
+}

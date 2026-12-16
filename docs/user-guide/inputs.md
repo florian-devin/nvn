@@ -16,7 +16,7 @@ read through their include statements. Files compressed with gzip
 
 ## Dialects
 
-nvn reads six dialects and detects each file's dialect from its content:
+nvn reads seven dialects and detects each file's dialect from its content:
 
 | Dialect | Typical files |
 | --- | --- |
@@ -25,7 +25,8 @@ nvn reads six dialects and detects each file's dialect from its content:
 | `eldo` | Eldo / Calibre xRC SPICE output |
 | `cdl` | CDL from LVS (`.cdl`, `*.PININFO`, `$[model]`) |
 | `spectre` | Spectre native syntax (`.scs`), including `simulator lang` switches |
-| `dspf` | Detailed Standard Parasitic Format extractions |
+| `dspf` | Detailed Standard Parasitic Format extractions (`.dspf`, `.dspf.gz`) |
+| `spef` | Standard Parasitic Exchange Format, IEEE 1481 (`.spef`, `.spef.gz`) |
 
 When detection is wrong, force the dialect: `--dialect-a hspice`,
 `--dialect-b dspf` (or in the interface, per side).
@@ -77,6 +78,20 @@ they belong to and capacitors are **aggregated** per net pair. DSPF net
 sections, sub-node names such as `net:12` or `net#3`, and the resistor
 network itself tell nvn which net a parasitic node belongs to. Memory
 therefore does not grow with the number of parasitic elements.
+
+### SPEF files
+
+A SPEF file holds the parasitic network of every net of one cell (its
+`*DESIGN`), but no devices. nvn reads it as that cell, with the `*PORTS`
+as ports, and builds one black-box instance per instance named in the
+`*I` pin records (its cell is the `*D` driving cell when the file gives
+one). Name maps, units and `min:typ:max` triplets (the typical value is
+used) are handled; a coupling capacitor that both nets list is counted
+once. Reduced nets (`*R_NET`) and hierarchical SPEF are not supported.
+Compare a SPEF file with another SPEF or DSPF extraction of the same cell
+to review net-pair capacitance and per-net resistance; combining a SPEF
+file with the schematic netlist of the same cell on one side is not
+supported yet.
 
 The designed devices of the extraction (its transistors, and the resistors
 and capacitors that are real devices) are compared with the schematic.

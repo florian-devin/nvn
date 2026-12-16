@@ -1,0 +1,117 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 261,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 28
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "red": {
+      "name": "red",
+      "ports": [
+        "a"
+      ],
+      "port_dirs": [
+        "I"
+      ],
+      "body": "full",
+      "elements": [],
+      "parasitics": {
+        "resistors": 0,
+        "same_net": 0,
+        "capacitors": 1,
+        "aggregated": 1,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "a"
+            ],
+            "sum": {
+              "f": 2e-16,
+              "units_1e-24": "200000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@a",
+                "value": 2e-16,
+                "loc": "0:27:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "red",
+      "R_UNIT": "1 OHM",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "nets": [
+      {
+        "name": "a",
+        "total_cap": {
+          "raw": "2e-16",
+          "num": 2e-16
+        },
+        "nodes": [
+          {
+            "node": "a",
+            "kind": "P",
+            "loc": "0:25:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:23:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 12
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "hierarchical SPEF (*DEFINE, *PDEFINE) is not supported; ignored",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "reduced SPEF nets (*R_NET, *R_PNET) are not supported; skipped",
+      "loc": "0:12:1"
+    }
+  ]
+}

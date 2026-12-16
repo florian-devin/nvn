@@ -56,12 +56,21 @@ func ReadChunk(r io.ReaderAt, size int64, k int, chunkSize int64) (Chunk, error)
 // ReadChunkInto is ReadChunk reading into buf when it is large enough, so
 // that a caller can recycle chunk buffers once a chunk is parsed.
 func ReadChunkInto(buf []byte, r io.ReaderAt, size int64, k int, chunkSize int64) (Chunk, error) {
+	return ReadChunkAligned(buf, r, size, k, chunkSize, AlignStart)
+}
+
+// Aligner returns the first chunk start at or after off: AlignStart
+// (statement starts) or AlignLine (any line start).
+type Aligner func(r io.ReaderAt, size, off int64) (int64, error)
+
+// ReadChunkAligned is ReadChunkInto with another alignment rule.
+func ReadChunkAligned(buf []byte, r io.ReaderAt, size int64, k int, chunkSize int64, align Aligner) (Chunk, error) {
 	c := Chunk{Index: k}
-	start, err := AlignStart(r, size, int64(k)*chunkSize)
+	start, err := align(r, size, int64(k)*chunkSize)
 	if err != nil {
 		return c, err
 	}
-	end, err := AlignStart(r, size, int64(k+1)*chunkSize)
+	end, err := align(r, size, int64(k+1)*chunkSize)
 	if err != nil {
 		return c, err
 	}
@@ -137,6 +146,31 @@ func AlignStart(r io.ReaderAt, size, off int64) (int64, error) {
 		}
 		prevBackslash = line.backslash
 	}
+}
+
+// AlignLine returns the first line start at or after off, or size when
+// there is none. Offset 0 is always a start. It is the alignment of
+// formats without continuation lines (SPEF).
+func AlignLine(r io.ReaderAt, size, off int64) (int64, error) {
+	if off <= 0 {
+		return 0, nil
+	}
+	if off >= size {
+		return size, nil
+	}
+	const block = 64 << 10
+	buf := make([]byte, block)
+	for pos := off - 1; pos < size; {
+		n, err := r.ReadAt(buf[:min(block, size-pos)], pos)
+		if n == 0 && err != nil {
+			return 0, err
+		}
+		if i := bytes.IndexByte(buf[:n], '\n'); i >= 0 {
+			return min(pos+int64(i)+1, size), nil
+		}
+		pos += int64(n)
+	}
+	return size, nil
 }
 
 type lineInfo struct {
@@ -309,6 +343,12 @@ func (f *File) Reader() (io.ReadCloser, error) {
 // out when done. Chunk boundaries differ from those of the uncompressed
 // file, which does not change results (REQ-PAR-052).
 func (f *File) GzipChunks(chunkSize int64, out chan<- Chunk) error {
+	return f.GzipChunksAligned(chunkSize, out, AlignStart, nil)
+}
+
+// GzipChunksAligned is GzipChunks with another alignment rule. When stop
+// is closed, no more chunks are sent.
+func (f *File) GzipChunksAligned(chunkSize int64, out chan<- Chunk, align Aligner, stop <-chan struct{}) error {
 	defer close(out)
 	zr, err := gzip.NewReader(io.NewSectionReader(f.f, 0, f.Size))
 	if err != nil {
@@ -337,7 +377,7 @@ func (f *File) GzipChunks(chunkSize int64, out chan<- Chunk) error {
 		}
 		// Cut at the first statement start at or after chunkSize within
 		// pending; read more if there is none yet.
-		cut, err := AlignStart(bytes.NewReader(pending), int64(len(pending)), chunkSize)
+		cut, err := align(bytes.NewReader(pending), int64(len(pending)), chunkSize)
 		if err != nil {
 			return err
 		}
@@ -351,20 +391,27 @@ func (f *File) GzipChunks(chunkSize int64, out chan<- Chunk) error {
 				}
 				eof = true
 			}
-			if cut, err = AlignStart(bytes.NewReader(pending), int64(len(pending)), chunkSize); err != nil {
+			if cut, err = align(bytes.NewReader(pending), int64(len(pending)), chunkSize); err != nil {
 				return err
 			}
 		}
 		if cut >= int64(len(pending)) {
 			break
 		}
-		out <- Chunk{Index: index, Start: offset, Data: pending[:cut:cut]}
+		select {
+		case out <- Chunk{Index: index, Start: offset, Data: pending[:cut:cut]}:
+		case <-stop:
+			return nil
+		}
 		index++
 		offset += cut
 		pending = append([]byte(nil), pending[cut:]...)
 	}
 	if len(pending) > 0 || index == 0 {
-		out <- Chunk{Index: index, Start: offset, Data: pending}
+		select {
+		case out <- Chunk{Index: index, Start: offset, Data: pending}:
+		case <-stop:
+		}
 	}
 	return nil
 }

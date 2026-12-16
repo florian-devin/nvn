@@ -11,7 +11,7 @@ base. Code identifiers SHOULD use the same words.
 | **Side** | One of the two inputs of a comparison. **A** is the *reference*, **B** the *candidate*. |
 | **Netlist** | Everything loaded for one side: entry files, included files, definitions and diagnostics. |
 | **Entry file** | A file the user gave (directly or via a folder) as opposed to a file reached through an include. |
-| **Dialect** | The syntax family a file is written in: `spice`, `hspice`, `eldo`, `cdl`, `spectre`, `dspf`. See [dialects](../parsing/dialects/). |
+| **Dialect** | The syntax family a file is written in: `spice`, `hspice`, `eldo`, `cdl`, `spectre`, `dspf`, `spef`. See [dialects](../parsing/dialects/). |
 | **Statement** | One logical netlist line after joining continuation lines. |
 | **Subcircuit** (cell) | A named, reusable definition with ports (`.subckt`/`subckt`). |
 | **Top cell** | The subcircuit (or the implicit top level) chosen as the root of the comparison. |

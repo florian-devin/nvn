@@ -45,9 +45,11 @@ type Rules struct {
 	Collect map[string]bool
 }
 
-// Collected is a capacitor kept for the re-scan, by candidate names.
+// Collected is a capacitor kept for the re-scan, by candidate names. S
+// is the key of the SPEF section net that lists it, "" elsewhere.
 type Collected struct {
 	A, B string
+	S    string
 	C    ir.Contributor
 }
 
@@ -262,6 +264,9 @@ type Pair struct {
 	Sum   ir.CapSum
 	Count int64
 	Top   []ir.Contributor
+	// Below counts the SPEF coupling capacitors of a Mirrors entry dropped
+	// by min_cap: they count as below min_cap for one listing only.
+	Below int64
 }
 
 // Edge is a parasitic resistor or inductor whose ends have different
@@ -306,6 +311,10 @@ type Run struct {
 	SameNet, IntraNet, BelowMin int64
 	Keys                        map[string]*Key
 	Pairs                       map[[2]string]*Pair
+	// Mirrors aggregates the SPEF coupling capacitors per candidate pair
+	// and section net key [a, b, section], a < b (REQ-DIA-014): Fold
+	// counts those of one section only when both nets list the pair.
+	Mirrors map[[3]string]*Pair
 	// Res sums the resistors folded in the chunk per candidate key
 	// (REQ-CMP-063).
 	Res      map[string]*Res
@@ -325,6 +334,11 @@ func (r *Run) Shift(fix func(*ir.Loc)) {
 		fix(&k.First)
 	}
 	for _, p := range r.Pairs {
+		for i := range p.Top {
+			fix(&p.Top[i].Loc)
+		}
+	}
+	for _, p := range r.Mirrors {
 		for i := range p.Top {
 			fix(&p.Top[i].Loc)
 		}
@@ -349,6 +363,9 @@ type Element struct {
 	M     ir.Value // multiplier, when HasM
 	HasM  bool
 	Loc   ir.Loc
+	// Section is the name of the SPEF net whose section lists a
+	// capacitor, "" elsewhere (REQ-DIA-014).
+	Section string
 }
 
 // Reducer reduces the parasitic elements of a chunk into runs.
@@ -417,6 +434,10 @@ func (rd *Reducer) Add(r *Run, e *Element) {
 		c := e.Value.Num
 		if e.HasM {
 			c *= e.M.Num
+		}
+		if e.Section != "" && a != b {
+			rd.addMirror(r, a, b, rd.File.key(e.Section), e.Name, c, e.Loc)
+			return
 		}
 		rd.addCap(r, a, b, e.Name, c, e.Loc)
 	default:
@@ -506,6 +527,35 @@ func (rd *Reducer) addCap(r *Run, a, b, name string, c float64, loc ir.Loc) {
 	keepTop(&p.Top, ir.Contributor{Name: name, Value: c, Loc: loc}, rd.Rules.Top, true)
 	if col := rd.Rules.Collect; col != nil && col[rd.File.key(a)] && col[rd.File.key(b)] {
 		r.Collected = append(r.Collected, Collected{A: strings.Clone(a), B: strings.Clone(b),
+			C: ir.Contributor{Name: strings.Clone(name), Value: c, Loc: loc}})
+	}
+}
+
+// addMirror adds a SPEF coupling capacitor listed in the section of the
+// net with key s.
+func (rd *Reducer) addMirror(r *Run, a, b, s, name string, c float64, loc ir.Loc) {
+	if b < a {
+		a, b = b, a
+	}
+	if r.Mirrors == nil {
+		r.Mirrors = map[[3]string]*Pair{}
+	}
+	k := [3]string{a, b, s}
+	p := r.Mirrors[k]
+	if p == nil {
+		k[2] = strings.Clone(s)
+		p = &Pair{}
+		r.Mirrors[k] = p
+	}
+	if abs(c) < rd.Rules.MinCap {
+		p.Below++
+		return
+	}
+	p.Sum.Add(c)
+	p.Count++
+	keepTop(&p.Top, ir.Contributor{Name: name, Value: c, Loc: loc}, rd.Rules.Top, true)
+	if col := rd.Rules.Collect; col != nil && col[rd.File.key(a)] && col[rd.File.key(b)] {
+		r.Collected = append(r.Collected, Collected{A: strings.Clone(a), B: strings.Clone(b), S: k[2],
 			C: ir.Contributor{Name: strings.Clone(name), Value: c, Loc: loc}})
 	}
 }

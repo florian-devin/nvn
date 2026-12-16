@@ -1,0 +1,292 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 357,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 37
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "blk": {
+      "name": "blk",
+      "ports": [
+        "in",
+        "out"
+      ],
+      "port_dirs": [
+        "I",
+        "O"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "x1/u1",
+          "nodes": [
+            "in",
+            "x1/u1:B",
+            "mid"
+          ],
+          "master": "NAND2",
+          "kind": "blackbox",
+          "loc": "0:15:1",
+          "written_nodes": [
+            "x1/u1:A",
+            "x1/u1:B",
+            "x1/u1:Y"
+          ]
+        },
+        {
+          "name": "x1/m1",
+          "nodes": [
+            "mid",
+            "in",
+            "out"
+          ],
+          "master": "spef_cell",
+          "kind": "blackbox",
+          "loc": "0:16:1",
+          "written_nodes": [
+            "x1/m1:D",
+            "x1/m1:G",
+            "x1/m1:S"
+          ]
+        },
+        {
+          "name": "x1/u2",
+          "nodes": [
+            "x1/u2:A",
+            "mid",
+            "out"
+          ],
+          "master": "NAND2",
+          "kind": "blackbox",
+          "loc": "0:24:1",
+          "written_nodes": [
+            "x1/u2:A",
+            "x1/u2:B",
+            "x1/u2:Y"
+          ]
+        }
+      ],
+      "subckts": {
+        "nand2": {
+          "name": "NAND2",
+          "ports": [
+            "A",
+            "B",
+            "Y"
+          ],
+          "body": "full",
+          "elements": [],
+          "loc": "0:15:1"
+        },
+        "spef_cell": {
+          "name": "spef_cell",
+          "ports": [
+            "D",
+            "G",
+            "S"
+          ],
+          "body": "full",
+          "elements": [],
+          "loc": "0:16:1"
+        }
+      },
+      "parasitics": {
+        "resistors": 0,
+        "same_net": 0,
+        "capacitors": 3,
+        "aggregated": 3,
+        "intra_net": 0,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "in"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@in",
+                "value": 1e-16,
+                "loc": "0:18:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "0",
+              "mid"
+            ],
+            "sum": {
+              "f": 2e-16,
+              "units_1e-24": "200000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@mid",
+                "value": 2e-16,
+                "loc": "0:27:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "0",
+              "out"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@out",
+                "value": 1e-16,
+                "loc": "0:36:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "blk",
+      "DIVIDER": "/",
+      "R_UNIT": "1 OHM",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "nets": [
+      {
+        "name": "in",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [
+          {
+            "node": "in",
+            "kind": "P",
+            "loc": "0:14:1"
+          },
+          {
+            "node": "x1/u1:A",
+            "kind": "I",
+            "inst": "x1/u1",
+            "pin": "A",
+            "loc": "0:15:1"
+          },
+          {
+            "node": "x1/m1:G",
+            "kind": "I",
+            "inst": "x1/m1",
+            "pin": "G",
+            "loc": "0:16:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:12:1"
+      },
+      {
+        "name": "mid",
+        "total_cap": {
+          "raw": "2e-16",
+          "num": 2e-16
+        },
+        "nodes": [
+          {
+            "node": "x1/u1:Y",
+            "kind": "I",
+            "inst": "x1/u1",
+            "pin": "Y",
+            "cell": "NAND2",
+            "loc": "0:23:1"
+          },
+          {
+            "node": "x1/u2:B",
+            "kind": "I",
+            "inst": "x1/u2",
+            "pin": "B",
+            "loc": "0:24:1"
+          },
+          {
+            "node": "x1/m1:D",
+            "kind": "I",
+            "inst": "x1/m1",
+            "pin": "D",
+            "loc": "0:25:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:21:1"
+      },
+      {
+        "name": "out",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [
+          {
+            "node": "out",
+            "kind": "P",
+            "loc": "0:32:1"
+          },
+          {
+            "node": "x1/u2:Y",
+            "kind": "I",
+            "inst": "x1/u2",
+            "pin": "Y",
+            "cell": "NAND2",
+            "loc": "0:33:1"
+          },
+          {
+            "node": "x1/m1:S",
+            "kind": "I",
+            "inst": "x1/m1",
+            "pin": "S",
+            "loc": "0:34:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:30:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 23
+  },
+  "diagnostics": []
+}

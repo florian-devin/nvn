@@ -1,0 +1,73 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "inv_chain"
+*DATE "Tue Dec 15 2026"
+*VENDOR "nvn"
+*PROGRAM "hand-written"
+*VERSION "1.0"
+*DESIGN_FLOW "PIN_CAP NONE"
+*DIVIDER /
+*DELIMITER :
+*BUS_DELIMITER [ ]
+*T_UNIT 1 NS
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+*L_UNIT 1 HENRY
+
+// The parasitics of extracted.dspf, written in SPEF.
+
+*NAME_MAP
+*1 n1
+*2 n2
+*3 out
+*4 MX1/M1
+*5 MX1/M2
+*6 MX2/M1
+*7 MX2/M2
+
+*GROUND_NETS VSS
+
+*PORTS
+in I
+*3 O
+vdd B
+VSS B
+
+*D_NET *1 0.35
+*CONN
+*I *4:D O *D pch
+*I *5:D O *D nch
+*I *6:G I *L 0.002
+*I *7:G I
+*N *1:1 *C 0 0
+*CAP
+1 *1:1 0.30
+2 *1:1 *2:1 0.05
+*RES
+1 *4:D *1:1 2.0
+2 *5:D *1:1 2.0
+3 *1:1 *6:G 1.0
+4 *1:1 *7:G 1.0
+*END
+
+*D_NET *2 0.30
+*CONN
+*I *6:D O *D pch
+*I *7:D O *D nch
+*I MX3/M1:G I
+*I MX3/M2:G I
+*CAP
+1 *2:1 0.25
+2 *2:1 *1:1 0.05
+*RES
+1 *6:D *2:1 2.0
+2 *7:D *2:1 2.0
+*END
+
+*D_NET *3 0.20
+*CONN
+*P *3 O
+*I MX3/M1:D O *D pch
+*I MX3/M2:D O *D nch
+*CAP
+1 *3 0.20
+*END

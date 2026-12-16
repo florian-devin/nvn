@@ -7,7 +7,7 @@
 
 The requested formats overlap: some are full languages, some are variants,
 and some are only file extensions. nvn models them as **two syntax families**
-and **six dialects**:
+and **seven dialects** (plus SPEF, a parasitic format with its own parser):
 
 | Requested / common name | What it really is | nvn dialect |
 | --- | --- | --- |
@@ -18,13 +18,14 @@ and **six dialects**:
 | ngspice / PSpice / generic SPICE | SPICE family baseline (`{}` expressions, `PARAMS:`) | `spice` |
 | Spectre | Separate native syntax (case-sensitive), may embed SPICE sections | `spectre` |
 | DSPF | SPICE syntax + `*\|` structured comments for parasitic nets | `dspf` |
+| SPEF | Standard Parasitic Exchange Format (IEEE 1481): parasitic nets only, own syntax | `spef` |
 | Calibre PEX / StarRC / Quantus output | Not a dialect: the extractor writes HSPICE, Eldo, Spectre or DSPF | detected from content |
 
 The SPICE family (`spice`, `hspice`, `eldo`, `cdl`, `dspf`) shares one lexer
-and parser with per-dialect flags; Spectre has its own parser. See
+and parser with per-dialect flags; Spectre and SPEF have their own parsers. See
 [dialects](../parsing/dialects/).
 
-Out of scope for v1: SPEF, Verilog, EDIF, Spectre `ahdl_include` bodies.
+Out of scope for v1: Verilog, EDIF, Spectre `ahdl_include` bodies.
 
 ## Detection is per file
 
@@ -44,6 +45,8 @@ score per dialect:
 1. **Decisive markers** (stop immediately):
    - a line starting with `*|DSPF` anywhere in the first 64 KiB → `dspf`
      (`*|RSPF` too: reduced SPF is then reported as unsupported);
+   - `*SPEF` as the first statement (blank and `//` comment lines
+     skipped) → `spef` ([SPEF](../parsing/dialects/spef.md));
    - a statement `simulator lang=spectre` before any SPICE statement →
      `spectre`; `simulator lang=spice` as the first statement → SPICE family
      (continue to choose which; Spectre markers later in the file do not
@@ -72,12 +75,14 @@ is tested with fixtures):
 | --- | --- |
 | `.scs`, `.spectre` | `spectre` |
 | `.dspf`, `.spf` | `dspf` |
+| `.spef` | `spef` |
 | `.cdl`, `.spi` | `cdl` (weak), `hspice` second |
 | `.sp`, `.hsp`, `.spice` | `hspice` / `spice` |
 | `.cir`, `.ckt`, `.net`, `.netlist` | SPICE family, no preference |
 | `.inc`, `.lib`, `.mod`, `.l`, `.pex`, `.pxi` | inherit from the including file |
 
-All hints apply to the name with a trailing `.gz` removed. Calibre PEX
+All hints apply to the name with a trailing `.gz` removed, so
+`cell.dspf.gz` and `cell.spef.gz` get the hints of `.dspf` and `.spef`. Calibre PEX
 outputs such as `cell.pex.netlist`, `cell.pex.netlist.pex` and
 `cell.pex.netlist.CELL.pxi` are recognised as SPICE family files.
 

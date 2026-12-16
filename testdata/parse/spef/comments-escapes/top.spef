@@ -1,0 +1,30 @@
+// A file with comments and escaped names.
+*SPEF "IEEE 1481-1998"
+*DESIGN "esc"
+*DELIMITER :
+*C_UNIT 1 FF
+/* a block comment
+   *D_NET hidden 9.9
+   over several lines */
+*PORTS
+bus\[0\] I // the first bit
+bus\[1\] I
+
+*D_NET bus\[0\] 0.3 /* inline */ 
+*CONN
+*P bus\[0\] I
+*CAP
+1 bus\[0\]:1 0.2 // ground
+2 bus\[0\]:1 bus\[1\]:1 0.1
+*RES
+1 bus\[0\] bus\[0\]:1 4
+*END
+
+*D_NET bus\[1\] 0.1
+*CONN
+*P bus\[1\] I
+*CAP
+1 bus\[1\]:1 bus\[0\]:1 0.1
+*RES
+1 bus\[1\] bus\[1\]:1 4
+*END

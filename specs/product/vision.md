@@ -66,7 +66,7 @@ Firefox, or writes them to report files in batch mode.
 - Liberty (`.lib` timing and power libraries of standard cells).
 - Replacing LVS signoff (no layout geometry, no ERC).
 - Editing or writing netlists.
-- SPEF, Verilog, EDIF, Verilog-A/AMS bodies, encrypted model content.
+- Verilog, EDIF, Verilog-A/AMS bodies, encrypted model content.
 - Multi-user server deployment. nvn serves one user on one machine.
 - Windows and macOS. The code should stay portable, but only Linux is
   supported and tested.

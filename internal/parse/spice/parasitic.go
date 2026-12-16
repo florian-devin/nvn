@@ -158,7 +158,7 @@ func (p *chunkParser) dspfRecord(st lex.Statement, loc ir.Loc) {
 			inst, pin = fs[1], fs[2]
 		}
 		it := p.block(item.DSPFNode, loc)
-		it.Names = append(it.Names, fs[0], kw, inst, pin)
+		it.Names = append(it.Names, fs[0], kw, inst, pin, "")
 		it.Locs = append(it.Locs, loc)
 	case "S":
 		// Only the first field is used: no field list is built for the

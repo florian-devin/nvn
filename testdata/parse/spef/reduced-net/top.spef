@@ -1,0 +1,28 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "red"
+*DELIMITER :
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+
+*DEFINE u1 "sub_block"
+
+*PORTS
+a I
+
+*R_NET r1 0.3
+*DRIVER u2:Y
+*CELL INV
+*C2_R1_C1 0.1 0.2 3
+*LOADS
+*RC u3:A 0.5
+*END
+
+*R_NET r2 0.3
+*END
+
+*D_NET a 0.2
+*CONN
+*P a I
+*CAP
+1 a 0.2
+*END

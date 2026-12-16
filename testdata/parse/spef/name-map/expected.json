@@ -1,0 +1,234 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 414,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 40
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "top": {
+      "name": "top",
+      "ports": [
+        "data[0]",
+        "data[1]"
+      ],
+      "port_dirs": [
+        "I",
+        "O"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "core/u_buf0",
+          "nodes": [
+            "data[0]",
+            "core/n/x"
+          ],
+          "master": "BUF",
+          "kind": "blackbox",
+          "loc": "0:23:1",
+          "written_nodes": [
+            "core/u_buf0:A",
+            "core/u_buf0:Y"
+          ]
+        },
+        {
+          "name": "*99",
+          "nodes": [
+            "core/n/x"
+          ],
+          "master": "spef_cell",
+          "kind": "blackbox",
+          "loc": "0:35:1",
+          "written_nodes": [
+            "*99:A"
+          ]
+        }
+      ],
+      "subckts": {
+        "buf": {
+          "name": "BUF",
+          "ports": [
+            "A",
+            "Y"
+          ],
+          "body": "full",
+          "elements": [],
+          "loc": "0:23:1"
+        },
+        "spef_cell": {
+          "name": "spef_cell",
+          "ports": [
+            "A"
+          ],
+          "body": "full",
+          "elements": [],
+          "loc": "0:35:1"
+        }
+      },
+      "parasitics": {
+        "resistors": 3,
+        "same_net": 1,
+        "capacitors": 3,
+        "aggregated": 2,
+        "intra_net": 0,
+        "mirrored": 1,
+        "endpoints": {
+          "section": 10,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "data[0]"
+            ],
+            "sum": {
+              "f": 4e-16,
+              "units_1e-24": "400000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@data[0]",
+                "value": 4e-16,
+                "loc": "0:25:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "core/n/x",
+              "data[0]"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@core/n/x",
+                "value": 1e-16,
+                "loc": "0:37:1"
+              }
+            ]
+          }
+        ],
+        "net_res": [
+          {
+            "net": "core/n/x",
+            "sum": {
+              "ohm": 2,
+              "units_1e-9": "2000000000"
+            },
+            "count": 1
+          },
+          {
+            "net": "data[0]",
+            "sum": {
+              "ohm": 2,
+              "units_1e-9": "2000000000"
+            },
+            "count": 2
+          }
+        ],
+        "res_summed": 3
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "BUS_DELIMITER": "[]",
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "top",
+      "DIVIDER": "/",
+      "R_UNIT": "1 OHM",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "busbit": "[]",
+    "nets": [
+      {
+        "name": "data[0]",
+        "total_cap": {
+          "raw": "5e-16",
+          "num": 5e-16
+        },
+        "nodes": [
+          {
+            "node": "data[0]",
+            "kind": "P",
+            "loc": "0:22:1"
+          },
+          {
+            "node": "core/u_buf0:A",
+            "kind": "I",
+            "inst": "core/u_buf0",
+            "pin": "A",
+            "loc": "0:23:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:20:1"
+      },
+      {
+        "name": "core/n/x",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [
+          {
+            "node": "core/u_buf0:Y",
+            "kind": "I",
+            "inst": "core/u_buf0",
+            "pin": "Y",
+            "cell": "BUF",
+            "loc": "0:34:1"
+          },
+          {
+            "node": "*99:A",
+            "kind": "I",
+            "inst": "*99",
+            "pin": "A",
+            "loc": "0:35:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:32:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 21
+  },
+  "diagnostics": [
+    {
+      "code": "SPEF-W-UNDEFINED-NAME",
+      "severity": "warning",
+      "side": "A",
+      "message": "name map index *99 is not defined; kept as written",
+      "loc": "0:35:1"
+    }
+  ]
+}

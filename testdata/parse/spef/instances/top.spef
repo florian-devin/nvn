@@ -1,0 +1,37 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "blk"
+*DIVIDER /
+*DELIMITER :
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+
+*PORTS
+in I
+out O
+
+*D_NET in 0.1
+*CONN
+*P in I
+*I x1/u1:A I
+*I x1/m1:G I
+*CAP
+1 in 0.1
+*END
+
+*D_NET mid 0.2
+*CONN
+*I x1/u1:Y O *D NAND2
+*I x1/u2:B I
+*I x1/m1:D O
+*CAP
+1 mid 0.2
+*END
+
+*D_NET out 0.1
+*CONN
+*P out O
+*I x1/u2:Y O *D NAND2
+*I x1/m1:S I
+*CAP
+1 out 0.1
+*END
