@@ -2,7 +2,8 @@
 # Runtime check (REQ-CLI-013, REQ-CLI-014, specs/quality/testing.md#embedded-window-tests).
 # Runs inside a minimal Rocky Linux 8 container with no X11, GTK, NSS,
 # fonts or browser, with the runtime and the static winruntime tool
-# mounted:
+# mounted. (The minimal image has GLib, for microdnf: the loader check
+# below still refuses any library resolved outside the runtime.)
 #
 #   check.sh RUNTIME_DIR WINRUNTIME [winruntime check flags...]
 #
@@ -17,7 +18,7 @@ rt=${1:?usage: $0 RUNTIME_DIR WINRUNTIME [flags]}
 tool=${2:?}
 shift 2
 
-for lib in libX11.so.6 libnss3.so libglib-2.0.so.0 libfontconfig.so.1 libgtk-3.so.0 libstdc++.so.6; do
+for lib in libX11.so.6 libnss3.so libfontconfig.so.1 libgtk-3.so.0 libstdc++.so.6; do
   for d in /usr/lib64 /lib64; do
     if [ -e "$d/$lib" ]; then
       echo "check: $d/$lib exists: this container is not bare enough for the check" >&2
