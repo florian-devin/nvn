@@ -5,8 +5,12 @@
 #   scripts/runtime/build.sh VERSION [OUTDIR]     (default dist/runtime-<arch>)
 #
 # 1. fetch the CEF distribution of cef.lock (or use CEF_DIST) and check it;
-# 2. bundle it with the Rocky Linux 8 libraries in the build container;
-# 3. check the result in a bare Rocky Linux 8 container.
+# 2. build the helpers and bundle them with CEF and the Rocky Linux 8
+#    libraries in the build container;
+# 3. check the result in a bare Rocky Linux 8 container, also with a
+#    negative case;
+# 4. run the release helper (and a window_test one) there against an X
+#    server of another container (helper-check.sh).
 set -eu
 
 version=${1:?usage: $0 VERSION [OUTDIR]}
@@ -26,19 +30,29 @@ archive=$("$root/scripts/runtime/fetch-cef.sh" "$arch" "$cache")
 tools=$(mktemp -d)
 trap 'rm -rf "$tools"' EXIT
 (cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$tools/winruntime" ./tools/winruntime)
+(cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$tools/nvn" ./cmd/nvn)
+goroot=$(cd "$root" && go env GOROOT)
 
 rm -rf "$out"
-mkdir -p "$out"
+mkdir -p "$out" "$tools/test-helper"
 "$docker" build -t nvn-runtime-builder -f "$root/scripts/runtime/builder.Dockerfile" "$root/scripts/runtime"
+# The helpers: the release one into the runtime, a window_test one aside.
+for build in release test; do
+  if [ $build = release ]; then dest=/out tags=""; else dest=/tools/test-helper tags=window_test; fi
+  "$docker" run --rm -e GOROOT=/goroot \
+    -v "$goroot:/goroot:ro" -v "$root:/src:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools" -v "$out:/out" \
+    nvn-runtime-builder /src/scripts/runtime/build-helper.sh "/cef/$(basename "$archive")" /src "$dest" "$tags"
+done
 "$docker" run --rm \
   -v "$root/scripts/runtime:/scripts:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools:ro" -v "$out:/out" \
   nvn-runtime-builder /scripts/bundle.sh "/cef/$(basename "$archive")" /out "$version" "$arch" /tools/winruntime
 # Files created in the container belong to root: give them back.
-"$docker" run --rm -v "$out:/out" nvn-runtime-builder chown -R "$(id -u):$(id -g)" /out
+"$docker" run --rm -v "$out:/out" -v "$tools:/tools" nvn-runtime-builder \
+  chown -R "$(id -u):$(id -g)" /out /tools/test-helper
 
 "$docker" run --rm --network none \
   -v "$root/scripts/runtime/check.sh:/check.sh:ro" -v "$tools:/tools:ro" -v "$out:/rt:ro" \
-  "$bare" /check.sh /rt /tools/winruntime -version "$version" -arch "$arch"
+  "$bare" /check.sh /rt /tools/winruntime -version "$version" -arch "$arch" -helpers
 
 # Negative test: the same check must fail on a copy that lacks a library
 # that libcef.so links, once with the whole check and once with the
@@ -60,4 +74,37 @@ for mode in 0 1; do
 done
 rm -rf "$broken"
 echo "runtime: the check refuses a runtime without lib/$victim"
+
+# The helper in the bare container, with an X server in another one that
+# shares only its socket directory and its shared memory (MIT-SHM). The
+# release helper must not open a debugging port; a window_test helper in a
+# copy of the runtime must, which proves the check sees one (REQ-CLI-022).
+"$docker" build -t nvn-xvfb -f "$root/scripts/runtime/xvfb.Dockerfile" "$root/scripts/runtime"
+xname=nvn-xvfb-$$
+xvol=nvn-x11-$$
+testrt=$(mktemp -d)
+cleanup() {
+  "$docker" rm -f "$xname" >/dev/null 2>&1 || true
+  "$docker" volume rm "$xvol" >/dev/null 2>&1 || true
+  rm -rf "$tools" "$testrt"
+}
+trap cleanup EXIT
+"$docker" volume create "$xvol" >/dev/null
+"$docker" run -d --name "$xname" --ipc shareable --shm-size 512m -v "$xvol:/tmp/.X11-unix" \
+  nvn-xvfb sh -c 'chmod 1777 /tmp/.X11-unix && exec Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp' >/dev/null
+i=0
+until "$docker" exec "$xname" test -S /tmp/.X11-unix/X99; do
+  i=$((i + 1))
+  [ $i -lt 100 ] || { "$docker" logs "$xname" >&2; echo "runtime: Xvfb did not start" >&2; exit 1; }
+  sleep 0.1
+done
+cp -a "$out/." "$testrt/"
+cp "$tools/test-helper/nvn-window" "$testrt/nvn-window"
+for case in "$out closed" "$testrt open"; do
+  set -- $case
+  "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+    -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
+    -v "$root/scripts/runtime/helper-check.sh:/helper-check.sh:ro" -v "$tools/nvn:/nvn:ro" -v "$1:/rt:ro" \
+    "$bare" /helper-check.sh /rt /nvn "$2"
+done
 echo "runtime: $out"

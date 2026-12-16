@@ -11,6 +11,8 @@ on:
       - scripts/runtime/**
       - tools/winruntime/**
       - internal/window/**
+      - cmd/nvn-window/**
+      - cmd/nvn-window-subprocess/**
       - .github/workflows/runtime.yml
   push:
     branches: [main]
