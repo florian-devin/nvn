@@ -264,6 +264,9 @@ type Pair struct {
 	Sum   ir.CapSum
 	Count int64
 	Top   []ir.Contributor
+	// Below counts the SPEF coupling capacitors of a Mirrors entry dropped
+	// by min_cap: they count as below min_cap for one listing only.
+	Below int64
 }
 
 // Edge is a parasitic resistor or inductor whose ends have different
@@ -531,10 +534,6 @@ func (rd *Reducer) addCap(r *Run, a, b, name string, c float64, loc ir.Loc) {
 // addMirror adds a SPEF coupling capacitor listed in the section of the
 // net with key s.
 func (rd *Reducer) addMirror(r *Run, a, b, s, name string, c float64, loc ir.Loc) {
-	if abs(c) < rd.Rules.MinCap {
-		r.BelowMin++
-		return
-	}
 	if b < a {
 		a, b = b, a
 	}
@@ -547,6 +546,10 @@ func (rd *Reducer) addMirror(r *Run, a, b, s, name string, c float64, loc ir.Loc
 		k[2] = strings.Clone(s)
 		p = &Pair{}
 		r.Mirrors[k] = p
+	}
+	if abs(c) < rd.Rules.MinCap {
+		p.Below++
+		return
 	}
 	p.Sum.Add(c)
 	p.Count++

@@ -1,0 +1,27 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "cb"
+*DELIMITER :
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+*PORTS
+n1 I
+n2 I
+*D_NET n1 1
+*CAP
+1 n1:1 0.5
+/* the next net starts on the line
+   that closes this comment, and the comment
+   holds a net that is not read:
+*D_NET fake 9
+*CAP
+1 fake:1 9
+*/ *D_NET n2 1
+*CAP
+1 n2:1 0.3
+2 n2:1 n1:1 0.2 /* a coupling
+*/
+3 n2:2 0.1
+*RES
+1 n2 n2:1 2 /* inline */ 
+2 n2:1 n2:2 3
+*END

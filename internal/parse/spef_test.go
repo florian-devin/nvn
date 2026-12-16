@@ -173,6 +173,32 @@ func TestSPEFChunkingAndGzip(t *testing.T) {
 	}
 }
 
+// Every chunk size from 8 bytes, plain and gzipped, gives the same
+// netlist for the SPEF golden cases: a chunk may start on any line, also
+// inside a /* */ comment of a net section or of the name map.
+//
+// Covers: REQ-DIA-011, REQ-DIA-016
+func TestSPEFEveryChunkSize(t *testing.T) {
+	dir := t.TempDir()
+	cases, _ := filepath.Glob("../../testdata/parse/spef/*/top.spef")
+	for _, p := range cases {
+		name := filepath.Base(filepath.Dir(p))
+		t.Run(name, func(t *testing.T) {
+			want := netDigest(t, loadWith(p, 16<<20, 1))
+			gz := filepath.Join(dir, name+".spef.gz")
+			writeGzip(t, p, gz)
+			st, _ := os.Stat(p)
+			for _, path := range []string{p, gz} {
+				for cs := int64(8); cs <= st.Size()+8; cs++ {
+					if got := netDigest(t, loadWith(path, cs, 3)); got != want {
+						t.Fatalf("%s, %d-byte chunks: another netlist:\n%s", filepath.Base(path), cs, firstDiff([]byte(want), []byte(got)))
+					}
+				}
+			}
+		})
+	}
+}
+
 // A gzipped DSPF file is read like the plain file, with any chunk size.
 //
 // Covers: REQ-IN-003, REQ-PAR-052

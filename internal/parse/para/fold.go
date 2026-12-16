@@ -330,6 +330,7 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 					q := ls[i].p
 					q.Sum.AddSum(p.Sum)
 					q.Count += p.Count
+					q.Below += p.Below
 					for _, c := range p.Top {
 						keepTop(&q.Top, c, f.rules.Top, false)
 					}
@@ -338,7 +339,7 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 				}
 			}
 			if !found {
-				q := &Pair{Sum: p.Sum, Count: p.Count, Top: append([]ir.Contributor(nil), p.Top...)}
+				q := &Pair{Sum: p.Sum, Count: p.Count, Below: p.Below, Top: append([]ir.Contributor(nil), p.Top...)}
 				groups[ab] = append(ls, listing{k[2], q})
 			}
 		}
@@ -357,8 +358,9 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 		ls := groups[ab]
 		sort.Slice(ls, func(i, j int) bool { return ls[i].s < ls[j].s })
 		use := ls[0]
+		f.P.BelowMinCap += use.p.Below
 		for _, o := range ls[1:] {
-			f.P.Mirrored += o.p.Count
+			f.P.Mirrored += o.p.Count + o.p.Below
 			a, b := use.p.Sum.Float64(), o.p.Sum.Float64()
 			if abs(a-b) > 1e-3*max(abs(a), abs(b)) {
 				var l *ir.Loc
@@ -372,7 +374,9 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 				}
 			}
 		}
-		add(ab[0], ab[1], use.p)
+		if use.p.Count > 0 {
+			add(ab[0], ab[1], use.p)
+		}
 	}
 }
 

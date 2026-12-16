@@ -59,10 +59,12 @@ type Header struct {
 // ReadHeader reads the header records of the head of a file.
 func ReadHeader(head []byte) Header {
 	h := Header{Delim: ':', Divider: '/', C: Unit{1, -12}, R: Unit{1, 0}, L: Unit{1, 0}}
+	comment := false
 	for len(head) > 0 {
 		var line []byte
 		line, head = cutLine(head)
-		f := fields(stripComment(line))
+		line, comment = clean(line, comment)
+		f := fields(line)
 		if len(f) == 0 || f[0][0] != '*' {
 			continue
 		}
@@ -226,10 +228,10 @@ func (m *Map) Len() int {
 
 // ScanNameMap reads the name map entries of a chunk. started tells
 // whether the map started in an earlier chunk; the scan starts after the
-// *NAME_MAP keyword otherwise. ended is set when a keyword after the map
-// was found: later chunks hold no entry.
-func ScanNameMap(data []byte, started bool) (entries []Entry, ended bool) {
-	comment := false
+// *NAME_MAP keyword otherwise. comment is the /* */ comment state at the
+// chunk start. ended is set when a keyword after the map was found: later
+// chunks hold no entry. endComment is the comment state at the end.
+func ScanNameMap(data []byte, started, comment bool) (entries []Entry, ended, endComment bool) {
 	for len(data) > 0 {
 		var line []byte
 		line, data = cutLine(data)
@@ -249,17 +251,57 @@ func ScanNameMap(data []byte, started bool) (entries []Entry, ended bool) {
 			entries = append(entries, Entry{Index: i, Name: unescape(unquote(string(f[1])))})
 			continue
 		}
+		if !isLetter(f[0][1]) {
+			continue // not a keyword (a stray "*/")
+		}
 		kw := strings.ToUpper(string(f[0][1:]))
 		if kw == "NAME_MAP" {
 			started = true
 			continue
 		}
 		if started {
-			return entries, true
+			return entries, true, comment
 		}
 	}
-	return entries, false
+	return entries, false, comment
 }
+
+// FindNameMap returns the offset of the *NAME_MAP line of a head, outside
+// comments, or -1.
+func FindNameMap(head []byte) int64 {
+	comment := false
+	for off := 0; off < len(head); {
+		line, _ := cutLine(head[off:])
+		n := bytes.IndexByte(head[off:], '\n') + 1
+		if n == 0 {
+			n = len(head) - off
+		}
+		var c []byte
+		c, comment = clean(line, comment)
+		if f := fields(c); len(f) > 0 && strings.EqualFold(string(f[0]), "*NAME_MAP") {
+			return int64(off)
+		}
+		off += n
+	}
+	return -1
+}
+
+// CommentAt returns the /* */ comment state at a line start of a head.
+func CommentAt(head []byte, at int64) bool {
+	comment := false
+	for off := 0; off < len(head) && int64(off) < at; {
+		line, _ := cutLine(head[off:])
+		n := bytes.IndexByte(head[off:], '\n') + 1
+		if n == 0 {
+			n = len(head) - off
+		}
+		_, comment = clean(line, comment)
+		off += n
+	}
+	return comment
+}
+
+func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
 
 // Options of a chunk parse.
 type Options struct {
@@ -311,10 +353,12 @@ func ParseChunk(data []byte, o *Options) Result {
 	if !o.Known {
 		// Skip to the first anchor, outside comments.
 		comment := o.StartComment
+		atAnchor := false // comment state at the start of the anchor line
 		sub := Sect(0)
 		for len(rest) > 0 {
 			line, next := cutLine(rest)
 			var c []byte
+			atAnchor = comment
 			c, comment = clean(line, comment)
 			if f := fields(c); len(f) > 0 && f[0][0] == '*' && len(f[0]) > 1 && !isDigit(f[0][1]) {
 				kw := strings.ToUpper(string(f[0][1:]))
@@ -343,7 +387,9 @@ func ParseChunk(data []byte, o *Options) Result {
 			res.Sub = sub != 0
 			return res
 		}
-		p.st = State{}
+		// The anchor line may close a comment (`*/ *D_NET n 1`): it
+		// is parsed with the comment state at its start.
+		p.st = State{Comment: atAnchor}
 	}
 	for len(rest) > 0 {
 		var line []byte
@@ -679,14 +725,6 @@ func cutLine(data []byte) (line, rest []byte) {
 		line = line[:n-1]
 	}
 	return line, rest
-}
-
-// stripComment removes a // comment.
-func stripComment(line []byte) []byte {
-	if i := bytes.Index(line, []byte("//")); i >= 0 {
-		return line[:i]
-	}
-	return line
 }
 
 // clean removes the comments of a line: // to the end of the line and

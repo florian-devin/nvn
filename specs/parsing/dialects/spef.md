@@ -171,7 +171,10 @@ nvn builds one instance per instance named in `*I` records.
   2. when the head has a `*NAME_MAP`, a first pass reads the chunks that
      hold the name map, a batch of chunks per round on all workers, and
      stops at the first chunk where the map ends; the map is merged in
-     chunk order (a later entry for an index wins);
+     chunk order (a later entry for an index wins). A chunk that closes
+     a `/* */` comment is scanned for a start outside and inside the
+     comment, and the scan that matches the state at its start, known in
+     chunk order, is used;
   3. the second pass parses every chunk. A chunk does not know the
      section in effect at its start (`*CAP` or `*RES`, and the net): it
      parses from its first *anchor* (`*D_NET`, `*R_NET`, `*END`, or a

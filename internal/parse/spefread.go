@@ -155,9 +155,12 @@ func readSPEF(o *Options, sf *source.File, r *fileResult, head []byte) {
 			s.res, s.alt = *s.alt, nil
 			r.chunks[i].items = s.res.Items
 		}
+		// Lines of a name map or of a skipped section give no item: a long
+		// prefix there needs no second read.
+		quiet := start.Sect == spef.NameMap || start.Sect == spef.Skip
 		switch {
 		case s.res.Anchored:
-			if s.res.Overflow {
+			if s.res.Overflow && !quiet {
 				redo[i] = start
 			} else if len(s.res.Prefix) > 0 {
 				prefixes = append(prefixes, job{i, start})
@@ -165,7 +168,9 @@ func readSPEF(o *Options, sf *source.File, r *fileResult, head []byte) {
 			ctx = s.res.End
 		default:
 			if s.res.Overflow {
-				redo[i] = start
+				if !quiet {
+					redo[i] = start
+				}
 			} else {
 				prefixes = append(prefixes, job{i, start})
 			}
@@ -231,27 +236,54 @@ func onlyKeys(m map[int]spef.State) map[int]chunkCtx {
 // from the one that holds *NAME_MAP, a batch per round on all workers,
 // until the chunk where the map ends.
 func spefNameMap(o *Options, sf *source.File, head []byte) (*spef.Map, error) {
-	mapOff := int64(-1)
-	for off := 0; off < len(head); {
-		line := head[off:]
-		if i := bytes.IndexByte(line, '\n'); i >= 0 {
-			line = line[:i]
-		}
-		if t := bytes.TrimSpace(line); len(t) >= 9 && bytes.EqualFold(t[:9], []byte("*NAME_MAP")) {
-			mapOff = int64(off)
-			break
-		}
-		off += len(line) + 1
-	}
+	mapOff := spef.FindNameMap(head)
 	if mapOff < 0 {
 		return nil, nil
 	}
-	var parts [][]spef.Entry
-	scan := func(c source.Chunk) ([]spef.Entry, bool) {
-		if c.Start+int64(len(c.Data)) <= mapOff {
-			return nil, false
+	// Every chunk is scanned for a start outside and, when it closes a
+	// comment, inside a /* */ comment; the scans are chosen in chunk
+	// order (REQ-DIA-016).
+	type scanned struct {
+		es    [2][]spef.Entry
+		ended [2]bool
+		end   [2]bool // comment state at the end
+	}
+	scan := func(c source.Chunk) scanned {
+		var s scanned
+		end := c.Start + int64(len(c.Data))
+		if end <= mapOff {
+			// Before the map, in the head: the comment state is known.
+			s.end[0] = spef.CommentAt(head, end)
+			s.end[1] = s.end[0]
+			return s
 		}
-		return spef.ScanNameMap(c.Data, c.Start > mapOff)
+		started := c.Start > mapOff
+		if !started {
+			// The chunk of the *NAME_MAP line starts in the head.
+			in := spef.CommentAt(head, c.Start)
+			s.es[0], s.ended[0], s.end[0] = spef.ScanNameMap(c.Data, false, in)
+			s.es[1], s.ended[1], s.end[1] = s.es[0], s.ended[0], s.end[0]
+			return s
+		}
+		s.es[0], s.ended[0], s.end[0] = spef.ScanNameMap(c.Data, started, false)
+		if bytes.Contains(c.Data, []byte("*/")) {
+			s.es[1], s.ended[1], s.end[1] = spef.ScanNameMap(c.Data, started, true)
+		} else {
+			s.end[1] = true // all comment
+		}
+		return s
+	}
+	var parts [][]spef.Entry
+	comment := false
+	// take adds the scan of the next chunk; it reports the end of the map.
+	take := func(s scanned) bool {
+		h := 0
+		if comment {
+			h = 1
+		}
+		parts = append(parts, s.es[h])
+		comment = s.end[h]
+		return s.ended[h]
 	}
 	batch := max(o.Pool.Workers(), 1)
 	if sf.Gzip {
@@ -271,12 +303,10 @@ func spefNameMap(o *Options, sf *source.File, head []byte) (*spef.Map, error) {
 			if len(cs) == 0 {
 				break
 			}
-			es := make([][]spef.Entry, len(cs))
-			end := make([]bool, len(cs))
-			o.Pool.For(len(cs), func(j int) { es[j], end[j] = scan(cs[j]) })
-			for j := range cs {
-				parts = append(parts, es[j])
-				if end[j] {
+			ss := make([]scanned, len(cs))
+			o.Pool.For(len(cs), func(j int) { ss[j] = scan(cs[j]) })
+			for j := range ss {
+				if take(ss[j]) {
 					ended = true
 					break
 				}
@@ -295,8 +325,7 @@ func spefNameMap(o *Options, sf *source.File, head []byte) (*spef.Map, error) {
 	first := int(mapOff / o.ChunkSize)
 	for k := first; k < n; k += batch {
 		cnt := min(batch, n-k)
-		es := make([][]spef.Entry, cnt)
-		end := make([]bool, cnt)
+		ss := make([]scanned, cnt)
 		errs := make([]error, cnt)
 		o.Pool.For(cnt, func(j int) {
 			c, err := source.ReadChunkAligned(nil, ra, sf.Size, k+j, o.ChunkSize, source.AlignLine)
@@ -304,14 +333,13 @@ func spefNameMap(o *Options, sf *source.File, head []byte) (*spef.Map, error) {
 				errs[j] = err
 				return
 			}
-			es[j], end[j] = scan(c)
+			ss[j] = scan(c)
 		})
 		if err := errors.Join(errs...); err != nil {
 			return nil, err
 		}
-		for j := range es {
-			parts = append(parts, es[j])
-			if end[j] {
+		for j := range ss {
+			if take(ss[j]) {
 				return spef.NewMap(parts), nil
 			}
 		}
