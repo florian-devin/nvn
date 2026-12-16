@@ -190,7 +190,8 @@ product owner on 2026-12-15.
 | 2 | `feat/ui-window-mode` (done) | `beforeunload` while a job runs; `client = "window"`: server-side file browser for every file input, server-side export, path form of `POST /presets/import` and `POST /presets/{name}/export` (REQ-UI-022, REQ-UI-023, REQ-API-002). | Suite green in Firefox and Chromium, also with the window mode forced. |
 | 3 | `chore/cef-runtime` (done) | `third_party/cef/cef.lock`, Rocky Linux 8 build container, library bundling, `MANIFEST`, `ldd` and glibc checks on amd64 and arm64 (REQ-CLI-013, REQ-CLI-014). | Runtime check green in a bare Rocky Linux 8 container on both architectures. |
 | 4 | `feat/window-helper` (done) | `cmd/nvn-window` (cgo, CEF C API, `cef` tag) and `nvn-window-subprocess` (C): protocol on fd 3, navigation, network switches, rendering, sandbox, test build tag (REQ-CLI-015…019, 022). | Helper tests green; release check refuses a debugging port. |
-| 5 | `feat/window-launch` | Runtime lookup, selection order and modes, options, config keys, private environment, lifecycle, terminal output, full and `nvn-cli` archives, user guide and man page (REQ-CLI-010…012, 020, 021, 023). | Window smoke tests and the end-to-end suite in the real window green on both architectures. |
+| 5 | `feat/window-launch` (done) | Runtime lookup, selection order and modes, options, config keys, private environment, lifecycle, terminal output, user guide and man page (REQ-CLI-010…012, 015, 020, 021, 023). | Go tests with a fake helper; window smoke tests green on both architectures. |
+| 6 | `feat/window-release` | Full and `nvn-cli` archives; end-to-end suite in the real window (Playwright over the `window_test` helper's debugging port); smoke tests for closing the window, other origins and a packet capture. | End-to-end suite in the real window green on both architectures; release archives checked. |
 
 ## After 1.0 (candidates)
 

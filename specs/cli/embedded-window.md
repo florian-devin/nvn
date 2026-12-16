@@ -1,6 +1,7 @@
 # Embedded window
 
-> Status: Draft
+> Status: Implemented except the archives and the end-to-end suite in the
+> real window (1.4 step 6)
 > Related: [the nvn command](nvn-command.md#browser-launch), [ADR-0009](../adr/0009-embedded-chromium-window.md),
 > [offline and packaging](../architecture/offline-and-packaging.md), [security](../architecture/security.md),
 > [testing](../quality/testing.md#embedded-window-tests)
@@ -110,8 +111,17 @@ Opening the nvn window… press Ctrl+C to stop.
 ```
 
 or, after a fallback, the warning of REQ-CLI-012 followed by
-`Opening Firefox… press Ctrl+C to stop.` as today. `-v` adds the CEF and
-Chromium versions and the sandbox mode (REQ-CLI-019).
+`Opening Firefox… press Ctrl+C to stop.` as today. In `always` mode the
+reason is printed as `The nvn window cannot open: <reason>.`, followed by
+`Open the URL above. Use --no-window to open a browser instead.` `-v`
+(log level `info`) adds a `window` log line with the CEF and Chromium
+versions and the sandbox mode (REQ-CLI-019). When the window closes, nvn
+prints `The nvn window was closed.` and stops, or `The nvn window was
+closed; another tab is still connected.` and keeps running.
+
+The helper's stdout and stderr go to `window.log` in nvn's private
+temporary directory, and its private directories to `window/` there;
+both are removed when nvn exits.
 
 ## The window runtime
 
@@ -375,7 +385,10 @@ runtime does not match its `MANIFEST` or its `nvn` version.
   selections or the Wayland clipboard).
 - The context menu keeps the editing entries (cut, copy, paste, select
   all) and drops navigation, *Save as*, *Print* and *Inspect*. The
-  developer tools open only when `NVN_WINDOW_DEVTOOLS=1`.
+  developer tools open only when `NVN_WINDOW_DEVTOOLS=1`
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>), in a window of their
+  own; while they are open, closing the last nvn window does not count as
+  closing the window (REQ-CLI-020) until they are closed too.
 - **REQ-CLI-016** The window MUST load only URLs of the session origin
   (`http://<host>:<port>`). A same-origin link that asks for a new tab
   (`target="_blank"`: the user guide, the third-party notices) opens a

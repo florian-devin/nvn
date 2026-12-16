@@ -136,4 +136,21 @@ EOC
     exit 1
   fi
 done
+# Window smoke tests: the real nvn, built for this runtime with the front
+# end, in the layout of the full archive (bin/nvn, libexec/nvn/).
+# NVN_WINDOW_SMOKE=1 (CI) makes them required.
+if [ -f "$root/web/dist/index.html" ]; then
+  (cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version" -o "$tools/nvn-smoke" ./cmd/nvn)
+  "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+    -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
+    -v "$root/scripts/runtime/window-smoke.sh:/window-smoke.sh:ro" \
+    -v "$tools/nvn-smoke:/opt/nvn/bin/nvn:ro" -v "$out:/opt/nvn/libexec/nvn:ro" \
+    -v "$root/testdata/compare/extra-device:/data:ro" \
+    "$bare" /window-smoke.sh /opt/nvn/libexec/nvn /opt/nvn/bin/nvn /data
+elif [ "${NVN_WINDOW_SMOKE:-0}" = 1 ]; then
+  echo "runtime: the window smoke tests need the front end (make web)" >&2
+  exit 1
+else
+  echo "runtime: window smoke tests skipped: no front end build (make web)"
+fi
 echo "runtime: $out"

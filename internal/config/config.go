@@ -105,6 +105,10 @@ type File struct {
 	DefaultPreset string
 	IdleTimeout   *time.Duration
 	PageSize      int
+	// Window is the embedded window mode: "auto", "always" or "never"
+	// (REQ-CLI-011); WindowTimeout its start-up timeout.
+	Window        string
+	WindowTimeout *time.Duration
 	// HiddenFilters are the built-in saved filters the user deleted
 	// (hidden_builtin_filters, "view/name").
 	HiddenFilters []string
@@ -265,7 +269,8 @@ func (d *decoder) str(k string, v *toml.Value, line int) (string, error) {
 
 func isGeneral(k string) bool {
 	switch k {
-	case "jobs", "memory_limit", "default_preset", "idle_timeout", "page_size", "hidden_builtin_filters":
+	case "jobs", "memory_limit", "default_preset", "idle_timeout", "page_size", "hidden_builtin_filters",
+		"window", "window_timeout":
 		return true
 	}
 	return false
@@ -306,6 +311,22 @@ func (d *decoder) general(k string, v *toml.Value, line int) error {
 			return d.errorf(line, "idle_timeout: expected a duration such as \"15m\" (\"0\" disables)")
 		}
 		d.f.IdleTimeout = &t
+	case "window":
+		s, err := d.str(k, v, line)
+		if err != nil || (s != "auto" && s != "always" && s != "never") {
+			return d.errorf(line, "window: expected \"auto\", \"always\" or \"never\"")
+		}
+		d.f.Window = s
+	case "window_timeout":
+		s, err := d.str(k, v, line)
+		var t time.Duration
+		if err == nil {
+			t, err = time.ParseDuration(s)
+		}
+		if err != nil || t <= 0 {
+			return d.errorf(line, "window_timeout: expected a positive duration such as \"15s\"")
+		}
+		d.f.WindowTimeout = &t
 	case "hidden_builtin_filters":
 		if v.Kind != toml.Array {
 			return d.errorf(line, "hidden_builtin_filters: expected a list of \"view/name\" strings")

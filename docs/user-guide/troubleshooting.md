@@ -13,9 +13,32 @@ then open http://localhost:8765/?t=3f9c…
 
 Run the `ssh -L` command on your desktop and open the link there.
 
+## The nvn window does not open
+
+nvn prints the reason, for example `Window unavailable: no window runtime
+next to nvn (…); opening Firefox.` Common causes:
+
+- **No runtime**: only `nvn` was copied. Install the full archive, keeping
+  `bin/` and `libexec/` together, or point `NVN_RUNTIME` to the
+  `libexec/nvn` directory.
+- **`window runtime 1.4.0 does not match nvn 1.4.1`**: the runtime comes
+  from another release. Use the runtime of the same archive.
+- **`window runtime is incomplete: <file>`**: a copy was interrupted.
+  Unpack the archive again.
+- **`the window did not open within 15 s`**: the runtime is on a slow
+  file system. Set `NVN_WINDOW_TIMEOUT=60s` (or `window_timeout` in the
+  config).
+- **`cannot open display`**: the display in `DISPLAY` is not reachable
+  (an expired X forwarding, a VNC session that ended).
+
+The helper's own messages are in `window.log` in nvn's temporary directory
+while nvn runs (`-v` also logs the engine version and the sandbox mode).
+On hosts that forbid user namespaces the window runs without Chromium's
+sandbox, and says so; it only ever loads nvn's own pages.
+
 ## Firefox does not open
 
-nvn looks for `--browser CMD`, then `NVN_BROWSER`, then `firefox`,
+When the nvn window is not used, nvn looks for `--browser CMD`, then `NVN_BROWSER`, then `firefox`,
 `firefox-esr` and `xdg-open`. If Firefox reports that it is already running
 or that its profile is locked (a home directory shared over NFS with
 another host), use a profile of its own:

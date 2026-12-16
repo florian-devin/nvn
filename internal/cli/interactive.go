@@ -23,6 +23,7 @@ import (
 	"github.com/florian-devin/nvn/internal/server"
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/session"
+	"github.com/florian-devin/nvn/internal/window"
 	"github.com/florian-devin/nvn/web"
 )
 
@@ -169,6 +170,13 @@ func runInteractive(env Env, o options) int {
 			return usageFail(env, err)
 		}
 	}
+	cfg := lay.general()
+	winMode, winTimeout, err := windowSettings(o, env.Getenv, cfg.Window, cfg.WindowTimeout)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	// REQ-CLI-010: --browser and NVN_BROWSER come before the window in auto.
+	browserAsked := o.browserSet || strings.TrimSpace(env.Getenv("NVN_BROWSER")) != ""
 
 	log, logCloser, err := newLogger(env, o)
 	if err != nil {
@@ -316,8 +324,50 @@ func runInteractive(env Env, o options) int {
 		env.OnListen(url)
 	}
 
+	signals := env.Signals
+	if signals == nil {
+		ch := make(chan os.Signal, 2)
+		signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
+		defer signal.Stop(ch)
+		signals = ch
+	}
+
+	// The embedded window (REQ-CLI-010…012).
+	var win *helper
+	useWindow := !o.noBrowser && hasDisplay(env.Getenv) &&
+		(winMode == window.Always || (winMode == window.Auto && !browserAsked))
+	if useWindow {
+		if winMode == window.Always && strings.TrimSpace(env.Getenv("NVN_BROWSER")) != "" {
+			log.Info("NVN_BROWSER is ignored: window = always")
+		}
+		h, sig, err := startWindow(env, url, tmp, winTimeout, signals)
+		switch {
+		case sig != nil:
+			log.Info("stopping", "signal", sig.String())
+			shutdown(srv, log)
+			return ExitInterrupted
+		case err != nil:
+			reason := err.Error()
+			if winMode == window.Always {
+				t.warn("The nvn window cannot open: " + reason + ".")
+				t.line("Open the URL above. Use --no-window to open a browser instead.")
+				t.line("Press Ctrl+C to stop.")
+			} else if strings.HasPrefix(browser.source, "firefox") {
+				t.warn("Window unavailable: " + reason + "; opening Firefox.")
+			} else {
+				t.warn("Window unavailable: " + reason + ".")
+			}
+		default:
+			win = h
+			log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox)
+			t.line("Opening the nvn window… press Ctrl+C to stop.")
+		}
+	}
+
 	var browserDone <-chan error
 	switch {
+	case win != nil:
+	case useWindow && winMode == window.Always:
 	case o.noBrowser:
 		t.line("Open the URL above in Firefox. Press Ctrl+C to stop.")
 	case !hasDisplay(env.Getenv):
@@ -350,12 +400,11 @@ func runInteractive(env Env, o options) int {
 		}
 	}
 
-	signals := env.Signals
-	if signals == nil {
-		ch := make(chan os.Signal, 2)
-		signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
-		defer signal.Stop(ch)
-		signals = ch
+	var winEvents <-chan window.Message
+	var winExited <-chan error
+	var winClosed <-chan time.Time
+	if win != nil {
+		winEvents, winExited = win.events, win.exited
 	}
 
 	grace := time.After(browserFailureGrace)
@@ -376,6 +425,28 @@ loop:
 						t.line(`The Firefox profile seems locked by another host; try --browser "firefox --no-remote -P nvn %u"`)
 					}
 				}
+			}
+		case m, ok := <-winEvents:
+			if !ok {
+				winEvents = nil
+				continue
+			}
+			if m.Event == window.EventClosed {
+				// REQ-CLI-020: stop unless another tab still holds an
+				// event stream once the window's own one has closed.
+				winClosed = time.After(time.Second)
+			}
+		case <-winClosed:
+			winClosed = nil
+			if srv.Streams() == 0 {
+				t.line("The nvn window was closed.")
+				break loop
+			}
+			t.line("The nvn window was closed; another tab is still connected.")
+		case err, ok := <-winExited:
+			winExited = nil
+			if ok && winClosed == nil && err != nil {
+				t.warn(fmt.Sprintf("The nvn window closed unexpectedly (%s). The session is still running: open %s", windowExit(err), url))
 			}
 		case sig := <-signals:
 			log.Info("stopping", "signal", sig.String())
@@ -398,12 +469,21 @@ loop:
 		}
 	}
 
+	// REQ-CLI-021: the window goes first, so that it closes instead of
+	// showing that nvn has stopped.
+	if win != nil {
+		win.stop()
+	}
+	shutdown(srv, log)
+	return code
+}
+
+func shutdown(srv *server.Server, log *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Debug("shutdown", "error", err)
 	}
-	return code
 }
 
 func apiResources(a resources.Allocation) api.Resources {

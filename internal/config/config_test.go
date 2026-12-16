@@ -167,6 +167,8 @@ func TestErrorsAndWarnings(t *testing.T) {
 		{KindConfig, "version = 2", "f.toml:1: version 2 is not supported"},
 		{KindConfig, "version = 1\njobs = -1", "f.toml:2: jobs: expected a non-negative integer"},
 		{KindConfig, "version = 1\nidle_timeout = 15", "f.toml:2: idle_timeout: expected a duration"},
+		{KindConfig, "version = 1\nwindow = \"yes\"", "f.toml:2: window: expected \"auto\", \"always\" or \"never\""},
+		{KindConfig, "version = 1\nwindow_timeout = \"0s\"", "f.toml:2: window_timeout: expected a positive duration"},
 		{KindConfig, "version = 1\nmemory_limit = \"lots\"", "f.toml:2: memory_limit: expected a size"},
 		{KindPreset, "version = 1\n[options]\ntolerance = true", "f.toml:3: options.tolerance: expected a percentage"},
 		{KindPreset, "version = 1\n[options]\nnet_names = \"fuzzy\"", "f.toml:3: options.net_names: expected exact, ports or auto"},
@@ -372,5 +374,16 @@ func TestSave(t *testing.T) {
 	}
 	if _, err := Save(dir, "my pex review", "", "", o, false, LoadPresets(dir)); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("same file name: %v", err)
+	}
+}
+
+// Covers: REQ-CLI-011 (config key window), REQ-CLI-012 (window_timeout)
+func TestWindowKeys(t *testing.T) {
+	f, err := Decode("f.toml", []byte("version = 1\nwindow = \"never\"\nwindow_timeout = \"40s\"\n"), KindConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Window != "never" || f.WindowTimeout == nil || f.WindowTimeout.Seconds() != 40 || len(f.Warnings) != 0 {
+		t.Fatalf("%+v", f)
 	}
 }

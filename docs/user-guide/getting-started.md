@@ -2,16 +2,23 @@
 
 ## Install
 
-nvn is a single static executable for Linux x86_64 and aarch64 (RHEL 8 or
-later). Copy it to a directory in your `PATH`:
+nvn runs on Linux x86_64 and aarch64 (RHEL 8 or later, glibc 2.28 or
+later). The full release archive holds `bin/nvn`, the **window runtime**
+in `libexec/nvn/` (the engine that draws nvn's own window, so that no
+browser is needed), the man page (`share/man/man1/nvn.1`) and completion
+scripts for bash, zsh and tcsh (`share/completions/`). Unpack it once, for
+example on a shared file system, and link `bin/nvn` from a directory in
+your `PATH`:
 
 ```bash
-install -m 755 nvn ~/bin/nvn
+tar -C /tools -xJf nvn-1.4.0-linux-amd64.tar.xz
+ln -s /tools/nvn-1.4.0-linux-amd64/bin/nvn ~/bin/nvn
 ```
 
-The release archive also holds the man page (`share/man/man1/nvn.1`) and
-completion scripts for bash, zsh and tcsh (`share/completions/`). The
-interface needs Firefox (ESR 115 or later) on the machine where nvn runs.
+Keep `bin/` and `libexec/` together: nvn finds the runtime next to its
+own executable, through the link. `NVN_RUNTIME` names it when it is
+elsewhere. `nvn` alone (the `nvn-cli` archive) works too: batch mode needs
+nothing else, and the interface then opens in Firefox (ESR 115 or later).
 
 ## Start the interface
 
@@ -20,9 +27,20 @@ nvn schematic.cir layout_pex.dspf
 ```
 
 nvn prints what it found (CPU cores, memory limit, the two inputs) and a link
-such as `http://127.0.0.1:43127/?t=3f9c…`, then opens it in Firefox. The link
-carries a secret token: only you can use this session. Press Ctrl+C in the
-terminal, or choose *Quit* in the interface, to stop nvn.
+such as `http://127.0.0.1:43127/?t=3f9c…`, then opens the interface in
+**its own window**. The link carries a secret token: only you can use this
+session. Closing the window, pressing Ctrl+C in the terminal or choosing
+*Quit* in the interface stops nvn.
+
+In the window, files are opened and saved on the machine where nvn runs,
+through nvn's own file browser. <kbd>Ctrl</kbd>+<kbd>W</kbd> closes a
+window, <kbd>Ctrl</kbd>+<kbd>Q</kbd> all of them, <kbd>Ctrl</kbd>+<kbd>+</kbd>
+and <kbd>Ctrl</kbd>+<kbd>-</kbd> zoom, <kbd>F5</kbd> reloads.
+
+When the window cannot open (no runtime next to nvn, a runtime of another
+version, a display it cannot use), nvn says why in one line and opens
+Firefox instead. `--no-window` (or `window = "never"` in the config, or
+`NVN_WINDOW=never`) always uses Firefox; `--window` uses only the window.
 
 - Without arguments, the interface opens on an empty *Load & configure*
   screen where you choose the two netlists.

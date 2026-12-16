@@ -11,6 +11,7 @@ on:
       - scripts/runtime/**
       - tools/winruntime/**
       - internal/window/**
+      - internal/cli/**
       - cmd/nvn-window/**
       - cmd/nvn-window-subprocess/**
       - .github/workflows/runtime.yml
@@ -62,6 +63,13 @@ jobs:
         with:
           path: dist/cef
           key: cef-${{ matrix.arch }}-${{ hashFiles('third_party/cef/cef.lock') }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Front end (for the window smoke tests)
+        run: make web
       # Ubuntu 24.04 restricts unprivileged user namespaces through
       # AppArmor; lifted so that one helper run proves the namespace
       # sandbox (REQ-CLI-019), as on the team's hosts (OQ-22).
@@ -70,6 +78,7 @@ jobs:
       - name: Build and check the runtime
         env:
           NVN_CHECK_SANDBOX: "1"
+          NVN_WINDOW_SMOKE: "1"
         run: |
           version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
           scripts/runtime/build.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"

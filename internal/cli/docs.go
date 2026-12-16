@@ -144,10 +144,15 @@ func ManPage(version, date string) string {
 	p("%s", roff("Built-in presets: "+strings.Join(compare.Presets, ", ")+"."))
 	p(".SH ENVIRONMENT")
 	for _, e := range [][2]string{
-		{"NVN_BROWSER", "Browser command (default: firefox, then firefox-esr, then xdg-open)."},
+		{"NVN_BROWSER", "Browser command, used before the nvn window in auto mode (default: the nvn window, then firefox, then firefox-esr, then xdg-open)."},
 		{"NVN_INCLUDE_PATH", "Colon-separated extra include directories, searched after -I."},
 		{"NVN_JOBS", "Default for --jobs."},
 		{"NVN_MEMORY_LIMIT", "Default for --memory-limit."},
+		{"NVN_RUNTIME", "Directory of the window runtime, when it is not next to nvn (../libexec/nvn/ or nvn-runtime/)."},
+		{"NVN_WINDOW", "auto (default), always or never: whether the UI opens in the nvn window."},
+		{"NVN_WINDOW_DEVTOOLS", "1: allow the developer tools in the nvn window."},
+		{"NVN_WINDOW_GPU", "1: let the nvn window use the GPU (software rendering by default)."},
+		{"NVN_WINDOW_TIMEOUT", "Start-up timeout of the nvn window (default 15s)."},
 		{"LSB_JOBID, LSB_MCPU_HOSTS, LSB_DJOB_HOSTFILE, LSB_HOSTS", "Read to find the cores LSF allocated on this host."},
 		{"XDG_CONFIG_HOME", "Base of the config directory (default ~/.config)."},
 		{"XDG_STATE_HOME", "Base of the state directory (default ~/.local/state)."},

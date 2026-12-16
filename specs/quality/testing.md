@@ -292,40 +292,51 @@ For the planned [embedded window](../cli/embedded-window.md):
   unprivileged user namespaces and in a container without Docker's
   seccomp and AppArmor profiles, must report the namespace sandbox
   (REQ-CLI-013, REQ-CLI-014, REQ-CLI-019, REQ-CLI-020, REQ-CLI-022).
-- **Window smoke tests** (`internal/window/e2e_test.go`, build tag
-  `window_e2e`): the real `nvn` and a `window_test` helper in that bare
-  Rocky Linux 8 container, inside `scripts/offline-run.sh`, on `testdata`
-  inputs. The X server (Xvfb) runs in a **separate container** and shares
-  only its socket directory (`/tmp/.X11-unix`), so that the window
-  container gets no X11 or fontconfig library from the test set-up. `HOME`
-  is a fresh empty directory. Scenarios:
-  1. `nvn` (mode `auto`) prints `Opening the nvn window`, and the server
-     sees an authenticated event stream within 30 s.
+- **Window smoke tests** (`scripts/runtime/window-smoke.sh`, run by
+  `scripts/runtime/build.sh` in the `Window runtime` workflow on amd64 and
+  arm64): the real `nvn`, built for the runtime's version with the front
+  end, and the release runtime in the layout of the full archive
+  (`bin/nvn`, `libexec/nvn/`), in the bare Rocky Linux 8 container. The X
+  server (Xvfb) runs in a **separate container** and shares only its
+  socket directory (`/tmp/.X11-unix`) and shared memory, so that the
+  window container gets no X11 or fontconfig library from the test
+  set-up. `HOME` is a fresh empty directory. Scenarios:
+  1. `nvn` (mode `auto`, on `testdata` inputs) prints `Opening the nvn
+     window`, which needs the page to have loaded (REQ-CLI-010).
   2. While the window is open, `/proc/<pid>/maps` of the helper and of
      every CEF sub-process maps no shared library outside the runtime
      directory except glibc's own (`libc`, `libm`, `libdl`, `libpthread`,
      `librt`, `libresolv`, `libnss_*`, the dynamic loader) (REQ-CLI-013).
-  3. Closing the window makes `nvn` exit with code 0 within 5 s
-     (REQ-CLI-020); with a second event stream open it keeps running.
-  4. `SIGTERM` to `nvn`: the helper and every CEF process are gone within
-     4 s (REQ-CLI-021).
-  5. Runtime removed or `NVN_RUNTIME` pointing to an incomplete copy:
-     `auto` prints the REQ-CLI-012 warning and starts a fake `firefox`
-     from `PATH` (a script that records its arguments); `--window` prints
-     the reason and the URL and starts nothing.
-  6. The token is in neither the command line nor the environment of the
+  3. The token is in neither the command line nor the environment of the
      helper or any CEF sub-process (REQ-CLI-015).
-  7. A link to another origin loads nothing and is logged (REQ-CLI-016);
-     no file chooser or download reaches the helper (REQ-UI-023).
-  8. After `nvn` exits, the test `HOME` is still empty (no `.pki`,
-     `.cache`, `.config`) and the private temporary directory is gone
-     (REQ-CLI-017, REQ-CLI-023).
-  9. No request leaves `127.0.0.1` (REQ-CLI-017, REQ-GEN-008), checked
-     also with a packet capture on every interface but `lo`.
+  4. `SIGTERM` to `nvn`: `nvn`, the helper and every CEF process are gone
+     within 4 s (REQ-CLI-021).
+  5. After `nvn` exits, `HOME` is still empty (no `.pki`, `.cache`,
+     `.config`) and nvn's temporary directory is gone (REQ-CLI-017,
+     REQ-CLI-023).
+  6. `NVN_RUNTIME` pointing to an incomplete copy: `auto` prints the
+     REQ-CLI-012 warning and starts a fake `firefox` from `PATH`;
+     `--window` prints the reason and the URL and starts nothing.
+
+  Planned with the end-to-end suite in the real window (1.4 step 6):
+  closing the window makes `nvn` exit with code 0 (REQ-CLI-020, also
+  covered by the Go tests with a fake helper and by the helper check); a
+  link to another origin loads nothing and is logged (REQ-CLI-016); no
+  request leaves `127.0.0.1`, checked with a packet capture on every
+  interface but `lo` (REQ-CLI-017, REQ-GEN-008).
+- **Go tests with a fake helper** (`internal/cli/window_test.go`, a shell
+  script in a fake runtime): the window line and no browser; the URL on
+  stdin only; the private environment; stdin closed on stop; `closed`
+  stops nvn, unless another event stream is open; fallback to Firefox on
+  `unavailable`, `failed`, an early exit (with the loader's message) and
+  the start-up timeout; the modes and their usage errors; a helper that
+  ignores `SIGTERM` is killed after about 3 s; a crash after `ready` is
+  reported and nvn keeps running.
 - **End-to-end suite in the real window** (REQ-UI-021): Playwright
   connects to the `window_test` helper through its loopback debugging
   port (`connectOverCDP`) and runs the whole suite with `client =
-  "window"`, on amd64 for every pull request and on arm64 nightly.
+  "window"`, on amd64 for every pull request and on arm64 nightly
+  (1.4 step 6).
   Firefox and Chromium runs of the suite stay as they are.
 - **CEF freshness** (nightly): `cef.lock` against the CEF stable channel
   (REQ-CLI-014).
