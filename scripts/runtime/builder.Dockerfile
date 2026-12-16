@@ -8,9 +8,13 @@
 # recorded in the runtime's THIRD_PARTY_NOTICES.md and BUILDINFO.
 FROM docker.io/rockylinux/rockylinux:8.10@sha256:e8a49c5403b687db05d4d67333fa45808fbe74f36e683cec7abb1f7d0f2338c6
 
+# --nobest: the BaseOS and AppStream mirrors are not always in step (an
+# AppStream gcc can need a BaseOS libgcc that is not published yet); dnf
+# then takes the newest set that installs together instead of failing.
 RUN dnf -y install epel-release dnf-plugins-core \
  && dnf config-manager --set-enabled powertools \
- && dnf -y install \
+ && dnf -y --nobest upgrade \
+ && dnf -y --nobest install \
       bzip2 tar xz findutils file binutils patchelf gcc make \
       nss nss-util nss-softokn nss-softokn-freebl nspr p11-kit-trust \
       glib2 dbus-libs atk at-spi2-atk at-spi2-core \
