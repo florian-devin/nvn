@@ -138,8 +138,10 @@ nvn-<version>-linux-<arch>/
   library, font or font configuration):
   - Linux kernel ≥ 4.18 and glibc ≥ 2.28 (RHEL 8; the team's hosts have
     exactly 2.28, OQ-23) for its architecture,
-    with `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`,
-    `librt.so.1` and the dynamic loader;
+    with its own libraries: `libc.so.6`, `libm.so.6`, `libdl.so.2`,
+    `libpthread.so.0`, `librt.so.1`, `libresolv.so.2`, the dynamic loader,
+    and the name-service modules (`libnss_*.so.2`) that glibc loads for
+    the host's `nsswitch.conf`;
   - a display: an X server reachable through `DISPLAY` (local, VNC,
     remote desktop, or the display inherited by an LSF job), or a Wayland
     compositor through `WAYLAND_DISPLAY`.
@@ -207,7 +209,12 @@ nvn-<version>-linux-<arch>/
   - The CEF version is kept current: the nightly job compares
     `cef.lock` with the CEF stable channel and fails when the pinned
     Chromium major version is more than one behind (about four weeks).
-    An nvn release is not published while that check fails.
+    An nvn release is not published while that check fails, unless
+    `cef.lock` records an exception: the reason (for example, no newer
+    CEF passes the runtime check because Chromium raised its glibc
+    floor, see [ADR-0009](../adr/0009-embedded-chromium-window.md#risks)),
+    the date and who accepted it. An exception holds for one release and
+    is reviewed again for the next.
 - A machine without network access builds `nvn` and the helper from the
   source archive when given the CEF distribution named in `cef.lock`
   (`CEF_DIST=/path/to/cef_binary_….tar.bz2`) and the Rocky Linux 8
@@ -368,8 +375,8 @@ server-side writes instead.
   single-threaded process, which a Go program never is: CEF's
   `browser_subprocess_path` therefore names `nvn-window-subprocess`, a C
   program that only calls `cef_execute_process`; Go runs only in the
-  browser process. When it does not (a
-  common setting on hardened or LSF hosts), the helper runs without the
+  browser process. When the kernel does not allow unprivileged user
+  namespaces (a common setting on hardened or LSF hosts), the helper runs without the
   renderer sandbox and says so once on stderr and in the `-v` output
   (`sandbox: off (user namespaces disabled)`). It never uses a setuid
   sandbox helper. Running without the sandbox is acceptable here because

@@ -285,7 +285,7 @@ For the planned [embedded window](../cli/embedded-window.md):
   2. While the window is open, `/proc/<pid>/maps` of the helper and of
      every CEF sub-process maps no shared library outside the runtime
      directory except glibc's own (`libc`, `libm`, `libdl`, `libpthread`,
-     `librt`, `libresolv`, the dynamic loader) (REQ-CLI-013).
+     `librt`, `libresolv`, `libnss_*`, the dynamic loader) (REQ-CLI-013).
   3. Closing the window makes `nvn` exit with code 0 within 5 s
      (REQ-CLI-020); with a second event stream open it keeps running.
   4. `SIGTERM` to `nvn`: the helper and every CEF process are gone within
