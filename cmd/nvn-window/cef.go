@@ -89,7 +89,7 @@ func run(args []string) int {
 	devtools := os.Getenv("NVN_WINDOW_DEVTOOLS") == "1"
 	h.policy = Policy{Origin: origin, DevTools: devtools, CrashPage: crashPage(origin)}
 
-	mode, reason := DetectSandbox(readFile, userNamespacesWork)
+	mode, reason := DetectSandbox(os.ReadFile, userNamespacesWork)
 	h.sandbox = mode
 	if mode == SandboxOff {
 		fmt.Fprintf(os.Stderr, "nvn-window: sandbox: off (%s)\n", reason)

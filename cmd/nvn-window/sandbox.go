@@ -1,9 +1,6 @@
 package main
 
-import (
-	"os"
-	"strings"
-)
+import "strings"
 
 // Sandbox modes reported in the "ready" message and with -v.
 const (
@@ -42,4 +39,3 @@ func DetectSandbox(read func(string) ([]byte, error), probe func() bool) (mode, 
 	return SandboxNamespace, ""
 }
 
-var readFile = os.ReadFile
