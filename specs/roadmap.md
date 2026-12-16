@@ -165,6 +165,23 @@ paired nets when both sides have parasitic resistance, with
 column, summary card and query fields, `nets.csv` columns and the HTML
 report. Point-to-point resistance stays a candidate.
 
+## 1.4 — Embedded window (proposed)
+
+Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
+with nvn, on hosts with no browser installed; Firefox stays the fallback
+([embedded window](cli/embedded-window.md),
+[ADR-0009](adr/0009-embedded-chromium-window.md), REQ-CLI-010…023,
+REQ-UI-021…023, REQ-API-002). Questions OQ-20…23 answered by the
+product owner on 2026-12-15.
+
+| Step | Branch | Content | Exit criteria |
+| --- | --- | --- | --- |
+| 1 | `spec/embedded-window` | This specification and ADR-0009. | Merged; ADR-0009 accepted. |
+| 2 | `feat/ui-window-mode` | `beforeunload` while a job runs; `client = "window"`: server-side file browser for every file input, server-side export, path form of `POST /presets/import` and `POST /presets/{name}/export` (REQ-UI-022, REQ-UI-023, REQ-API-002). | Suite green in Firefox and Chromium, also with the window mode forced. |
+| 3 | `chore/cef-runtime` | `third_party/cef/cef.lock`, Rocky Linux 8 build container, library bundling, `MANIFEST`, `ldd` and glibc checks on amd64 and arm64 (REQ-CLI-013, REQ-CLI-014). | Runtime check green in a bare Rocky Linux 8 container on both architectures. |
+| 4 | `feat/window-helper` | `cmd/nvn-window` (cgo, CEF C API, `cef` tag) and `nvn-window-subprocess` (C): protocol on fd 3, navigation, network switches, rendering, sandbox, test build tag (REQ-CLI-015…019, 022). | Helper tests green; release check refuses a debugging port. |
+| 5 | `feat/window-launch` | Runtime lookup, selection order and modes, options, config keys, private environment, lifecycle, terminal output, full and `nvn-cli` archives, user guide and man page (REQ-CLI-010…012, 020, 021, 023). | Window smoke tests and the end-to-end suite in the real window green on both architectures. |
+
 ## After 1.0 (candidates)
 
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:

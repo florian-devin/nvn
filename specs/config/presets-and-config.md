@@ -70,6 +70,8 @@
 | `memory_limit` | size or `auto` | `auto` | [parallelism](../architecture/parallelism-and-resources.md#memory-limit) |
 | `default_preset` | string | `Schematic vs post-layout` | below |
 | `idle_timeout` | duration | `15m` | [CLI](../cli/nvn-command.md#lifecycle) |
+| `window` | `auto`, `always` or `never` | `auto` | [embedded window](../cli/embedded-window.md#choosing-how-the-ui-opens) (planned) |
+| `window_timeout` | duration | `15s` | [embedded window](../cli/embedded-window.md#availability) (planned) |
 | `page_size` | integer | `100` | [Devices view](../ui/screens/devices.md#table) |
 | `hidden_builtin_filters` | list of `"view/name"` | `[]` | [saved filters](../filtering/overview.md#saved-filters) |
 

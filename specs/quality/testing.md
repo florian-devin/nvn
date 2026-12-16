@@ -246,6 +246,71 @@ by measuring how cost grows on smaller inputs and checking it against the
    parameter. (`web/e2e/library.spec.ts`, on `lib-corner-param`, since
    1.2 step 5.)
 
+## Embedded window tests
+
+For the planned [embedded window](../cli/embedded-window.md):
+
+- **Go unit tests** (`internal/cli`, `internal/window`): the order of
+  REQ-CLI-010 and the modes of REQ-CLI-011 as a table over flags,
+  environment, config and fake availability results; usage errors; the
+  runtime lookup and `MANIFEST` checks; the messages on file descriptor 3
+  (each message, silence until the start-up timeout, early exit, exit
+  code 10, Chromium noise on stdout ignored); the URL written on stdin and
+  absent from the helper's argv and environment (REQ-CLI-015); the
+  private environment of REQ-CLI-023 as a table over input environments
+  (`XAUTHORITY` set, unset with and without `~/.Xauthority`); the stop
+  sequence of REQ-CLI-021 against a fake helper that ignores stdin and
+  `SIGTERM`. These tests need no CEF: the cgo package builds only with
+  the `cef` tag.
+- **Helper tests** (`cmd/nvn-window`, `cef` tag): navigation policy
+  (REQ-CLI-016) on a table of URLs; the CEF switch list of REQ-CLI-017
+  and REQ-CLI-018 (golden); sandbox detection (REQ-CLI-019).
+- **Runtime check** (CI, amd64 and arm64 native runners): in a minimal
+  Rocky Linux 8 container with no X11, GTK, NSS, fonts or browser: `ldd`
+  resolves every ELF file of the runtime inside the runtime; every ELF
+  file has the `RUNPATH` of REQ-CLI-013; the libraries opened at run time
+  are present; no ELF file needs a glibc symbol version above 2.28; the
+  `MANIFEST` matches; `chrome-sandbox` is absent; the release helper
+  opens no debugging port when given `--remote-debugging-port`
+  (REQ-CLI-013, REQ-CLI-014, REQ-CLI-022).
+- **Window smoke tests** (`internal/window/e2e_test.go`, build tag
+  `window_e2e`): the real `nvn` and a `window_test` helper in that bare
+  Rocky Linux 8 container, inside `scripts/offline-run.sh`, on `testdata`
+  inputs. The X server (Xvfb) runs in a **separate container** and shares
+  only its socket directory (`/tmp/.X11-unix`), so that the window
+  container gets no X11 or fontconfig library from the test set-up. `HOME`
+  is a fresh empty directory. Scenarios:
+  1. `nvn` (mode `auto`) prints `Opening the nvn window`, and the server
+     sees an authenticated event stream within 30 s.
+  2. While the window is open, `/proc/<pid>/maps` of the helper and of
+     every CEF sub-process maps no shared library outside the runtime
+     directory except glibc's own (`libc`, `libm`, `libdl`, `libpthread`,
+     `librt`, `libresolv`, `libnss_*`, the dynamic loader) (REQ-CLI-013).
+  3. Closing the window makes `nvn` exit with code 0 within 5 s
+     (REQ-CLI-020); with a second event stream open it keeps running.
+  4. `SIGTERM` to `nvn`: the helper and every CEF process are gone within
+     4 s (REQ-CLI-021).
+  5. Runtime removed or `NVN_RUNTIME` pointing to an incomplete copy:
+     `auto` prints the REQ-CLI-012 warning and starts a fake `firefox`
+     from `PATH` (a script that records its arguments); `--window` prints
+     the reason and the URL and starts nothing.
+  6. The token is in neither the command line nor the environment of the
+     helper or any CEF sub-process (REQ-CLI-015).
+  7. A link to another origin loads nothing and is logged (REQ-CLI-016);
+     no file chooser or download reaches the helper (REQ-UI-023).
+  8. After `nvn` exits, the test `HOME` is still empty (no `.pki`,
+     `.cache`, `.config`) and the private temporary directory is gone
+     (REQ-CLI-017, REQ-CLI-023).
+  9. No request leaves `127.0.0.1` (REQ-CLI-017, REQ-GEN-008), checked
+     also with a packet capture on every interface but `lo`.
+- **End-to-end suite in the real window** (REQ-UI-021): Playwright
+  connects to the `window_test` helper through its loopback debugging
+  port (`connectOverCDP`) and runs the whole suite with `client =
+  "window"`, on amd64 for every pull request and on arm64 nightly.
+  Firefox and Chromium runs of the suite stay as they are.
+- **CEF freshness** (nightly): `cef.lock` against the CEF stable channel
+  (REQ-CLI-014).
+
 ## Requirement traceability
 
 - Tests mention the requirement IDs they cover (`// Covers: REQ-INC-004`).

@@ -32,7 +32,10 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 
 - **REQ-GEN-005** nvn MUST have no runtime dependency other than the Linux
   kernel and, for interactive mode, Firefox. No Python, Node, JVM or shared
-  library is required.
+  library is required. The [embedded window](../cli/embedded-window.md)
+  (planned) ships its own engine and libraries in a separate runtime
+  directory and needs only glibc ≥ 2.28 and a display (REQ-CLI-013);
+  without that runtime, nvn opens Firefox.
 
 ## Supported platforms
 
@@ -41,6 +44,7 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 | OS | **RHEL 8 minimum** (and its rebuilds Rocky/Alma 8), RHEL 9 and later; other Linux distributions with kernel ≥ 4.18 are best effort |
 | CPU | x86_64 (amd64), aarch64 (arm64) |
 | Browser | Firefox ESR 115 or later, including the Ubuntu snap package |
+| Embedded window (planned) | No browser needed: the full archive ships a Chromium engine (CEF) and its libraries; the host provides glibc ≥ 2.28 and a display — [embedded window](../cli/embedded-window.md#contents-and-host-baseline) |
 | Display | The `DISPLAY` of the host where nvn runs (desktop session, VNC/remote desktop, or a display inherited by an LSF job), or headless with SSH port forwarding |
 
 The UI SHOULD also work in recent Chromium-based browsers, but only Firefox is
@@ -61,6 +65,11 @@ tested and launched automatically.
 - The front end is embedded from `web/dist/` by the `web` Go package. When it
   was not built, the binary serves a page saying so; release builds always
   include it.
+- The [embedded window](../cli/embedded-window.md#build) helper
+  (planned) is a second Go program, built with cgo against a pinned CEF
+  distribution in a Rocky Linux 8 container on native runners
+  (REQ-CLI-014). `nvn` itself keeps `CGO_ENABLED=0` and does not link
+  it.
 - `make build` builds everything; `make release` builds both architectures
   and the archives below (`scripts/release.sh`), with fixed file order,
   owner and modification time, plus `SHA256SUMS`.
@@ -79,6 +88,11 @@ tested and launched automatically.
   `unicode-range`; other characters fall back to the system fonts.
 
 ## Deliverables
+
+> Planned: a second, full archive `nvn-<version>-linux-<arch>.tar.xz`
+> adds the window runtime under `libexec/nvn/` and moves `nvn` to
+> `bin/`; the archive below becomes `nvn-cli-…`
+> ([embedded window](../cli/embedded-window.md#archives)).
 
 ```
 nvn-<version>-linux-amd64.tar.gz
@@ -130,3 +144,6 @@ be added later; they must not add runtime dependencies.
   Playwright test also aborts and reports any request to another host.
 - A Go test asserts that no package outside `internal/server` and
   `internal/cli` (browser launch) imports `net`, `net/http` or `os/exec`.
+  The window helper (`cmd/nvn-window`, planned) is covered too: it imports
+  none of them, and `internal/window` neither; the window is started from
+  `internal/cli`.
