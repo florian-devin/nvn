@@ -86,7 +86,7 @@ echo stdin-closed > `+marks+`/end.txt`)
 		m, _ := filepath.Glob(filepath.Join(os.TempDir(), "*", "url.txt"))
 		for _, f := range m {
 			b, _ := os.ReadFile(f)
-			if strings.TrimSpace(string(b)) == r.url {
+			if strings.TrimSpace(string(b)) == r.url+"&client=window" {
 				tmp = filepath.Dir(f)
 				return true
 			}

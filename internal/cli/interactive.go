@@ -342,7 +342,8 @@ func runInteractive(env Env, o options) int {
 		} else if winMode == window.Always && strings.TrimSpace(env.Getenv("NVN_BROWSER")) != "" {
 			log.Info("NVN_BROWSER is ignored: window = always")
 		}
-		h, sig, err := startWindow(env, url, tmp, winTimeout, signals)
+		// REQ-UI-023: the window marks its session with client=window.
+		h, sig, err := startWindow(env, url+"&client=window", tmp, winTimeout, signals)
 		switch {
 		case sig != nil:
 			log.Info("stopping", "signal", sig.String())
