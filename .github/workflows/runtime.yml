@@ -43,6 +43,8 @@ jobs:
           go-version-file: go.mod
       - name: CEF pinned in cef.lock
         id: lock
+        env:
+          CEF_LOCK: third_party/cef/cef.lock
         run: |
           . scripts/runtime/lock.sh
           echo "version=$(lock_get cef_version)" >>"$GITHUB_OUTPUT"
