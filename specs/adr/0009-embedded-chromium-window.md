@@ -1,6 +1,6 @@
 # 0009. Embedded window with a bundled Chromium engine (CEF)
 
-> Status: Proposed
+> Status: Accepted (2026-12-16)
 > Date: 2026-12-15
 > Amends: [0003](0003-local-web-ui-in-firefox.md) (Firefox becomes the fallback);
 > [0002](0002-go-single-binary.md) still holds for `nvn` itself
