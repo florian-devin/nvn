@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import { ApiRequestError } from "../../api/client";
 import type {
@@ -10,6 +10,7 @@ import type {
   Preset,
   SavePresetResponse,
   Side,
+  WrittenFile,
 } from "../../api/types.gen";
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
@@ -20,22 +21,41 @@ import { bytes, cssKey } from "../../lib/format";
 import { strings } from "../../strings";
 import styles from "./LoadScreen.module.css";
 
-/** Server-side file browser (REQ-IN-002): folders and files, recent paths. */
+/**
+ * Server-side file browser (REQ-IN-002): folders and files, recent paths.
+ * In *open* mode a click on a file chooses it, and the folder too when
+ * `folders` is set; in *save* mode (REQ-UI-023) the user picks a folder
+ * and a file name, empty for the default name of the server.
+ */
 export function FileBrowserDialog({
   letter,
+  title,
   start,
+  mode = "open",
+  folders = true,
+  notice,
+  busy = false,
   onClose,
   onChoose,
 }: {
-  letter: SideLetter;
+  letter?: SideLetter;
+  title?: string;
   start: string;
+  mode?: "open" | "save";
+  folders?: boolean;
+  /** Shown above the buttons: an error or a confirmation. */
+  notice?: ReactNode;
+  busy?: boolean;
   onClose: () => void;
   onChoose: (path: string) => void;
 }) {
   const t = strings.load.browser;
+  const tf = strings.files;
+  const save = mode === "save";
   const [list, setList] = useState<FsList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
+  const [name, setName] = useState("");
   // Only the latest listing request may update the dialog: an earlier
   // answer arriving late must not replace the folder the user opened.
   // The folder field is not rewritten while the user is typing in it.
@@ -63,10 +83,13 @@ export function FileBrowserDialog({
     const dir = start && !start.endsWith("/") ? start.replace(/\/[^/]*$/, "") : start;
     open(dir);
   }, [open, start]);
-  const join = (name: string) =>
-    list ? (list.path.endsWith("/") ? list.path + name : `${list.path}/${name}`) : name;
+  const join = (n: string) => (list ? (list.path.endsWith("/") ? list.path + n : `${list.path}/${n}`) : n);
+  const submitSave = () => {
+    if (list && !busy) onChoose(name.trim() ? join(name.trim()) : list.path);
+  };
+  const heading = title ?? t.title((letter ?? "a").toUpperCase());
   return (
-    <Dialog title={t.title(letter.toUpperCase())} closeLabel={strings.common.close} onClose={onClose} wide>
+    <Dialog title={heading} closeLabel={strings.common.close} onClose={onClose} wide>
       <div className={styles.browser}>
         <div className={styles.pathRow}>
           <Button
@@ -99,7 +122,7 @@ export function FileBrowserDialog({
               <button
                 type="button"
                 className={styles.browserItem}
-                onClick={() => (e.dir ? open(join(e.name)) : onChoose(join(e.name)))}
+                onClick={() => (e.dir ? open(join(e.name)) : save ? setName(e.name) : onChoose(join(e.name)))}
               >
                 <Icon name={e.dir ? "folder" : "file"} size={16} />
                 <span className={styles.browserName}>{e.name}</span>
@@ -110,7 +133,7 @@ export function FileBrowserDialog({
           ))}
           {list && list.entries.length === 0 && <li className={styles.hint}>{t.empty}</li>}
         </ul>
-        {list && list.recent.length > 0 && (
+        {!save && list && list.recent.length > 0 && (
           <div className={styles.recent}>
             <h3 className={styles.overline}>{t.recent}</h3>
             {list.recent.slice(0, 5).map((r) => (
@@ -121,14 +144,115 @@ export function FileBrowserDialog({
             ))}
           </div>
         )}
+        {save && (
+          <label className={styles.selectField}>
+            <span>{tf.fileName}</span>
+            <input
+              className={styles.pathInput}
+              value={name}
+              spellCheck={false}
+              placeholder={tf.fileNameHint}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && submitSave()}
+            />
+          </label>
+        )}
+        {notice}
         <div className={styles.dialogActions}>
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button variant="primary" disabled={!list} onClick={() => list && onChoose(list.path)}>
-            {t.choose}
-          </Button>
+          {save ? (
+            <Button variant="primary" disabled={!list || busy} onClick={submitSave}>
+              {tf.save}
+            </Button>
+          ) : (
+            folders && (
+              <Button variant="primary" disabled={!list} onClick={() => list && onChoose(list.path)}>
+                {t.choose}
+              </Button>
+            )
+          )}
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** The folder of the last file saved on the host, where the next save starts. */
+let lastSaveFolder = "";
+
+/**
+ * Save a file on the host through nvn's file browser (REQ-UI-023): the
+ * user picks a folder and a name, confirms before a file is replaced,
+ * and sees the absolute path written.
+ */
+export function SaveFileDialog({
+  what,
+  save,
+  onClose,
+}: {
+  /** What is saved, e.g. "the HTML report". */
+  what: string;
+  save: (path: string, overwrite: boolean) => Promise<WrittenFile>;
+  onClose: () => void;
+}) {
+  const tf = strings.files;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [existing, setExisting] = useState<string | null>(null);
+  const [written, setWritten] = useState<string | null>(null);
+  const write = async (path: string, overwrite: boolean) => {
+    setBusy(true);
+    setError(null);
+    setExisting(null);
+    try {
+      const res = await save(path, overwrite);
+      lastSaveFolder = res.path.replace(/\/[^/]*$/, "") || "/";
+      setWritten(res.path);
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === "API-E-EXISTS") setExisting(e.details["path"] ?? path);
+      else setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (written) {
+    return (
+      <Dialog title={tf.savedTitle} closeLabel={strings.common.close} onClose={onClose}>
+        <div className={styles.browser}>
+          <p role="status">
+            {tf.written} <code className={styles.writtenPath}>{written}</code>
+          </p>
+          <div className={styles.dialogActions}>
+            <Button variant="primary" onClick={onClose}>
+              {strings.common.close}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+  return (
+    <FileBrowserDialog
+      title={tf.saveTitle(what)}
+      start={lastSaveFolder}
+      mode="save"
+      busy={busy}
+      onClose={onClose}
+      onChoose={(p) => void write(p, false)}
+      notice={
+        <>
+          {error && <Callout variant="danger">{error}</Callout>}
+          {existing && (
+            <Callout variant="warning">
+              {tf.exists(existing)}{" "}
+              <Button size={32} disabled={busy} onClick={() => void write(existing, true)}>
+                {tf.replace}
+              </Button>
+            </Callout>
+          )}
+        </>
+      }
+    />
   );
 }
 

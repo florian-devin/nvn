@@ -75,11 +75,42 @@ type SavedFilterRequest struct {
 	Overwrite bool `json:"overwrite"`
 }
 
-// PresetImport is the body of POST /presets/import: a preset file.
+// PresetImport is the body of POST /presets/import: a preset file,
+// given by its content (an upload) or, when Path is set, by its path on
+// the host, read by the server (REQ-API-002).
 type PresetImport struct {
 	FileName  string `json:"file_name"`
 	Content   string `json:"content"`
+	Path      string `json:"path"`
 	Overwrite bool   `json:"overwrite"`
+}
+
+// PresetExportRequest is the body of POST /presets/{name}/export: write
+// the preset file at a path on the host (REQ-API-002).
+type PresetExportRequest struct {
+	// Path is an absolute file path, or a folder where the file gets its
+	// default name (<preset>.toml).
+	Path      string `json:"path"`
+	Overwrite bool   `json:"overwrite"`
+}
+
+// ExportToPath is the body of POST /runs/{run}/export: write an export
+// at a path on the host (specs/reports/exports.md).
+type ExportToPath struct {
+	// Format is json (default), html or csv; View and Q are those of
+	// GET /runs/{run}/export.
+	Format string `json:"format"`
+	View   string `json:"view"`
+	Q      string `json:"q"`
+	// Path is an absolute file path, or a folder where the file gets the
+	// default name of the export.
+	Path      string `json:"path"`
+	Overwrite bool   `json:"overwrite"`
+}
+
+// WrittenFile answers a server-side write: the absolute path written.
+type WrittenFile struct {
+	Path string `json:"path"`
 }
 
 // PresetPatch is the body of PATCH /presets/{name}: rename a user preset.

@@ -121,6 +121,11 @@ are described in the M7 notes below.
   A session keeps the digests of unchanged files (same path, size and
   modification time) and does not hash for CSV; an export is written from
   a snapshot of the result, without holding the run while it streams.
+- From the UI, an export is downloaded (`GET /runs/{run}/export`) or, in
+  nvn's embedded window, written by the server at a path chosen in nvn's
+  file browser (`POST /runs/{run}/export`, 1.4): the same bytes, the
+  default file name when a folder is given, and the absolute path in the
+  answer ([REQ-UI-023](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)).
 - CSV: lists inside a cell are separated by `;` (`nets_a` as
   `role=net` in the canonical pin order, `changed`, `source_a` as
   `path:line`); booleans are `true`/`false`; parameter values are

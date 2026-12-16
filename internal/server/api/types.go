@@ -33,7 +33,23 @@ type Session struct {
 	AutoRun bool `json:"auto_run"`
 	// Prelude is the Parameters text for both sides.
 	Prelude string `json:"prelude"`
+	// Client is what shows the page that asked: "window" for nvn's
+	// embedded window, which has no file chooser, download or external
+	// drop (REQ-UI-023), else "browser".
+	Client Client `json:"client"`
 }
+
+// Client is the kind of program that shows the UI.
+type Client string
+
+// Clients.
+const (
+	ClientBrowser Client = "browser"
+	ClientWindow  Client = "window"
+)
+
+// Values lists the allowed values (used by the TypeScript generator).
+func (Client) Values() []string { return []string{string(ClientBrowser), string(ClientWindow)} }
 
 // Resources describes the CPU and memory allocation in use.
 type Resources struct {
@@ -125,8 +141,10 @@ type Error struct {
 
 // ErrorDetail describes an API error.
 type ErrorDetail struct {
-	Code    string            `json:"code"`
-	Message string            `json:"message"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// Details add machine-readable fields to some errors, e.g. "path"
+	// of 409 API-E-EXISTS.
 	Details map[string]string `json:"details,omitempty"`
 }
 
@@ -141,7 +159,7 @@ var All = []any{
 	Error{}, ErrorDetail{}, QuitResponse{},
 	LoadRequest{}, PasteRequest{}, SidePatch{}, PreludeRequest{}, PreludeStarted{}, JobStarted{}, IncludeTree{}, DiagnosticPage{},
 	Job{}, FsList{}, FsComplete{}, SideEvent{}, RunEvent{},
-	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, IncludePaths{}, NetlistRules{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, PresetImport{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
+	Preset{}, SidePin{}, SideParam{}, SideDevice{}, SideDevicePage{}, SavedFilter{}, Settings{}, IncludePaths{}, NetlistRules{}, SettingsPatch{}, SavedFilterRequest{}, PresetPatch{}, PresetImport{}, PresetExportRequest{}, ExportToPath{}, WrittenFile{}, Waiver{}, WaiverList{}, MarkExpectedRequest{}, WaiverPatch{}, WaiverFileRequest{}, SavePresetRequest{}, SavePresetResponse{}, RunRequest{}, RunStarted{}, RunSummary{}, ClassificationPatch{},
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 	SideSections{}, LibraryPage{}, LibraryDetail{}, LibraryMatrix{},

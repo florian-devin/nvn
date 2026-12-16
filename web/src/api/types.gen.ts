@@ -49,6 +49,12 @@ export interface Session {
    * Prelude is the Parameters text for both sides.
    */
   prelude: string;
+  /**
+   * Client is what shows the page that asked: "window" for nvn's
+   * embedded window, which has no file chooser, download or external
+   * drop (REQ-UI-023), else "browser".
+   */
+  client: Client;
 }
 
 /**
@@ -234,6 +240,10 @@ export interface Parasitics {
 export interface ErrorDetail {
   code: string;
   message: string;
+  /**
+   * Details add machine-readable fields to some errors, e.g. "path"
+   * of 409 API-E-EXISTS.
+   */
   details?: Record<string, string>;
 }
 
@@ -341,6 +351,11 @@ export interface DevicePair {
   a: string;
   b: string;
 }
+
+/**
+ * Client is the kind of program that shows the UI.
+ */
+export type Client = "browser" | "window";
 
 /**
  * Heartbeat is the data of the "heartbeat" server-sent event.
@@ -773,12 +788,55 @@ export interface PresetPatch {
 }
 
 /**
- * PresetImport is the body of POST /presets/import: a preset file.
+ * PresetImport is the body of POST /presets/import: a preset file,
+ * given by its content (an upload) or, when Path is set, by its path on
+ * the host, read by the server (REQ-API-002).
  */
 export interface PresetImport {
   file_name: string;
   content: string;
+  path: string;
   overwrite: boolean;
+}
+
+/**
+ * PresetExportRequest is the body of POST /presets/{name}/export: write
+ * the preset file at a path on the host (REQ-API-002).
+ */
+export interface PresetExportRequest {
+  /**
+   * Path is an absolute file path, or a folder where the file gets its
+   * default name (<preset>.toml).
+   */
+  path: string;
+  overwrite: boolean;
+}
+
+/**
+ * ExportToPath is the body of POST /runs/{run}/export: write an export
+ * at a path on the host (specs/reports/exports.md).
+ */
+export interface ExportToPath {
+  /**
+   * Format is json (default), html or csv; View and Q are those of
+   * GET /runs/{run}/export.
+   */
+  format: string;
+  view: string;
+  q: string;
+  /**
+   * Path is an absolute file path, or a folder where the file gets the
+   * default name of the export.
+   */
+  path: string;
+  overwrite: boolean;
+}
+
+/**
+ * WrittenFile answers a server-side write: the absolute path written.
+ */
+export interface WrittenFile {
+  path: string;
 }
 
 /**

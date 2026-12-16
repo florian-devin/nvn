@@ -22,6 +22,9 @@ export const strings = {
     exportCsvHint: (view: string) =>
       view === "Devices" ? "Devices: the rows of the current query." : `${view}: every row of the table.`,
     exportJsonHint: "Every row and option, machine-readable.",
+    saveHtml: "the HTML report",
+    saveCsv: "the CSV table",
+    saveJson: "the JSON result",
   },
   common: {
     close: "Close",
@@ -32,6 +35,18 @@ export const strings = {
     showFewer: "Show fewer",
     loading: "Loading…",
     later: "Available in a later version",
+  },
+  /** nvn's file browser in save mode and server-side writes (REQ-UI-023). */
+  files: {
+    saveTitle: (what: string) => `Save ${what}`,
+    openPreset: "Import a preset file",
+    save: "Save",
+    fileName: "File name",
+    fileNameHint: "Leave empty to use the default name in this folder.",
+    exists: (path: string) => `${path} already exists. Replace it?`,
+    replace: "Replace",
+    written: "Saved to",
+    savedTitle: "File saved",
   },
   dialectNames: {
     spice: "SPICE",
@@ -190,6 +205,7 @@ export const strings = {
       title: (side: string) => `Choose a file or folder for ${side}`,
       up: "Parent folder",
       choose: "Load this folder",
+      open: "Open",
       recent: "Recent",
       empty: "This folder is empty.",
       pathLabel: "Folder",
@@ -405,6 +421,7 @@ export const strings = {
     showAll: "Show all pairs",
     exportCsv: "Export CSV",
     exportCsvHint: "Every net pair of the comparison, as capacitance.csv.",
+    saveCsv: "the capacitance CSV",
     newPair: "new",
     removed: "removed",
     openDevice: "Open in Devices",
@@ -738,6 +755,8 @@ export const strings = {
     rename: "Rename",
     exportPreset: "Export",
     exportPresetHint: "Download the preset file, to share it or use it with nvn --preset FILE.",
+    exportPresetHintWindow: "Save the preset file, to share it or use it with nvn --preset FILE.",
+    savePreset: (name: string) => `the preset ${name}`,
     importPreset: "Import a preset file…",
     importReplace: (file: string) => `A preset of the same name exists. Replace it with ${file}?`,
     replace: "Replace",

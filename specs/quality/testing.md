@@ -48,7 +48,10 @@ with 64-byte chunks on 4 and 8 workers and must give the same JSON
 Running the end-to-end suite locally: `make e2e` (Firefox from
 `npx playwright install firefox`). Where only Chromium is available, set
 `NVN_E2E_BROWSER=chromium` (add `NVN_E2E_EXECUTABLE=/usr/bin/google-chrome`
-to use an installed Chrome). CI runs the suite in Firefox and in Chromium.
+to use an installed Chrome). CI runs the suite in Firefox and in Chromium,
+each time also with the window mode forced (`NVN_E2E_CLIENT=window`: the
+launch URL carries `client=window`, so exports and presets go through
+nvn's file browser, REQ-UI-023).
 
 A compare golden case is a folder `testdata/compare/<case>/` with
 `README.md`, the inputs `a/` and `b/` (folders, read with folder

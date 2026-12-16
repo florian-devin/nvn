@@ -230,10 +230,10 @@ The initial request, and where each point is addressed:
 | REQ-UI-012 | Library mode: Models and Sections tabs in the results shell. | [Models screen](../ui/screens/models.md) | 1.2 | Implemented |
 | REQ-UI-020 | *Pair with…* adds a manual device pair and re-runs. | [Devices view](../ui/screens/devices.md#pairing-devices-by-hand) | 1.3 | Implemented |
 | REQ-UI-021 | UI works in the runtime's Chromium and Firefox ESR 115+. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Draft |
+| REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
+| REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
-| REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Draft |
+| REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Implemented |

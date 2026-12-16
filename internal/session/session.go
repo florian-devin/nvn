@@ -75,6 +75,8 @@ type Error struct {
 	Status  int
 	Code    string
 	Message string
+	// Details are extra fields of the error body (api.ErrorDetail).
+	Details map[string]string
 }
 
 func (e *Error) Error() string { return e.Message }

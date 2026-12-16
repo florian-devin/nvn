@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { ClientContext } from "../lib/client";
 import { ExportMenu } from "./ExportMenu";
 
 afterEach(() => {
@@ -53,5 +54,27 @@ describe("ExportMenu", () => {
       "href",
       "/api/v1/runs/r3/export?format=csv&view=models&q=kind%3Asubckt+%28status%3Aidentical%29",
     );
+  });
+
+  // Covers: REQ-UI-023
+  it("saves on the host instead of downloading in the embedded window", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ path: "/home/u", parent: "/home", entries: [], recent: [] })),
+      ),
+    );
+    window.location.hash = "#/results/devices";
+    render(
+      <ClientContext.Provider value="window">
+        <ExportMenu run="r2" />
+      </ClientContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export report" }));
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /HTML report/ }));
+    expect(await screen.findByRole("dialog", { name: "Save the HTML report" })).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

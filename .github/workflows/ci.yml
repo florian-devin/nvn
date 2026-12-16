@@ -94,7 +94,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: End-to-end tests (${{ matrix.browser }}, offline)
+    name: End-to-end tests (${{ matrix.browser }}, ${{ matrix.client }}, offline)
     needs: web
     runs-on: ubuntu-24.04
     strategy:
@@ -103,6 +103,9 @@ jobs:
         # Firefox is the supported browser; Chromium SHOULD work too
         # (specs/architecture/offline-and-packaging.md#supported-platforms).
         browser: [firefox, chromium]
+        # "window" forces the embedded window's UI mode (client=window on
+        # the launch URL): no upload, download or drop (REQ-UI-023).
+        client: [browser, window]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -131,10 +134,11 @@ jobs:
         env:
           CI: "true"
           NVN_E2E_BROWSER: ${{ matrix.browser }}
+          NVN_E2E_CLIENT: ${{ matrix.client }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.client }}
           path: web/playwright-report
           retention-days: 7
 

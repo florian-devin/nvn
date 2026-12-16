@@ -41,7 +41,7 @@ from scripts on the same machine with the session token
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /session` | Version, side states, current options, latest run ID, config paths. |
+| `GET /session` | Version, side states, current options, latest run ID, config paths, and `client`: `window` for nvn's embedded window, else `browser` ([REQ-UI-023](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)). |
 | `GET /events` | Server-Sent Events: `job.progress`, `job.done`, `job.failed`, `side.changed`, `run.updated`, `heartbeat` (once on connection, then every 15 s, data `{"session_id"}`). Each open stream counts as a connected tab for the idle timeout. |
 | `POST /quit` | Stop the server; answers `{"stopping": true}` first. |
 
@@ -96,7 +96,7 @@ with heartbeats, and `POST /quit`.
 | `GET /runs/{run}/library/rows/{row}` | Detail: structural fields, parameters (expression and value per side, Δ, `expr_changed`), bin ranges and paired bins, family coverage, moved model parameters of a section parameter, source references. |
 | `GET /runs/{run}/library/matrix` | Items × section pairs status matrix, paged by item; same `q` as the rows. |
 | `GET /runs/{run}/export?format=html\|csv\|json&view=&q=` | Download an export. |
-| `POST /runs/{run}/export` | Write an export to a server-side `path` the user chose; returns the absolute path. |
+| `POST /runs/{run}/export` | Write an export (`format`, `view`, `q` as for `GET`) at a server-side `path` the user chose (a file, or a folder for the default name), with `overwrite`; returns `{ "path" }`, the absolute path ([REQ-UI-023](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)). |
 
 ### Query assistance
 
@@ -118,7 +118,8 @@ with heartbeats, and `POST /quit`.
 | --- | --- |
 | `GET`/`PUT /config` | User configuration. |
 | `GET /presets`, `GET`/`PUT`/`DELETE /presets/{name}` | Presets. |
-| `POST /presets/{name}/export` | Planned: write the preset file at a server-side `path`; `POST /presets/import` will also accept `{ "path" }` ([REQ-API-002](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)). |
+| `POST /presets/import` | Add a user preset from a file: `{file_name, content, overwrite}`, or `{path, overwrite}` for a file the server reads on the host ([REQ-API-002](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)). |
+| `POST /presets/{name}/export` | Write the file of a user preset at a server-side `path` (a file, or a folder for `<name>.toml`), with `overwrite`; returns `{ "path" }` (REQ-API-002). |
 | `GET`/`PUT`/`DELETE /saved-filters/{view}/{name}` | Saved filters. |
 | `GET /waivers`, `POST /waivers`, `PATCH`/`DELETE /waivers/{id}`, `PUT /waivers/file` | Waivers and the waiver file in use. |
 
@@ -182,8 +183,10 @@ filter, `overwrite`; `409 FLT-E-FILTER-EXISTS`, `400 FLT-E-QUERY`),
 each answering the settings; `PATCH /presets/{name}` (`name`: rename)
 and `DELETE /presets/{name}` for user presets, answering the presets;
 `GET /presets/{name}` downloads the file of a user preset and `POST
-/presets/import` (`file_name`, `content`, `overwrite`) adds one
-(`400 CFG-E-PRESET-FILE`, `409 CFG-E-PRESET-EXISTS`);
+/presets/import` (`file_name`, `content`, `overwrite`, or `path` read on
+the host, 1.4) adds one (`400 CFG-E-PRESET-FILE`, `409
+CFG-E-PRESET-EXISTS`); `POST /presets/{name}/export` (1.4) writes it on
+the host;
 `409 CFG-E-NO-CONFIG` without a config directory.
 `PUT /prelude` with `{ "text": … }` sets the *Parameters* text for both
 sides and reads the loaded sides again (`202`, `{ "jobs": [...] }`);
@@ -207,7 +210,10 @@ loaded; an invalid query answers `error` with every device).
   set and the rows of the empty query; the UI keeps showing the rows of
   the last valid query.
 - Additional error codes: `API-E-BAD-REQUEST` (400), `API-E-CONFLICT`
-  (409: side not loaded, run without a result), `API-E-GONE` (410),
+  (409: side not loaded, run without a result), `API-E-EXISTS` (409: a
+  server-side write would replace a file, `details.path` names it),
+  `API-E-PATH` (400: unusable path for a server-side write),
+  `API-E-GONE` (410),
   `API-E-UNAVAILABLE` (503), `CFG-E-OPTION` (400: invalid option),
   `FLT-E-QUERY` (400: invalid scope query).
 - A request that is refused (400, 409) changes nothing: sides are

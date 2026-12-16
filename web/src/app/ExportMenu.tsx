@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { Icon } from "../components/Icon";
+import { useInWindow } from "../lib/client";
 import { parseHash } from "../lib/nav";
+import { SaveFileDialog } from "../screens/load/dialogs";
 import { strings } from "../strings";
 import styles from "./App.module.css";
 
@@ -23,6 +25,16 @@ const csvViews: Record<string, { view: string; label: string }> = {
   sections: { view: "sections", label: "Sections" },
 };
 
+interface Item {
+  label: string;
+  hint: string;
+  /** What the save dialog writes, e.g. "the HTML report". */
+  what: string;
+  format: "json" | "html" | "csv";
+  view: string;
+  q: string;
+}
+
 /**
  * Export report menu of the results header
  * (specs/ui/screens/results-shell.md#header): HTML report, CSV of the
@@ -32,6 +44,8 @@ const csvViews: Record<string, { view: string; label: string }> = {
 export function ExportMenu({ run, library = false }: { run: string; library?: boolean }) {
   const t = strings.header;
   const [open, setOpen] = useState(false);
+  const inWindow = useInWindow();
+  const [saving, setSaving] = useState<Item | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -63,14 +77,17 @@ export function ExportMenu({ run, library = false }: { run: string; library?: bo
           ? tabQuery
           : `${defaultModelsQuery} ${tabQuery}`.trim()
         : "";
-  const items = [
-    { label: t.exportHtml, hint: t.exportHtmlHint, href: api.exportUrl(run, "html", "", tabQuery) },
+  const items: Item[] = [
+    { label: t.exportHtml, hint: t.exportHtmlHint, what: t.saveHtml, format: "html", view: "", q: tabQuery },
     {
       label: t.exportCsv,
       hint: t.exportCsvHint(csv.label),
-      href: api.exportUrl(run, "csv", csv.view, csvQuery),
+      what: t.saveCsv,
+      format: "csv",
+      view: csv.view,
+      q: csvQuery,
     },
-    { label: t.exportJson, hint: t.exportJsonHint, href: api.exportUrl(run, "json") },
+    { label: t.exportJson, hint: t.exportJsonHint, what: t.saveJson, format: "json", view: "", q: "" },
   ];
   return (
     <div
@@ -98,13 +115,43 @@ export function ExportMenu({ run, library = false }: { run: string; library?: bo
         <ul className={styles.exportList} aria-label={t.export}>
           {items.map((i) => (
             <li key={i.label}>
-              <a href={i.href} download className={styles.exportItem} onClick={() => setOpen(false)}>
-                <span className={styles.exportLabel}>{i.label}</span>
-                <span className={styles.exportHint}>{i.hint}</span>
-              </a>
+              {inWindow ? (
+                // The embedded window has no downloads: the export is
+                // written on the host (REQ-UI-023).
+                <button
+                  type="button"
+                  className={styles.exportItem}
+                  onClick={() => {
+                    setOpen(false);
+                    setSaving(i);
+                  }}
+                >
+                  <span className={styles.exportLabel}>{i.label}</span>
+                  <span className={styles.exportHint}>{i.hint}</span>
+                </button>
+              ) : (
+                <a
+                  href={api.exportUrl(run, i.format, i.view, i.q)}
+                  download
+                  className={styles.exportItem}
+                  onClick={() => setOpen(false)}
+                >
+                  <span className={styles.exportLabel}>{i.label}</span>
+                  <span className={styles.exportHint}>{i.hint}</span>
+                </a>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {saving && (
+        <SaveFileDialog
+          what={saving.what}
+          save={(path, overwrite) =>
+            api.exportTo(run, { format: saving.format, view: saving.view, q: saving.q }, path, overwrite)
+          }
+          onClose={() => setSaving(null)}
+        />
       )}
     </div>
   );

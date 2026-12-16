@@ -14,7 +14,8 @@ test("the launch URL opens the shell, moves the token to a cookie and loads only
   expect(response?.headers()["content-security-policy"]).toBe(csp);
   // The token is gone from the address bar.
   expect(page.url()).toBe(nvn.origin + "/");
-  const cookies = await page.context().cookies();
+  // In the window mode a second cookie marks the window (REQ-UI-023).
+  const cookies = (await page.context().cookies()).filter((c) => c.name.startsWith("nvn_session_"));
   expect(cookies).toHaveLength(1);
   expect(cookies[0]).toMatchObject({ value: nvn.token, httpOnly: true, sameSite: "Strict", path: "/" });
 

@@ -86,6 +86,16 @@
   color: var(--text-primary);
 }
 
+/* The window's export entries are buttons (REQ-UI-023). */
+button.exportItem {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .exportItem:hover,
 .exportItem:focus-visible {
   background: var(--bg-selected);

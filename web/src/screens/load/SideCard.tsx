@@ -6,6 +6,7 @@ import { Callout } from "../../components/Callout";
 import { DialectBadge, JobProgress, LinkButton } from "../../components/Display";
 import { Icon } from "../../components/Icon";
 import { SideBadge } from "../../components/SideBadge";
+import { useInWindow } from "../../lib/client";
 import { bytes, count, plural, relativeTime } from "../../lib/format";
 import { strings } from "../../strings";
 import { droppedFiles } from "./drop";
@@ -159,39 +160,44 @@ function Picker({
   const [over, setOver] = useState(false);
   const [browse, setBrowse] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // The embedded window has no file chooser and no drop from outside the
+  // page: the path field and the file browser choose the input (REQ-UI-023).
+  const inWindow = useInWindow();
   return (
     <>
-      <div
-        className={`${styles.dropZone} ${over ? styles.over : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(false);
-          const files = await droppedFiles(e.dataTransfer);
-          if (files.length) onUpload(files);
-        }}
-      >
-        <Icon name="upload" size={20} />
-        <button type="button" className={styles.inlineLink} onClick={() => fileInput.current?.click()}>
-          {t.dropHere}
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            const fs = Array.from(e.target.files ?? []).map((f) => ({ file: f, path: f.name }));
-            if (fs.length) onUpload(fs);
+      {!inWindow && (
+        <div
+          className={`${styles.dropZone} ${over ? styles.over : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(true);
           }}
-        />
-      </div>
+          onDragLeave={() => setOver(false)}
+          onDrop={async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(false);
+            const files = await droppedFiles(e.dataTransfer);
+            if (files.length) onUpload(files);
+          }}
+        >
+          <Icon name="upload" size={20} />
+          <button type="button" className={styles.inlineLink} onClick={() => fileInput.current?.click()}>
+            {t.dropHere}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              const fs = Array.from(e.target.files ?? []).map((f) => ({ file: f, path: f.name }));
+              if (fs.length) onUpload(fs);
+            }}
+          />
+        </div>
+      )}
       <PathField letter={letter} initial={side.paths[0] ?? ""} onBrowse={() => setBrowse(true)} />
       <LinkButton onClick={onPaste}>{t.pasteLink}</LinkButton>
       {browse && (

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/florian-devin/nvn/internal/server/api"
 )
 
 // ContentSecurityPolicy blocks every non-local origin (REQ-GEN-004).
@@ -18,6 +20,17 @@ const ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 // because cookies are not isolated by port: several nvn processes on one host
 // must not overwrite each other's cookie.
 func (s *Server) CookieName() string { return "nvn_session_" + s.cfg.SessionID }
+
+// clientCookieName is the cookie that marks the embedded window's profile.
+func (s *Server) clientCookieName() string { return "nvn_client_" + s.cfg.SessionID }
+
+// client tells what shows the page that sent r.
+func (s *Server) client(r *http.Request) api.Client {
+	if c, err := r.Cookie(s.clientCookieName()); err == nil && c.Value == string(api.ClientWindow) {
+		return api.ClientWindow
+	}
+	return api.ClientBrowser
+}
 
 // secure wraps h with the checks of specs/architecture/security.md:
 // security headers, Host header validation, authentication and the Origin
@@ -64,8 +77,19 @@ func (s *Server) secure(h http.Handler) http.Handler {
 					Name: s.CookieName(), Value: s.cfg.Token, Path: "/",
 					HttpOnly: true, SameSite: http.SameSiteStrictMode,
 				})
+				// The embedded window opens the launch URL with
+				// client=window: its own (in-memory) profile keeps the
+				// mark, a browser tab of the same session does not
+				// (REQ-UI-023).
+				if q.Get("client") == string(api.ClientWindow) {
+					http.SetCookie(w, &http.Cookie{
+						Name: s.clientCookieName(), Value: string(api.ClientWindow), Path: "/",
+						HttpOnly: true, SameSite: http.SameSiteStrictMode,
+					})
+				}
 			}
 			q.Del("t")
+			q.Del("client")
 			target := url.URL{Path: localPath(r.URL.Path), RawQuery: q.Encode()}
 			hdr.Set("Cache-Control", "no-store")
 			http.Redirect(w, r, target.String(), http.StatusSeeOther)

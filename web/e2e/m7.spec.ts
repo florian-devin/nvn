@@ -1,8 +1,8 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, startNvn, test } from "./nvn";
+import { expect, inWindow, saveOnHost, startNvn, test } from "./nvn";
 
 const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "../../testdata/compare");
 
@@ -64,11 +64,19 @@ test("export HTML, CSV and JSON; the HTML report opens offline", async ({ page, 
     await expect(page.getByText(/Topology matches · \d+ differences/)).toBeVisible({ timeout: 15_000 });
     const download = async (name: RegExp) => {
       await page.getByRole("button", { name: "Export report" }).click();
+      const folder = mkdtempSync(join(tmpdir(), "nvn-e2e-export-"));
+      if (inWindow) {
+        // The window has no downloads: nvn writes the file (REQ-UI-023).
+        await page.getByRole("button", { name }).click();
+        const path = await saveOnHost(page, folder);
+        expect(dirname(path)).toBe(folder);
+        return { name: basename(path), path };
+      }
       const [d] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("link", { name }).click(),
       ]);
-      const path = join(mkdtempSync(join(tmpdir(), "nvn-e2e-export-")), d.suggestedFilename());
+      const path = join(folder, d.suggestedFilename());
       await d.saveAs(path);
       return { name: d.suggestedFilename(), path };
     };

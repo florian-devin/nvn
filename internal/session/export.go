@@ -137,3 +137,47 @@ func (s *Session) Export(id string, req ExportRequest, start ExportStart, w io.W
 	}
 	return bw.Flush()
 }
+
+// ExportTo writes an export of a run at a path on the host that the user
+// chose (POST /runs/{run}/export, REQ-UI-023): an absolute file path, or
+// a folder where the export gets its default file name. It answers the
+// absolute path written; 409 API-E-EXISTS when the file exists and
+// overwrite is false. Nothing is left at the path when the export fails.
+func (s *Session) ExportTo(id string, req ExportRequest, path string, overwrite bool) (string, error) {
+	var c *chosenFile
+	var startErr error
+	w := writerFunc(func(p []byte) (int, error) {
+		if startErr != nil {
+			return 0, startErr
+		}
+		return c.Write(p)
+	})
+	err := s.Export(id, req, func(_, name string) {
+		p, err := resolveChosen(path, overwrite, name)
+		if err != nil {
+			startErr = err
+			return
+		}
+		c = &chosenFile{path: p, overwrite: overwrite}
+	}, w)
+	if c == nil {
+		if err == nil {
+			err = startErr
+		}
+		if err == nil {
+			err = errorf(500, "API-E-INTERNAL", "the export wrote nothing")
+		}
+		return "", err
+	}
+	if startErr != nil {
+		err = startErr
+	}
+	if err := c.finish(err); err != nil {
+		return "", err
+	}
+	return c.path, nil
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }

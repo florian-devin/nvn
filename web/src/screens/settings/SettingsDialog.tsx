@@ -12,8 +12,10 @@ import type {
 import { Button } from "../../components/Button";
 import { Callout } from "../../components/Callout";
 import { Dialog } from "../../components/Dialog";
+import { useInWindow } from "../../lib/client";
 import { useSettings } from "../../lib/settings";
 import { strings } from "../../strings";
+import { FileBrowserDialog, SaveFileDialog } from "../load/dialogs";
 import styles from "./SettingsDialog.module.css";
 
 interface SettingsDialogProps {
@@ -562,37 +564,60 @@ function ImportPreset({
   onError: (m: string) => void;
 }) {
   const t = strings.settings;
-  const [pending, setPending] = useState<{ name: string; content: string } | null>(null);
-  const send = (name: string, content: string, overwrite: boolean) =>
-    api.importPreset(name, content, overwrite).then(
+  const inWindow = useInWindow();
+  const [browse, setBrowse] = useState(false);
+  // The file is sent by its content (browser) or by its path on the host
+  // (window, REQ-UI-023).
+  const [pending, setPending] = useState<{ name: string; content: string; path: string } | null>(null);
+  const send = (p: { name: string; content: string; path: string }, overwrite: boolean) =>
+    (p.path ? api.importPresetPath(p.path, overwrite) : api.importPreset(p.name, p.content, overwrite)).then(
       (ps) => {
         setPending(null);
         onImported(ps);
       },
       (e: unknown) => {
-        if (e instanceof ApiRequestError && e.code === "CFG-E-PRESET-EXISTS") setPending({ name, content });
+        if (e instanceof ApiRequestError && e.code === "CFG-E-PRESET-EXISTS") setPending(p);
         else onError(errorMessage(e));
       },
     );
   return (
     <div className={styles.form}>
-      <label className={styles.importButton}>
-        {t.importPreset}
-        <input
-          type="file"
-          accept=".toml,application/toml,text/plain"
-          className={styles.fileInput}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void file.text().then((content) => send(file.name, content, false));
+      {inWindow ? (
+        <Button size={32} onClick={() => setBrowse(true)}>
+          {t.importPreset}
+        </Button>
+      ) : (
+        <label className={styles.importButton}>
+          {t.importPreset}
+          <input
+            type="file"
+            accept=".toml,application/toml,text/plain"
+            className={styles.fileInput}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file)
+                void file.text().then((content) => send({ name: file.name, content, path: "" }, false));
+            }}
+          />
+        </label>
+      )}
+      {browse && (
+        <FileBrowserDialog
+          title={strings.files.openPreset}
+          start=""
+          folders={false}
+          onClose={() => setBrowse(false)}
+          onChoose={(path) => {
+            setBrowse(false);
+            void send({ name: path.replace(/^.*\//, ""), content: "", path }, false);
           }}
         />
-      </label>
+      )}
       {pending && (
         <Callout variant="warning">
           {t.importReplace(pending.name)}{" "}
-          <Button size={32} onClick={() => void send(pending.name, pending.content, true)}>
+          <Button size={32} onClick={() => void send(pending, true)}>
             {t.replace}
           </Button>
         </Callout>
@@ -613,8 +638,17 @@ function PresetRow({
   const t = strings.settings;
   const [name, setName] = useState(p.name);
   const [confirm, setConfirm] = useState(false);
+  const inWindow = useInWindow();
+  const [saving, setSaving] = useState(false);
   return (
     <li className={styles.item}>
+      {saving && (
+        <SaveFileDialog
+          what={t.savePreset(p.name)}
+          save={(path, overwrite) => api.exportPresetTo(p.name, path, overwrite)}
+          onClose={() => setSaving(false)}
+        />
+      )}
       <form
         className={styles.row}
         onSubmit={(e) => {
@@ -631,9 +665,20 @@ function PresetRow({
         <Button type="submit" size={32} disabled={!name.trim() || name.trim() === p.name}>
           {t.rename}
         </Button>
-        <a className={styles.linkButton} href={api.presetFileUrl(p.name)} download title={t.exportPresetHint}>
-          {t.exportPreset}
-        </a>
+        {inWindow ? (
+          <Button size={32} title={t.exportPresetHintWindow} onClick={() => setSaving(true)}>
+            {t.exportPreset}
+          </Button>
+        ) : (
+          <a
+            className={styles.linkButton}
+            href={api.presetFileUrl(p.name)}
+            download
+            title={t.exportPresetHint}
+          >
+            {t.exportPreset}
+          </a>
+        )}
         {confirm ? (
           <Button size={32} variant="danger" onClick={onDelete}>
             {t.confirmRemove}

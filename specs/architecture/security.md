@@ -70,7 +70,10 @@ data.
 - **REQ-GEN-014** nvn writes only to: its configuration directory
   (`$XDG_CONFIG_HOME/nvn`), its state directory, `~/.local/nvn` (default
   waiver files), its private temporary directory (mode `0700`, removed on
-  exit), and export and waiver paths explicitly chosen by the user.
+  exit), and export and waiver paths explicitly chosen by the user
+  (a server-side export goes through a temporary file next to the
+  chosen path, renamed when complete,
+  [REQ-API-002](../cli/embedded-window.md#files-no-upload-or-download-in-the-window)).
 - Uploaded files (drag-and-drop) are kept in memory up to a configurable size
   (default 256 MiB per side), then spilled to the private temporary directory.
 
