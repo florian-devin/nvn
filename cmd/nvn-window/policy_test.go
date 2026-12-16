@@ -53,6 +53,25 @@ func TestParseLaunchURL(t *testing.T) {
 }
 
 // Covers: REQ-CLI-017, REQ-CLI-018 (golden switch list)
+// Covers: REQ-CLI-017 (the resolver rule lets the session's own host through)
+func TestResolverRule(t *testing.T) {
+	for _, c := range []struct{ origin, want string }{
+		{"http://127.0.0.1:4312", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"},
+		{"http://[::1]:4312", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ::1, EXCLUDE [::1]"},
+		{"http://localhost:4312", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"},
+	} {
+		got := ""
+		for _, s := range Switches(Options{Host: launchHost(c.origin)}) {
+			if strings.HasPrefix(s, "--host-resolver-rules=") {
+				got = s
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.origin, got, c.want)
+		}
+	}
+}
+
 func TestSwitches(t *testing.T) {
 	got := strings.Join(Switches(Options{}), "\n") + "\n"
 	want, err := os.ReadFile("testdata/switches.txt")

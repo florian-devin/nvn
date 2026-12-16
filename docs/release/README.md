@@ -1,19 +1,35 @@
 # nvn — quick start
 
 nvn compares two SPICE netlists — for example a schematic netlist and its
-post-layout extraction — and shows the differences in Firefox. It runs
-entirely on this machine and never uses the network.
+post-layout extraction — and shows the differences in its own window. It
+runs entirely on this machine and never uses the network.
 
 ## Install
 
-Copy `nvn` to a directory in your `PATH`:
+There are two archives per architecture:
 
-```bash
-install -m 755 nvn ~/bin/nvn
-```
+- `nvn-<version>-linux-<arch>.tar.xz` (the default): `bin/nvn` and the
+  **window runtime** in `libexec/nvn/`, the engine that draws nvn's own
+  window, so that no browser is needed. Unpack it once, for example on a
+  shared file system, and link `bin/nvn` from a directory in your `PATH`.
+  Keep `bin/` and `libexec/` together: nvn finds the runtime next to its
+  own executable, through the link.
 
-nvn is a single static executable for Linux (RHEL 8 or later). The user
-interface needs Firefox (ESR 115 or later) on the machine where nvn runs.
+  ```bash
+  tar -C /tools -xJf nvn-<version>-linux-amd64.tar.xz
+  ln -s /tools/nvn-<version>-linux-amd64/bin/nvn ~/bin/nvn
+  ```
+
+- `nvn-cli-<version>-linux-<arch>.tar.gz`: `nvn` alone, for batch use and
+  CI, or where the user interface is opened in Firefox (ESR 115 or later)
+  or through SSH port forwarding:
+
+  ```bash
+  install -m 755 nvn ~/bin/nvn
+  ```
+
+nvn is a static executable for Linux (RHEL 8 or later). The window
+runtime needs glibc 2.28 or later and a display.
 
 ## Run
 
@@ -21,7 +37,8 @@ interface needs Firefox (ESR 115 or later) on the machine where nvn runs.
 nvn schematic.cir layout_pex.scs
 ```
 
-nvn prints a link and opens it in Firefox. Press Ctrl+C to stop it.
+nvn prints a link and opens its window (or Firefox, without the window
+runtime). Press Ctrl+C to stop it.
 
 - `nvn --no-browser` prints the link without opening a browser.
 - Without a display (SSH session), nvn prints an `ssh -L` command to reach it
@@ -47,4 +64,5 @@ nvn compare sch.cdl pex.dspf --report report.html --json result.json
 - `schema/nvn.result-1.json` is the JSON Schema of `nvn compare --json`.
 
 Third-party components bundled in nvn and their licences are listed in
-`THIRD_PARTY_NOTICES.md`.
+`THIRD_PARTY_NOTICES.md`; those of the window runtime (CEF, Chromium and
+the libraries it bundles) in `libexec/nvn/THIRD_PARTY_NOTICES.md`.

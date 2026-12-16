@@ -22,7 +22,18 @@
 #      gone (REQ-CLI-017, REQ-CLI-023);
 #   6. (sandbox off only) NVN_RUNTIME on an incomplete copy: auto prints
 #      the warning of REQ-CLI-012 and starts a fake firefox; --window
-#      prints the reason and starts nothing.
+#      prints the reason and starts nothing;
+#   8. (sandbox off only) nvn --host ::1 opens the window, and
+#      --host 127.0.0.2 falls back to the fake firefox without starting the
+#      helper (the helper's resolver rule lets only the session's own
+#      address through, REQ-CLI-017);
+#   7. (with SYNC) the window opens again and the host closes it with
+#      Ctrl+Q through the X server (SYNC/close): nvn prints "The nvn
+#      window was closed." and exits with code 0, and no runtime process
+#      is left (REQ-CLI-020).
+#
+# With SYNC, the run first waits for SYNC/go, so that the host can start
+# a packet capture in the container's network namespace (REQ-CLI-017).
 #
 # Sandboxed processes are not dumpable, so a process of the same user
 # cannot read their maps or environment: every read in inspect is fatal,
@@ -105,7 +116,16 @@ fail() {
   done
   exit 1
 }
-ok() { echo "window-smoke: ok: $*"; }
+ok() { echo "window-smoke: ok: $*  [$(date -u +%T)]"; }
+# wait_file FILE SECONDS
+wait_file() {
+  i=0
+  until [ -e "$1" ]; do
+    i=$((i + 1))
+    [ $i -lt $(($2 * 10)) ] || fail "no $1 within $2 s"
+    sleep 0.1
+  done
+}
 
 mkdir -p "$work/home" "$work/tmp" "$work/bin"
 start_nvn() { # args...
@@ -130,6 +150,10 @@ has_renderer() {
   done | grep -qE -- '(^| )--type=renderer( |$)'
 }
 
+if [ -n "$sync" ]; then
+  wait_file "$sync/go" 120
+fi
+
 # 1. The window opens, with the expected sandbox.
 start_nvn "$nvn" -v --idle-timeout 0 "$data/a/top.cir" "$data/b/top.cir"
 wait_line 'Opening the nvn window' 60
@@ -153,12 +177,7 @@ sleep 1 # let the other sub-processes start
 if [ -n "$sync" ]; then
   echo "$token" >"$sync/token.tmp"
   mv "$sync/token.tmp" "$sync/token"
-  i=0
-  until [ -e "$sync/inspected" ]; do
-    i=$((i + 1))
-    [ $i -lt 1200 ] || fail "no inspection within 120 s"
-    sleep 0.1
-  done
+  wait_file "$sync/inspected" 120
   cat "$sync/inspect.out"
   [ "$(cat "$sync/inspected")" = 0 ] || fail "inspection failed"
 else
@@ -187,6 +206,37 @@ if [ -d "$work/home/.local" ]; then
 fi
 [ -z "$(ls -A "$work/tmp")" ] || fail "nvn left files in TMPDIR: $(ls -A "$work/tmp")"
 ok "HOME has nothing but nvn's own state, and the temporary directory is gone"
+
+# 7. Closing the window stops nvn.
+if [ -n "$sync" ]; then
+  start_nvn "$nvn" --idle-timeout 0 "$data/a/top.cir" "$data/b/top.cir"
+  wait_line 'Opening the nvn window' 60
+  i=0
+  until has_renderer; do
+    i=$((i + 1))
+    [ $i -lt 300 ] || fail "no renderer within 30 s"
+    sleep 0.1
+  done
+  sleep 1
+  : >"$sync/close"
+  i=0
+  while kill -0 "$nvn_pid" 2>/dev/null; do
+    i=$((i + 1))
+    [ $i -lt 300 ] || fail "nvn still running 30 s after Ctrl+Q in the window"
+    sleep 0.1
+  done
+  code=0
+  wait "$nvn_pid" || code=$?
+  [ "$code" = 0 ] || fail "nvn exited with code $code after the window closed"
+  grep -q 'The nvn window was closed\.' "$work/nvn.out" || fail "no closed line"
+  i=0
+  while [ -n "$(runtime_pids "$rt")" ]; do
+    i=$((i + 1))
+    [ $i -lt 40 ] || fail "runtime processes left after the window closed: $(runtime_pids "$rt")"
+    sleep 0.1
+  done
+  ok "Ctrl+Q in the window: nvn prints the closed line and exits with code 0, no runtime process left"
+fi
 
 if [ "$sandbox" != off ]; then
   echo "window-smoke: done"
@@ -219,4 +269,25 @@ sleep 1
 kill -TERM "$nvn_pid"
 wait "$nvn_pid" 2>/dev/null || true
 ok "--window: the reason, the URL, and no browser"
+
+# 8. The session's own address only: ::1 works, 127.0.0.2 falls back.
+start_nvn "$nvn" --idle-timeout 0 --host ::1
+wait_line 'Opening the nvn window' 60
+grep -q 'http://\[::1\]:' "$work/nvn.out" || fail "--host ::1: no [::1] URL"
+kill -TERM "$nvn_pid"
+wait "$nvn_pid" 2>/dev/null || true
+ok "--host ::1: the window opens"
+rm -f "$work/firefox.args"
+start_nvn "$nvn" --idle-timeout 0 --host 127.0.0.2
+wait_line 'Window unavailable: the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host); opening Firefox\.' 20
+i=0
+until [ -s "$work/firefox.args" ]; do
+  i=$((i + 1))
+  [ $i -lt 50 ] || fail "--host 127.0.0.2: the fake firefox was not started"
+  sleep 0.1
+done
+[ -z "$(runtime_pids "$rt")" ] || fail "--host 127.0.0.2: the helper was started"
+kill -TERM "$nvn_pid"
+wait "$nvn_pid" 2>/dev/null || true
+ok "--host 127.0.0.2: falls back to Firefox, no helper"
 echo "window-smoke: done"

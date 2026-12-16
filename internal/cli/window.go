@@ -65,6 +65,11 @@ type helper struct {
 // with the reason when the window cannot be used (REQ-CLI-012). A signal
 // received while waiting stops the helper and is returned as sig.
 func startWindow(env Env, url, tmp string, timeout time.Duration, signals <-chan os.Signal) (h *helper, sig os.Signal, err error) {
+	// The helper resolves no host but the session's own (REQ-CLI-017), and
+	// only on these two addresses.
+	if !strings.HasPrefix(url, "http://127.0.0.1:") && !strings.HasPrefix(url, "http://[::1]:") {
+		return nil, nil, &window.Unavailable{Reason: windowHostReason}
+	}
 	exe, _ := env.Executable()
 	dir, err := window.Find(env.Getenv("NVN_RUNTIME"), exe)
 	if err != nil {
@@ -308,6 +313,10 @@ func (h *helper) logTail(n int) []string {
 	}
 	return lines
 }
+
+// windowHostReason is the fallback reason when nvn listens elsewhere than
+// 127.0.0.1 or ::1 (--host 127.0.0.2, --allow-remote).
+const windowHostReason = "the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host)"
 
 // windowExitWait bounds the wait for the helper's exit after its last
 // window closed (REQ-CLI-020).

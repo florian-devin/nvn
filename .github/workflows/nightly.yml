@@ -12,6 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  # The end-to-end suite in the real window on arm64 (amd64: every pull
+  # request).
+  runtime:
+    uses: ./.github/workflows/runtime.yml
+
+  e2e-window-arm64:
+    needs: runtime
+    uses: ./.github/workflows/e2e-window.yml
+    with:
+      arch: arm64
+      runner: ubuntu-24.04-arm
+
   cef-freshness:
     # REQ-CLI-014: the pinned Chromium may be at most one major version
     # behind the CEF stable channel, unless cef.lock records an exception.

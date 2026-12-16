@@ -1,31 +1,19 @@
 # Embedded window runtime (specs/cli/embedded-window.md#build, REQ-CLI-013,
 # REQ-CLI-014): pinned CEF bundled with Rocky Linux 8 libraries, then
 # checked in a bare Rocky Linux 8 container, on native amd64 and arm64
-# runners. Runs when the runtime's inputs change, on main and on tags.
+# runners. Called by the CI (every pull request, main and tags, for the
+# full release archives and the end-to-end suite in the real window) and
+# by the nightly run. Artifacts: window-runtime-<arch> (the release
+# runtime) and window-test-runtime-<arch> (its window_test helper), as
+# tar.xz so that modes and links survive.
 name: Window runtime
 
 on:
-  pull_request:
-    paths:
-      - third_party/cef/**
-      - scripts/runtime/**
-      - tools/winruntime/**
-      - internal/window/**
-      - internal/cli/**
-      - cmd/nvn-window/**
-      - cmd/nvn-window-subprocess/**
-      - .github/workflows/runtime.yml
-  push:
-    branches: [main]
-    tags: ["v*"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: runtime-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   runtime:
@@ -75,20 +63,35 @@ jobs:
       # sandbox (REQ-CLI-019), as on the team's hosts (OQ-22).
       - name: Allow unprivileged user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Pull the public images anonymously: credentials preset on the
+      # runner were refused by Docker Hub (401, then 429 for too many
+      # failed logins) on 2026-12-16, which failed every build.
+      - name: Anonymous Docker Hub pulls
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-anonymous"
+          echo '{}' >"$RUNNER_TEMP/docker-anonymous/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-anonymous" >>"$GITHUB_ENV"
       - name: Build and check the runtime
         env:
           NVN_CHECK_SANDBOX: "1"
           NVN_WINDOW_SMOKE: "1"
+          NVN_TEST_RUNTIME_OUT: dist/test-runtime-${{ matrix.arch }}
         run: |
           version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
           scripts/runtime/build.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"
       - name: Size
         run: |
           du -sh dist/runtime-${{ matrix.arch }}
-          tar -C dist -cJf dist/runtime-${{ matrix.arch }}.tar.xz runtime-${{ matrix.arch }}
-          ls -l dist/runtime-${{ matrix.arch }}.tar.xz
+          tar -C dist -cf - runtime-${{ matrix.arch }} | xz -T0 -3 >dist/runtime-${{ matrix.arch }}.tar.xz
+          tar -C dist -cf - test-runtime-${{ matrix.arch }} | xz -T0 -3 >dist/test-runtime-${{ matrix.arch }}.tar.xz
+          ls -l dist/*.tar.xz
       - uses: actions/upload-artifact@v4
         with:
           name: window-runtime-${{ matrix.arch }}
           path: dist/runtime-${{ matrix.arch }}.tar.xz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: window-test-runtime-${{ matrix.arch }}
+          path: dist/test-runtime-${{ matrix.arch }}.tar.xz
           retention-days: 7

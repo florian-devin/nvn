@@ -144,9 +144,22 @@ jobs:
           path: web/playwright-report
           retention-days: 7
 
+  # The embedded window's runtime for both architectures, built for this
+  # version and checked (smoke tests included).
+  runtime:
+    uses: ./.github/workflows/runtime.yml
+
+  # The end-to-end suite in the real window, on amd64 (arm64: nightly).
+  e2e-window:
+    needs: runtime
+    uses: ./.github/workflows/e2e-window.yml
+    with:
+      arch: amd64
+      runner: ubuntu-24.04
+
   release:
     name: Release archives
-    needs: [go, web]
+    needs: [go, web, runtime]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -159,10 +172,18 @@ jobs:
         with:
           name: web-dist
           path: web/dist
-      - name: Build archives
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: window-runtime-*
+          path: runtimes
+          merge-multiple: true
+      - name: Build archives (full with the window runtime, and nvn-cli)
         run: |
+          for a in amd64 arm64; do tar -C runtimes -xJf runtimes/runtime-$a.tar.xz; done
           version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
-          scripts/release.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"
+          NVN_RUNTIME_AMD64=$PWD/runtimes/runtime-amd64 NVN_RUNTIME_ARM64=$PWD/runtimes/runtime-arm64 \
+            scripts/release.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"
+          ls -l dist
       - uses: actions/upload-artifact@v4
         with:
           name: release
@@ -175,7 +196,7 @@ jobs:
   publish:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [release, e2e, scaling]
+    needs: [release, e2e, e2e-window, scaling]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -191,9 +212,14 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ls -l dist
+          # A release always has the full archives (NVN_RELEASE_CLI_ONLY
+          # sets are never published).
+          for a in amd64 arm64; do
+            ls dist/nvn-*-linux-$a.tar.xz >/dev/null || { echo "::error::no full archive for $a"; exit 1; }
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* --verify-tag --title "nvn ${TAG#v}" \
-              --notes "Archives for Linux amd64 and arm64 (static binary, man page, shell completions, JSON Schema), the source archive with the prebuilt front end, and SHA256SUMS. Install: see README.md in the archive."
+              --notes "Archives for Linux amd64 and arm64: nvn-<version>-linux-<arch>.tar.xz (nvn with its window runtime, the default download) and nvn-cli-<version>-linux-<arch>.tar.gz (the static binary alone), both with the man page, shell completions and JSON Schema; the source archive with the prebuilt front end; and SHA256SUMS. Install: see README.md in the archive."
           fi

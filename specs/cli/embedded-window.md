@@ -74,6 +74,7 @@ order (the first failure is the reason shown to the user):
 | The runtime is complete (its manifest lists every file with its size) | `window runtime is incomplete: <file>` |
 | The helper starts (dynamic loader, glibc version) | `cannot start the window helper: <error>` |
 | CEF initialises and opens the display | `the window engine cannot open display <name>: <error>` |
+| nvn listens on `127.0.0.1` or `::1` (checked by nvn before it starts the helper, and by the helper) | `the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host)` |
 
 The display check of REQ-CLI-004 runs before any of them: without
 `DISPLAY` or `WAYLAND_DISPLAY`, nothing is started.
@@ -313,8 +314,13 @@ nvn-<version>-linux-<arch>/
 | `nvn-<version>-linux-<arch>.tar.xz` | `bin/nvn`, the window runtime, man page, completions, schema, notices | Default download: interactive and batch use. |
 | `nvn-cli-<version>-linux-<arch>.tar.gz` | The current archive: `nvn` and its documents, no runtime | Batch use, CI, hosts where a browser is used through `--browser` or SSH port forwarding. |
 
-`scripts/release.sh` builds both, and fails when the full archive's
-runtime does not match its `MANIFEST` or its `nvn` version.
+`scripts/release.sh` builds both, from the runtimes that the CI built and
+checked for the same version (`NVN_RUNTIME_AMD64`, `NVN_RUNTIME_ARM64`),
+and fails when a runtime, or its copy in the full archive, does not pass
+`winruntime check` for that version and architecture.
+`NVN_RELEASE_CLI_ONLY=1` builds the `nvn-cli` archives alone, for local
+builds; such a set is not published. The CI builds the runtime on every
+pull request, so the release job always has one.
 
 ## Protocol between nvn and the helper
 
@@ -486,6 +492,13 @@ server-side writes instead.
     downloads, translation, DNS prefetching, domain reliability, media
     router and every other Chromium feature that may contact a remote
     host turned off;
+  - no host name or IP address but the session's own is ever resolved
+    or connected to (`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE
+    <host>`, where `<host>` is `127.0.0.1` or `::1`, with `[::1]` too;
+    the rule also applies to IP literals, which is why the window is only
+    used on those two addresses, see the availability table): the packet capture of the smoke tests found Chromium's component
+    updater contacting `update.googleapis.com` and `clients2.google.com`
+    in spite of `--disable-component-update`;
   - only nvn's own server is ever contacted (REQ-GEN-001), which the
     offline end-to-end tests check (REQ-GEN-008).
 

@@ -101,6 +101,7 @@ func run(args []string) int {
 	opts := Options{
 		GPU:     os.Getenv("NVN_WINDOW_GPU") == "1",
 		Wayland: os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") != "",
+		Host:    launchHost(origin),
 	}
 	switches := Switches(opts)
 

@@ -144,36 +144,65 @@ done
 # NVN_WINDOW_SMOKE=1 (CI) makes them required.
 if [ -f "$root/web/dist/index.html" ]; then
   (cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version" -o "$tools/nvn-smoke" ./cmd/nvn)
-  # smoke SANDBOX [DOCKER-OPTIONS...]: one run, detached, so that the
-  # processes can be inspected as root from a "docker exec" (the
-  # sandboxed ones are not dumpable).
+  # smoke SANDBOX NETWORK [DOCKER-OPTIONS...]: one run, detached, driven
+  # through a directory shared with the script (window-smoke.sh):
+  # - with NETWORK "bridge", a packet capture in the container's network
+  #   namespace (tcpdump in the X server's image) records every IP
+  #   packet not to or from the loopback addresses, and must stay empty
+  #   (ARP, ICMPv6 and MLD reports to ff02::16, which BPF's icmp6 misses
+  #   behind their hop-by-hop header, are left out: the kernel sends them
+  #   when the interface comes up)
+  #   (REQ-CLI-017, REQ-GEN-008); then SYNC/go starts the run;
+  # - SYNC/token: the processes are inspected as root from a privileged
+  #   "docker exec" (the sandboxed ones are not dumpable);
+  # - SYNC/close: Ctrl+Q is typed in the window through the X server.
   smoke() {
     sandbox=$1
-    shift
+    network=$2
+    shift 2
     sync="$tools/smoke-$sandbox"
     sname="nvn-smoke-$$-$sandbox"
-    smoke_containers="${smoke_containers:-} $sname"
+    cname="nvn-capture-$$-$sandbox"
+    smoke_containers="${smoke_containers:-} $sname $cname"
     mkdir -p "$sync"
-    "$docker" run -d --name "$sname" --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+    "$docker" run -d --name "$sname" --network "$network" --user "$(id -u):$(id -g)" --ipc "container:$xname" \
       "$@" -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" -v "$sync:/sync" \
       -v "$root/scripts/runtime/window-smoke.sh:/window-smoke.sh:ro" \
       -v "$tools/nvn-smoke:/opt/nvn/bin/nvn:ro" -v "$out:/opt/nvn/libexec/nvn:ro" \
       -v "$root/testdata/compare/extra-device:/data:ro" \
       "$bare" /window-smoke.sh /opt/nvn/libexec/nvn /opt/nvn/bin/nvn /data "$sandbox" /sync >/dev/null
+    if [ "$network" != none ]; then
+      "$docker" run -d --name "$cname" --network "container:$sname" --cap-add NET_RAW --cap-add NET_ADMIN \
+        -v "$sync:/sync" nvn-xvfb tcpdump -Z root -i any -nn -U -w /sync/net.pcap '(ip or ip6) and not icmp6 and not ip6 dst ff02::16 and not (host 127.0.0.1 or host ::1)' >/dev/null
+      i=0
+      until "$docker" logs "$cname" 2>&1 | grep -q 'listening on'; do
+        i=$((i + 1))
+        [ $i -lt 300 ] || { "$docker" logs "$cname" >&2; echo "runtime: tcpdump did not start" >&2; exit 1; }
+        sleep 0.1
+      done
+    fi
+    : >"$sync/go"
+    inspected=0
+    closed=0
     i=0
-    while [ ! -s "$sync/token" ]; do
-      [ "$("$docker" inspect -f '{{.State.Running}}' "$sname")" = true ] || break
+    while [ "$("$docker" inspect -f '{{.State.Running}}' "$sname")" = true ] && [ $i -lt 3000 ]; do
       i=$((i + 1))
-      [ $i -lt 1200 ] || break
+      if [ $inspected = 0 ] && [ -s "$sync/token" ]; then
+        inspected=1
+        status=0
+        "$docker" exec --privileged -u 0 "$sname" /window-smoke.sh inspect /opt/nvn/libexec/nvn \
+          "$(cat "$sync/token")" "$sandbox" >"$sync/inspect.out" 2>&1 || status=$?
+        echo "$status" >"$sync/inspected.tmp"
+        mv "$sync/inspected.tmp" "$sync/inspected"
+      fi
+      if [ $closed = 0 ] && [ -e "$sync/close" ]; then
+        closed=1
+        "$docker" exec -e DISPLAY=:99 "$xname" sh -c \
+          'id=$(xdotool search --onlyvisible --name . | head -n 1) && xdotool windowfocus "$id" && sleep 0.5 && xdotool key ctrl+q' ||
+          echo "runtime: xdotool failed" >&2
+      fi
       sleep 0.1
     done
-    if [ -s "$sync/token" ]; then
-      status=0
-      "$docker" exec --privileged -u 0 "$sname" /window-smoke.sh inspect /opt/nvn/libexec/nvn \
-        "$(cat "$sync/token")" "$sandbox" >"$sync/inspect.out" 2>&1 || status=$?
-      echo "$status" >"$sync/inspected.tmp"
-      mv "$sync/inspected.tmp" "$sync/inspected"
-    fi
     "$docker" wait "$sname" >/dev/null || true
     "$docker" logs "$sname" >"$tools/smoke-$sandbox.log" 2>&1 || true
     "$docker" rm -f "$sname" >/dev/null 2>&1 || true
@@ -182,12 +211,29 @@ if [ -f "$root/web/dist/index.html" ]; then
       echo "runtime: the window smoke tests failed (sandbox $sandbox)" >&2
       exit 1
     fi
+    if [ "$network" != none ]; then
+      "$docker" stop "$cname" >/dev/null
+      "$docker" rm -f "$cname" >/dev/null
+      packets=$("$docker" run --rm --network none -v "$sync:/sync:ro" nvn-xvfb tcpdump -nn -r /sync/net.pcap 2>/dev/null || true)
+      if [ -n "$packets" ]; then
+        echo "runtime: packets other than loopback during the window smoke tests:" >&2
+        echo "$packets" | head -n 40 >&2
+        exit 1
+      fi
+      echo "window-smoke: ok: no packet left the loopback addresses (capture on every interface of the container)"
+    fi
   }
-  smoke off
+  smoke off bridge
   # NVN_CHECK_SANDBOX=1: again, where the renderer sandbox can run, with
   # the scenarios that depend on it (REQ-CLI-013, 015, 019, 021).
   if [ "${NVN_CHECK_SANDBOX:-0}" = 1 ]; then
-    smoke namespace --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+    smoke namespace none --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+  fi
+  # A copy of the window_test runtime for the end-to-end suite in the
+  # real window (NVN_TEST_RUNTIME_OUT, CI).
+  if [ -n "${NVN_TEST_RUNTIME_OUT:-}" ]; then
+    mkdir -p "$NVN_TEST_RUNTIME_OUT"
+    cp -a "$testrt/." "$NVN_TEST_RUNTIME_OUT/"
   fi
 elif [ "${NVN_WINDOW_SMOKE:-0}" = 1 ]; then
   echo "runtime: the window smoke tests need the front end (make web)" >&2

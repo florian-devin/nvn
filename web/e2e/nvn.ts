@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { inCef, windowPage } from "./window";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,8 +22,13 @@ export interface Nvn {
  * NVN_E2E_CLIENT=window runs the suite with the window mode forced: the
  * launch URL carries client=window as the embedded window's does, so the
  * UI has no upload, download or external drop (REQ-UI-023).
+ * NVN_E2E_CLIENT=cef runs it in the embedded window itself (window.ts).
  */
-export const inWindow = process.env.NVN_E2E_CLIENT === "window";
+export const inWindow = process.env.NVN_E2E_CLIENT === "window" || inCef;
+export { inCef };
+
+/** The launch URL of every nvn started by this worker, by origin. */
+const launches = new Map<string, string>();
 
 const binary = process.env.NVN_BIN ?? resolve(dirname(fileURLToPath(import.meta.url)), "../../bin/nvn");
 
@@ -62,6 +68,7 @@ export async function startNvn(args: string[] = []): Promise<Nvn> {
     }, 20);
   });
   const parsed = new URL(url);
+  launches.set(parsed.origin, url + "&client=window");
   return {
     url: inWindow ? url + "&client=window" : url,
     origin: parsed.origin,
@@ -72,11 +79,7 @@ export async function startNvn(args: string[] = []): Promise<Nvn> {
   };
 }
 
-/**
- * Test with a fresh nvn process and a page that fails the test on any
- * request leaving 127.0.0.1 (REQ-GEN-008).
- */
-export const test = base.extend<{ nvn: Nvn; outside: string[] }>({
+const withNvn = base.extend<{ nvn: Nvn }>({
   // eslint-disable-next-line no-empty-pattern
   nvn: async ({}, use, testInfo) => {
     const nvn = await startNvn();
@@ -93,18 +96,60 @@ export const test = base.extend<{ nvn: Nvn; outside: string[] }>({
     if (nvn.process.exitCode === null) nvn.process.kill("SIGTERM");
     await nvn.exited;
   },
+});
+
+/** Records a request that leaves 127.0.0.1; true if it does. */
+function leaves(outside: string[], url: string): boolean {
+  const u = new URL(url);
+  if (!/^(https?|wss?):$/.test(u.protocol) || u.hostname === "127.0.0.1") return false;
+  outside.push(url);
+  return true;
+}
+
+// The page and the outside check: in the real window, the window's page
+// (opened on the first page.goto) and its requests, which no route can
+// see before the window loads its launch URL; otherwise Playwright's page
+// and a route on its context.
+const inBrowser = withNvn.extend<{ outside: string[] }>({
   outside: async ({ context }, use) => {
     const outside: string[] = [];
-    await context.route("**/*", (route) => {
-      const host = new URL(route.request().url()).hostname;
-      if (host === "127.0.0.1") return route.continue();
-      outside.push(route.request().url());
-      return route.abort("blockedbyclient");
-    });
+    await context.route("**/*", (route) =>
+      leaves(outside, route.request().url()) ? route.abort("blockedbyclient") : route.continue(),
+    );
     await use(outside);
     expect(outside, "requests leaving 127.0.0.1").toEqual([]);
   },
 });
+
+const inTheWindow = withNvn.extend<{ outside: string[]; win: ReturnType<typeof windowPage> }>({
+  // eslint-disable-next-line no-empty-pattern
+  win: async ({}, use, testInfo) => {
+    const win = windowPage(launches);
+    await use(win);
+    const cur = win.current();
+    if (cur && testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach("window log", { body: cur.log(), contentType: "text/plain" });
+    }
+    await win.close();
+  },
+  page: async ({ win }, use) => {
+    await use(win.page);
+  },
+  outside: async ({ win }, use) => {
+    const outside: string[] = [];
+    // Every page of the window's context, its child windows included. The
+    // launch URL itself loads before Playwright connects.
+    win.onOpen((p) => p.context().on("request", (r) => void leaves(outside, r.url())));
+    await use(outside);
+    expect(outside, "requests leaving 127.0.0.1").toEqual([]);
+  },
+});
+
+/**
+ * Test with a fresh nvn process and a page that fails the test on any
+ * request leaving 127.0.0.1 (REQ-GEN-008).
+ */
+export const test = (inCef ? inTheWindow : inBrowser) as typeof inBrowser;
 
 /**
  * Saves a file through nvn's file browser in save mode (REQ-UI-023): opens
@@ -117,7 +162,8 @@ export async function saveOnHost(page: Page, folder: string): Promise<string> {
   await field.press("Enter");
   await expect(dialog.getByRole("list", { name: folder })).toBeVisible();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  const status = page.getByRole("status").filter({ hasText: "Saved to" });
+  // Not the footer's "Preset … saved to …" line, which may still show.
+  const status = page.getByRole("status").filter({ hasText: /^Saved to / });
   await expect(status).toBeVisible();
   const path = (await status.locator("code").textContent()) ?? "";
   await page
