@@ -1,0 +1,16 @@
+# Pinned CEF binary distribution of the embedded window's runtime
+# (specs/cli/embedded-window.md#build, REQ-CLI-014). Minimal distribution,
+# stable channel, from https://cef-builds.spotifycdn.com/index.html.
+# Update with scripts/runtime/cef-lock.sh, which writes every value below.
+cef_version = ""
+chromium_version = ""
+linux64_file = ""
+linux64_sha256 = ""
+linuxarm64_file = ""
+linuxarm64_sha256 = ""
+# Freshness exception (REQ-CLI-014): set all three to publish a release
+# while the pinned Chromium is more than one major version behind stable.
+# An exception holds for one release.
+exception_reason = ""
+exception_date = ""
+exception_accepted_by = ""

@@ -12,6 +12,15 @@ permissions:
   contents: read
 
 jobs:
+  cef-freshness:
+    # REQ-CLI-014: the pinned Chromium may be at most one major version
+    # behind the CEF stable channel, unless cef.lock records an exception.
+    name: CEF freshness
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/runtime/cef-freshness.sh
+
   fuzz:
     name: Fuzz ${{ matrix.target.pkg }} ${{ matrix.target.name }}
     runs-on: ubuntu-24.04

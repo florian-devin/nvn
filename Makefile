@@ -7,6 +7,8 @@
 #   make check        everything CI runs before the end-to-end tests
 #   make e2e          end-to-end tests (Firefox) in an offline network namespace
 #   make release      release archives in dist/ (VERSION=x.y.z)
+#   make runtime      window runtime in dist/runtime-<arch> (Docker; CEF from
+#                     cef.lock, or CEF_DIST=/path/to/cef_binary_….tar.bz2)
 
 VERSION ?= $(shell git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null | sed 's/^v//')
 ifeq ($(VERSION),)
@@ -19,7 +21,7 @@ GOFLAGS_BUILD := -trimpath -ldflags "-s -w -X main.version=$(VERSION)"
 export CGO_ENABLED = 0
 
 .PHONY: all build go-build web web-deps test go-test web-test lint fmt-check vet \
-	gentypes check-gentypes check-offline reqcheck e2e release check clean
+	gentypes check-gentypes check-offline reqcheck e2e release check clean runtime
 
 all: build
 
@@ -81,3 +83,6 @@ check: lint test build check-offline reqcheck
 
 clean:
 	rm -rf bin dist
+
+runtime:
+	scripts/runtime/build.sh $(VERSION)

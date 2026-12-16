@@ -160,8 +160,10 @@ nvn-<version>-linux-<arch>/
     `--disable-gpu`.
 
   The build writes the search path into every ELF file of the runtime
-  with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on the executables and
-  `libcef.so`, `RUNPATH=$ORIGIN` on each library of `lib/`. Libraries are
+  with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on every ELF file at the
+  top level (the executables, `libcef.so` and the other CEF libraries,
+  whose `dlopen` calls by name then also search the runtime),
+  `RUNPATH=$ORIGIN` on each library of `lib/`; no file has a `DT_RPATH`. Libraries are
   never found through `LD_LIBRARY_PATH`, so a different version installed
   on the host is neither needed nor used. The CEF `chrome-sandbox` setuid
   helper is not shipped (REQ-CLI-019).
@@ -171,6 +173,29 @@ nvn-<version>-linux-<arch>/
   bundled subsets still renders on a host without fonts. Its
   `<cachedir>` is in the private temporary directory. System fonts
   (`/usr/share/fonts`) are added when they exist.
+- `MANIFEST` is a text file:
+
+  ```
+  nvn-window-runtime 1
+  version 1.4.0
+  arch amd64
+  cef 143.0.10+g1234567+chromium-143.0.7499.110
+  chromium 143.0.7499.110
+  file 1302 locales/en-US.pak
+  file 1186304 nvn-window
+  ```
+
+  The first line names the format; `version` is the nvn version the
+  runtime was built for, then the architecture, the CEF and Chromium
+  versions, and one `file SIZE PATH` line per regular file of the
+  runtime but `MANIFEST` itself (paths relative, with `/`, sorted).
+  Lines starting with `#` are comments. The runtime holds no symbolic
+  link. `internal/window` reads and checks it; `tools/winruntime` writes
+  it when the runtime is built.
+- `THIRD_PARTY_NOTICES.md` of the runtime names the CEF archive and the
+  CEF and Chromium versions with the CEF licence, and for every file of
+  `lib/` and `fonts/` its Rocky Linux package, source RPM and licence,
+  followed by the licence texts of those packages.
 - The runtime is read-only at run time and can live on a shared,
   read-only file system. Everything CEF writes at run time goes to the
   private temporary directory of the session (REQ-CLI-017).
@@ -186,6 +211,14 @@ nvn-<version>-linux-<arch>/
     distribution, stable channel) for `linux64` and `linuxarm64`, named
     with its version and SHA-256 in `third_party/cef/cef.lock`. A build
     whose download does not match the checksum fails.
+    `cef.lock` holds `key = "value"` lines: `cef_version`,
+    `chromium_version`, `linux64_file`, `linux64_sha256`,
+    `linuxarm64_file`, `linuxarm64_sha256`, and the freshness exception
+    (`exception_reason`, `exception_date`, `exception_accepted_by`).
+    `scripts/runtime/cef-lock.sh` writes it for the newest stable version
+    that has both distributions (checking the SHA-1 of the CEF index
+    before recording the SHA-256); `scripts/runtime/fetch-cef.sh`
+    downloads and checks one archive.
   - `nvn-window` is built with `CGO_ENABLED=1` against the CEF C API
     headers of that distribution, and `nvn-window-subprocess` with the C
     compiler, in a **Rocky Linux 8 container**, on a native runner of
@@ -206,6 +239,18 @@ nvn-<version>-linux-<arch>/
   - `nvn` itself is still built with `CGO_ENABLED=0`, cross-compiled,
     and does not link CEF; it learns the expected runtime version at
     build time (`-ldflags -X`).
+  - `scripts/runtime/build.sh VERSION` (`make runtime`) builds the
+    runtime of the machine's architecture with Docker: the build
+    container (`scripts/runtime/builder.Dockerfile`, Rocky Linux 8.10
+    with the libraries above, `patchelf` from EPEL) runs
+    `scripts/runtime/bundle.sh`, which copies CEF (never
+    `chrome-sandbox`), the `dlopen` list, then every library that `ldd`
+    shows for an ELF file of the runtime, recursively, sets the
+    `RUNPATH`, adds the fonts and notices and writes the `MANIFEST`;
+    `scripts/runtime/check.sh` then runs the check in a bare
+    `rockylinux:8.10-minimal` container without network. The workflow
+    `Window runtime` runs it on native amd64 and arm64 runners and keeps
+    the runtime as an artifact.
   - The CEF version is kept current: the nightly job compares
     `cef.lock` with the CEF stable channel and fails when the pinned
     Chromium major version is more than one behind (about four weeks).

@@ -268,9 +268,12 @@ For the planned [embedded window](../cli/embedded-window.md):
 - **Helper tests** (`cmd/nvn-window`, `cef` tag): navigation policy
   (REQ-CLI-016) on a table of URLs; the CEF switch list of REQ-CLI-017
   and REQ-CLI-018 (golden); sandbox detection (REQ-CLI-019).
-- **Runtime check** (CI, amd64 and arm64 native runners): in a minimal
-  Rocky Linux 8 container with no X11, GTK, NSS, fonts or browser: `ldd`
-  resolves every ELF file of the runtime inside the runtime; every ELF
+- **Runtime check** (CI, amd64 and arm64 native runners,
+  `scripts/runtime/check.sh` with `tools/winruntime check`): in a minimal
+  Rocky Linux 8 container with no X11, GTK, NSS, fonts or browser (the
+  script refuses a container that has them): the dynamic loader
+  (`ld.so --list`, what `ldd` runs) resolves every ELF file of the
+  runtime inside the runtime; every ELF
   file has the `RUNPATH` of REQ-CLI-013; the libraries opened at run time
   are present; no ELF file needs a glibc symbol version above 2.28; the
   `MANIFEST` matches; `chrome-sandbox` is absent; the release helper
