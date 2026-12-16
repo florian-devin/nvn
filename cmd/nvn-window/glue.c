@@ -40,8 +40,14 @@ static int closing;  // nvn_close_all was called: no "closed" event
 
 // --- reference counting -------------------------------------------------
 // The handlers are singletons that live as long as the process; the
-// window delegates are allocated per window and kept. Reference counts
-// are kept for CEF's sake, nothing is freed.
+// window delegates are allocated per window and kept. Their reference
+// counts are not kept: nothing of ours is freed.
+//
+// CEF's objects follow the C API rules: a callback owns one reference to
+// each CEF object among its arguments and releases it; a function that
+// returns a CEF object gives one reference to the caller; and passing a
+// CEF object as an argument to a CEF function hands one reference over,
+// so the caller adds one first when it keeps using the object.
 
 typedef struct {
   atomic_int refs;
@@ -74,6 +80,13 @@ typedef struct {
   } while (0)
 
 NVN_REFCOUNTED(obj)
+
+static void add_ref(void* p) {
+  if (p) {
+    cef_base_ref_counted_t* b = (cef_base_ref_counted_t*)p;
+    b->add_ref(b);
+  }
+}
 
 static void release(void* p) {
   if (p) {
@@ -120,6 +133,7 @@ static void add_browser(cef_browser_t* b) {
 
 static void remove_browser(cef_browser_t* b) {
   for (int i = 0; i < browser_count; i++) {
+    add_ref(b);  // handed over to is_same
     if (browsers[i]->is_same(browsers[i], b)) {
       release(browsers[i]);
       browsers[i] = browsers[--browser_count];
@@ -128,7 +142,10 @@ static void remove_browser(cef_browser_t* b) {
   }
 }
 
+// window_of returns the window of a browser (a new reference), or NULL;
+// the caller keeps its reference to the browser.
 static cef_window_t* window_of(cef_browser_t* browser) {
+  add_ref(browser);  // handed over below
   cef_browser_view_t* bv = cef_browser_view_get_for_browser(browser);
   if (!bv) return NULL;
   cef_window_t* w = bv->base.get_window(&bv->base);
@@ -168,6 +185,8 @@ static int CEF_CALLBACK on_before_popup(
   char* url = to_utf8(target_url);
   if (goAllow(url, 1)) create_window(url);
   free(url);
+  release(browser);
+  release(frame);
   return 1;
 }
 
@@ -175,11 +194,13 @@ static void CEF_CALLBACK on_after_created(cef_life_span_handler_t* self,
                                           cef_browser_t* browser) {
   (void)self;
   add_browser(browser);
+  release(browser);
 }
 
 static int CEF_CALLBACK do_close(cef_life_span_handler_t* self,
                                  cef_browser_t* browser) {
-  (void)self; (void)browser;
+  (void)self;
+  release(browser);
   return 0;  // let the window close
 }
 
@@ -187,6 +208,7 @@ static void CEF_CALLBACK on_before_close(cef_life_span_handler_t* self,
                                          cef_browser_t* browser) {
   (void)self;
   remove_browser(browser);
+  release(browser);
   if (browser_count == 0) {
     if (!closing) goClosed();
     cef_quit_message_loop();
@@ -200,8 +222,11 @@ static cef_load_handler_t load;
 static void CEF_CALLBACK on_load_end(cef_load_handler_t* self,
                                      cef_browser_t* browser, cef_frame_t* frame,
                                      int status) {
-  (void)self; (void)browser; (void)status;
-  if (frame->is_main(frame) && !ready_sent) {
+  (void)self; (void)status;
+  int main_frame = frame->is_main(frame);
+  release(frame);
+  release(browser);
+  if (main_frame && !ready_sent) {
     ready_sent = 1;
     goReady();
   }
@@ -213,8 +238,11 @@ static void CEF_CALLBACK on_load_error(cef_load_handler_t* self,
                                        cef_errorcode_t code,
                                        const cef_string_t* text,
                                        const cef_string_t* failed_url) {
-  (void)self; (void)browser;
-  if (code == ERR_ABORTED || !frame->is_main(frame)) return;
+  (void)self;
+  int main_frame = frame->is_main(frame);
+  release(frame);
+  release(browser);
+  if (code == ERR_ABORTED || !main_frame) return;
   char* t = to_utf8(text);
   char* u = to_utf8(failed_url);
   goLoadError(t, u, ready_sent);
@@ -233,6 +261,9 @@ static int CEF_CALLBACK on_before_browse(cef_request_handler_t* self,
                                          int is_redirect) {
   (void)self; (void)browser; (void)frame; (void)user_gesture; (void)is_redirect;
   char* url = userfree_to_utf8(req->get_url(req));
+  release(req);
+  release(frame);
+  release(browser);
   int allow = goAllow(url, 0);
   free(url);
   return allow ? 0 : 1;  // 1 cancels the navigation
@@ -244,6 +275,8 @@ static int CEF_CALLBACK on_open_urlfrom_tab(
     cef_window_open_disposition_t target_disposition, int user_gesture) {
   (void)self; (void)browser; (void)frame; (void)target_disposition;
   (void)user_gesture;
+  release(frame);
+  release(browser);
   char* url = to_utf8(target_url);
   if (goAllow(url, 1)) create_window(url);
   free(url);
@@ -269,6 +302,7 @@ static void CEF_CALLBACK on_render_process_terminated(
       release(f);
     }
   }
+  release(browser);
 }
 
 // --- display ----------------------------------------------------------------
@@ -284,6 +318,7 @@ static void CEF_CALLBACK on_title_change(cef_display_handler_t* self,
     w->set_title(w, title);
     release(w);
   }
+  release(browser);
 }
 
 // --- keyboard ----------------------------------------------------------------
@@ -331,6 +366,7 @@ static int CEF_CALLBACK on_pre_key_event(cef_keyboard_handler_t* self,
     handled = 0;
   }
   release(host);
+  release(browser);
   return handled;
 }
 
@@ -342,7 +378,10 @@ static void CEF_CALLBACK on_before_context_menu(
     cef_context_menu_handler_t* self, cef_browser_t* browser,
     cef_frame_t* frame, cef_context_menu_params_t* params,
     cef_menu_model_t* model) {
-  (void)self; (void)browser; (void)frame; (void)params;
+  (void)self;
+  release(browser);
+  release(frame);
+  release(params);
   for (int i = (int)model->get_count(model) - 1; i >= 0; i--) {
     int id = model->get_command_id_at(model, i);
     int keep = id == MENU_ID_UNDO || id == MENU_ID_REDO || id == MENU_ID_CUT ||
@@ -362,6 +401,7 @@ static void CEF_CALLBACK on_before_context_menu(
       model->remove_at(model, i);
     }
   }
+  release(model);
 }
 
 // --- files: no chooser, no download (REQ-UI-023 safety net) ---------------------
@@ -378,6 +418,8 @@ static int CEF_CALLBACK on_file_dialog(
   (void)accept_filters; (void)accept_extensions; (void)accept_descriptions;
   goRefused("file chooser", "");
   callback->cancel(callback);
+  release(callback);
+  release(browser);
   return 1;
 }
 
@@ -391,6 +433,7 @@ static int CEF_CALLBACK can_download(cef_download_handler_t* self,
   char* u = to_utf8(url);
   goRefused("download", u);
   free(u);
+  release(browser);
   return 0;
 }
 
@@ -398,7 +441,10 @@ static int CEF_CALLBACK on_before_download(
     cef_download_handler_t* self, cef_browser_t* browser,
     cef_download_item_t* item, const cef_string_t* suggested_name,
     cef_before_download_callback_t* callback) {
-  (void)self; (void)browser; (void)item; (void)suggested_name; (void)callback;
+  (void)self; (void)suggested_name;
+  release(callback);
+  release(item);
+  release(browser);
   return 0;  // never reached: can_download refuses
 }
 
@@ -417,6 +463,8 @@ static int CEF_CALLBACK on_jsdialog(cef_jsdialog_handler_t* self,
   (void)self; (void)browser; (void)origin_url; (void)type; (void)message;
   (void)default_prompt; (void)callback;
   // nvn's UI uses no alert, confirm or prompt.
+  release(callback);
+  release(browser);
   *suppress = 1;
   return 0;
 }
@@ -505,6 +553,7 @@ typedef struct {
 static void CEF_CALLBACK on_window_created(cef_window_delegate_t* self,
                                            cef_window_t* window) {
   window_delegate* wd = (window_delegate*)self;
+  add_ref(wd->view);  // handed over to the window, which keeps the view
   window->base.add_child_view(&window->base, &wd->view->base);
   int ww = 0, wh = 0;
   cef_display_t* d = window->get_display(window);
@@ -519,11 +568,12 @@ static void CEF_CALLBACK on_window_created(cef_window_delegate_t* self,
   window->center_window(window, &size);
   window->show(window);
   wd->view->base.request_focus(&wd->view->base);
+  release(window);
 }
 
 static void CEF_CALLBACK on_window_destroyed(cef_window_delegate_t* self,
                                              cef_window_t* window) {
-  (void)window;
+  release(window);
   window_delegate* wd = (window_delegate*)self;
   release(wd->view);
   wd->view = NULL;
@@ -531,7 +581,7 @@ static void CEF_CALLBACK on_window_destroyed(cef_window_delegate_t* self,
 
 static int CEF_CALLBACK can_close(cef_window_delegate_t* self,
                                   cef_window_t* window) {
-  (void)window;
+  release(window);
   window_delegate* wd = (window_delegate*)self;
   if (!wd->view) return 1;
   cef_browser_t* b = wd->view->get_browser(wd->view);
@@ -546,7 +596,8 @@ static int CEF_CALLBACK can_close(cef_window_delegate_t* self,
 
 static cef_size_t CEF_CALLBACK get_minimum_size(cef_view_delegate_t* self,
                                                 cef_view_t* view) {
-  (void)self; (void)view;
+  (void)self;
+  release(view);
   cef_size_t s = {1024, 640};
   return s;
 }
@@ -589,7 +640,10 @@ static void CEF_CALLBACK on_before_command_line_processing(
     cef_app_t* self, const cef_string_t* process_type,
     cef_command_line_t* command_line) {
   (void)self;
-  if (process_type && process_type->length > 0) return;
+  if (process_type && process_type->length > 0) {
+    release(command_line);
+    return;
+  }
   for (const char** s = config.switches; s && *s; s++) {
     const char* sw = *s + 2;  // "--name=value" or "--name"
     const char* eq = strchr(sw, '=');
@@ -607,6 +661,7 @@ static void CEF_CALLBACK on_before_command_line_processing(
     cef_string_clear(&name);
     cef_string_clear(&value);
   }
+  release(command_line);
 }
 
 static void CEF_CALLBACK on_context_initialized(
