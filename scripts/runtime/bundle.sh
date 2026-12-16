@@ -34,6 +34,8 @@ chromium_version=$(sed -n 's/^#define CHROME_VERSION_\(MAJOR\|MINOR\|BUILD\|PATC
 [ -n "$cef_version" ] && [ -n "$chromium_version" ] || { echo "bundle: cannot read the CEF version" >&2; exit 1; }
 
 mkdir -p "$out/lib" "$out/locales" "$out/fonts" "$out/gio-modules"
+echo "bundle: CEF Release/ and Resources/:" >&2
+ls -l "$dist/Release" "$dist/Resources" >&2
 
 # CEF itself: libraries and data, never the setuid chrome-sandbox.
 for f in "$dist"/Release/*; do

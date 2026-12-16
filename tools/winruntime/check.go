@@ -30,7 +30,7 @@ var hostLibs = map[string]bool{
 // required lists files that every runtime has; the libraries opened at
 // run time with dlopen are among them, since ldd does not show them.
 var required = []string{
-	"libcef.so", "libEGL.so", "libGLESv2.so", "libvk_swiftshader.so", "vk_swiftshader_icd.json",
+	"libcef.so", "libvk_swiftshader.so", "vk_swiftshader_icd.json",
 	"icudtl.dat", "v8_context_snapshot.bin", "resources.pak", "chrome_100_percent.pak",
 	"locales/en-US.pak", "fonts/fonts.conf", "THIRD_PARTY_NOTICES.md",
 	"lib/libsoftokn3.so", "lib/libfreebl3.so", "lib/libfreeblpriv3.so", "lib/libnssckbi.so",
