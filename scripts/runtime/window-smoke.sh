@@ -39,7 +39,7 @@ set -eu
 runtime_pids() { # runtime
   for d in /proc/[0-9]*; do
     exe=$(readlink "$d/exe" 2>/dev/null || true)
-    arg0=$(tr '\0' '\n' <"$d/cmdline" 2>/dev/null | head -n 1 || true)
+    arg0=$({ tr '\0' '\n' <"$d/cmdline" | head -n 1; } 2>/dev/null || true)
     case "$exe" in "$1"/*) echo "${d#/proc/}"; continue ;; esac
     case "$arg0" in "$1"/*) echo "${d#/proc/}" ;; esac
   done
