@@ -88,7 +88,7 @@ func startWindow(env Env, url, tmp string, timeout time.Duration, signals <-chan
 		// example): its exit says why better than the broken pipe.
 		select {
 		case exitErr := <-h.exited:
-			return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(exitErr)}
+			return nil, nil, h.exitReason(exitErr)
 		case <-time.After(2 * time.Second):
 			h.stop()
 			return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + err.Error()}
@@ -112,9 +112,9 @@ func startWindow(env Env, url, tmp string, timeout time.Duration, signals <-chan
 		}
 		// The event pipe closed: the helper exited without a message.
 		err := <-h.exited
-		return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+		return nil, nil, h.exitReason(err)
 	case err := <-h.exited:
-		return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+		return nil, nil, h.exitReason(err)
 	case <-timer.C:
 		h.stop()
 		return nil, nil, &window.Unavailable{Reason: fmt.Sprintf("the window did not open within %s; see NVN_WINDOW_TIMEOUT", durationText(timeout))}
@@ -176,6 +176,26 @@ func spawnHelper(path, priv string, envv []string, logPath string) (*helper, err
 	}()
 	go func() { h.exited <- cmd.Wait(); close(h.exited) }()
 	return h, nil
+}
+
+// exitReason is the reason after an early exit: the helper's own
+// "unavailable" or "failed" message when it wrote one before exiting
+// (the exit can be seen before the message is read), else the exit.
+func (h *helper) exitReason(err error) *window.Unavailable {
+	timeout := time.After(time.Second)
+	for {
+		select {
+		case m, ok := <-h.events:
+			if !ok {
+				return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+			}
+			if (m.Event == window.EventUnavailable || m.Event == window.EventFailed) && m.Reason != "" {
+				return &window.Unavailable{Reason: m.Reason}
+			}
+		case <-timeout:
+			return &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(err)}
+		}
+	}
 }
 
 // exitText describes an early exit, with the first line of the helper's
