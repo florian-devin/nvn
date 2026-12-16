@@ -63,6 +63,15 @@ jobs:
       # sandbox (REQ-CLI-019), as on the team's hosts (OQ-22).
       - name: Allow unprivileged user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Pull the public images anonymously: credentials preset on the
+      # runner were refused by Docker Hub (401, then 429 for too many
+      # failed logins) on 2026-12-16, which failed every build.
+      - name: Anonymous Docker Hub pulls
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-anonymous"
+          echo '{}' >"$RUNNER_TEMP/docker-anonymous/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-anonymous" >>"$GITHUB_ENV"
+          ls -la ~/.docker 2>/dev/null || echo "no ~/.docker"
       - name: Build and check the runtime
         env:
           NVN_CHECK_SANDBOX: "1"
