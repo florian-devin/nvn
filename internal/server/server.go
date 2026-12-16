@@ -152,6 +152,14 @@ func (s *Server) armIdle() {
 	s.idle = time.AfterFunc(s.cfg.IdleTimeout, func() { s.requestStop(StopIdle) })
 }
 
+// Streams is the number of open event streams (connected tabs and
+// windows).
+func (s *Server) Streams() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.streams
+}
+
 func (s *Server) streamOpened() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

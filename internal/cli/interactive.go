@@ -23,6 +23,7 @@ import (
 	"github.com/florian-devin/nvn/internal/server"
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/session"
+	"github.com/florian-devin/nvn/internal/window"
 	"github.com/florian-devin/nvn/web"
 )
 
@@ -169,6 +170,13 @@ func runInteractive(env Env, o options) int {
 			return usageFail(env, err)
 		}
 	}
+	cfg := lay.general()
+	winMode, winTimeout, err := windowSettings(o, env.Getenv, cfg.Window, cfg.WindowTimeout)
+	if err != nil {
+		return usageFail(env, err)
+	}
+	// REQ-CLI-010: --browser and NVN_BROWSER come before the window in auto.
+	browserAsked := o.browserSet || strings.TrimSpace(env.Getenv("NVN_BROWSER")) != ""
 
 	log, logCloser, err := newLogger(env, o)
 	if err != nil {
@@ -316,8 +324,58 @@ func runInteractive(env Env, o options) int {
 		env.OnListen(url)
 	}
 
+	signals := env.Signals
+	if signals == nil {
+		ch := make(chan os.Signal, 2)
+		signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
+		defer signal.Stop(ch)
+		signals = ch
+	}
+
+	// The embedded window (REQ-CLI-010…012).
+	var win *helper
+	useWindow := !o.noBrowser && hasDisplay(env.Getenv) &&
+		(winMode == window.Always || (winMode == window.Auto && !browserAsked))
+	if useWindow {
+		if winMode == window.Always && o.browserSet {
+			log.Info("--browser is ignored: window = always")
+		} else if winMode == window.Always && strings.TrimSpace(env.Getenv("NVN_BROWSER")) != "" {
+			log.Info("NVN_BROWSER is ignored: window = always")
+		}
+		h, sig, err := startWindow(env, url, tmp, winTimeout, signals)
+		switch {
+		case sig != nil:
+			log.Info("stopping", "signal", sig.String())
+			shutdown(srv, log)
+			return ExitInterrupted
+		case err != nil:
+			reason := err.Error()
+			if winMode == window.Always {
+				t.warn("The nvn window cannot open: " + reason + ".")
+				t.line("Open the URL above. Use --no-window to open a browser instead.")
+				t.line("Press Ctrl+C to stop.")
+			} else if strings.HasPrefix(browser.source, "firefox") {
+				t.warn("Window unavailable: " + reason + "; opening Firefox.")
+			} else {
+				t.warn("Window unavailable: " + reason + ".")
+			}
+		default:
+			win = h
+			if h.ready.Sandbox == window.SandboxOff {
+				log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox, "reason", h.ready.Reason)
+				// REQ-CLI-019: say why the renderer runs unsandboxed.
+				t.line(sandboxNote(h.ready.Reason))
+			} else {
+				log.Info("window", "cef", h.ready.CEF, "chromium", h.ready.Chromium, "sandbox", h.ready.Sandbox)
+			}
+			t.line("Opening the nvn window… press Ctrl+C to stop.")
+		}
+	}
+
 	var browserDone <-chan error
 	switch {
+	case win != nil:
+	case useWindow && winMode == window.Always:
 	case o.noBrowser:
 		t.line("Open the URL above in Firefox. Press Ctrl+C to stop.")
 	case !hasDisplay(env.Getenv):
@@ -350,12 +408,12 @@ func runInteractive(env Env, o options) int {
 		}
 	}
 
-	signals := env.Signals
-	if signals == nil {
-		ch := make(chan os.Signal, 2)
-		signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
-		defer signal.Stop(ch)
-		signals = ch
+	var winEvents <-chan window.Message
+	var winDone <-chan struct{}
+	var winClosed <-chan time.Time
+	closedSeen := false
+	if win != nil {
+		winEvents, winDone = win.events, win.done
 	}
 
 	grace := time.After(browserFailureGrace)
@@ -374,6 +432,49 @@ loop:
 					t.warn(fmt.Sprintf("The browser exited with an error (%s). Open the URL above.", describeExit(err)))
 					if lockedProfile(stderr) {
 						t.line(`The Firefox profile seems locked by another host; try --browser "firefox --no-remote -P nvn %u"`)
+					}
+				}
+			}
+		case m, ok := <-winEvents:
+			if !ok {
+				winEvents = nil
+				continue
+			}
+			if m.Event == window.EventClosed && !closedSeen {
+				// REQ-CLI-020: the window's own event stream closes when
+				// its renderer is gone, so wait for the helper's exit,
+				// then 1 s; give up waiting for the exit after 5 s.
+				closedSeen = true
+				winClosed = time.After(windowExitWait)
+			}
+		case <-winClosed:
+			winClosed = nil
+			if srv.Streams() == 0 {
+				t.line("The nvn window was closed.")
+				break loop
+			}
+			t.line("The nvn window was closed; another tab is still connected.")
+		case <-winDone:
+			winDone = nil
+			win.sweep()
+			if !closedSeen {
+				// The exit can be seen before the closed event is read.
+				closedSeen = drainClosed(winEvents)
+				winEvents = nil
+				if closedSeen {
+					winClosed = time.After(time.Second)
+					continue
+				}
+			} else if winClosed != nil {
+				winClosed = time.After(time.Second)
+				continue
+			}
+			if !closedSeen && win.err != nil {
+				t.warn(fmt.Sprintf("The nvn window closed unexpectedly (%s). The session is still running: open %s", windowExit(win.err), url))
+				if tail := win.logTail(5); len(tail) > 0 {
+					t.line("Last lines of the window's log:")
+					for _, l := range tail {
+						t.line("  " + l)
 					}
 				}
 			}
@@ -398,12 +499,21 @@ loop:
 		}
 	}
 
+	// REQ-CLI-021: the window goes first, so that it closes instead of
+	// showing that nvn has stopped.
+	if win != nil {
+		win.stop()
+	}
+	shutdown(srv, log)
+	return code
+}
+
+func shutdown(srv *server.Server, log *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Debug("shutdown", "error", err)
 	}
-	return code
 }
 
 func apiResources(a resources.Allocation) api.Resources {

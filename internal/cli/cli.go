@@ -48,6 +48,11 @@ type Env struct {
 	Cwd string
 	// NoApply skips changing GOMAXPROCS and the GC limit (tests).
 	NoApply bool
+	// Executable is the path of the nvn executable (the window runtime is
+	// looked up next to it); Environ the environment the window helper's
+	// private environment is made from.
+	Executable func() (string, error)
+	Environ    func() []string
 }
 
 func (e *Env) defaults() {
@@ -62,6 +67,12 @@ func (e *Env) defaults() {
 	}
 	if e.LookPath == nil {
 		e.LookPath = exec.LookPath
+	}
+	if e.Executable == nil {
+		e.Executable = os.Executable
+	}
+	if e.Environ == nil {
+		e.Environ = os.Environ
 	}
 	if e.StartBrowser == nil {
 		e.StartBrowser = startDetached

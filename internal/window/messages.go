@@ -19,6 +19,13 @@ const (
 // ExitUnavailable is the helper's exit code after an "unavailable" event.
 const ExitUnavailable = 10
 
+// Renderer sandbox modes in the "ready" message (REQ-CLI-019). With
+// SandboxOff, Reason says why.
+const (
+	SandboxNamespace = "namespace"
+	SandboxOff       = "off"
+)
+
 // Message is one line of the helper's event stream.
 type Message struct {
 	Event    string `json:"event"`

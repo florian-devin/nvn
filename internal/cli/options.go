@@ -32,6 +32,8 @@ type options struct {
 	logLevel    string
 	logFile     string
 	noBrowser   bool
+	window      bool // --window
+	noWindow    bool // --no-window
 	browser     string
 	browserSet  bool
 	port        int
@@ -130,6 +132,10 @@ var optionTable = []option{
 		set: func(o *options, v string) error { o.logFile = v; return nil }},
 	{long: "no-browser", command: "interactive", help: "Do not open a browser; print the URL.",
 		set: func(o *options, _ string) error { o.noBrowser = true; return nil }},
+	{long: "window", command: "interactive", help: "Open the UI only in nvn's own window (window = always).",
+		set: func(o *options, _ string) error { o.window = true; return nil }},
+	{long: "no-window", command: "interactive", help: "Never use nvn's own window (window = never).",
+		set: func(o *options, _ string) error { o.noWindow = true; return nil }},
 	{long: "browser", arg: "CMD", command: "interactive", help: "Browser command; %u is replaced by the URL.",
 		set: func(o *options, v string) error { o.browser, o.browserSet = v, true; return nil }},
 	{long: "run", command: "interactive", help: "Compare as soon as both sides are loaded and open the results.",
@@ -423,6 +429,17 @@ func parseArgs(args []string) (options, error) {
 	}
 	if o.command != "" && len(interactiveOnly) > 0 {
 		return o, usagef("option %s is only valid in interactive mode", interactiveOnly[0])
+	}
+	// REQ-CLI-011: --window excludes every other way of opening the UI.
+	if o.window {
+		switch {
+		case o.browserSet:
+			return o, usagef("--window and --browser cannot be used together")
+		case o.noBrowser:
+			return o, usagef("--window and --no-browser cannot be used together")
+		case o.noWindow:
+			return o, usagef("--window and --no-window cannot be used together")
+		}
 	}
 	mode := o.command
 	if mode == "" {

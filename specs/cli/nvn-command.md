@@ -53,12 +53,10 @@ The CPU and memory lines follow [parallelism and resources](../architecture/para
 
 ### Browser launch
 
-> Planned: nvn will first try its own [embedded window](embedded-window.md)
-> (a Chromium engine shipped with nvn) between steps 2 and 3 below, and
-> fall back to Firefox when the window is unavailable (REQ-CLI-010…023,
-> Draft). Until that is
-> implemented, the order below applies; afterwards it is the order with
-> `--no-window`.
+> nvn first tries its own [embedded window](embedded-window.md) (a
+> Chromium engine shipped with nvn) between steps 2 and 3 below, and falls
+> back to Firefox when the window is unavailable (REQ-CLI-010…012). The
+> order below is the order with `--no-window`.
 
 Firefox is started on the **same host as nvn**, with the `DISPLAY` (or
 `WAYLAND_DISPLAY`) of nvn's environment. Inside an LSF job this is the
@@ -177,7 +175,7 @@ and `--tree` cannot be combined. A duplicate section
 | `--log-file FILE` | Also write logs to a file. |
 
 Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
-`--window`, `--no-window` ([embedded window](embedded-window.md), planned),
+`--window`, `--no-window` ([embedded window](embedded-window.md)),
 `--port N`, `--host ADDR`, `--allow-remote`, `--idle-timeout DURATION`.
 Using one of them with a sub-command is a usage error.
 
@@ -274,7 +272,7 @@ diagnostics or is not printed.
 | Variable | Meaning |
 | --- | --- |
 | `NVN_BROWSER` | Browser command (see above). |
-| `NVN_WINDOW`, `NVN_RUNTIME`, `NVN_WINDOW_GPU`, `NVN_WINDOW_DEVTOOLS` | [Embedded window](embedded-window.md#options-and-environment) mode and debugging switches (planned). |
+| `NVN_WINDOW`, `NVN_RUNTIME`, `NVN_WINDOW_GPU`, `NVN_WINDOW_DEVTOOLS` | [Embedded window](embedded-window.md#options-and-environment) mode, runtime and debugging switches; `NVN_WINDOW_TIMEOUT` its start-up timeout. |
 | `NVN_INCLUDE_PATH` | Colon-separated extra include directories, appended after `-I`. |
 | `NVN_JOBS` | Default for `--jobs`. |
 | `NVN_MEMORY_LIMIT` | Default for `--memory-limit`. |
