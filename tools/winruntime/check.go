@@ -143,12 +143,12 @@ func checkELF(root, rel, p string) []string {
 	if err != nil {
 		return []string{rel + ": " + err.Error()}
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	dir := filepath.Dir(rel)
 	want := topRunpath
-	switch {
-	case dir == ".":
-	case dir == "lib":
+	switch dir {
+	case ".":
+	case "lib":
 		want = libRunpath
 	default:
 		fail("ELF file outside the top level and lib/")
