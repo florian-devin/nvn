@@ -5,6 +5,7 @@
 //
 //	winruntime manifest -dir DIR -version V -arch A -cef X -chromium Y
 //	winruntime check -dir DIR [-version V] [-arch A] [-helpers]
+//	winruntime elfs -dir DIR     (lists the ELF files, one absolute path per line)
 package main
 
 import (
@@ -26,6 +27,8 @@ func main() {
 		err = manifestCmd(os.Args[2:])
 	case "check":
 		err = checkCmd(os.Args[2:])
+	case "elfs":
+		err = elfsCmd(os.Args[2:])
 	default:
 		usage()
 	}
@@ -66,6 +69,34 @@ func manifestCmd(args []string) error {
 		return err
 	}
 	return f.Close()
+}
+
+// elfsCmd lists the ELF files of a runtime for scripts/runtime/check.sh,
+// which runs where find is not installed. No ELF file is an error.
+func elfsCmd(args []string) error {
+	fl := flag.NewFlagSet("elfs", flag.ExitOnError)
+	dir := fl.String("dir", "", "runtime directory")
+	_ = fl.Parse(args)
+	abs, err := filepath.Abs(*dir)
+	if *dir == "" || err != nil {
+		return fmt.Errorf("elfs needs -dir")
+	}
+	files, err := window.Scan(os.DirFS(abs))
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, f := range files {
+		p := filepath.Join(abs, filepath.FromSlash(f.Path))
+		if isELF(p) {
+			fmt.Println(p)
+			n++
+		}
+	}
+	if n == 0 {
+		return fmt.Errorf("no ELF file in %s", abs)
+	}
+	return nil
 }
 
 func checkCmd(args []string) error {

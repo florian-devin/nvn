@@ -3,7 +3,10 @@
 # symbol version newer than 2.28. The libraries copied into the runtime
 # come from the packages installed here. Built on a native runner of each
 # architecture.
-FROM docker.io/rockylinux/rockylinux:8.10
+# Pinned by digest (multi-architecture index). Packages come from the
+# Rocky Linux 8.10 repositories at build time; their exact versions are
+# recorded in the runtime's THIRD_PARTY_NOTICES.md and BUILDINFO.
+FROM docker.io/rockylinux/rockylinux:8.10@sha256:e8a49c5403b687db05d4d67333fa45808fbe74f36e683cec7abb1f7d0f2338c6
 
 RUN dnf -y install epel-release dnf-plugins-core \
  && dnf config-manager --set-enabled powertools \

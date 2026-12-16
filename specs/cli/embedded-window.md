@@ -132,6 +132,7 @@ nvn-<version>-linux-<arch>/
     ├── gio-modules/              empty: no GIO module of the host is loaded
     ├── fonts/                    fallback fonts and fonts.conf
     ├── MANIFEST                  version, CEF and Chromium versions, files and sizes
+    ├── BUILDINFO                 CEF archive and SHA-256, build image, every package of the build container
     └── THIRD_PARTY_NOTICES.md    CEF, Chromium and bundled library licences
 ```
 
@@ -251,7 +252,15 @@ nvn-<version>-linux-<arch>/
     shows for an ELF file of the runtime, recursively, sets the
     `RUNPATH`, adds the fonts and notices and writes the `MANIFEST`;
     `scripts/runtime/check.sh` then runs the check in a bare
-    `rockylinux:8.10-minimal` container without network. The workflow
+    `rockylinux:8.10-minimal` container without network (the minimal
+    image has no `find`: `winruntime elfs` lists the ELF files, and the
+    check fails when it checks none). A negative test runs the same check
+    on a copy of the runtime without `libnss3.so`, once in full and once
+    with the loader check alone, and fails the build if either passes.
+    Both images are pinned by digest; the packages of the build
+    container come from the Rocky Linux 8.10 repositories, and their
+    exact versions are recorded in `BUILDINFO` and the notices. Every
+    library at the top level that still has a symbol table is stripped. The workflow
     `Window runtime` runs it on native amd64 and arm64 runners and keeps
     the runtime as an artifact.
   - The CEF version is kept current: the nightly job compares

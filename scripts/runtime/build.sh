@@ -19,6 +19,8 @@ esac
 out=${2:-$root/dist/runtime-$arch}
 cache=${CEF_CACHE:-$root/dist/cef}
 docker=${DOCKER:-docker}
+# The bare check container, pinned by digest (multi-architecture index).
+bare=docker.io/rockylinux/rockylinux:8.10-minimal@sha256:6d2ede107b4f005a638728711dae05d5fbbfd8abd521cecf5ab61196b361c965
 
 archive=$("$root/scripts/runtime/fetch-cef.sh" "$arch" "$cache")
 tools=$(mktemp -d)
@@ -36,5 +38,26 @@ mkdir -p "$out"
 
 "$docker" run --rm --network none \
   -v "$root/scripts/runtime/check.sh:/check.sh:ro" -v "$tools:/tools:ro" -v "$out:/rt:ro" \
-  docker.io/rockylinux/rockylinux:8.10-minimal /check.sh /rt /tools/winruntime -version "$version" -arch "$arch"
+  "$bare" /check.sh /rt /tools/winruntime -version "$version" -arch "$arch"
+
+# Negative test: the same check must fail on a copy that lacks a library
+# that libcef.so links, once with the whole check and once with the
+# loader check alone, so that a check that silently checks nothing is
+# caught.
+broken=$(mktemp -d)
+cp -a "$out/." "$broken/"
+victim=$(ls "$broken/lib" | grep '^libnss3\.so' | head -n 1)
+rm "$broken/lib/$victim"
+"$tools/winruntime" manifest -dir "$broken" -version "$version" -arch "$arch" -cef x -chromium x
+for mode in 0 1; do
+  if "$docker" run --rm --network none -e CHECK_LOADER_ONLY=$mode \
+    -v "$root/scripts/runtime/check.sh:/check.sh:ro" -v "$tools:/tools:ro" -v "$broken:/rt:ro" \
+    "$bare" /check.sh /rt /tools/winruntime >/dev/null 2>&1; then
+    echo "runtime: the check passed on a runtime without lib/$victim (CHECK_LOADER_ONLY=$mode)" >&2
+    rm -rf "$broken"
+    exit 1
+  fi
+done
+rm -rf "$broken"
+echo "runtime: the check refuses a runtime without lib/$victim"
 echo "runtime: $out"

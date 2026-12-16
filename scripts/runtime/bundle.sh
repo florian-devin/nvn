@@ -47,9 +47,14 @@ for f in "$dist"/Release/*; do
 done
 cp "$dist"/Resources/*.pak "$dist"/Resources/icudtl.dat "$out/"
 cp "$dist/Resources/locales/en-US.pak" "$out/locales/en-US.pak"
-if readelf -S "$out/libcef.so" | grep -q '\.symtab'; then
-  strip --strip-unneeded "$out/libcef.so"
-fi
+# The minimal distribution is not stripped everywhere (libcef.so, and
+# SwiftShader on arm64): strip what has a symbol table.
+for f in "$out"/*.so "$out"/*.so.*; do
+  [ -f "$f" ] || continue
+  if readelf -S "$f" | grep -q '\.symtab'; then
+    strip --strip-unneeded "$f"
+  fi
+done
 
 # copy_lib PATH: a private copy, by its file name, of a host library.
 copy_lib() {
@@ -154,7 +159,9 @@ notices="$out/THIRD_PARTY_NOTICES.md"
   echo
   echo "## Libraries and fonts from Rocky Linux 8"
   echo
-  echo "Unmodified shared libraries, replaceable by the user, from these packages."
+  echo "Shared libraries from these packages, replaceable by the user. They are"
+  echo "unmodified except for their RUNPATH, set with patchelf (as are libcef.so"
+  echo "and the other CEF libraries)."
   echo "Their sources are the source RPMs named here, kept available by the nvn"
   echo "project for three years after this release."
   echo
@@ -185,6 +192,13 @@ notices="$out/THIRD_PARTY_NOTICES.md"
     done
   done
 } >"$notices"
+
+# Build record: the CEF archive and every package of the build container.
+{
+  echo "cef_archive $(basename "$archive") $(sha256sum "$archive" | cut -d' ' -f1)"
+  echo "build_image $(cat /etc/rocky-release)"
+  rpm -qa --qf 'rpm %{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort
+} >"$out/BUILDINFO"
 
 "$winruntime" manifest -dir "$out" -version "$version" -arch "$arch" -cef "$cef_version" -chromium "$chromium_version"
 echo "bundle: $out: CEF $cef_version, Chromium $chromium_version, $(du -sh "$out" | cut -f1)" >&2

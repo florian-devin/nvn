@@ -27,13 +27,19 @@ for lib in libX11.so.6 libnss3.so libfontconfig.so.1 libgtk-3.so.0; do
   done
 done
 
-"$tool" check -dir "$rt" "$@"
+# CHECK_LOADER_ONLY=1 runs only the loader check (the negative test of CI).
+if [ "${CHECK_LOADER_ONLY:-0}" != 1 ]; then
+  "$tool" check -dir "$rt" "$@"
+fi
 
 loader=$(ls /lib64/ld-linux-x86-64.so.2 /lib/ld-linux-aarch64.so.1 2>/dev/null | head -n 1)
 [ -n "$loader" ] || { echo "check: no dynamic loader found" >&2; exit 1; }
+# The minimal image has no find: winruntime lists the ELF files.
+elfs=$("$tool" elfs -dir "$rt")
 fail=0
-for f in $(find "$rt" -maxdepth 2 -type f | sort); do
-  [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue
+count=0
+for f in $elfs; do
+  count=$((count + 1))
   out=$("$loader" --list "$f" 2>&1) || {
     echo "FAIL $f: the loader cannot list it:" >&2
     echo "$out" >&2
@@ -48,5 +54,9 @@ for f in $(find "$rt" -maxdepth 2 -type f | sort); do
     fail=1
   fi
 done
+if [ "$count" -eq 0 ]; then
+  echo "check: no ELF file checked in $rt" >&2
+  exit 1
+fi
 [ "$fail" -eq 0 ] || exit 1
-echo "check: the loader resolves every ELF file of $rt inside it"
+echo "check: the loader resolves all $count ELF files of $rt inside it"
