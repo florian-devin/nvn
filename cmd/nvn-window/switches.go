@@ -41,6 +41,11 @@ func Switches(o Options) []string {
 		"--disable-breakpad",
 		"--no-pings",
 		"--dns-prefetch-disable",
+		// No host name is ever resolved: nvn's server is reached by its
+		// IP address, and the packet capture of the window smoke tests
+		// found the component updater contacting update.googleapis.com
+		// and clients2.google.com despite --disable-component-update.
+		"--host-resolver-rules=MAP * ~NOTFOUND",
 		"--metrics-recording-only",
 		"--no-default-browser-check",
 		"--no-first-run",

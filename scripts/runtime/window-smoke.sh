@@ -112,7 +112,7 @@ fail() {
   done
   exit 1
 }
-ok() { echo "window-smoke: ok: $*"; }
+ok() { echo "window-smoke: ok: $*  [$(date -u +%T)]"; }
 # wait_file FILE SECONDS
 wait_file() {
   i=0

@@ -491,6 +491,11 @@ server-side writes instead.
     downloads, translation, DNS prefetching, domain reliability, media
     router and every other Chromium feature that may contact a remote
     host turned off;
+  - no host name is ever resolved (`--host-resolver-rules=MAP *
+    ~NOTFOUND`), since the window only loads `http://127.0.0.1:<port>`:
+    the packet capture of the smoke tests found Chromium's component
+    updater contacting `update.googleapis.com` and `clients2.google.com`
+    in spite of `--disable-component-update`;
   - only nvn's own server is ever contacted (REQ-GEN-001), which the
     offline end-to-end tests check (REQ-GEN-008).
 
