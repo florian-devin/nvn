@@ -41,7 +41,7 @@ func ParseLaunchURL(line string) (string, string, error) {
 // as the session (scheme, host and port), the crash page, or the
 // developer tools when they are allowed.
 func (p Policy) Allow(target string) bool {
-	if p.CrashPage != "" && target == p.CrashPage {
+	if p.CrashPage != "" && sameDataURL(target, p.CrashPage) {
 		return true
 	}
 	u, err := url.Parse(target)
@@ -55,4 +55,29 @@ func (p Policy) Allow(target string) bool {
 		return false
 	}
 	return "http://"+u.Host == p.Origin
+}
+
+// crashPage is the page shown after a renderer crash: a link back to the
+// session, which the navigation policy allows.
+func crashPage(origin string) string {
+	html := `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>nvn</title>` +
+		`<style>body{background:#0E1014;color:#E6E8EC;font:15px/1.5 system-ui,sans-serif;padding:56px 32px}` +
+		`a{color:#8AB4F8}</style></head><body><h1>The nvn page stopped</h1>` +
+		`<p>The window's page process ended. The nvn session is still running.</p>` +
+		`<p><a href="` + origin + `/">Reload</a></p></body></html>`
+	return "data:text/html;charset=utf-8," + url.PathEscape(html)
+}
+
+// sameDataURL compares two data: URLs after unescaping, since Chromium may
+// escape the page differently from url.PathEscape.
+func sameDataURL(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if !strings.HasPrefix(a, "data:") || !strings.HasPrefix(b, "data:") {
+		return false
+	}
+	ua, errA := url.PathUnescape(a)
+	ub, errB := url.PathUnescape(b)
+	return errA == nil && errB == nil && ua == ub
 }

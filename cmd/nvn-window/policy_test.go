@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -107,5 +108,27 @@ func TestWindowSize(t *testing.T) {
 		if w, h := WindowSize(c.w, c.h); w != c.ww || h != c.wh {
 			t.Errorf("%dx%d: %dx%d, want %dx%d", c.w, c.h, w, h, c.ww, c.wh)
 		}
+	}
+}
+
+// Covers: REQ-CLI-016
+func TestCrashPageAllowed(t *testing.T) {
+	origin := "http://127.0.0.1:43127"
+	page := crashPage(origin)
+	p := Policy{Origin: origin, CrashPage: page}
+	if !p.Allow(page) {
+		t.Fatal("the crash page is refused")
+	}
+	// Chromium may escape characters that url.PathEscape kept.
+	other := strings.ReplaceAll(page, "!", "%21")
+	other = strings.ReplaceAll(other, "=", "%3D")
+	if !p.Allow(other) {
+		t.Error("the crash page, escaped differently, is refused")
+	}
+	if p.Allow(page + "%3Cscript%3E") {
+		t.Error("a changed crash page is allowed")
+	}
+	if html, err := url.PathUnescape(page); err != nil || !strings.Contains(html, `href="`+origin+`/"`) {
+		t.Errorf("the crash page does not link back to the session: %s", page)
 	}
 }

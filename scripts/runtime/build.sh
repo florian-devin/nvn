@@ -101,15 +101,28 @@ until "$docker" exec "$xname" test -S /tmp/.X11-unix/X99; do
 done
 cp -a "$out/." "$testrt/"
 cp "$tools/test-helper/nvn-window" "$testrt/nvn-window"
-for case in "$out closed release" "$testrt open test"; do
-  set -- $case
+# NVN_CHECK_SANDBOX=1 (CI, on a runner whose kernel allows unprivileged
+# user namespaces) adds a run of the release helper in a container
+# without Docker's seccomp and AppArmor profiles, which must report the
+# namespace sandbox (REQ-CLI-019).
+cases="$out:closed:release:: $testrt:open:test::"
+if [ "${NVN_CHECK_SANDBOX:-0}" = 1 ]; then
+  cases="$cases $out:closed:release:namespace:--security-opt=seccomp=unconfined,--security-opt=apparmor=unconfined"
+fi
+for case in $cases; do
+  IFS=: read -r dir want build sandbox opts <<EOC
+$case
+EOC
+  set -- "$dir" "$want" "$build" "$sandbox"
+  # shellcheck disable=SC2086
   if ! "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+    $(echo "$opts" | tr ',' ' ') \
     -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
     -v "$root/scripts/runtime/helper-check.sh:/helper-check.sh:ro" -v "$tools/nvn:/nvn:ro" -v "$1:/rt:ro" \
-    "$bare" /helper-check.sh /rt /nvn "$2" 2>&1 | tee "$tools/helper-check.log"; then
+    "$bare" /helper-check.sh /rt /nvn "$2" "$4" 2>&1 | tee "$tools/helper-check.log"; then
     : # the exit status of the pipeline is tee's; checked below
   fi
-  if ! grep -q '^helper-check: the helper exits with code 0' "$tools/helper-check.log"; then
+  if ! grep -q '^helper-check: done' "$tools/helper-check.log"; then
     # Map the native addresses of a crash report to functions.
     addrs=$(sed -n 's/^nvn-window: crash: .* pc \(0x[0-9a-f]*\) ret \(.*\)$/\1 \2/p' "$tools/helper-check.log" | head -n 1)
     if [ -n "$addrs" ]; then

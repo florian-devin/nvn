@@ -15,6 +15,7 @@
 --password-store=basic
 --use-mock-keychain
 --disable-features=AutofillServerCommunication,CertificateTransparencyComponentUpdater,DialMediaRouteProvider,GlobalMediaControls,InterestFeedContentSuggestions,MediaRouter,OptimizationHints,PrivacySandboxSettings4,SafeBrowsingEnhancedProtection,Translate,WebRtcHideLocalIpsWithMdns
+--disable-audio-output
 --mute-audio
 --disable-gpu
 --disable-gpu-compositing

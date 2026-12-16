@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <signal.h>
 #include <ucontext.h>
-#include <stdatomic.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +38,12 @@
 static nvn_config config;
 static int closing;  // nvn_close_all was called: no "closed" event
 
+// shut_mu guards shut: once cef_shutdown starts, nvn_close_all (called
+// from the goroutine that reads stdin) must no longer call into CEF.
+static pthread_mutex_t shut_mu = PTHREAD_MUTEX_INITIALIZER;
+static int shut;
+
+
 // --- reference counting -------------------------------------------------
 // The handlers are singletons that live as long as the process; the
 // window delegates are allocated per window and kept. Their reference
@@ -48,10 +54,6 @@ static int closing;  // nvn_close_all was called: no "closed" event
 // returns a CEF object gives one reference to the caller; and passing a
 // CEF object as an argument to a CEF function hands one reference over,
 // so the caller adds one first when it keeps using the object.
-
-typedef struct {
-  atomic_int refs;
-} refcount;
 
 #define NVN_REFCOUNTED(type)                                              \
   static void CEF_CALLBACK type##_add_ref(cef_base_ref_counted_t* self) { \
@@ -124,11 +126,27 @@ static cef_browser_t* browsers[MAX_BROWSERS];
 static int browser_count;
 static int ready_sent;
 
+static int pending_windows;  // created, on_after_created not yet called
+static int force_closing;    // nvn_close_all(1) ran: close new browsers too
+
 static void add_browser(cef_browser_t* b) {
-  if (browser_count < MAX_BROWSERS) {
+  cef_browser_host_t* host = b->get_host(b);
+  if (browser_count >= MAX_BROWSERS) {
+    // Not tracked, so not kept: a window we could not close at exit.
+    goRefused("window beyond the limit of 64", "");
+    host->close_browser(host, 1);
+  } else {
     b->base.add_ref(&b->base);
     browsers[browser_count++] = b;
+    if (force_closing) host->close_browser(host, 1);
   }
+  release(host);
+}
+
+// all_closed quits the message loop once no browser is open or being
+// created.
+static void quit_if_all_closed(void) {
+  if (browser_count == 0 && pending_windows == 0) cef_quit_message_loop();
 }
 
 static void remove_browser(cef_browser_t* b) {
@@ -158,7 +176,12 @@ static void close_window_of(cef_browser_t* browser) {
   if (w) {
     w->close(w);
     release(w);
+    return;
   }
+  // A browser without a Views window: the developer tools.
+  cef_browser_host_t* host = browser->get_host(browser);
+  host->close_browser(host, 0);
+  release(host);
 }
 
 static void create_window(const char* url);
@@ -193,6 +216,14 @@ static int CEF_CALLBACK on_before_popup(
 static void CEF_CALLBACK on_after_created(cef_life_span_handler_t* self,
                                           cef_browser_t* browser) {
   (void)self;
+  // Our windows hold a browser view; the developer tools' browser has
+  // none and was not counted in pending_windows.
+  add_ref(browser);  // handed over below
+  cef_browser_view_t* bv = cef_browser_view_get_for_browser(browser);
+  if (bv) {
+    release(bv);
+    if (pending_windows > 0) pending_windows--;
+  }
   add_browser(browser);
   release(browser);
 }
@@ -209,7 +240,7 @@ static void CEF_CALLBACK on_before_close(cef_life_span_handler_t* self,
   (void)self;
   remove_browser(browser);
   release(browser);
-  if (browser_count == 0) {
+  if (browser_count == 0 && pending_windows == 0) {
     if (!closing) goClosed();
     cef_quit_message_loop();
   }
@@ -222,14 +253,23 @@ static cef_load_handler_t load;
 static void CEF_CALLBACK on_load_end(cef_load_handler_t* self,
                                      cef_browser_t* browser, cef_frame_t* frame,
                                      int status) {
-  (void)self; (void)status;
+  (void)self;
   int main_frame = frame->is_main(frame);
+  char* url = userfree_to_utf8(frame->get_url(frame));
   release(frame);
   release(browser);
   if (main_frame && !ready_sent) {
-    ready_sent = 1;
-    goReady();
+    if (status >= 400) {
+      // An error page (a refused token, a server error) is no start.
+      char text[64];
+      snprintf(text, sizeof(text), "HTTP status %d", status);
+      goLoadError(text, url, 0);
+    } else {
+      ready_sent = 1;
+      goReady();
+    }
   }
+  free(url);
 }
 
 static void CEF_CALLBACK on_load_error(cef_load_handler_t* self,
@@ -361,7 +401,9 @@ static int CEF_CALLBACK on_pre_key_event(cef_keyboard_handler_t* self,
     wi.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
     cef_browser_settings_t bs = {0};
     bs.size = sizeof(bs);
-    host->show_dev_tools(host, &wi, NULL, &bs, NULL);
+    // Our client, so that the developer tools' browser is tracked and
+    // closed with the windows.
+    host->show_dev_tools(host, &wi, &client, &bs, NULL);
   } else {
     handled = 0;
   }
@@ -628,7 +670,8 @@ static void create_window(const char* url) {
   wd->d.can_close = can_close;
   wd->d.get_window_runtime_style = window_runtime_style;
   wd->view = view;
-  cef_window_create_top_level(&wd->d);
+  pending_windows++;
+  release(cef_window_create_top_level(&wd->d));
 }
 
 // --- app ----------------------------------------------------------------------
@@ -684,6 +727,9 @@ static cef_browser_process_handler_t* CEF_CALLBACK get_browser_process_handler(
 // return addresses of the native frames (the build keeps an unstripped
 // copy of the helper to map them), then gives the signal back to Go.
 
+// It runs once: a recovered Go nil-pointer panic also goes through it,
+// prints a spurious crash line and leaves Go's handler in place for good,
+// which is acceptable since the helper's Go code does not rely on recover.
 static struct sigaction previous_segv, previous_bus;
 
 static void crash_report(int sig, siginfo_t* info, void* ctx) {
@@ -787,6 +833,9 @@ int nvn_init(const nvn_config* cfg, int argc, char** argv) {
 
 void nvn_run(void) {
   cef_run_message_loop();
+  pthread_mutex_lock(&shut_mu);
+  shut = 1;
+  pthread_mutex_unlock(&shut_mu);
   cef_shutdown();
 }
 
@@ -799,15 +848,23 @@ typedef struct {
 
 static void CEF_CALLBACK close_all_execute(cef_task_t* self) {
   close_task* ct = (close_task*)self;
-  if (ct->force) closing = 1;
+  pthread_mutex_lock(&shut_mu);
+  int late = shut;  // posted just before cef_shutdown started
+  pthread_mutex_unlock(&shut_mu);
+  if (late) return;
+  if (ct->force) {
+    closing = 1;
+    force_closing = 1;  // windows still being created close on arrival
+  }
   if (browser_count == 0) {
-    cef_quit_message_loop();
+    quit_if_all_closed();
     return;
   }
-  // Copy: closing may change the list.
+  // Copy with references: closing may change the list and free browsers.
   cef_browser_t* list[MAX_BROWSERS];
   int n = browser_count;
   memcpy(list, browsers, sizeof(list[0]) * (size_t)n);
+  for (int i = 0; i < n; i++) add_ref(list[i]);
   for (int i = 0; i < n; i++) {
     if (ct->force) {
       cef_browser_host_t* host = list[i]->get_host(list[i]);
@@ -817,14 +874,19 @@ static void CEF_CALLBACK close_all_execute(cef_task_t* self) {
       close_window_of(list[i]);
     }
   }
+  for (int i = 0; i < n; i++) release(list[i]);
 }
 
 void nvn_close_all(int force) {
-  close_task* ct = calloc(1, sizeof(close_task));
-  NVN_INIT_BASE(ct->t.base, obj, sizeof(cef_task_t));
-  ct->t.execute = close_all_execute;
-  ct->force = force;
-  cef_post_task(TID_UI, &ct->t);
+  pthread_mutex_lock(&shut_mu);
+  if (!shut) {
+    close_task* ct = calloc(1, sizeof(close_task));
+    NVN_INIT_BASE(ct->t.base, obj, sizeof(cef_task_t));
+    ct->t.execute = close_all_execute;
+    ct->force = force;
+    cef_post_task(TID_UI, &ct->t);
+  }
+  pthread_mutex_unlock(&shut_mu);
 }
 
 // --- sandbox probe -----------------------------------------------------------------
@@ -834,7 +896,12 @@ int nvn_userns_works(void) {
   // multi-threaded process.
   pid_t pid = fork();
   if (pid < 0) return 0;
-  if (pid == 0) _exit(unshare(CLONE_NEWUSER) == 0 ? 0 : 1);
+  // Chromium's sandbox creates a user namespace, then PID and network
+  // namespaces inside it: a seccomp profile can allow one and not the other.
+  if (pid == 0) {
+    if (unshare(CLONE_NEWUSER) != 0) _exit(1);
+    _exit(unshare(CLONE_NEWPID | CLONE_NEWNET) == 0 ? 0 : 1);
+  }
   int status = 0;
   if (waitpid(pid, &status, 0) != pid) return 0;
   return WIFEXITED(status) && WEXITSTATUS(status) == 0;

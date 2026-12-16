@@ -286,7 +286,12 @@ For the planned [embedded window](../cli/embedded-window.md):
   of `nvn --no-browser`, reports `ready`, opens no debugging port when
   given `--remote-debugging-port`, and exits with code 0 when its stdin
   closes; a `window_test` helper must open the port, so that the check is
-  shown to see one (REQ-CLI-013, REQ-CLI-014, REQ-CLI-022).
+  shown to see one, then, with `--close-after-load`, report `closed` and
+  still exit with code 0 when its stdin closes during CEF's shutdown. One
+  more run of the release helper, on a runner whose kernel allows
+  unprivileged user namespaces and in a container without Docker's
+  seccomp and AppArmor profiles, must report the namespace sandbox
+  (REQ-CLI-013, REQ-CLI-014, REQ-CLI-019, REQ-CLI-020, REQ-CLI-022).
 - **Window smoke tests** (`internal/window/e2e_test.go`, build tag
   `window_e2e`): the real `nvn` and a `window_test` helper in that bare
   Rocky Linux 8 container, inside `scripts/offline-run.sh`, on `testdata`

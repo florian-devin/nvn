@@ -48,7 +48,8 @@ func Switches(o Options) []string {
 		"--password-store=basic",
 		"--use-mock-keychain",
 		"--disable-features=" + join(disabledFeatures),
-		// REQ-CLI-018: no audio device.
+		// REQ-CLI-018: no audio device opened, and nothing played.
+		"--disable-audio-output",
 		"--mute-audio",
 	}
 	if !o.GPU {

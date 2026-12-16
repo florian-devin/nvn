@@ -353,9 +353,12 @@ runtime does not match its `MANIFEST` or its `nvn` version.
   private environment of REQ-CLI-023 keeps these two when they are set.
   URLs written to its error file have their query removed (the launch
   URL's query holds the token).
-- After `ready`, a load error or a renderer crash is only written to the
-  error file; before `ready`, it is reported as `failed` and the helper
-  closes its windows and exits.
+- `ready` needs the first page to load with an HTTP status below 400 (a
+  refused token shows a 401 page). After `ready`, a load error or a
+  renderer crash is only written to the error file; before `ready`, it is
+  reported as `failed` and the helper closes its windows and exits.
+- Closing stdin while CEF shuts down (the user closed the last window and
+  nvn is stopping) does nothing more: the helper still exits with code 0.
 
 ## Window behaviour
 
@@ -482,7 +485,7 @@ server-side writes instead.
   fail or show a blank window, and because the runtime bundles no GPU
   driver. `NVN_WINDOW_GPU=1` lets Chromium use the host's GPU when the
   host provides the drivers. Audio is muted and no audio device is
-  opened.
+  opened (`--disable-audio-output`, `--mute-audio`).
 - **REQ-CLI-019** The window MUST use Chromium's namespace sandbox when
   the kernel allows unprivileged user namespaces (the case on the team's
   hosts, OQ-22). Chromium forks its zygote and sandboxed processes from

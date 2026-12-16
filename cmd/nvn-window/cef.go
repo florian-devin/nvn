@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -159,17 +158,6 @@ func send(m window.Message) {
 	if err := m.Write(h.events); err != nil {
 		fmt.Fprintln(os.Stderr, "nvn-window: cannot write an event:", err)
 	}
-}
-
-// crashPage is the page shown after a renderer crash: a link back to the
-// session, which the navigation policy allows.
-func crashPage(origin string) string {
-	html := `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>nvn</title>` +
-		`<style>body{background:#0E1014;color:#E6E8EC;font:15px/1.5 system-ui,sans-serif;padding:56px 32px}` +
-		`a{color:#8AB4F8}</style></head><body><h1>The nvn page stopped</h1>` +
-		`<p>The window's page process ended. The nvn session is still running.</p>` +
-		`<p><a href="` + origin + `/">Reload</a></p></body></html>`
-	return "data:text/html;charset=utf-8," + url.PathEscape(html)
 }
 
 //export goAllow
