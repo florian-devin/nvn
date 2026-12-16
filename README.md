@@ -23,7 +23,8 @@ engine)** are implemented: `nvn`
 detects the CPU and memory allocated to it (LSF, cgroups, affinity), starts
 the authenticated local server, opens Firefox and serves the embedded UI
 shell; `nvn parse` reads SPICE, HSPICE, Eldo, CDL, Spectre and DSPF
-netlists (files or folders) with their includes and libraries, detects the
+netlists and SPEF parasitics, gzipped or not (files or folders), with
+their includes and libraries, detects the
 dialect of every file, folds parasitic resistors and sums parasitic
 capacitors per net pair while parsing, in parallel chunks, and prints what
 it read (`--tree` for the include tree, `--json` for the parsed netlist).

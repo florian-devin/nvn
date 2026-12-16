@@ -85,7 +85,7 @@ func setDialect(po *parse.Options, dialect string) error {
 	if dialect != "" && dialect != "auto" {
 		d, ok := ir.ParseDialect(dialect)
 		if !ok {
-			return usagef("unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", dialect)
+			return usagef("unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre, dspf or spef)", dialect)
 		}
 		po.Dialect = d
 	}

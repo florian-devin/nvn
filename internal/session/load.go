@@ -34,7 +34,7 @@ func (s *Session) readOptions(sd *side, co *compare.Options) (parse.Options, err
 	if d := sd.st.Dialect; d != "" && d != "auto" {
 		dd, ok := ir.ParseDialect(d)
 		if !ok {
-			return po, errorf(400, "API-E-BAD-REQUEST", "unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", d)
+			return po, errorf(400, "API-E-BAD-REQUEST", "unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre, dspf or spef)", d)
 		}
 		po.Dialect = dd
 	} else {
@@ -102,7 +102,7 @@ func checkDialect(d string) error {
 		return nil
 	}
 	if _, ok := ir.ParseDialect(d); !ok {
-		return errorf(400, "API-E-BAD-REQUEST", "unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre or dspf)", d)
+		return errorf(400, "API-E-BAD-REQUEST", "unknown dialect %q (expected auto, spice, hspice, eldo, cdl, spectre, dspf or spef)", d)
 	}
 	return nil
 }

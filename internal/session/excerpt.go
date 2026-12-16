@@ -80,7 +80,7 @@ func dspfExcerpt(nl *ir.Netlist, keys []map[string]bool) (*excerpt, error) {
 			}
 		}
 	}
-	if len(starts) == 0 || int(file) >= len(nl.Files) || nl.Files[file].Gzip {
+	if len(starts) == 0 || int(file) >= len(nl.Files) || nl.Files[file].Gzip || nl.Files[file].Dialect == ir.SPEF {
 		return nil, nil
 	}
 	f := nl.Files[file]

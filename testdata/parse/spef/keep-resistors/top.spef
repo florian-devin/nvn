@@ -1,0 +1,47 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "cpl"
+*DELIMITER :
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+
+*PORTS
+a I
+b I
+c I
+
+// a-b: listed in both sections (counted once); a-c: listed in a's
+// section only; b-c: listed in both with different values (mismatch).
+*D_NET a 1.0
+*CONN
+*P a I
+*CAP
+1 a:1 0.5
+2 a:1 b:1 0.2
+3 a:2 b:1 0.1
+4 a:1 c:1 0.3
+*RES
+1 a a:1 1
+2 a:1 a:2 1
+*END
+
+*D_NET b 1.0
+*CONN
+*P b I
+*CAP
+1 b:1 0.4
+2 b:1 a:1 0.2
+3 b:1 a:2 0.1
+4 b:1 c:1 0.25
+*RES
+1 b b:1 1
+*END
+
+*D_NET c 0.5
+*CONN
+*P c I
+*CAP
+1 c:1 c:1 0.01
+2 c:1 b:1 0.20
+*RES
+1 c c:1 1
+*END

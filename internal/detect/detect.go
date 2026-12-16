@@ -132,11 +132,14 @@ func Detect(head []byte, path string) Result {
 	return Result{Dialect: ir.Spice, Confidence: ir.Assumed, Scores: scores}
 }
 
-// decisive looks for markers that settle the dialect: a "*|DSPF" (or
-// "*|RSPF") line anywhere in the head, or "simulator lang=spectre" as the first
-// statement. spiceFirst is set when the first statement is "simulator
+// decisive looks for markers that settle the dialect: "*SPEF" as the
+// first statement, a "*|DSPF" (or "*|RSPF") line anywhere in the head, or
+// "simulator lang=spectre" as the first statement. spiceFirst is set when the first statement is "simulator
 // lang=spice".
 func decisive(head []byte) (d ir.Dialect, ok, spiceFirst bool) {
+	if IsSPEF(head) {
+		return ir.SPEF, true, false
+	}
 	if bytes.Contains(head, []byte("*|DSPF")) || bytes.Contains(head, []byte("*|RSPF")) {
 		for _, line := range bytes.Split(head, []byte("\n")) {
 			t := bytes.TrimSpace(line)
@@ -166,6 +169,28 @@ func decisive(head []byte) (d ir.Dialect, ok, spiceFirst bool) {
 	return "", false, false
 }
 
+// IsSPEF reports whether the first statement of a head is "*SPEF" (blank
+// lines and "//" comments skipped).
+func IsSPEF(head []byte) bool {
+	for len(head) > 0 {
+		line := head
+		if i := bytes.IndexByte(head, '\n'); i >= 0 {
+			line, head = head[:i], head[i+1:]
+		} else {
+			head = nil
+		}
+		t := bytes.TrimSpace(line)
+		if len(t) == 0 || bytes.HasPrefix(t, []byte("//")) {
+			continue
+		}
+		if len(t) < 5 || !bytes.EqualFold(t[:5], []byte("*SPEF")) {
+			return false
+		}
+		return len(t) == 5 || t[5] == ' ' || t[5] == '\t' || t[5] == '"'
+	}
+	return false
+}
+
 // extensionHint adds the small weight of the file extension.
 func extensionHint(path string, s map[ir.Dialect]int) {
 	name := strings.ToLower(filepath.Base(path))
@@ -175,6 +200,8 @@ func extensionHint(path string, s map[ir.Dialect]int) {
 		s[ir.Spectre] += 2
 	case ".dspf", ".spf":
 		s[ir.DSPF] += 2
+	case ".spef":
+		s[ir.SPEF] += 2
 	case ".cdl":
 		s[ir.CDL] += 2
 	case ".spi":
@@ -197,7 +224,7 @@ func Extension(path string) (known bool) {
 		return true
 	}
 	switch filepath.Ext(name) {
-	case ".scs", ".spectre", ".dspf", ".spf", ".cdl", ".spi", ".sp", ".hsp", ".spice",
+	case ".scs", ".spectre", ".dspf", ".spf", ".spef", ".cdl", ".spi", ".sp", ".hsp", ".spice",
 		".cir", ".ckt", ".net", ".netlist", ".inc", ".lib", ".mod", ".l", ".pex", ".pxi":
 		return true
 	}

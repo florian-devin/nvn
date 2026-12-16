@@ -12,6 +12,7 @@ import (
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse/item"
 	"github.com/florian-devin/nvn/internal/parse/para"
+	"github.com/florian-devin/nvn/internal/parse/spef"
 	"github.com/florian-devin/nvn/internal/parse/spice"
 	"github.com/florian-devin/nvn/internal/source"
 )
@@ -31,6 +32,8 @@ type fileResult struct {
 	// para describes the file for parasitic reduction.
 	para        *para.File
 	spectrePara *para.File
+	// spef is the header of a SPEF file.
+	spef *spef.Header
 
 	fixOnce     sync.Once
 	lines       int64
@@ -164,6 +167,10 @@ func readFile(o *Options, k fileKey) *fileResult {
 	default:
 		r.dialect, r.confidence = det.Dialect, ir.Assumed
 	}
+	if r.dialect == ir.SPEF {
+		readSPEF(o, sf, r, head)
+		return r
+	}
 	init := chunkCtx{lang: r.dialect}
 	pc := &chunkParser{o: o, r: r, entry: k.entry}
 	pc.prepare(head)
@@ -266,9 +273,14 @@ func contexts(chunks []chunkResult, init chunkCtx) map[int]chunkCtx {
 // gzipPass decompresses a gzip file in one stream and parses its chunks in
 // parallel; with only set, only those chunks are parsed.
 func gzipPass(o *Options, sf *source.File, only map[int]chunkCtx, parse func(source.Chunk) chunkResult) ([]chunkResult, error) {
+	return gzipPassAligned(o, sf, only, source.AlignStart, parse)
+}
+
+// gzipPassAligned is gzipPass with another chunk alignment rule.
+func gzipPassAligned(o *Options, sf *source.File, only map[int]chunkCtx, align source.Aligner, parse func(source.Chunk) chunkResult) ([]chunkResult, error) {
 	ch := make(chan source.Chunk, o.Pool.Workers())
 	errc := make(chan error, 1)
-	go func() { errc <- sf.GzipChunks(o.ChunkSize, ch) }()
+	go func() { errc <- sf.GzipChunksAligned(o.ChunkSize, ch, align, nil) }()
 	var mu sync.Mutex
 	results := map[int]chunkResult{}
 	count := 0

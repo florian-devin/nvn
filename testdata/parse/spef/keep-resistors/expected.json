@@ -1,0 +1,297 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 538,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 47
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "cpl": {
+      "name": "cpl",
+      "ports": [
+        "a",
+        "b",
+        "c"
+      ],
+      "port_dirs": [
+        "I",
+        "I",
+        "I"
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1@a",
+          "nodes": [
+            "a",
+            "a:1"
+          ],
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:23:1"
+        },
+        {
+          "name": "R2@a",
+          "nodes": [
+            "a:1",
+            "a:2"
+          ],
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:24:1"
+        },
+        {
+          "name": "R1@b",
+          "nodes": [
+            "b",
+            "b:1"
+          ],
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:36:1"
+        },
+        {
+          "name": "R1@c",
+          "nodes": [
+            "c",
+            "c:1"
+          ],
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "parasitic": true,
+          "kind": "res",
+          "loc": "0:46:1"
+        }
+      ],
+      "parasitics": {
+        "resistors": 0,
+        "same_net": 0,
+        "capacitors": 10,
+        "aggregated": 6,
+        "intra_net": 1,
+        "mirrored": 3,
+        "endpoints": {
+          "section": 0,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "a:1"
+            ],
+            "sum": {
+              "f": 5e-16,
+              "units_1e-24": "500000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@a",
+                "value": 5e-16,
+                "loc": "0:18:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "0",
+              "b:1"
+            ],
+            "sum": {
+              "f": 4e-16,
+              "units_1e-24": "400000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@b",
+                "value": 4e-16,
+                "loc": "0:31:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "a:1",
+              "b:1"
+            ],
+            "sum": {
+              "f": 2e-16,
+              "units_1e-24": "200000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C2@a",
+                "value": 2e-16,
+                "loc": "0:19:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "a:1",
+              "c:1"
+            ],
+            "sum": {
+              "f": 3e-16,
+              "units_1e-24": "300000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C4@a",
+                "value": 3e-16,
+                "loc": "0:21:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "a:2",
+              "b:1"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C3@a",
+                "value": 1e-16,
+                "loc": "0:20:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "b:1",
+              "c:1"
+            ],
+            "sum": {
+              "f": 2.5e-16,
+              "units_1e-24": "250000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C4@b",
+                "value": 2.5e-16,
+                "loc": "0:34:1"
+              }
+            ]
+          }
+        ]
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "cpl",
+      "R_UNIT": "1 OHM",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "nets": [
+      {
+        "name": "a",
+        "total_cap": {
+          "raw": "1e-15",
+          "num": 1e-15
+        },
+        "nodes": [
+          {
+            "node": "a",
+            "kind": "P",
+            "loc": "0:16:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:14:1"
+      },
+      {
+        "name": "b",
+        "total_cap": {
+          "raw": "1e-15",
+          "num": 1e-15
+        },
+        "nodes": [
+          {
+            "node": "b",
+            "kind": "P",
+            "loc": "0:29:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:27:1"
+      },
+      {
+        "name": "c",
+        "total_cap": {
+          "raw": "5e-16",
+          "num": 5e-16
+        },
+        "nodes": [
+          {
+            "node": "c",
+            "kind": "P",
+            "loc": "0:41:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:39:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 28
+  },
+  "diagnostics": [
+    {
+      "code": "SPEF-W-COUPLING-MISMATCH",
+      "severity": "warning",
+      "side": "A",
+      "message": "coupling capacitance between b:1 and c:1 is 2.5e-16 F in the section of b and 2e-16 F in the section of c; b is used",
+      "loc": "0:34:1",
+      "related": [
+        "0:44:1"
+      ]
+    }
+  ]
+}

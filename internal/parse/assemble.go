@@ -151,6 +151,8 @@ type frame struct {
 	copyRuns bool
 	depth    int
 	baseDeep int // scope depth when the file started
+	// spef is the state of a SPEF file.
+	spef *spefFile
 }
 
 // Load parses the netlist of one side.
@@ -378,6 +380,10 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	f.copyRuns = a.used[r] > 0 || a.shared != nil
 	a.used[r]++
 	a.prefetch(r, f)
+	if r.spef != nil && f.mode == ir.ReadFull && !a.discover {
+		a.spefOpen(r, f)
+		defer a.spefClose(r, f)
+	}
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
 			a.item(r.chunks[ci].items[ii], f)
@@ -695,7 +701,8 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		} else {
 			a.nl.Stats.Ignored["."+it.Name]++
 		}
-	case item.Unsupported:
+	case item.Unsupported, item.SPEFPort:
+		a.spefItem(it, f)
 	}
 }
 
@@ -728,7 +735,7 @@ func (a *assembler) dspfItem(it *item.Item, f *frame) {
 			d.Divider = it.Text
 		case "DELIMITER":
 			d.Delimiter = it.Text
-		case "BUSBIT":
+		case "BUSBIT", "BUS_DELIMITER":
 			d.BusBit = it.Text
 		case "GROUND_NET":
 			d.GroundNet = it.Text
@@ -754,15 +761,21 @@ func (a *assembler) dspfItem(it *item.Item, f *frame) {
 			}
 			return
 		}
-		for i := 0; i+3 < len(it.Names); i += 4 {
-			node, kind, inst, pin := it.Names[i], it.Names[i+1], it.Names[i+2], it.Names[i+3]
-			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Loc: it.Locs[i/4]})
+		const nf = item.NodeFields
+		for i := 0; i+nf-1 < len(it.Names); i += nf {
+			node, kind, inst, pin, cell := it.Names[i], it.Names[i+1], it.Names[i+2], it.Names[i+3], it.Names[i+4]
+			loc := it.Locs[i/nf]
+			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Cell: cell, Loc: loc})
 			if key := ir.Key(node); key != netKey {
 				a.dspf.pins[key] = netKey
 			}
 			if kind == "I" {
 				s := a.scope()
-				a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: inst, loc: it.Locs[i/4]})
+				if f.spef != nil {
+					f.spef.pin(inst, pin, node, cell, loc)
+					continue
+				}
+				a.dspf.insts[s] = append(a.dspf.insts[s], dspfInst{inst: inst, loc: loc})
 			}
 		}
 	case item.InstanceSection:

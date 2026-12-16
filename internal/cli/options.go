@@ -167,7 +167,7 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
 	{long: "sections", command: "parse", help: "List the library sections of the entry files, each read as in a library comparison, with their counts (with --json, write them as JSON).",
 		set: func(o *options, _ string) error { o.sections = true; return nil }},
-	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf.",
+	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf, spef.",
 		set: func(o *options, v string) error { o.dialect = v; return nil }},
 	{long: "dialect-a", arg: "D", command: "parse,compare,interactive", help: "Force the dialect of side A (nvn parse: same as --dialect).",
 		set: func(o *options, v string) error { o.dialectA = v; return nil }},

@@ -128,13 +128,15 @@ id node1 node2 value
   the names shown as contributors and, with
   `parasitic_resistors = keep`, the names of the kept elements.
 - **REQ-DIA-014** A coupling capacitor is usually listed in the `*CAP`
-  sections of both its nets. nvn MUST count it once: for every net pair,
-  the coupling capacitors listed in the section of each net are summed
-  separately; when both nets list capacitors for the pair, the sum of the
-  net whose key sorts first is used, otherwise the one that exists. When
-  the two sums differ by more than 0.1 %, `SPEF-W-COUPLING-MISMATCH` is
-  raised for the pair. The parasitic summary counts the capacitors left
-  out this way as `mirrored`.
+  sections of both its nets. nvn MUST count it once: the coupling
+  capacitors between the same two candidate nets (the nets the two nodes
+  are named after, before folding: `a:1 b:2` is between `a` and `b`; an
+  instance pin is its own candidate) are summed per section that lists
+  them, and only the sum of the section whose net name sorts first (by
+  key) is used. When another section's sum differs from it by more than
+  0.1 %, `SPEF-W-COUPLING-MISMATCH` is raised. The parasitic summary
+  counts the capacitors left out as `mirrored`. *show all* lists the same
+  capacitors.
 - Reduced nets (`*R_NET`, `*R_PNET`) raise `PAR-W-UNSUPPORTED` once per
   file and are skipped up to their `*END`; so are hierarchical SPEF
   definitions (`*DEFINE`, `*PDEFINE`), with the same diagnostic.

@@ -193,6 +193,9 @@ type Parasitics struct {
 	Aggregated  int64 `json:"aggregated"`
 	IntraNet    int64 `json:"intra_net"`
 	BelowMinCap int64 `json:"below_min_cap,omitempty"`
+	// Mirrored counts the SPEF coupling capacitors left out because the
+	// other net's section lists the same capacitors (REQ-DIA-014).
+	Mirrored int64 `json:"mirrored,omitempty"`
 	// Unfolded counts the parasitic resistors kept as devices because they
 	// join two distinct named nets (REQ-CMP-031).
 	Unfolded int `json:"unfolded,omitempty"`
@@ -220,6 +223,8 @@ type DSPFNode struct {
 	Kind string `json:"kind"` // "P" or "I"
 	Inst string `json:"inst,omitempty"`
 	Pin  string `json:"pin,omitempty"`
+	// Cell is the driving cell of a SPEF *I record (*D), if any.
+	Cell string `json:"cell,omitempty"`
 	Loc  Loc    `json:"loc"`
 }
 

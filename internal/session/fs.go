@@ -15,7 +15,7 @@ import (
 var extensionHints = map[string]string{
 	".sp": "spice", ".spi": "cdl", ".spice": "spice", ".cir": "spice", ".net": "spice", ".ckt": "spice",
 	".hsp": "hspice", ".hspice": "hspice", ".lib": "spice", ".inc": "spice", ".mod": "spice",
-	".cdl": "cdl", ".scs": "spectre", ".spectre": "spectre", ".dspf": "dspf", ".spf": "dspf", ".pex": "dspf",
+	".cdl": "cdl", ".scs": "spectre", ".spectre": "spectre", ".dspf": "dspf", ".spf": "dspf", ".pex": "dspf", ".spef": "spef",
 	".eldo": "eldo", ".ckt.eldo": "eldo",
 }
 

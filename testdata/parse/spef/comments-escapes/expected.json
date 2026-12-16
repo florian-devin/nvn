@@ -1,0 +1,157 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.spef",
+      "dialect": "spef",
+      "confidence": "forced",
+      "size": 474,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 30
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [],
+    "loc": "-"
+  },
+  "subckts": {
+    "esc": {
+      "name": "esc",
+      "ports": [
+        "bus[0]",
+        "bus[1]"
+      ],
+      "port_dirs": [
+        "I",
+        "I"
+      ],
+      "body": "full",
+      "elements": [],
+      "parasitics": {
+        "resistors": 2,
+        "same_net": 2,
+        "capacitors": 3,
+        "aggregated": 2,
+        "intra_net": 0,
+        "mirrored": 1,
+        "endpoints": {
+          "section": 7,
+          "naming": 0,
+          "network": 0
+        },
+        "cap_pairs": [
+          {
+            "nets": [
+              "0",
+              "bus[0]"
+            ],
+            "sum": {
+              "f": 2e-16,
+              "units_1e-24": "200000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C1@bus[0]",
+                "value": 2e-16,
+                "loc": "0:17:1"
+              }
+            ]
+          },
+          {
+            "nets": [
+              "bus[0]",
+              "bus[1]"
+            ],
+            "sum": {
+              "f": 1e-16,
+              "units_1e-24": "100000000"
+            },
+            "count": 1,
+            "top": [
+              {
+                "name": "C2@bus[0]",
+                "value": 1e-16,
+                "loc": "0:18:1"
+              }
+            ]
+          }
+        ],
+        "net_res": [
+          {
+            "net": "bus[0]",
+            "sum": {
+              "ohm": 4,
+              "units_1e-9": "4000000000"
+            },
+            "count": 1
+          },
+          {
+            "net": "bus[1]",
+            "sum": {
+              "ohm": 4,
+              "units_1e-9": "4000000000"
+            },
+            "count": 1
+          }
+        ],
+        "res_summed": 2
+      },
+      "loc": "0:1:1"
+    }
+  },
+  "models": {},
+  "dspf": {
+    "header": {
+      "C_UNIT": "1 FF",
+      "DELIMITER": ":",
+      "DESIGN": "esc",
+      "SPEF": "IEEE 1481-1998"
+    },
+    "divider": "/",
+    "delimiter": ":",
+    "nets": [
+      {
+        "name": "bus[0]",
+        "total_cap": {
+          "raw": "3e-16",
+          "num": 3e-16
+        },
+        "nodes": [
+          {
+            "node": "bus[0]",
+            "kind": "P",
+            "loc": "0:15:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:13:1"
+      },
+      {
+        "name": "bus[1]",
+        "total_cap": {
+          "raw": "1e-16",
+          "num": 1e-16
+        },
+        "nodes": [
+          {
+            "node": "bus[1]",
+            "kind": "P",
+            "loc": "0:25:1"
+          }
+        ],
+        "sub_nodes": 0,
+        "loc": "0:23:1"
+      }
+    ]
+  },
+  "stats": {
+    "statements": 15
+  },
+  "diagnostics": []
+}

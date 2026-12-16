@@ -16,7 +16,7 @@ import (
 var (
 	subcommands = []string{"compare", "parse", "presets", "version", "help"}
 	helpTopics  = []string{"compare", "parse", "presets", "version", "resources"}
-	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf"}
+	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 
 // argValues returns the fixed values of an option argument, nil when the
@@ -96,7 +96,7 @@ func ManPage(version, date string) string {
 		p(".br")
 	}
 	p(".SH DESCRIPTION")
-	p(`\fBnvn\fR compares two netlists \(em typically a schematic netlist and its post\-layout extraction \(em and shows the differences in Firefox. It reads the SPICE, HSPICE, Eldo, CDL, Spectre and DSPF dialects, pairs devices and nets by connectivity, and reports missing and extra devices, connection differences, parameter differences beyond a tolerance, and parasitic capacitance per net pair.`)
+	p(`\fBnvn\fR compares two netlists \(em typically a schematic netlist and its post\-layout extraction \(em and shows the differences in Firefox. It reads the SPICE, HSPICE, Eldo, CDL, Spectre and DSPF dialects and SPEF parasitics, pairs devices and nets by connectivity, and reports missing and extra devices, connection differences, parameter differences beyond a tolerance, and parasitic capacitance per net pair.`)
 	p(".PP")
 	p(`\fIA\fR and \fIB\fR are each a file or a folder. nvn never uses the network: the interface is served on 127.0.0.1 behind a secret token, and every asset, including the user guide (\fB/docs\fR), is part of the executable.`)
 	p(".SH COMMANDS")

@@ -284,6 +284,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			}
 		}
 	}
+	f.mirrors(add)
 	f.resistance()
 	f.probe(rules)
 	f.collect(rules)
@@ -306,6 +307,92 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	}
 	f.P.Unfolded = len(f.Kept)
 	return f
+}
+
+// mirrors adds the SPEF coupling capacitors (REQ-DIA-014). The same
+// capacitor is usually listed in the sections of both its nets: per pair
+// of candidate names, the capacitors are summed per section that lists
+// them, and only the section whose net key sorts first is used; the
+// others are counted as mirrored.
+func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
+	type listing struct {
+		s string
+		p *Pair
+	}
+	groups := map[[2]string][]listing{}
+	for _, r := range f.sc.Runs {
+		for k, p := range r.Mirrors {
+			ab := [2]string{k[0], k[1]}
+			ls := groups[ab]
+			found := false
+			for i := range ls {
+				if ls[i].s == k[2] {
+					q := ls[i].p
+					q.Sum.AddSum(p.Sum)
+					q.Count += p.Count
+					for _, c := range p.Top {
+						keepTop(&q.Top, c, f.rules.Top, false)
+					}
+					found = true
+					break
+				}
+			}
+			if !found {
+				q := &Pair{Sum: p.Sum, Count: p.Count, Top: append([]ir.Contributor(nil), p.Top...)}
+				groups[ab] = append(ls, listing{k[2], q})
+			}
+		}
+	}
+	keys := make([][2]string, 0, len(groups))
+	for ab := range groups {
+		keys = append(keys, ab)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i][0] != keys[j][0] {
+			return keys[i][0] < keys[j][0]
+		}
+		return keys[i][1] < keys[j][1]
+	})
+	for _, ab := range keys {
+		ls := groups[ab]
+		sort.Slice(ls, func(i, j int) bool { return ls[i].s < ls[j].s })
+		use := ls[0]
+		for _, o := range ls[1:] {
+			f.P.Mirrored += o.p.Count
+			a, b := use.p.Sum.Float64(), o.p.Sum.Float64()
+			if abs(a-b) > 1e-3*max(abs(a), abs(b)) {
+				var l *ir.Loc
+				if len(use.p.Top) > 0 {
+					l = &use.p.Top[0].Loc
+				}
+				d := f.Diags.Addf("SPEF-W-COUPLING-MISMATCH", l, "coupling capacitance between %s and %s is %g F in the section of %s and %g F in the section of %s; %s is used",
+					f.netName(ab[0]), f.netName(ab[1]), a, f.netName(use.s), b, f.netName(o.s), f.netName(use.s))
+				if d != nil && len(o.p.Top) > 0 {
+					d.Related = []ir.Loc{o.p.Top[0].Loc}
+				}
+			}
+		}
+		add(ab[0], ab[1], use.p)
+	}
+}
+
+// mirrorSections returns, per candidate pair of the SPEF coupling
+// capacitors collected for a re-scan, the section Fold used: the one
+// whose key sorts first.
+func (f *Folding) mirrorSections() map[[2]string]string {
+	use := map[[2]string]string{}
+	for _, r := range f.sc.Runs {
+		for _, c := range r.Collected {
+			if c.S == "" {
+				continue
+			}
+			ab := [2]string{c.A, c.B}
+			if s, ok := use[ab]; !ok || c.S < s {
+				use[ab] = c.S
+			}
+		}
+	}
+	return use
 }
 
 // resistance sums the folded resistors per net (REQ-CMP-063): those
@@ -548,8 +635,13 @@ func (f *Folding) collect(rules *Rules) {
 		return
 	}
 	pairs := map[[2]int32]int{}
+	use := f.mirrorSections()
 	for _, r := range f.sc.Runs {
-		for _, c := range r.Collected {
+		for i := range r.Collected {
+			c := &r.Collected[i]
+			if c.S != "" && use[[2]string{c.A, c.B}] != c.S {
+				continue // mirrored (REQ-DIA-014)
+			}
 			x, y := f.rep[f.find(f.resolve(f.key(c.A)))], f.rep[f.find(f.resolve(f.key(c.B)))]
 			if x == y {
 				continue

@@ -43,10 +43,14 @@ const (
 	BlockClose                  // Spectre '}'
 	DSPFHeader                  // DSPF header record: Name (keyword), Text (value)
 	DSPFNet                     // *|NET: Name, Text (total capacitance)
-	DSPFNode                    // consecutive *|P, *|I: Names [node, kind, inst, pin]…, Locs
+	DSPFNode                    // consecutive *|P, *|I (SPEF *P, *I): Names [node, kind, inst, pin, cell]…, Locs
 	DSPFSubNode                 // consecutive *|S: Count, Names (nodes not named net<delim>index)
 	InstanceSection             // DSPF instance section starts
+	SPEFPort                    // consecutive SPEF *PORTS entries: Names [name, dir]…, Locs
 )
+
+// NodeFields is the number of Names of one DSPFNode record.
+const NodeFields = 5
 
 // Item is one entry of a chunk result.
 type Item struct {
@@ -95,7 +99,7 @@ func (it *Item) Statements() int {
 	switch it.Kind {
 	case DSPFSubNode:
 		return it.Count
-	case DSPFNode:
+	case DSPFNode, SPEFPort:
 		return len(it.Locs)
 	}
 	return 1
