@@ -59,7 +59,7 @@ env -i PATH=/usr/bin:/bin DISPLAY="${DISPLAY:?}" \
   XDG_CACHE_HOME="$work/priv/cache" XDG_DATA_HOME="$work/priv/data" \
   GIO_MODULE_DIR="$rt/gio-modules" GSETTINGS_BACKEND=memory FONTCONFIG_FILE="$rt/fonts/fonts.conf" \
   "$rt/nvn-window" "$work/priv" --remote-debugging-port=9222 \
-  <"$work/in" 3>"$work/events" >"$work/helper.err" 2>&1 &
+  <"$work/in" 3>"$work/events" >"$work/helper.err" 2>&1 4>&- &
 helper=$!
 echo "$url" >&4
 
