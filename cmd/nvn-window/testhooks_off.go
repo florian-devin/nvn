@@ -6,12 +6,12 @@ package main
 // window_test build tag) accepts none: arguments after the private
 // temporary directory are ignored, and CEF reads no switch from the
 // command line.
-// testBuild reports a build with the window_test tag.
-const testBuild = false
-
 type testOptions struct {
 	debugPort      int
 	closeAfterLoad bool
 }
 
 func parseTestOptions([]string) testOptions { return testOptions{} }
+
+// testBuild reports a build with the window_test tag.
+const testBuild = false
