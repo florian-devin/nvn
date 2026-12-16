@@ -38,4 +38,3 @@ func DetectSandbox(read func(string) ([]byte, error), probe func() bool) (mode, 
 	}
 	return SandboxNamespace, ""
 }
-
