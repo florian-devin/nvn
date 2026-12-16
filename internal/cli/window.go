@@ -84,8 +84,15 @@ func startWindow(env Env, url, tmp string, timeout time.Duration, signals <-chan
 	}
 	// REQ-CLI-015: the URL, with its token, only on stdin.
 	if _, err := h.stdin.WriteString(url + "\n"); err != nil {
-		h.stop()
-		return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + err.Error()}
+		// The helper is already gone (the dynamic loader failed, for
+		// example): its exit says why better than the broken pipe.
+		select {
+		case exitErr := <-h.exited:
+			return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + h.exitText(exitErr)}
+		case <-time.After(2 * time.Second):
+			h.stop()
+			return nil, nil, &window.Unavailable{Reason: "cannot start the window helper: " + err.Error()}
+		}
 	}
 
 	timer := time.NewTimer(timeout)
