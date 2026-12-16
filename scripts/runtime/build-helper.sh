@@ -35,7 +35,7 @@ strip --strip-unneeded "$out/nvn-window-subprocess"
 
 export PATH="$GOROOT/bin:$PATH" GOCACHE="$work/gocache" GOPATH="$work/gopath" \
   GOTOOLCHAIN=local GOFLAGS=-mod=readonly CGO_ENABLED=1 \
-  CGO_CFLAGS="-O2 -I$dist" CGO_LDFLAGS="-L$dist/Release $rpath"
+  CGO_CFLAGS="-g -O2 -I$dist" CGO_LDFLAGS="-L$dist/Release $rpath"
 (cd "$src" && go build -trimpath -buildvcs=false -tags "$tags" \
   -o "$work/nvn-window" ./cmd/nvn-window)
 if [ -n "$debug" ]; then cp "$work/nvn-window" "$debug"; fi

@@ -115,7 +115,9 @@ for case in "$out closed release" "$testrt open test"; do
     if [ -n "$addrs" ]; then
       echo "runtime: crash report of the $3 helper, mapped:" >&2
       "$docker" run --rm -v "$tools:/tools:ro" nvn-runtime-builder \
-        addr2line -f -i -C -e "/tools/nvn-window-$3.debug" $addrs >&2 || true
+        sh -c 'addr2line -f -i -C -e "$0" "$@"; r=$(printf "%d" "$2");
+          objdump -d -l --no-show-raw-insn --start-address=$((r - 96)) --stop-address=$((r + 16)) "$0" | tail -n 60' \
+        "/tools/nvn-window-$3.debug" $addrs >&2 || true
     fi
     echo "runtime: the helper check failed ($3 helper)" >&2
     exit 1
