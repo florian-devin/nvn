@@ -23,7 +23,11 @@ fail() {
   echo "helper-check: $*" >&2
   for f in "$work"/events "$work"/helper.err "$work"/priv/cef.log "$work"/nvn.out; do
     [ -s "$f" ] || continue
-    echo "--- $f" >&2
+    echo "--- $f ($(wc -l <"$f") lines)" >&2
+    if [ "$(wc -l <"$f")" -gt 120 ]; then
+      head -n 60 "$f" >&2
+      echo "[...]" >&2
+    fi
     tail -n 60 "$f" >&2
   done
   exit 1
