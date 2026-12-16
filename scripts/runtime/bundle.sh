@@ -26,7 +26,7 @@ host_lib() {
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-tar -C "$work" -xjf "$archive"
+tar -C "$work" -xf "$archive"
 dist=$(find "$work" -mindepth 1 -maxdepth 1 -type d -name 'cef_binary_*' | head -n 1)
 [ -n "$dist" ] || { echo "bundle: no cef_binary_* directory in $archive" >&2; exit 1; }
 cef_version=$(sed -n 's/^#define CEF_VERSION "\(.*\)"$/\1/p' "$dist/include/cef_version.h")

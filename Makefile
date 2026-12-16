@@ -8,7 +8,7 @@
 #   make e2e          end-to-end tests (Firefox) in an offline network namespace
 #   make release      release archives in dist/ (VERSION=x.y.z)
 #   make runtime      window runtime in dist/runtime-<arch> (Docker; CEF from
-#                     cef.lock, or CEF_DIST=/path/to/cef_binary_….tar.bz2)
+#                     cef.lock, or CEF_DIST=/path/to/cef_binary_….tar.xz)
 
 VERSION ?= $(shell git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null | sed 's/^v//')
 ifeq ($(VERSION),)

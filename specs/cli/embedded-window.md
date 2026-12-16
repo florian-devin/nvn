@@ -262,7 +262,7 @@ nvn-<version>-linux-<arch>/
     is reviewed again for the next.
 - A machine without network access builds `nvn` and the helper from the
   source archive when given the CEF distribution named in `cef.lock`
-  (`CEF_DIST=/path/to/cef_binary_….tar.bz2`) and the Rocky Linux 8
+  (`CEF_DIST=/path/to/cef_binary_….tar.xz`) and the Rocky Linux 8
   packages; without them it builds `nvn` only (REQ-GEN-006 is unchanged
   for `nvn`).
 

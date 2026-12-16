@@ -3,7 +3,7 @@
 # for one architecture and checks its SHA-256 (REQ-CLI-014).
 #
 # Usage: scripts/runtime/fetch-cef.sh amd64|arm64 OUTDIR
-# Prints the path of the archive. With CEF_DIST=/path/to/cef_binary_….tar.bz2
+# Prints the path of the archive. With CEF_DIST=/path/to/cef_binary_….tar.xz
 # no download is made: the given file is checked and used (offline builds).
 set -eu
 . "$(dirname "$0")/lock.sh"
