@@ -82,14 +82,18 @@ go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
   no browser installed; Firefox stays the fallback
   ([spec](specs/cli/embedded-window.md)). Implemented on `main`, not yet
   released.
-- **Parallel efficiency targets**: the parasitic fold and the matching
-  refinement still run sequentially, so the parallel efficiency target
-  (REQ-GEN-027) is not met yet; class L and XL runs on a reference host
-  (REQ-GEN-021) are still to be made.
+### Known limitations
+
+- Parallel efficiency is about 30 % with 4 workers: the parasitic fold
+  and the matching refinement still run sequentially, so REQ-GEN-027 is
+  not met.
+- Classes L and XL have not been run on a reference host yet
+  (REQ-GEN-021): support for netlists up to 100 GB is extrapolated from
+  scaling tests up to 2 GB.
 
 ### Planned features
 
-Candidates, not scheduled yet ([roadmap](specs/roadmap.md#after-10-candidates)):
+Candidates, not scheduled yet (see the [roadmap](specs/roadmap.md#after-10-candidates)):
 
 - Point-to-point resistance between the pins of a net.
 - Back-annotation of SPEF parasitics onto a schematic netlist of the same
@@ -99,7 +103,8 @@ Candidates, not scheduled yet ([roadmap](specs/roadmap.md#after-10-candidates)):
 - Light theme.
 - Netlist anonymiser (`nvn anonymize`) to share bug reports without
   proprietary names.
-- Parallel parasitic fold and parallel refinement rounds.
+- Parallel parasitic fold and parallel refinement rounds, to remove the
+  parallel efficiency limitation above.
 - Lower memory per device.
 
 ## Building
@@ -115,6 +120,7 @@ make release      # archives in dist/
 
 | Topic | Where |
 | --- | --- |
+| User guide | [`docs/user-guide/`](docs/user-guide/index.md) |
 | Product vision and requirements | [`specs/product/`](specs/product/) |
 | Architecture and packaging | [`specs/architecture/`](specs/architecture/) |
 | `nvn` command line | [`specs/cli/`](specs/cli/) |

@@ -155,6 +155,14 @@ step:
 | 5 | `feat/ui-models` (done) | API, Load screen in library mode, Models and Sections tabs, HTML report (REQ-UI-012). | End-to-end scenario 9 passes in Firefox. |
 | 6 | `feat/model-card-flag` (done) | `model_changed` in netlist comparisons (REQ-CMP-090). | Golden case: same netlist, one card parameter changed. |
 
+## 1.3 (v1.3.0, 2026-12-16)
+
+Released on 2026-12-16 with: per-net resistance comparison and SPEF
+input (below), series MOS stack merging (`merge_series_mos`,
+REQ-CMP-034), manual device pairs (`device_map`, REQ-CMP-044…046) and the
+`--max-differences`, `--max-diagnostics` and `--no-diagnostics` options
+of `nvn compare`.
+
 ## Per-net resistance comparison
 
 Delivered after 1.2 on one branch
@@ -198,6 +206,9 @@ product owner on 2026-12-15.
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:
   `device_map` and *Pair with…* ([manual device pairs](comparison/matching.md#manual-device-pairs)).
 - Point-to-point resistance between the pins of a net.
+- Net waiver targets, device type rules and workers in the Settings
+  dialog, and settings that apply without restarting nvn (left over from
+  M7).
 - Light theme.
 - ~~SPEF input.~~ Done ([SPEF](parsing/dialects/spef.md)). Back-annotation
   of SPEF parasitics onto a schematic netlist of the same cell.
