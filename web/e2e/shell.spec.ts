@@ -39,10 +39,16 @@ test("pages and the API refuse requests without the token", async ({ page, nvn, 
     await page.goto(nvn.url);
     await page.context().clearCookies();
   }
-  // Firefox under Playwright sometimes never fires "load" for a 401
-  // response; the text below proves the page rendered.
-  const res = await page.goto(nvn.origin + "/", { waitUntil: "commit" });
-  expect(res?.status()).toBe(401);
+  // Firefox under Playwright sometimes never reports the navigation to a
+  // 401 page as committed, even with waitUntil "commit" (seen on #34 and
+  // #37): navigate from the page and wait for the response and the text.
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url() === nvn.origin + "/"),
+    page.evaluate((u) => {
+      location.href = u;
+    }, nvn.origin + "/"),
+  ]);
+  expect(res.status()).toBe(401);
   await expect(page.getByText("session link printed by nvn")).toBeVisible();
 
   const api = await request.get(nvn.origin + "/api/v1/session");
