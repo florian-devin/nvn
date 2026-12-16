@@ -40,13 +40,15 @@ fail=0
 count=0
 for f in $elfs; do
   count=$((count + 1))
-  out=$("$loader" --list "$f" 2>&1) || {
+  # LD_BIND_NOW and LD_WARN make the loader resolve every symbol, as
+  # ldd -r does: a missing symbol or symbol version shows up too.
+  out=$(LD_BIND_NOW=1 LD_WARN=1 "$loader" --list "$f" 2>&1) || {
     echo "FAIL $f: the loader cannot list it:" >&2
     echo "$out" >&2
     fail=1
     continue
   }
-  bad=$(echo "$out" | grep -E 'not found|=> /' | grep -v "=> $rt/" |
+  bad=$(echo "$out" | grep -E 'not found|undefined symbol|=> /' | grep -v "=> $rt/" |
     grep -Ev '=> /(usr/)?lib(64)?/(libc|libm|libdl|libpthread|librt|libresolv)\.so\.[0-9]+ ' || true)
   if [ -n "$bad" ]; then
     echo "FAIL $f:" >&2
