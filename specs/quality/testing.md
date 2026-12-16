@@ -336,8 +336,9 @@ For the planned [embedded window](../cli/embedded-window.md):
 
   In the first run the smoke container has a network (Docker's bridge),
   and `tcpdump` in a container that shares its network namespace
-  captures every packet on every interface that is not to or from
-  `127.0.0.1` or `::1`, from before nvn starts to the end: the capture
+  captures every IP packet on every interface that is not to or from
+  `127.0.0.1` or `::1` (ARP is left out: the kernel announces the
+  container's address when its interface comes up), from before nvn starts to the end: the capture
   must be empty (REQ-CLI-017, REQ-GEN-008).
 - **Go tests with a fake helper** (`internal/cli/window_test.go`, a shell
   script in a fake runtime): the window line and no browser; the URL on
