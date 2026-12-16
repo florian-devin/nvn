@@ -135,7 +135,8 @@ id node1 node2 value
   them, and only the sum of the section whose net name sorts first (by
   key) is used. When another section's sum differs from it by more than
   0.1 %, `SPEF-W-COUPLING-MISMATCH` is raised. The parasitic summary
-  counts the capacitors left out as `mirrored`. *show all* lists the same
+  counts the capacitors left out as `mirrored` (also those below
+  `min_cap`: only the used listing counts toward `below_min_cap`). *show all* lists the same
   capacitors.
 - Reduced nets (`*R_NET`, `*R_PNET`) raise `PAR-W-UNSUPPORTED` once per
   file and are skipped up to their `*END`; so are hierarchical SPEF
@@ -179,10 +180,14 @@ nvn builds one instance per instance named in `*I` records.
      section in effect at its start (`*CAP` or `*RES`, and the net): it
      parses from its first *anchor* (`*D_NET`, `*R_NET`, `*END`, or a
      header or top-level keyword) and keeps the lines before it, up to
-     1 MiB. Once every chunk is parsed, the sections in effect are
-     known in chunk order and the kept lines are parsed with them; a
-     chunk with more lines before its first anchor, or that starts inside
-     a `/* … */` comment, is read and parsed again.
+     1 MiB. A chunk that closes a `/* … */` comment is also parsed for a
+     start inside the comment (its anchor line keeps the comment state at
+     its start: `*/ *D_NET n 1` starts net `n`). Once every chunk is
+     parsed, the sections in effect are known in chunk order, the parse
+     that matches the comment state is used and the kept lines are parsed
+     with the known section; a chunk with more lines before its first
+     anchor is read and parsed again, unless they are name map entries or
+     lines of a skipped section, which give nothing.
 - Total capacitance and every reduction aggregate are exact
   ([REQ-CMP-062](../../comparison/capacitance.md#exact-sums)), so the
   merge order does not change sums.
@@ -198,6 +203,7 @@ SPEF files use the DSPF part of the model (`DSPFInfo`,
 ## Fixtures
 
 `testdata/parse/spef/`: `header-units`, `name-map`, `coupling-mirror`,
-`instances`, `reduced-net`, `comments-escapes`, `keep-resistors`;
+`instances`, `reduced-net`, `comments-escapes`, `keep-resistors`,
+`comment-boundary`, `name-map-comments`;
 `testdata/rosetta/inv-chain/extracted.spef` (the parasitics of
 `extracted.dspf`).
