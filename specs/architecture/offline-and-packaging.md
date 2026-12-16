@@ -44,7 +44,7 @@ internet access**. Offline operation is a hard requirement, not a fallback.
 | OS | **RHEL 8 minimum** (and its rebuilds Rocky/Alma 8), RHEL 9 and later; other Linux distributions with kernel ≥ 4.18 are best effort |
 | CPU | x86_64 (amd64), aarch64 (arm64) |
 | Browser | Firefox ESR 115 or later, including the Ubuntu snap package |
-| Embedded window (planned) | No browser needed: the full archive ships a Chromium engine (CEF) and its libraries; the host provides glibc ≥ 2.28 and a display — [embedded window](../cli/embedded-window.md#contents-and-host-baseline) |
+| Embedded window | No browser needed: the full archive ships a Chromium engine (CEF) and its libraries; the host provides glibc ≥ 2.28 and a display — [embedded window](../cli/embedded-window.md#contents-and-host-baseline) |
 | Display | The `DISPLAY` of the host where nvn runs (desktop session, VNC/remote desktop, or a display inherited by an LSF job), or headless with SSH port forwarding |
 
 The UI SHOULD also work in recent Chromium-based browsers, but only Firefox is
@@ -89,15 +89,26 @@ tested and launched automatically.
 
 ## Deliverables
 
-> Planned: a second, full archive `nvn-<version>-linux-<arch>.tar.xz`
-> adds the window runtime under `libexec/nvn/` and moves `nvn` to
-> `bin/`; the archive below becomes `nvn-cli-…`
-> ([embedded window](../cli/embedded-window.md#archives)). The runtime
-> alone measures 356 MB unpacked on amd64 and 448 MB on arm64, about
-> 122 MB each compressed with xz (CEF 156, 1.4 step 3).
+Two archives per architecture
+([embedded window](../cli/embedded-window.md#archives)). The full one, the
+default download, holds `nvn` in `bin/` and the window runtime in
+`libexec/nvn/` (about 350 MB unpacked, 120 MB compressed with xz, CEF 156):
 
 ```
-nvn-<version>-linux-amd64.tar.gz
+nvn-<version>-linux-amd64.tar.xz
+├── bin/nvn                     static binary
+├── libexec/nvn/                window runtime: nvn-window, nvn-window-subprocess,
+│                               CEF, its libraries, MANIFEST, THIRD_PARTY_NOTICES.md
+├── README.md, LICENSE, THIRD_PARTY_NOTICES.md
+├── schema/nvn.result-1.json
+├── share/man/man1/nvn.1
+└── share/completions/
+```
+
+The `nvn-cli` archive holds `nvn` alone with the same documents:
+
+```
+nvn-cli-<version>-linux-amd64.tar.gz
 ├── nvn                         static binary
 ├── README.md                   quick start
 ├── LICENSE

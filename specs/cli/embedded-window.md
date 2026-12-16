@@ -313,8 +313,13 @@ nvn-<version>-linux-<arch>/
 | `nvn-<version>-linux-<arch>.tar.xz` | `bin/nvn`, the window runtime, man page, completions, schema, notices | Default download: interactive and batch use. |
 | `nvn-cli-<version>-linux-<arch>.tar.gz` | The current archive: `nvn` and its documents, no runtime | Batch use, CI, hosts where a browser is used through `--browser` or SSH port forwarding. |
 
-`scripts/release.sh` builds both, and fails when the full archive's
-runtime does not match its `MANIFEST` or its `nvn` version.
+`scripts/release.sh` builds both, from the runtimes that the CI built and
+checked for the same version (`NVN_RUNTIME_AMD64`, `NVN_RUNTIME_ARM64`),
+and fails when a runtime, or its copy in the full archive, does not pass
+`winruntime check` for that version and architecture.
+`NVN_RELEASE_CLI_ONLY=1` builds the `nvn-cli` archives alone, for local
+builds; such a set is not published. The CI builds the runtime on every
+pull request, so the release job always has one.
 
 ## Protocol between nvn and the helper
 

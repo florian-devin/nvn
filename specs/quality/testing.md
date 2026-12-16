@@ -294,7 +294,7 @@ For the planned [embedded window](../cli/embedded-window.md):
   (REQ-CLI-013, REQ-CLI-014, REQ-CLI-019, REQ-CLI-020, REQ-CLI-022).
 - **Window smoke tests** (`scripts/runtime/window-smoke.sh`, run by
   `scripts/runtime/build.sh` in the `Window runtime` workflow on amd64 and
-  arm64): the real `nvn`, built for the runtime's version with the front
+  arm64, which the CI calls for every pull request): the real `nvn`, built for the runtime's version with the front
   end, and the release runtime in the layout of the full archive
   (`bin/nvn`, `libexec/nvn/`), in the bare Rocky Linux 8 container. The X
   server (Xvfb) runs in a **separate container** and shares only its
@@ -304,8 +304,8 @@ For the planned [embedded window](../cli/embedded-window.md):
   with Docker's default seccomp and AppArmor profiles, where the
   renderer sandbox is `off`, and, on runners whose kernel allows
   unprivileged user namespaces, without them, where it must be
-  `namespace` (the team's hosts, OQ-22); scenario 6 runs only in the
-  first. Sandboxed processes are not dumpable, so the reads of scenarios
+  `namespace` (the team's hosts, OQ-22); scenario 6 and the packet
+  capture run only in the first. Sandboxed processes are not dumpable, so the reads of scenarios
   2 and 3 run as root with `CAP_SYS_PTRACE` (`docker exec --privileged`)
   and any read that fails fails the test. Scenarios:
   1. `nvn -v` (mode `auto`, on `testdata` inputs) prints `Opening the
@@ -329,13 +329,16 @@ For the planned [embedded window](../cli/embedded-window.md):
   6. `NVN_RUNTIME` pointing to an incomplete copy: `auto` prints the
      REQ-CLI-012 warning and starts a fake `firefox` from `PATH`;
      `--window` prints the reason and the URL and starts nothing.
+  7. The window opens again and Ctrl+Q is typed in it through the X
+     server (`xdotool` in the X server's container): `nvn` prints `The
+     nvn window was closed.`, exits with code 0, and no runtime process
+     is left (REQ-CLI-020).
 
-  Planned with the end-to-end suite in the real window (1.4 step 6):
-  closing the window makes `nvn` exit with code 0 (REQ-CLI-020, also
-  covered by the Go tests with a fake helper and by the helper check); a
-  link to another origin loads nothing and is logged (REQ-CLI-016); no
-  request leaves `127.0.0.1`, checked with a packet capture on every
-  interface but `lo` (REQ-CLI-017, REQ-GEN-008).
+  In the first run the smoke container has a network (Docker's bridge),
+  and `tcpdump` in a container that shares its network namespace
+  captures every packet on every interface that is not to or from
+  `127.0.0.1` or `::1`, from before nvn starts to the end: the capture
+  must be empty (REQ-CLI-017, REQ-GEN-008).
 - **Go tests with a fake helper** (`internal/cli/window_test.go`, a shell
   script in a fake runtime): the window line and no browser; the URL on
   stdin only; the private environment; stdin closed on stop; `closed`
@@ -347,12 +350,23 @@ For the planned [embedded window](../cli/embedded-window.md):
   non-zero exit after `closed` is not a crash; after `closed` alone, nvn
   waits about 5 s for the helper's exit; the note for the sandbox off;
   a process left by a helper that exits at start-up is killed.
-- **End-to-end suite in the real window** (REQ-UI-021): Playwright
-  connects to the `window_test` helper through its loopback debugging
-  port (`connectOverCDP`) and runs the whole suite with `client =
-  "window"`, on amd64 for every pull request and on arm64 nightly
-  (1.4 step 6).
-  Firefox and Chromium runs of the suite stay as they are.
+- **End-to-end suite in the real window** (REQ-UI-021,
+  `.github/workflows/e2e-window.yml`, `NVN_E2E_CLIENT=cef`): the whole
+  suite runs with its pages in the embedded window, on amd64 for every
+  pull request and on arm64 nightly. On a test's first `page.goto`, the
+  fixture (`web/e2e/window.ts`) starts the `window_test` helper of the
+  runtime built by the same run as nvn starts it (private environment,
+  the launch URL with `client=window` on stdin, messages on fd 3) with
+  `--remote-debugging-port`, waits for `ready` and connects Playwright to
+  it (`connectOverCDP`); a navigation to another nvn opens a new window.
+  The outside check listens to the window's requests. One test runs in
+  this mode only: a same-origin `target="_blank"` link opens a new window
+  with the session, and a navigation and a pop-up to another origin are
+  refused and written to the helper's error file (REQ-CLI-016). The suite
+  does not run in the offline namespace here, since the helper would be
+  root in it; the packet capture of the smoke tests covers the window
+  (REQ-GEN-008). The Firefox and Chromium runs of the suite stay as they
+  are.
 - **CEF freshness** (nightly): `cef.lock` against the CEF stable channel
   (REQ-CLI-014).
 

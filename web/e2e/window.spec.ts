@@ -1,7 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, saveOnHost, test } from "./nvn";
+import { expect, inCef, saveOnHost, test } from "./nvn";
+import { windowLog } from "./window";
 
 // The UI as the embedded window shows it: the launch URL carries
 // client=window. Covers: REQ-UI-023, REQ-API-002
@@ -39,4 +40,43 @@ test("in the window, files are chosen and written on the host", async ({ page, n
   await expect(page.getByText(/A preset of the same name exists/)).toHaveCount(0);
   expect(existsSync(path)).toBe(true);
   expect(outside).toEqual([]);
+});
+
+// The embedded window itself (NVN_E2E_CLIENT=cef). Covers: REQ-CLI-016, REQ-UI-021
+test("the window opens same-origin links in a new window and loads nothing from another origin", async ({
+  page,
+  nvn,
+}) => {
+  test.skip(!inCef, "the embedded window only");
+  await page.goto(nvn.url);
+  await expect(page.getByRole("heading", { name: "Compare two SPICE netlists" })).toBeVisible();
+
+  // A same-origin target="_blank" link: a new window of the same helper,
+  // with the session cookie.
+  const [docs] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("link", { name: "Docs" }).click(),
+  ]);
+  await docs.waitForLoadState();
+  expect(docs.url()).toBe(nvn.origin + "/docs");
+  await expect(docs.getByRole("heading").first()).toBeVisible();
+
+  // Another origin: a navigation and a pop-up are refused and logged.
+  const other = nvn.origin.replace("127.0.0.1", "127.0.0.2");
+  await page.evaluate((o) => {
+    location.href = o + "/elsewhere";
+  }, other);
+  await page.evaluate((o) => {
+    window.open(o + "/popup", "_blank");
+  }, other);
+  await expect.poll(() => windowLog(), { timeout: 5000 }).toContain(`refused`);
+  await expect.poll(() => windowLog(), { timeout: 5000 }).toContain(`${other}/elsewhere`);
+  await expect.poll(() => windowLog(), { timeout: 5000 }).toContain(`${other}/popup`);
+  expect(page.url()).toBe(nvn.origin + "/");
+  expect(
+    page
+      .context()
+      .pages()
+      .map((p) => new URL(p.url()).origin),
+  ).toEqual([nvn.origin, nvn.origin]);
 });

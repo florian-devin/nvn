@@ -1,4 +1,4 @@
-import { expect, test } from "./nvn";
+import { expect, inCef, test } from "./nvn";
 
 const csp =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
@@ -34,6 +34,11 @@ test("the launch URL opens the shell, moves the token to a cookie and loads only
 
 // Covers: REQ-GEN-012
 test("pages and the API refuse requests without the token", async ({ page, nvn, request }) => {
+  if (inCef) {
+    // The window always opens on the launch URL: forget its cookie.
+    await page.goto(nvn.url);
+    await page.context().clearCookies();
+  }
   // Firefox under Playwright sometimes never fires "load" for a 401
   // response; the text below proves the page rendered.
   const res = await page.goto(nvn.origin + "/", { waitUntil: "commit" });

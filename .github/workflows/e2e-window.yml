@@ -1,0 +1,71 @@
+# The end-to-end suite in the real window (REQ-UI-021,
+# specs/quality/testing.md#embedded-window-tests): Playwright drives the
+# window of the window_test helper over its loopback debugging port
+# (NVN_E2E_CLIENT=cef). Called by the CI for amd64 and by the nightly run
+# for arm64, after the runtime workflow of the same run.
+name: End-to-end tests in the window
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-window:
+    name: End-to-end tests (window, ${{ inputs.arch }})
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: window-test-runtime-${{ inputs.arch }}
+          path: dist
+      - name: Unpack the window_test runtime
+        run: tar -C dist -xJf dist/test-runtime-${{ inputs.arch }}.tar.xz
+      - name: Front end and nvn
+        run: make web go-build
+      # Chromium serves the browser fixture of the one test that opens the
+      # exported HTML report from a file, outside the window.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: X server
+        run: |
+          command -v Xvfb >/dev/null || sudo apt-get install -y xvfb
+          Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp &
+          for i in $(seq 50); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
+      # As on the team's hosts (OQ-22): the window runs with the namespace
+      # sandbox.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run the suite in the window
+        working-directory: web
+        run: npm run e2e
+        env:
+          CI: "true"
+          DISPLAY: ":99"
+          NVN_E2E_BROWSER: chromium
+          NVN_E2E_CLIENT: cef
+          NVN_E2E_RUNTIME: ${{ github.workspace }}/dist/test-runtime-${{ inputs.arch }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-window-${{ inputs.arch }}
+          path: web/playwright-report
+          retention-days: 7
