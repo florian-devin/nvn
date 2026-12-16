@@ -52,6 +52,9 @@ while [ -z "$url" ] && [ $i -lt 100 ]; do
   sleep 0.1
 done
 [ -n "$url" ] || fail "nvn printed no URL"
+# The user guide: a page nvn serves without the built front end
+# (web/dist), so that an HTTP error page does not count as a start.
+url=$(echo "$url" | sed 's|/?t=|/docs?t=|')
 
 listening() {
   grep -Eq "^ *[0-9]+: [0-9A-F]+:$port_hex [0-9A-F]+:0000 0A " /proc/net/tcp /proc/net/tcp6
