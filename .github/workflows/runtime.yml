@@ -11,6 +11,8 @@ on:
       - scripts/runtime/**
       - tools/winruntime/**
       - internal/window/**
+      - cmd/nvn-window/**
+      - cmd/nvn-window-subprocess/**
       - .github/workflows/runtime.yml
   push:
     branches: [main]
@@ -60,7 +62,14 @@ jobs:
         with:
           path: dist/cef
           key: cef-${{ matrix.arch }}-${{ hashFiles('third_party/cef/cef.lock') }}
+      # Ubuntu 24.04 restricts unprivileged user namespaces through
+      # AppArmor; lifted so that one helper run proves the namespace
+      # sandbox (REQ-CLI-019), as on the team's hosts (OQ-22).
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build and check the runtime
+        env:
+          NVN_CHECK_SANDBOX: "1"
         run: |
           version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
           scripts/runtime/build.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"

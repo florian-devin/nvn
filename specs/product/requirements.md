@@ -93,13 +93,13 @@ The initial request, and where each point is addressed:
 | REQ-CLI-013 | Window runs on a host with only glibc ≥ 2.28 and a display; every linked or `dlopen`ed library bundled, `RUNPATH` set with `patchelf`. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 | REQ-CLI-014 | Runtime build: pinned CEF (SHA-256), cgo helper (`cef` tag) and C sub-process from Rocky Linux 8 on native runners, ELF checks, CEF freshness check; `nvn` stays static. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 | REQ-CLI-015 | Launch URL and token given to the helper on stdin only. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-016 | Window loads only the session origin; same-origin new tabs open new windows. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-017 | In-memory profile, `--no-proxy-server`, every Chromium network feature off. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-018 | Software rendering by default (`NVN_WINDOW_GPU=1` to change); audio muted. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-019 | Namespace sandbox when allowed (single-threaded C sub-process), else no sandbox with a note; never setuid. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-016 | Window loads only the session origin; same-origin new tabs open new windows. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
+| REQ-CLI-017 | In-memory profile, `--no-proxy-server`, every Chromium network feature off. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
+| REQ-CLI-018 | Software rendering by default (`NVN_WINDOW_GPU=1` to change); audio muted. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
+| REQ-CLI-019 | Namespace sandbox when allowed (single-threaded C sub-process), else no sandbox with a note; never setuid. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-CLI-020 | Closing the last window asks the page, then stops nvn unless another tab is connected. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
 | REQ-CLI-021 | Stopping nvn closes the helper and CEF processes (stdin, `SIGTERM` after 1 s, `SIGKILL` after 3 s). | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
-| REQ-CLI-022 | Remote debugging and test switches only in `window_test` builds; `command_line_args_disabled`; release check. | [embedded window](../cli/embedded-window.md) | 1.4 | Draft |
+| REQ-CLI-022 | Remote debugging and test switches only in `window_test` builds; `command_line_args_disabled`; release check. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-CLI-023 | Helper started with a private environment (`HOME`, `XDG_*`, `TMPDIR` in the private temp dir; display and `XAUTHORITY` kept). | [embedded window](../cli/embedded-window.md#protocol-between-nvn-and-the-helper) | 1.4 | Draft |
 
 ### Inputs and includes

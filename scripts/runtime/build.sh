@@ -5,8 +5,12 @@
 #   scripts/runtime/build.sh VERSION [OUTDIR]     (default dist/runtime-<arch>)
 #
 # 1. fetch the CEF distribution of cef.lock (or use CEF_DIST) and check it;
-# 2. bundle it with the Rocky Linux 8 libraries in the build container;
-# 3. check the result in a bare Rocky Linux 8 container.
+# 2. build the helpers and bundle them with CEF and the Rocky Linux 8
+#    libraries in the build container;
+# 3. check the result in a bare Rocky Linux 8 container, also with a
+#    negative case;
+# 4. run the release helper (and a window_test one) there against an X
+#    server of another container (helper-check.sh).
 set -eu
 
 version=${1:?usage: $0 VERSION [OUTDIR]}
@@ -26,19 +30,30 @@ archive=$("$root/scripts/runtime/fetch-cef.sh" "$arch" "$cache")
 tools=$(mktemp -d)
 trap 'rm -rf "$tools"' EXIT
 (cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$tools/winruntime" ./tools/winruntime)
+(cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$tools/nvn" ./cmd/nvn)
+goroot=$(cd "$root" && go env GOROOT)
 
 rm -rf "$out"
-mkdir -p "$out"
+mkdir -p "$out" "$tools/test-helper"
 "$docker" build -t nvn-runtime-builder -f "$root/scripts/runtime/builder.Dockerfile" "$root/scripts/runtime"
+# The helpers: the release one into the runtime, a window_test one aside.
+for build in release test; do
+  if [ $build = release ]; then dest=/out tags=""; else dest=/tools/test-helper tags=window_test; fi
+  dbg=/tools/nvn-window-$build.debug
+  "$docker" run --rm -e GOROOT=/goroot \
+    -v "$goroot:/goroot:ro" -v "$root:/src:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools" -v "$out:/out" \
+    nvn-runtime-builder /src/scripts/runtime/build-helper.sh "/cef/$(basename "$archive")" /src "$dest" "$tags" "$dbg"
+done
 "$docker" run --rm \
   -v "$root/scripts/runtime:/scripts:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools:ro" -v "$out:/out" \
   nvn-runtime-builder /scripts/bundle.sh "/cef/$(basename "$archive")" /out "$version" "$arch" /tools/winruntime
 # Files created in the container belong to root: give them back.
-"$docker" run --rm -v "$out:/out" nvn-runtime-builder chown -R "$(id -u):$(id -g)" /out
+"$docker" run --rm -v "$out:/out" -v "$tools:/tools" nvn-runtime-builder \
+  chown -R "$(id -u):$(id -g)" /out /tools/test-helper /tools/nvn-window-release.debug /tools/nvn-window-test.debug
 
 "$docker" run --rm --network none \
   -v "$root/scripts/runtime/check.sh:/check.sh:ro" -v "$tools:/tools:ro" -v "$out:/rt:ro" \
-  "$bare" /check.sh /rt /tools/winruntime -version "$version" -arch "$arch"
+  "$bare" /check.sh /rt /tools/winruntime -version "$version" -arch "$arch" -helpers
 
 # Negative test: the same check must fail on a copy that lacks a library
 # that libcef.so links, once with the whole check and once with the
@@ -60,4 +75,65 @@ for mode in 0 1; do
 done
 rm -rf "$broken"
 echo "runtime: the check refuses a runtime without lib/$victim"
+
+# The helper in the bare container, with an X server in another one that
+# shares only its socket directory and its shared memory (MIT-SHM). The
+# release helper must not open a debugging port; a window_test helper in a
+# copy of the runtime must, which proves the check sees one (REQ-CLI-022).
+"$docker" build -t nvn-xvfb -f "$root/scripts/runtime/xvfb.Dockerfile" "$root/scripts/runtime"
+xname=nvn-xvfb-$$
+xvol=nvn-x11-$$
+testrt=$(mktemp -d)
+cleanup() {
+  "$docker" rm -f "$xname" >/dev/null 2>&1 || true
+  "$docker" volume rm "$xvol" >/dev/null 2>&1 || true
+  rm -rf "$tools" "$testrt"
+}
+trap cleanup EXIT
+"$docker" volume create "$xvol" >/dev/null
+"$docker" run -d --name "$xname" --ipc shareable --shm-size 512m -v "$xvol:/tmp/.X11-unix" \
+  nvn-xvfb sh -c 'chmod 1777 /tmp/.X11-unix && exec Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp' >/dev/null
+i=0
+until "$docker" exec "$xname" test -S /tmp/.X11-unix/X99; do
+  i=$((i + 1))
+  [ $i -lt 100 ] || { "$docker" logs "$xname" >&2; echo "runtime: Xvfb did not start" >&2; exit 1; }
+  sleep 0.1
+done
+cp -a "$out/." "$testrt/"
+cp "$tools/test-helper/nvn-window" "$testrt/nvn-window"
+# NVN_CHECK_SANDBOX=1 (CI, on a runner whose kernel allows unprivileged
+# user namespaces) adds a run of the release helper in a container
+# without Docker's seccomp and AppArmor profiles, which must report the
+# namespace sandbox (REQ-CLI-019).
+cases="$out:closed:release:: $testrt:open:test::"
+if [ "${NVN_CHECK_SANDBOX:-0}" = 1 ]; then
+  cases="$cases $out:closed:release:namespace:--security-opt=seccomp=unconfined,--security-opt=apparmor=unconfined"
+fi
+for case in $cases; do
+  IFS=: read -r dir want build sandbox opts <<EOC
+$case
+EOC
+  set -- "$dir" "$want" "$build" "$sandbox"
+  # shellcheck disable=SC2086
+  if ! "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+    $(echo "$opts" | tr ',' ' ') \
+    -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
+    -v "$root/scripts/runtime/helper-check.sh:/helper-check.sh:ro" -v "$tools/nvn:/nvn:ro" -v "$1:/rt:ro" \
+    "$bare" /helper-check.sh /rt /nvn "$2" "$4" 2>&1 | tee "$tools/helper-check.log"; then
+    : # the exit status of the pipeline is tee's; checked below
+  fi
+  if ! grep -q '^helper-check: done' "$tools/helper-check.log"; then
+    # Map the native addresses of a crash report to functions.
+    addrs=$(sed -n 's/^nvn-window: crash: .* pc \(0x[0-9a-f]*\) ret \(.*\)$/\1 \2/p' "$tools/helper-check.log" | head -n 1)
+    if [ -n "$addrs" ]; then
+      echo "runtime: crash report of the $3 helper, mapped:" >&2
+      "$docker" run --rm -v "$tools:/tools:ro" nvn-runtime-builder \
+        sh -c 'addr2line -f -i -C -e "$0" "$@"; r=$(printf "%d" "$2");
+          objdump -d -l --no-show-raw-insn --start-address=$((r - 96)) --stop-address=$((r + 16)) "$0" | tail -n 60' \
+        "/tools/nvn-window-$3.debug" $addrs >&2 || true
+    fi
+    echo "runtime: the helper check failed ($3 helper)" >&2
+    exit 1
+  fi
+done
 echo "runtime: $out"

@@ -265,9 +265,12 @@ For the planned [embedded window](../cli/embedded-window.md):
   sequence of REQ-CLI-021 against a fake helper that ignores stdin and
   `SIGTERM`. These tests need no CEF: the cgo package builds only with
   the `cef` tag.
-- **Helper tests** (`cmd/nvn-window`, `cef` tag): navigation policy
-  (REQ-CLI-016) on a table of URLs; the CEF switch list of REQ-CLI-017
-  and REQ-CLI-018 (golden); sandbox detection (REQ-CLI-019).
+- **Helper tests** (`cmd/nvn-window`, without CEF: the decisions live
+  in files without the `cef` tag): navigation policy (REQ-CLI-016) on a
+  table of URLs; the CEF switch list of REQ-CLI-017 and REQ-CLI-018
+  (golden); sandbox detection with a failing namespace probe
+  (REQ-CLI-019); test switches accepted only with the `window_test` tag
+  (REQ-CLI-022, run with and without the tag).
 - **Runtime check** (CI, amd64 and arm64 native runners,
   `scripts/runtime/check.sh` with `tools/winruntime check`): in a minimal
   Rocky Linux 8 container with no X11, GTK, NSS, fonts or browser (the
@@ -277,9 +280,18 @@ For the planned [embedded window](../cli/embedded-window.md):
   the runtime inside the runtime; every ELF
   file has the `RUNPATH` of REQ-CLI-013; the libraries opened at run time
   are present; no ELF file needs a glibc symbol version above 2.28; the
-  `MANIFEST` matches; `chrome-sandbox` is absent; the release helper
-  opens no debugging port when given `--remote-debugging-port`
-  (REQ-CLI-013, REQ-CLI-014, REQ-CLI-022).
+  `MANIFEST` matches; `chrome-sandbox` is absent; a copy without
+  `libnss3.so` fails the check. Then, with Xvfb in a separate container
+  (`scripts/runtime/helper-check.sh`), the release helper loads the page
+  of `nvn --no-browser`, reports `ready`, opens no debugging port when
+  given `--remote-debugging-port`, and exits with code 0 when its stdin
+  closes; a `window_test` helper must open the port, so that the check is
+  shown to see one, then, with `--close-after-load`, report `closed` and
+  still exit with code 0 when its stdin closes during CEF's shutdown. One
+  more run of the release helper, on a runner whose kernel allows
+  unprivileged user namespaces and in a container without Docker's
+  seccomp and AppArmor profiles, must report the namespace sandbox
+  (REQ-CLI-013, REQ-CLI-014, REQ-CLI-019, REQ-CLI-020, REQ-CLI-022).
 - **Window smoke tests** (`internal/window/e2e_test.go`, build tag
   `window_e2e`): the real `nvn` and a `window_test` helper in that bare
   Rocky Linux 8 container, inside `scripts/offline-run.sh`, on `testdata`
