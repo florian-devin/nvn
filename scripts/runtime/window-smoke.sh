@@ -73,7 +73,7 @@ if [ "${1:-}" = inspect ]; then
     if echo "$cmdline" | grep -q "$token"; then bad "the token is in the command line of $p ($exe)"; fi
     if echo "$environ" | grep -q "$token"; then bad "the token is in the environment of $p ($exe)"; fi
     if [ "$exe" = "$rt/nvn-window" ]; then helper_ns=$ns; fi
-    if echo "$cmdline" | grep -qx -- '--type=renderer'; then
+    if echo "$cmdline" | grep -qE -- '(^| )--type=renderer( |$)'; then
       renderers=$((renderers + 1))
       renderer_ns=$ns
     fi
@@ -122,10 +122,12 @@ wait_line() { # pattern seconds
     sleep 0.1
   done
 }
+# Chromium rewrites the command line of its sub-processes as one string,
+# arguments separated by spaces: match a word, not a line.
 has_renderer() {
   for p in $(runtime_pids "$rt"); do
     tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null || true
-  done | grep -qx -- '--type=renderer'
+  done | grep -qE -- '(^| )--type=renderer( |$)'
 }
 
 # 1. The window opens, with the expected sandbox.
