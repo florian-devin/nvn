@@ -149,8 +149,8 @@ if [ -f "$root/web/dist/index.html" ]; then
   # - with NETWORK "bridge", a packet capture in the container's network
   #   namespace (tcpdump in the X server's image) records every IP
   #   packet not to or from the loopback addresses, and must stay empty
-  #   (ARP is left out: the kernel announces the address when the
-  #   interface comes up)
+  #   (ARP and ICMPv6 are left out: the kernel announces the addresses
+  #   and solicits routers when the interface comes up)
   #   (REQ-CLI-017, REQ-GEN-008); then SYNC/go starts the run;
   # - SYNC/token: the processes are inspected as root from a privileged
   #   "docker exec" (the sandboxed ones are not dumpable);
@@ -172,7 +172,7 @@ if [ -f "$root/web/dist/index.html" ]; then
       "$bare" /window-smoke.sh /opt/nvn/libexec/nvn /opt/nvn/bin/nvn /data "$sandbox" /sync >/dev/null
     if [ "$network" != none ]; then
       "$docker" run -d --name "$cname" --network "container:$sname" --cap-add NET_RAW --cap-add NET_ADMIN \
-        -v "$sync:/sync" nvn-xvfb tcpdump -Z root -i any -nn -U -w /sync/net.pcap '(ip or ip6) and not (host 127.0.0.1 or host ::1)' >/dev/null
+        -v "$sync:/sync" nvn-xvfb tcpdump -Z root -i any -nn -U -w /sync/net.pcap '(ip or ip6) and not icmp6 and not (host 127.0.0.1 or host ::1)' >/dev/null
       i=0
       until "$docker" logs "$cname" 2>&1 | grep -q 'listening on'; do
         i=$((i + 1))
