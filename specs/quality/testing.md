@@ -339,7 +339,9 @@ For the planned [embedded window](../cli/embedded-window.md):
   captures every IP packet on every interface that is not to or from
   `127.0.0.1` or `::1` (ARP, ICMPv6 and MLD reports are left out: the
   kernel sends them when the container's interface comes up), from before nvn starts to the end: the capture
-  must be empty (REQ-CLI-017, REQ-GEN-008).
+  must be empty (REQ-CLI-017, REQ-GEN-008). The capture only spans the
+  scenarios, so a late timer would escape it: the guarantee is the
+  resolver rule of REQ-CLI-017, which the capture confirms.
 - **Go tests with a fake helper** (`internal/cli/window_test.go`, a shell
   script in a fake runtime): the window line and no browser; the URL on
   stdin only; the private environment; stdin closed on stop; `closed`
@@ -360,7 +362,7 @@ For the planned [embedded window](../cli/embedded-window.md):
   the launch URL with `client=window` on stdin, messages on fd 3) with
   `--remote-debugging-port`, waits for `ready` and connects Playwright to
   it (`connectOverCDP`); a navigation to another nvn opens a new window.
-  The outside check listens to the window's requests. One test runs in
+  The outside check listens to the requests of every window of the context (child windows included; the launch URL itself loads before Playwright connects). One test runs in
   this mode only: a same-origin `target="_blank"` link opens a new window
   with the session, and a navigation and a pop-up to another origin are
   refused and written to the helper's error file (REQ-CLI-016). The suite

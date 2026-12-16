@@ -137,7 +137,9 @@ const inTheWindow = withNvn.extend<{ outside: string[]; win: ReturnType<typeof w
   },
   outside: async ({ win }, use) => {
     const outside: string[] = [];
-    win.onOpen((p) => p.on("request", (r) => void leaves(outside, r.url())));
+    // Every page of the window's context, its child windows included. The
+    // launch URL itself loads before Playwright connects.
+    win.onOpen((p) => p.context().on("request", (r) => void leaves(outside, r.url())));
     await use(outside);
     expect(outside, "requests leaving 127.0.0.1").toEqual([]);
   },

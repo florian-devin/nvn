@@ -1,11 +1,33 @@
 package main
 
+import "strings"
+
 // Options are the settings of one helper run that change the switches.
 type Options struct {
 	// GPU lets Chromium use the host's GPU (NVN_WINDOW_GPU=1, REQ-CLI-018).
 	GPU bool
 	// Wayland selects Chromium's Wayland backend: only WAYLAND_DISPLAY set.
 	Wayland bool
+	// Host is the host of the launch URL (127.0.0.1 or ::1, as
+	// ParseLaunchURL allows), the only one the resolver rule lets through.
+	// Empty means 127.0.0.1.
+	Host string
+}
+
+// resolverRule maps every host name and IP literal to "not found" except
+// the session's own host (REQ-CLI-017). An IPv6 host is excluded in both
+// its bare and bracketed forms, since Chromium matches the rule against
+// either, depending on the caller.
+func resolverRule(host string) string {
+	switch host {
+	case "", "localhost":
+		host = "127.0.0.1"
+	}
+	rule := "MAP * ~NOTFOUND, EXCLUDE " + host
+	if strings.Contains(host, ":") {
+		rule += ", EXCLUDE [" + host + "]"
+	}
+	return rule
 }
 
 // disabledFeatures are Chromium features that may contact a remote host
@@ -45,7 +67,7 @@ func Switches(o Options) []string {
 		// IP address, and the packet capture of the window smoke tests
 		// found the component updater contacting update.googleapis.com
 		// and clients2.google.com despite --disable-component-update.
-		"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+		"--host-resolver-rules=" + resolverRule(o.Host),
 		"--metrics-recording-only",
 		"--no-default-browser-check",
 		"--no-first-run",

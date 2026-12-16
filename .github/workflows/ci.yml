@@ -212,6 +212,11 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ls -l dist
+          # A release always has the full archives (NVN_RELEASE_CLI_ONLY
+          # sets are never published).
+          for a in amd64 arm64; do
+            ls dist/nvn-*-linux-$a.tar.xz >/dev/null || { echo "::error::no full archive for $a"; exit 1; }
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else

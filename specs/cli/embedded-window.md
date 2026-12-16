@@ -74,6 +74,7 @@ order (the first failure is the reason shown to the user):
 | The runtime is complete (its manifest lists every file with its size) | `window runtime is incomplete: <file>` |
 | The helper starts (dynamic loader, glibc version) | `cannot start the window helper: <error>` |
 | CEF initialises and opens the display | `the window engine cannot open display <name>: <error>` |
+| nvn listens on `127.0.0.1` or `::1` (checked by nvn before it starts the helper, and by the helper) | `the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host)` |
 
 The display check of REQ-CLI-004 runs before any of them: without
 `DISPLAY` or `WAYLAND_DISPLAY`, nothing is started.
@@ -491,9 +492,11 @@ server-side writes instead.
     downloads, translation, DNS prefetching, domain reliability, media
     router and every other Chromium feature that may contact a remote
     host turned off;
-  - no host name is ever resolved (`--host-resolver-rules=MAP *
-    ~NOTFOUND, EXCLUDE 127.0.0.1`), since the window only loads `http://127.0.0.1:<port>`:
-    the packet capture of the smoke tests found Chromium's component
+  - no host name or IP address but the session's own is ever resolved
+    or connected to (`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE
+    <host>`, where `<host>` is `127.0.0.1` or `::1`, with `[::1]` too;
+    the rule also applies to IP literals, which is why the window is only
+    used on those two addresses, see the availability table): the packet capture of the smoke tests found Chromium's component
     updater contacting `update.googleapis.com` and `clients2.google.com`
     in spite of `--disable-component-update`;
   - only nvn's own server is ever contacted (REQ-GEN-001), which the

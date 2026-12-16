@@ -32,9 +32,18 @@ func ParseLaunchURL(line string) (string, string, error) {
 	switch u.Hostname() {
 	case "127.0.0.1", "localhost", "::1":
 	default:
-		return "", "", errors.New("the launch URL is not on the loopback interface")
+		return "", "", errors.New("the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host)")
 	}
 	return line, "http://" + u.Host, nil
+}
+
+// launchHost is the host of the session origin, without brackets.
+func launchHost(origin string) string {
+	u, err := url.Parse(origin)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // Allow reports whether a navigation to target may proceed: same origin

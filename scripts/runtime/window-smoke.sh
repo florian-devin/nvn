@@ -23,6 +23,10 @@
 #   6. (sandbox off only) NVN_RUNTIME on an incomplete copy: auto prints
 #      the warning of REQ-CLI-012 and starts a fake firefox; --window
 #      prints the reason and starts nothing;
+#   8. (sandbox off only) nvn --host ::1 opens the window, and
+#      --host 127.0.0.2 falls back to the fake firefox without starting the
+#      helper (the helper's resolver rule lets only the session's own
+#      address through, REQ-CLI-017);
 #   7. (with SYNC) the window opens again and the host closes it with
 #      Ctrl+Q through the X server (SYNC/close): nvn prints "The nvn
 #      window was closed." and exits with code 0, and no runtime process
@@ -265,4 +269,25 @@ sleep 1
 kill -TERM "$nvn_pid"
 wait "$nvn_pid" 2>/dev/null || true
 ok "--window: the reason, the URL, and no browser"
+
+# 8. The session's own address only: ::1 works, 127.0.0.2 falls back.
+start_nvn "$nvn" --idle-timeout 0 --host ::1
+wait_line 'Opening the nvn window' 60
+grep -q 'http://\[::1\]:' "$work/nvn.out" || fail "--host ::1: no [::1] URL"
+kill -TERM "$nvn_pid"
+wait "$nvn_pid" 2>/dev/null || true
+ok "--host ::1: the window opens"
+rm -f "$work/firefox.args"
+start_nvn "$nvn" --idle-timeout 0 --host 127.0.0.2
+wait_line 'Window unavailable: the window opens only an nvn listening on 127.0.0.1 or ::1 (see --host); opening Firefox\.' 20
+i=0
+until [ -s "$work/firefox.args" ]; do
+  i=$((i + 1))
+  [ $i -lt 50 ] || fail "--host 127.0.0.2: the fake firefox was not started"
+  sleep 0.1
+done
+[ -z "$(runtime_pids "$rt")" ] || fail "--host 127.0.0.2: the helper was started"
+kill -TERM "$nvn_pid"
+wait "$nvn_pid" 2>/dev/null || true
+ok "--host 127.0.0.2: falls back to Firefox, no helper"
 echo "window-smoke: done"

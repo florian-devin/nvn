@@ -244,6 +244,26 @@ func TestWindowFallsBackToFirefox(t *testing.T) {
 	}
 }
 
+// Covers: REQ-CLI-012, REQ-CLI-017 (the window only on 127.0.0.1 or ::1)
+func TestWindowOtherAddressFallsBack(t *testing.T) {
+	marks := t.TempDir()
+	vars, mod := windowEnv(fakeRuntime(t, "touch "+marks+"/started\nread url\n"+ready+"\ncat >/dev/null"), nil)
+	r := startInteractive(t, []string{"--host", "127.0.0.2"}, vars, mod)
+	select {
+	case <-r.starts:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("no browser started:\n%s", r.out.String())
+	}
+	if want := "Window unavailable: " + windowHostReason + "; opening Firefox."; !strings.Contains(r.out.String(), want) {
+		t.Errorf("want %q in:\n%s", want, r.out.String())
+	}
+	if _, err := os.Stat(filepath.Join(marks, "started")); err == nil {
+		t.Errorf("the helper was started")
+	}
+	r.sig <- syscall.SIGTERM
+	r.wait(t)
+}
+
 // Covers: REQ-CLI-011, REQ-CLI-012
 func TestWindowModes(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "none")
