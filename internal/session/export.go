@@ -164,6 +164,9 @@ func (s *Session) ExportTo(id string, req ExportRequest, path string, overwrite 
 		if err == nil {
 			err = startErr
 		}
+		if err == nil {
+			err = errorf(500, "API-E-INTERNAL", "the export wrote nothing")
+		}
 		return "", err
 	}
 	if startErr != nil {

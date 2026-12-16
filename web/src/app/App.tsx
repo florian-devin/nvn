@@ -235,11 +235,10 @@ export function App() {
   }, [runJob]);
 
   // While a load or comparison job runs, closing the window or the tab
-  // asks for confirmation (REQ-UI-022).
-  const busy =
-    !!runJob ||
-    Object.values(jobs).some((j) => j.state === "running") ||
-    (!!sides && [sides.a, sides.b].some((sd) => sd.state === "loading"));
+  // asks for confirmation (REQ-UI-022). The state comes from the sides
+  // (refreshed on side.changed) and the comparison job, not from the job
+  // events, so that a missed job.done cannot keep the question.
+  const busy = !!runJob || (!!sides && [sides.a, sides.b].some((sd) => sd.state === "loading"));
   useEffect(() => {
     if (!busy || stopped) return;
     const ask = (e: BeforeUnloadEvent) => {

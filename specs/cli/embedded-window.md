@@ -353,9 +353,16 @@ server-side writes instead.
   its default name there (the name a download would have). Errors:
   `400 API-E-PATH` for a relative path, a missing folder or a path that
   is not a regular file, `409 API-E-EXISTS` (with `details.path`) when
-  the file exists and `overwrite` is false. Without `overwrite` the file
-  is created exclusively; a write that fails part-way removes the file,
-  so no partial export is left at the chosen path.
+  the file exists and `overwrite` is false. A symbolic link is followed:
+  the file it points to is written and the link stays. The data is
+  written to a temporary file in the same folder (`.<name>.nvn-*`), which
+  replaces the chosen path only once it is complete: a write that fails
+  part-way (disk full, I/O error) removes the temporary file and leaves
+  the chosen path as it was, an overwritten file included. A replaced
+  file keeps its permissions; a new one gets mode `0644`. Without
+  `overwrite` the temporary file is hard-linked to the path, so a file
+  that appeared in the meantime is not replaced (file systems without
+  hard links: checked just before the rename).
 - As a safety net, the helper cancels any file chooser or download that
   still reaches it and writes it to its error file; the end-to-end tests
   fail when that happens.

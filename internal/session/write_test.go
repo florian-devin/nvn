@@ -106,7 +106,7 @@ func TestPresetImportFromPath(t *testing.T) {
 	}
 }
 
-func TestWriteChosenRemovesFailedFile(t *testing.T) {
+func TestWriteChosenFailureKeepsTheFolderClean(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "x.html")
 	_, err := writeChosen(p, false, "d", func(w io.Writer) error {
@@ -116,14 +116,74 @@ func TestWriteChosenRemovesFailedFile(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error")
 	}
-	if _, err := os.Stat(p); !os.IsNotExist(err) {
-		t.Errorf("partial file left: %v", err)
+	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
+		t.Errorf("files left: %v", ents)
 	}
 	// An empty export still creates the file.
 	if got, err := writeChosen(p, false, "d", func(io.Writer) error { return nil }); err != nil || got != p {
 		t.Errorf("empty: %q %v", got, err)
 	}
-	if fi, err := os.Stat(p); err != nil || fi.Size() != 0 {
-		t.Errorf("empty file: %v", err)
+	if fi, err := os.Stat(p); err != nil || fi.Size() != 0 || fi.Mode().Perm() != 0o644 {
+		t.Errorf("empty file: %v %v", fi, err)
+	}
+}
+
+// Covers: REQ-API-002 (a failed overwrite keeps the user's file)
+func TestWriteChosenOverwriteFailureKeepsTheFile(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "report.html")
+	if err := os.WriteFile(p, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := writeChosen(p, true, "d", func(w io.Writer) error {
+		_, _ = w.Write([]byte("half of the new"))
+		return errors.New("disk full")
+	})
+	if err == nil {
+		t.Fatal("no error")
+	}
+	if b, _ := os.ReadFile(p); string(b) != "original" {
+		t.Errorf("file after a failed overwrite: %q", b)
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 1 {
+		t.Errorf("temporary file left: %v", ents)
+	}
+	// A successful overwrite replaces it and keeps its mode.
+	if _, err := writeChosen(p, true, "d", func(w io.Writer) error { _, err := w.Write([]byte("new")); return err }); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "new" {
+		t.Errorf("overwritten file: %q", b)
+	}
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 1 {
+		t.Errorf("files: %v", ents)
+	}
+}
+
+// A symbolic link is followed: the file it points to is written and the
+// link stays.
+func TestWriteChosenFollowsLinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real.csv")
+	link := filepath.Join(dir, "link.csv")
+	_ = os.WriteFile(target, []byte("old"), 0o644)
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := writeChosen(link, false, "d", func(io.Writer) error { return nil }); apiCode(err) != "API-E-EXISTS" {
+		t.Errorf("existing target: %v", err)
+	}
+	got, err := writeChosen(link, true, "d", func(w io.Writer) error { _, err := w.Write([]byte("new")); return err })
+	if err != nil || got != target {
+		t.Fatalf("%q %v", got, err)
+	}
+	if fi, _ := os.Lstat(link); fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced")
+	}
+	if b, _ := os.ReadFile(target); string(b) != "new" {
+		t.Errorf("target %q", b)
 	}
 }
