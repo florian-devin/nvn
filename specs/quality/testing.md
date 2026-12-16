@@ -300,13 +300,25 @@ For the planned [embedded window](../cli/embedded-window.md):
   server (Xvfb) runs in a **separate container** and shares only its
   socket directory (`/tmp/.X11-unix`) and shared memory, so that the
   window container gets no X11 or fontconfig library from the test
-  set-up. `HOME` is a fresh empty directory. Scenarios:
-  1. `nvn` (mode `auto`, on `testdata` inputs) prints `Opening the nvn
-     window`, which needs the page to have loaded (REQ-CLI-010).
+  set-up. `HOME` is a fresh empty directory. The scenarios run twice:
+  with Docker's default seccomp and AppArmor profiles, where the
+  renderer sandbox is `off`, and, on runners whose kernel allows
+  unprivileged user namespaces, without them, where it must be
+  `namespace` (the team's hosts, OQ-22); scenario 6 runs only in the
+  first. Sandboxed processes are not dumpable, so the reads of scenarios
+  2 and 3 run as root with `CAP_SYS_PTRACE` (`docker exec --privileged`)
+  and any read that fails fails the test. Scenarios:
+  1. `nvn -v` (mode `auto`, on `testdata` inputs) prints `Opening the
+     nvn window`, which needs the page to have loaded (REQ-CLI-010), and
+     logs the expected sandbox; with `off`, it prints the note with the
+     reason (REQ-CLI-019).
   2. While the window is open, `/proc/<pid>/maps` of the helper and of
-     every CEF sub-process maps no shared library outside the runtime
+     every CEF sub-process, at least one renderer among them, maps no
+     shared library outside the runtime
      directory except glibc's own (`libc`, `libm`, `libdl`, `libpthread`,
      `librt`, `libresolv`, `libnss_*`, the dynamic loader) (REQ-CLI-013).
+     With `namespace`, the renderer is in another user namespace than the
+     helper; with `off`, in the same one.
   3. The token is in neither the command line nor the environment of the
      helper or any CEF sub-process (REQ-CLI-015).
   4. `SIGTERM` to `nvn`: `nvn`, the helper and every CEF process are gone
@@ -331,7 +343,10 @@ For the planned [embedded window](../cli/embedded-window.md):
   `unavailable`, `failed`, an early exit (with the loader's message) and
   the start-up timeout; the modes and their usage errors; a helper that
   ignores `SIGTERM` is killed after about 3 s; a crash after `ready` is
-  reported and nvn keeps running.
+  reported, with the end of `window.log`, and nvn keeps running; a
+  non-zero exit after `closed` is not a crash; after `closed` alone, nvn
+  waits about 5 s for the helper's exit; the note for the sandbox off;
+  a process left by a helper that exits at start-up is killed.
 - **End-to-end suite in the real window** (REQ-UI-021): Playwright
   connects to the `window_test` helper through its loopback debugging
   port (`connectOverCDP`) and runs the whole suite with `client =

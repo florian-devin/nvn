@@ -115,13 +115,18 @@ or, after a fallback, the warning of REQ-CLI-012 followed by
 reason is printed as `The nvn window cannot open: <reason>.`, followed by
 `Open the URL above. Use --no-window to open a browser instead.` `-v`
 (log level `info`) adds a `window` log line with the CEF and Chromium
-versions and the sandbox mode (REQ-CLI-019). When the window closes, nvn
+versions and the sandbox mode, with the reason when it is `off`; nvn
+then also prints `Note: the nvn window runs without Chromium's sandbox
+(<reason>); see the troubleshooting guide.` (REQ-CLI-019). When the
+window closes, nvn
 prints `The nvn window was closed.` and stops, or `The nvn window was
 closed; another tab is still connected.` and keeps running.
 
 The helper's stdout and stderr go to `window.log` in nvn's private
 temporary directory, and its private directories to `window/` there;
-both are removed when nvn exits.
+both are removed when nvn exits. When the helper exits with an error
+after `ready`, nvn prints the last 5 lines of `window.log` after its
+warning, since the file goes with the directory.
 
 ## The window runtime
 
@@ -346,7 +351,7 @@ runtime does not match its `MANIFEST` or its `nvn` version.
   | Message | When |
   | --- | --- |
   | `{"event":"unavailable","reason":"…"}` | A check of the availability table failed; the helper then exits with code 10. |
-  | `{"event":"ready","cef":"…","chromium":"…","sandbox":"namespace"}` | The window is shown and the first page load finished. |
+  | `{"event":"ready","cef":"…","chromium":"…","sandbox":"namespace"}` | The window is shown and the first page load finished. With `"sandbox":"off"`, `reason` says why (`user namespaces disabled`, `user namespaces restricted by AppArmor`, `user namespaces unavailable`). |
   | `{"event":"failed","reason":"…"}` | The page could not be loaded (renderer crash, load error). |
   | `{"event":"closed"}` | The user closed the last window (below). |
 
@@ -510,8 +515,9 @@ server-side writes instead.
   namespaces (a common setting on hardened or LSF hosts), or when a child
   process cannot create one (a container's seccomp profile, which no
   sysctl shows), the helper runs without the
-  renderer sandbox and says so once on stderr and in the `-v` output
-  (`sandbox: off (user namespaces disabled)`). It never uses a setuid
+  renderer sandbox, writes the reason to its error file
+  (`sandbox: off (user namespaces disabled)`) and in the `ready` message,
+  and nvn logs it and prints a one-line note (above). It never uses a setuid
   sandbox helper. Running without the sandbox is acceptable here because
   the window only ever loads nvn's own pages (REQ-CLI-016) under the
   Content-Security-Policy of REQ-GEN-004.
@@ -530,7 +536,10 @@ server-side writes instead.
   chosen (REQ-CLI-005), unless another tab (for example one opened
   through SSH port forwarding) still holds an event stream 1 second after
   the window's own stream closed; in that case nvn keeps running and the
-  idle timeout applies.
+  idle timeout applies. The window's stream closes with its renderer,
+  so nvn counts the second from the helper's exit, and waits at most
+  5 seconds after `closed` for that exit. An exit code other than 0 after
+  `closed` is not reported as a crash.
 - **REQ-UI-022** While a load or comparison job runs, the UI MUST register
   a `beforeunload` handler, so that closing the window (or a Firefox tab)
   asks for confirmation; it removes the handler when no job runs.
@@ -538,7 +547,11 @@ server-side writes instead.
   timeout), it MUST close the helper's stdin, then send `SIGTERM` to the
   helper's process group (CEF sub-processes included) after 1 second and
   `SIGKILL` after 3 seconds, so that no window or CEF process outlives
-  the server. After *Quit nvn* the window closes instead of showing
+  the server. Whenever the helper itself has exited (at start-up, after a
+  crash, or after `closed`), nvn gives what is left of its process group
+  1 second, then sends it `SIGKILL`; once nvn has seen the group empty,
+  it never signals it again, so that a later process reusing the id is
+  never hit. After *Quit nvn* the window closes instead of showing
   "nvn has stopped."
 - The launch code (process start, pipes, signals) lives in
   `internal/cli` with the browser launch; `internal/window` holds the

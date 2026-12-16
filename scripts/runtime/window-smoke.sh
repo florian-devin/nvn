@@ -3,26 +3,98 @@
 # real nvn and the runtime in the bare Rocky Linux 8 container, against an
 # X server of another container (DISPLAY), with a fresh empty HOME:
 #
-#   window-smoke.sh RUNTIME NVN TESTDATA
+#   window-smoke.sh RUNTIME NVN TESTDATA SANDBOX [SYNC]
+#   window-smoke.sh inspect RUNTIME TOKEN SANDBOX
 #
 # NVN is built for the runtime's version, with the front end. TESTDATA
 # is a directory of testdata/compare with a/top.cir and b/top.cir.
-#   1. nvn (auto) prints "Opening the nvn window";
-#   2. the helper and every CEF process map no shared library outside the
-#      runtime but glibc's own (REQ-CLI-013);
-#   6. the token is in neither the command line nor the environment of any
-#      of them (REQ-CLI-015);
+# SANDBOX is the renderer sandbox the run must report: off or namespace.
+#   1. nvn -v (auto) prints "Opening the nvn window" and logs the expected
+#      sandbox; with "off", it prints the note with the reason (REQ-CLI-019);
+#   2. inspect: the helper and every CEF process, a renderer among them,
+#      map no shared library outside the runtime but glibc's own
+#      (REQ-CLI-013); with "namespace", the renderer is in another user
+#      namespace than the helper, with "off" in the same one;
+#   3. inspect: the token is in neither the command line nor the
+#      environment of any of them (REQ-CLI-015);
 #   4. SIGTERM to nvn: every one of them is gone within 4 s (REQ-CLI-021);
-#   8. HOME holds nothing but nvn's state and nvn's temporary directory is gone
-#      (REQ-CLI-017, REQ-CLI-023);
-#   5. NVN_RUNTIME on an incomplete copy: auto prints the warning of
-#      REQ-CLI-012 and starts a fake firefox; --window prints the reason
-#      and starts nothing.
+#   5. HOME holds nothing but nvn's state and nvn's temporary directory is
+#      gone (REQ-CLI-017, REQ-CLI-023);
+#   6. (sandbox off only) NVN_RUNTIME on an incomplete copy: auto prints
+#      the warning of REQ-CLI-012 and starts a fake firefox; --window
+#      prints the reason and starts nothing.
+#
+# Sandboxed processes are not dumpable, so a process of the same user
+# cannot read their maps or environment: every read in inspect is fatal,
+# and inspect runs as root with CAP_SYS_PTRACE. With SYNC (a directory
+# shared with the host), the run writes the token to SYNC/token and waits
+# for SYNC/inspected (the exit status of inspect; its output in
+# SYNC/inspect.out): build.sh runs "docker exec --privileged -u 0 ...
+# inspect". Without SYNC, the run inspects by itself (as root only).
 set -eu
 
-rt=${1:?usage: $0 RUNTIME NVN TESTDATA}
+# Processes of the runtime: by executable (readable by root and for our
+# own dumpable processes) or by the first word of the command line
+# (readable for every process).
+runtime_pids() { # runtime
+  for d in /proc/[0-9]*; do
+    exe=$(readlink "$d/exe" 2>/dev/null || true)
+    arg0=$(tr '\0' '\n' <"$d/cmdline" 2>/dev/null | head -n 1 || true)
+    case "$exe" in "$1"/*) echo "${d#/proc/}"; continue ;; esac
+    case "$arg0" in "$1"/*) echo "${d#/proc/}" ;; esac
+  done
+}
+
+if [ "${1:-}" = inspect ]; then
+  rt=${2:?usage: $0 inspect RUNTIME TOKEN SANDBOX}
+  token=${3:?}
+  sandbox=${4:?}
+  bad() {
+    echo "window-smoke: inspect: FAIL: $*" >&2
+    exit 1
+  }
+  pids=$(runtime_pids "$rt")
+  n=0
+  renderers=0
+  helper_ns=
+  renderer_ns=
+  for p in $pids; do
+    exe=$(readlink "/proc/$p/exe") || bad "cannot read the executable of $p"
+    maps=$(cat "/proc/$p/maps") || bad "cannot read the maps of $p ($exe)"
+    [ -n "$maps" ] || bad "empty maps for $p ($exe)"
+    environ=$(tr '\0' '\n' <"/proc/$p/environ") || bad "cannot read the environment of $p ($exe)"
+    cmdline=$(tr '\0' '\n' <"/proc/$p/cmdline") || bad "cannot read the command line of $p ($exe)"
+    ns=$(readlink "/proc/$p/ns/user") || bad "cannot read the user namespace of $p ($exe)"
+    # REQ-CLI-013: the runtime or glibc only.
+    libs=$(echo "$maps" | grep -o '/[^ ]*\.so[^ ]*' | sort -u | grep -v "^$rt/" |
+      grep -Ev '^/(usr/)?lib(64)?/(libc|libm|libdl|libpthread|librt|libresolv|libnss_[a-z]+|ld|ld-linux[-a-z0-9_]*)[-.0-9]*\.so' || true)
+    [ -z "$libs" ] || bad "process $p ($exe) maps libraries outside the runtime: $libs"
+    # REQ-CLI-015: no token.
+    if echo "$cmdline" | grep -q "$token"; then bad "the token is in the command line of $p ($exe)"; fi
+    if echo "$environ" | grep -q "$token"; then bad "the token is in the environment of $p ($exe)"; fi
+    if [ "$exe" = "$rt/nvn-window" ]; then helper_ns=$ns; fi
+    if echo "$cmdline" | grep -qx -- '--type=renderer'; then
+      renderers=$((renderers + 1))
+      renderer_ns=$ns
+    fi
+    n=$((n + 1))
+  done
+  [ -n "$helper_ns" ] || bad "no helper among the $n runtime processes"
+  [ "$renderers" -ge 1 ] || bad "no renderer among the $n runtime processes"
+  case "$sandbox" in
+  namespace) [ "$renderer_ns" != "$helper_ns" ] || bad "sandbox namespace, but the renderer shares the helper's user namespace" ;;
+  off) [ "$renderer_ns" = "$helper_ns" ] || bad "sandbox off, but the renderer is in another user namespace" ;;
+  *) bad "unknown sandbox $sandbox" ;;
+  esac
+  echo "window-smoke: ok: $n runtime processes read ($renderers renderer): only runtime and glibc libraries, no token in command lines or environments, renderer user namespace as expected ($sandbox)"
+  exit 0
+fi
+
+rt=${1:?usage: $0 RUNTIME NVN TESTDATA SANDBOX [SYNC]}
 nvn=${2:?}
 data=${3:?}
+sandbox=${4:?}
+sync=${5:-}
 work=$(mktemp -d)
 fail() {
   echo "window-smoke: FAIL: $*" >&2
@@ -50,54 +122,59 @@ wait_line() { # pattern seconds
     sleep 0.1
   done
 }
-
-# Processes whose executable is in the runtime.
-runtime_pids() {
-  for d in /proc/[0-9]*; do
-    exe=$(readlink "$d/exe" 2>/dev/null || true)
-    case "$exe" in "$rt"/*) echo "${d#/proc/}" ;; esac
-  done
+has_renderer() {
+  for p in $(runtime_pids "$rt"); do
+    tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null || true
+  done | grep -qx -- '--type=renderer'
 }
 
-# 1. The window opens.
-start_nvn "$nvn" --idle-timeout 0 "$data/a/top.cir" "$data/b/top.cir"
+# 1. The window opens, with the expected sandbox.
+start_nvn "$nvn" -v --idle-timeout 0 "$data/a/top.cir" "$data/b/top.cir"
 wait_line 'Opening the nvn window' 60
-ok "nvn opened the window"
+grep -q "msg=window .*sandbox=$sandbox" "$work/nvn.out" || fail "nvn did not log sandbox=$sandbox"
+if [ "$sandbox" = off ]; then
+  grep -q "runs without Chromium's sandbox (.*)" "$work/nvn.out" || fail "no note for the sandbox off"
+fi
+ok "nvn opened the window (sandbox $sandbox)"
 url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/?t=[0-9a-f]*' "$work/nvn.out" | head -n 1)
 token=${url##*t=}
 [ -n "$token" ] || fail "no URL"
-sleep 2 # let the renderer and the other sub-processes start
-pids=$(runtime_pids)
-n=$(echo "$pids" | wc -w)
-[ "$n" -ge 2 ] || fail "only $n runtime processes (helper and CEF sub-processes expected)"
 
-# 2. Shared libraries: the runtime or glibc only.
-for p in $pids; do
-  bad=$(grep -o '/[^ ]*\.so[^ ]*' "/proc/$p/maps" 2>/dev/null | sort -u | grep -v "^$rt/" |
-    grep -Ev '^/(usr/)?lib(64)?/(libc|libm|libdl|libpthread|librt|libresolv|libnss_[a-z]+|ld|ld-linux[-a-z0-9_]*)[-.0-9]*\.so' || true)
-  [ -z "$bad" ] || fail "process $p ($(readlink /proc/$p/exe)) maps libraries outside the runtime: $bad"
+# 2, 3. Wait for a renderer, then inspect every runtime process.
+i=0
+until has_renderer; do
+  i=$((i + 1))
+  [ $i -lt 300 ] || fail "no renderer within 30 s"
+  sleep 0.1
 done
-ok "$n runtime processes map only runtime and glibc libraries"
-
-# 6. The token stays out of every command line and environment.
-for p in $pids; do
-  if tr '\0' '\n' <"/proc/$p/cmdline" | grep -q "$token"; then fail "the token is in the command line of $p"; fi
-  if tr '\0' '\n' <"/proc/$p/environ" | grep -q "$token"; then fail "the token is in the environment of $p"; fi
-done
-ok "the token is in no command line or environment"
+sleep 1 # let the other sub-processes start
+if [ -n "$sync" ]; then
+  echo "$token" >"$sync/token.tmp"
+  mv "$sync/token.tmp" "$sync/token"
+  i=0
+  until [ -e "$sync/inspected" ]; do
+    i=$((i + 1))
+    [ $i -lt 1200 ] || fail "no inspection within 120 s"
+    sleep 0.1
+  done
+  cat "$sync/inspect.out"
+  [ "$(cat "$sync/inspected")" = 0 ] || fail "inspection failed"
+else
+  sh "$0" inspect "$rt" "$token" "$sandbox" || fail "inspection failed"
+fi
 
 # 4. SIGTERM to nvn stops everything within 4 s.
 kill -TERM "$nvn_pid"
 i=0
-while [ -n "$(runtime_pids)" ] || kill -0 "$nvn_pid" 2>/dev/null; do
+while [ -n "$(runtime_pids "$rt")" ] || kill -0 "$nvn_pid" 2>/dev/null; do
   i=$((i + 1))
-  [ $i -lt 40 ] || fail "runtime processes or nvn still running 4 s after SIGTERM: $(runtime_pids)"
+  [ $i -lt 40 ] || fail "runtime processes or nvn still running 4 s after SIGTERM: $(runtime_pids "$rt")"
   sleep 0.1
 done
 wait "$nvn_pid" 2>/dev/null || true
 ok "SIGTERM stops nvn, the helper and every CEF process within 4 s"
 
-# 8. Nothing written in HOME; the temporary directory removed.
+# 5. Nothing written in HOME; the temporary directory removed.
 # nvn's own state (recent paths, REQ-CFG state file) is the only thing
 # allowed: ~/.local/state/nvn/.
 other=$(ls -A "$work/home" | grep -vx '.local' || true)
@@ -109,15 +186,16 @@ fi
 [ -z "$(ls -A "$work/tmp")" ] || fail "nvn left files in TMPDIR: $(ls -A "$work/tmp")"
 ok "HOME has nothing but nvn's own state, and the temporary directory is gone"
 
-# 5. An incomplete runtime: auto falls back to Firefox, --window does not.
+if [ "$sandbox" != off ]; then
+  echo "window-smoke: done"
+  exit 0
+fi
+
+# 6. An incomplete runtime: auto falls back to Firefox, --window does not.
 broken="$work/broken"
 mkdir -p "$broken"
 cp "$rt/MANIFEST" "$broken/MANIFEST"
-cat >"$work/bin/firefox" <<EOF
-#!/bin/sh
-echo "\$@" > "$work/firefox.args"
-sleep 30
-EOF
+printf '#!/bin/sh\necho "$@" > "%s/firefox.args"\nsleep 30\n' "$work" >"$work/bin/firefox"
 chmod +x "$work/bin/firefox"
 start_nvn env NVN_RUNTIME="$broken" "$nvn" --idle-timeout 0
 wait_line 'Window unavailable: window runtime is incomplete: .*; opening Firefox\.' 20

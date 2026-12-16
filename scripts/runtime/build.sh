@@ -85,6 +85,9 @@ xname=nvn-xvfb-$$
 xvol=nvn-x11-$$
 testrt=$(mktemp -d)
 cleanup() {
+  for c in ${smoke_containers:-}; do
+    "$docker" rm -f "$c" >/dev/null 2>&1 || true
+  done
   "$docker" rm -f "$xname" >/dev/null 2>&1 || true
   "$docker" volume rm "$xvol" >/dev/null 2>&1 || true
   rm -rf "$tools" "$testrt"
@@ -141,12 +144,51 @@ done
 # NVN_WINDOW_SMOKE=1 (CI) makes them required.
 if [ -f "$root/web/dist/index.html" ]; then
   (cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version" -o "$tools/nvn-smoke" ./cmd/nvn)
-  "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
-    -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
-    -v "$root/scripts/runtime/window-smoke.sh:/window-smoke.sh:ro" \
-    -v "$tools/nvn-smoke:/opt/nvn/bin/nvn:ro" -v "$out:/opt/nvn/libexec/nvn:ro" \
-    -v "$root/testdata/compare/extra-device:/data:ro" \
-    "$bare" /window-smoke.sh /opt/nvn/libexec/nvn /opt/nvn/bin/nvn /data
+  # smoke SANDBOX [DOCKER-OPTIONS...]: one run, detached, so that the
+  # processes can be inspected as root from a "docker exec" (the
+  # sandboxed ones are not dumpable).
+  smoke() {
+    sandbox=$1
+    shift
+    sync="$tools/smoke-$sandbox"
+    sname="nvn-smoke-$$-$sandbox"
+    smoke_containers="${smoke_containers:-} $sname"
+    mkdir -p "$sync"
+    "$docker" run -d --name "$sname" --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+      "$@" -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" -v "$sync:/sync" \
+      -v "$root/scripts/runtime/window-smoke.sh:/window-smoke.sh:ro" \
+      -v "$tools/nvn-smoke:/opt/nvn/bin/nvn:ro" -v "$out:/opt/nvn/libexec/nvn:ro" \
+      -v "$root/testdata/compare/extra-device:/data:ro" \
+      "$bare" /window-smoke.sh /opt/nvn/libexec/nvn /opt/nvn/bin/nvn /data "$sandbox" /sync >/dev/null
+    i=0
+    while [ ! -s "$sync/token" ]; do
+      [ "$("$docker" inspect -f '{{.State.Running}}' "$sname")" = true ] || break
+      i=$((i + 1))
+      [ $i -lt 1200 ] || break
+      sleep 0.1
+    done
+    if [ -s "$sync/token" ]; then
+      status=0
+      "$docker" exec --privileged -u 0 "$sname" /window-smoke.sh inspect /opt/nvn/libexec/nvn \
+        "$(cat "$sync/token")" "$sandbox" >"$sync/inspect.out" 2>&1 || status=$?
+      echo "$status" >"$sync/inspected.tmp"
+      mv "$sync/inspected.tmp" "$sync/inspected"
+    fi
+    "$docker" wait "$sname" >/dev/null || true
+    "$docker" logs "$sname" >"$tools/smoke-$sandbox.log" 2>&1 || true
+    "$docker" rm -f "$sname" >/dev/null 2>&1 || true
+    cat "$tools/smoke-$sandbox.log"
+    if ! grep -q '^window-smoke: done' "$tools/smoke-$sandbox.log"; then
+      echo "runtime: the window smoke tests failed (sandbox $sandbox)" >&2
+      exit 1
+    fi
+  }
+  smoke off
+  # NVN_CHECK_SANDBOX=1: again, where the renderer sandbox can run, with
+  # the scenarios that depend on it (REQ-CLI-013, 015, 019, 021).
+  if [ "${NVN_CHECK_SANDBOX:-0}" = 1 ]; then
+    smoke namespace --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+  fi
 elif [ "${NVN_WINDOW_SMOKE:-0}" = 1 ]; then
   echo "runtime: the window smoke tests need the front end (make web)" >&2
   exit 1

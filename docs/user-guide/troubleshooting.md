@@ -33,8 +33,26 @@ next to nvn (…); opening Firefox.` Common causes:
 
 The helper's own messages are in `window.log` in nvn's temporary directory
 while nvn runs (`-v` also logs the engine version and the sandbox mode).
-On hosts that forbid user namespaces the window runs without Chromium's
-sandbox, and says so; it only ever loads nvn's own pages.
+If the window closes unexpectedly, nvn prints the last lines of that log
+with its warning, because the file is removed when nvn exits.
+
+## The window runs without Chromium's sandbox
+
+nvn prints `Note: the nvn window runs without Chromium's sandbox
+(<reason>)`. Chromium's sandbox needs unprivileged user namespaces, and
+the reason says what stopped them:
+
+- **`user namespaces disabled`**: the host sets
+  `user.max_user_namespaces = 0` (or
+  `kernel.unprivileged_userns_clone = 0`).
+- **`user namespaces restricted by AppArmor`**: Ubuntu 24.04 and later
+  (`kernel.apparmor_restrict_unprivileged_userns = 1`).
+- **`user namespaces unavailable`**: no sysctl forbids them, but a
+  process cannot create one, as in a container with a seccomp profile.
+
+The window still works: it only ever loads nvn's own pages from
+`127.0.0.1`. To get the sandbox, ask the host's administrators about the
+setting above.
 
 ## Firefox does not open
 
