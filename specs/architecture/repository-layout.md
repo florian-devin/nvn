@@ -37,6 +37,7 @@ nvn/
 │   ├── config/              config files, presets, waivers
 │   ├── export/              HTML, CSV, JSON writers
 │   ├── policy/              tests of repository-wide rules (imports, vendoring)
+│   ├── window/              embedded window: runtime MANIFEST, lookup, helper messages
 │   └── server/              HTTP API, auth, SSE, static assets
 │       └── api/             API types (source of web/src/api/types.gen.ts)
 ├── web/                     front-end (TypeScript)
@@ -63,8 +64,11 @@ nvn/
 │   ├── gennetlist/          synthetic netlist generator for benchmarks
 │   ├── gentypes/            Go API types → TypeScript (REQ-API-001)
 │   ├── offlinecheck/        remote URL check of the built bundle (REQ-GEN-007)
-│   └── reqcheck/            requirement traceability
+│   ├── reqcheck/            requirement traceability
+│   └── winruntime/          window runtime MANIFEST writer and runtime check
 ├── scripts/                 release.sh, offline-run.sh (loopback-only namespace)
+│   └── runtime/             window runtime: CEF lock and fetch, Rocky 8 build, bundle, check
+├── third_party/cef/         cef.lock: the pinned CEF distribution (REQ-CLI-014)
 ├── specs/                   this specification
 ├── Makefile
 ├── go.mod / go.sum

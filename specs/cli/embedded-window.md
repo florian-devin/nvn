@@ -124,12 +124,15 @@ nvn-<version>-linux-<arch>/
     ├── nvn-window                helper: CEF browser process (Go + cgo, CEF C API)
     ├── nvn-window-subprocess     CEF sub-process executable (C, single-threaded)
     ├── libcef.so                 Chromium Embedded Framework, stripped
-    ├── libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json
+    ├── libvk_swiftshader.so, vk_swiftshader_icd.json, libvulkan.so.1
+    │                             and every other library of CEF's Release/ (libEGL.so and
+    │                             libGLESv2.so in the versions that ship them; CEF 156 does not)
     ├── *.pak, icudtl.dat, v8_context_snapshot.bin, locales/en-US.pak
     ├── lib/                      private copies of every other shared library
     ├── gio-modules/              empty: no GIO module of the host is loaded
     ├── fonts/                    fallback fonts and fonts.conf
     ├── MANIFEST                  version, CEF and Chromium versions, files and sizes
+    ├── BUILDINFO                 CEF archive and SHA-256, build image, every package of the build container
     └── THIRD_PARTY_NOTICES.md    CEF, Chromium and bundled library licences
 ```
 
@@ -154,14 +157,17 @@ nvn-<version>-linux-<arch>/
     fontconfig, FreeType, expat, ALSA, CUPS where still linked,
     `libstdc++` and `libgcc_s` for the helper;
   - opened at run time: the NSS modules `libsoftokn3.so`,
-    `libfreebl3.so`, `libfreeblpriv3.so` and `libnssckbi.so`; `libEGL.so`,
-    `libGLESv2.so`, SwiftShader (`libvk_swiftshader.so` and its ICD file)
-    and `libvulkan.so.1`, which Chromium loads even with
-    `--disable-gpu`.
+    `libfreebl3.so`, `libfreeblpriv3.so` and `libnssckbi.so`;
+    SwiftShader (`libvk_swiftshader.so` and its ICD file) and
+    `libvulkan.so.1`, which Chromium loads even with `--disable-gpu`
+    (from CEF, else from Rocky Linux); `libEGL.so` and `libGLESv2.so`
+    when the CEF version ships them.
 
   The build writes the search path into every ELF file of the runtime
-  with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on the executables and
-  `libcef.so`, `RUNPATH=$ORIGIN` on each library of `lib/`. Libraries are
+  with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on every ELF file at the
+  top level (the executables, `libcef.so` and the other CEF libraries,
+  whose `dlopen` calls by name then also search the runtime),
+  `RUNPATH=$ORIGIN` on each library of `lib/`; no file has a `DT_RPATH`. Libraries are
   never found through `LD_LIBRARY_PATH`, so a different version installed
   on the host is neither needed nor used. The CEF `chrome-sandbox` setuid
   helper is not shipped (REQ-CLI-019).
@@ -171,13 +177,36 @@ nvn-<version>-linux-<arch>/
   bundled subsets still renders on a host without fonts. Its
   `<cachedir>` is in the private temporary directory. System fonts
   (`/usr/share/fonts`) are added when they exist.
+- `MANIFEST` is a text file:
+
+  ```
+  nvn-window-runtime 1
+  version 1.4.0
+  arch amd64
+  cef 143.0.10+g1234567+chromium-143.0.7499.110
+  chromium 143.0.7499.110
+  file 1302 locales/en-US.pak
+  file 1186304 nvn-window
+  ```
+
+  The first line names the format; `version` is the nvn version the
+  runtime was built for, then the architecture, the CEF and Chromium
+  versions, and one `file SIZE PATH` line per regular file of the
+  runtime but `MANIFEST` itself (paths relative, with `/`, sorted).
+  Lines starting with `#` are comments. The runtime holds no symbolic
+  link. `internal/window` reads and checks it; `tools/winruntime` writes
+  it when the runtime is built.
+- `THIRD_PARTY_NOTICES.md` of the runtime names the CEF archive and the
+  CEF and Chromium versions with the CEF licence, and for every file of
+  `lib/` and `fonts/` its Rocky Linux package, source RPM and licence,
+  followed by the licence texts of those packages.
 - The runtime is read-only at run time and can live on a shared,
   read-only file system. Everything CEF writes at run time goes to the
   private temporary directory of the session (REQ-CLI-017).
-- Size, to be measured in the implementation pull request and recorded
+- Size, measured with CEF 156 (Chromium 156.0.8078.149) and recorded
   in [packaging](../architecture/offline-and-packaging.md#deliverables):
-  the runtime is expected around 300 MB unpacked and 100 MB in the
-  compressed archive per architecture.
+  356 MB unpacked on amd64 and 448 MB on arm64 (`libcef.so` stripped),
+  about 122 MB each as `tar.xz`.
 
 ### Build
 
@@ -186,6 +215,14 @@ nvn-<version>-linux-<arch>/
     distribution, stable channel) for `linux64` and `linuxarm64`, named
     with its version and SHA-256 in `third_party/cef/cef.lock`. A build
     whose download does not match the checksum fails.
+    `cef.lock` holds `key = "value"` lines: `cef_version`,
+    `chromium_version`, `linux64_file`, `linux64_sha256`,
+    `linuxarm64_file`, `linuxarm64_sha256`, and the freshness exception
+    (`exception_reason`, `exception_date`, `exception_accepted_by`).
+    `scripts/runtime/cef-lock.sh` writes it for the newest stable version
+    that has both distributions (checking the SHA-1 of the CEF index
+    before recording the SHA-256); `scripts/runtime/fetch-cef.sh`
+    downloads and checks one archive.
   - `nvn-window` is built with `CGO_ENABLED=1` against the CEF C API
     headers of that distribution, and `nvn-window-subprocess` with the C
     compiler, in a **Rocky Linux 8 container**, on a native runner of
@@ -206,6 +243,26 @@ nvn-<version>-linux-<arch>/
   - `nvn` itself is still built with `CGO_ENABLED=0`, cross-compiled,
     and does not link CEF; it learns the expected runtime version at
     build time (`-ldflags -X`).
+  - `scripts/runtime/build.sh VERSION` (`make runtime`) builds the
+    runtime of the machine's architecture with Docker: the build
+    container (`scripts/runtime/builder.Dockerfile`, Rocky Linux 8.10
+    with the libraries above, `patchelf` from EPEL) runs
+    `scripts/runtime/bundle.sh`, which copies CEF (never
+    `chrome-sandbox`), the `dlopen` list, then every library that `ldd`
+    shows for an ELF file of the runtime, recursively, sets the
+    `RUNPATH`, adds the fonts and notices and writes the `MANIFEST`;
+    `scripts/runtime/check.sh` then runs the check in a bare
+    `rockylinux:8.10-minimal` container without network (the minimal
+    image has no `find`: `winruntime elfs` lists the ELF files, and the
+    check fails when it checks none). A negative test runs the same check
+    on a copy of the runtime without `libnss3.so`, once in full and once
+    with the loader check alone, and fails the build if either passes.
+    Both images are pinned by digest; the packages of the build
+    container come from the Rocky Linux 8.10 repositories, and their
+    exact versions are recorded in `BUILDINFO` and the notices. Every
+    library at the top level that still has a symbol table is stripped. The workflow
+    `Window runtime` runs it on native amd64 and arm64 runners and keeps
+    the runtime as an artifact.
   - The CEF version is kept current: the nightly job compares
     `cef.lock` with the CEF stable channel and fails when the pinned
     Chromium major version is more than one behind (about four weeks).
@@ -217,7 +274,7 @@ nvn-<version>-linux-<arch>/
     is reviewed again for the next.
 - A machine without network access builds `nvn` and the helper from the
   source archive when given the CEF distribution named in `cef.lock`
-  (`CEF_DIST=/path/to/cef_binary_….tar.bz2`) and the Rocky Linux 8
+  (`CEF_DIST=/path/to/cef_binary_….tar.xz`) and the Rocky Linux 8
   packages; without them it builds `nvn` only (REQ-GEN-006 is unchanged
   for `nvn`).
 

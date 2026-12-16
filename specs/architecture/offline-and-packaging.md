@@ -92,7 +92,9 @@ tested and launched automatically.
 > Planned: a second, full archive `nvn-<version>-linux-<arch>.tar.xz`
 > adds the window runtime under `libexec/nvn/` and moves `nvn` to
 > `bin/`; the archive below becomes `nvn-cli-…`
-> ([embedded window](../cli/embedded-window.md#archives)).
+> ([embedded window](../cli/embedded-window.md#archives)). The runtime
+> alone measures 356 MB unpacked on amd64 and 448 MB on arm64, about
+> 122 MB each compressed with xz (CEF 156, 1.4 step 3).
 
 ```
 nvn-<version>-linux-amd64.tar.gz

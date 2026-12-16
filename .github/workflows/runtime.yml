@@ -1,0 +1,76 @@
+# Embedded window runtime (specs/cli/embedded-window.md#build, REQ-CLI-013,
+# REQ-CLI-014): pinned CEF bundled with Rocky Linux 8 libraries, then
+# checked in a bare Rocky Linux 8 container, on native amd64 and arm64
+# runners. Runs when the runtime's inputs change, on main and on tags.
+name: Window runtime
+
+on:
+  pull_request:
+    paths:
+      - third_party/cef/**
+      - scripts/runtime/**
+      - tools/winruntime/**
+      - internal/window/**
+      - .github/workflows/runtime.yml
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: Runtime (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: CEF pinned in cef.lock
+        id: lock
+        env:
+          CEF_LOCK: third_party/cef/cef.lock
+        run: |
+          . scripts/runtime/lock.sh
+          echo "version=$(lock_get cef_version)" >>"$GITHUB_OUTPUT"
+      # Bootstrap and updates: cef.lock without a version gets the newest
+      # stable one written into the log, to be committed.
+      - name: No CEF pinned yet
+        if: steps.lock.outputs.version == ''
+        run: |
+          scripts/runtime/cef-lock.sh
+          echo "::error::third_party/cef/cef.lock pins no CEF version; commit the lock printed above"
+          exit 1
+      - uses: actions/cache@v4
+        with:
+          path: dist/cef
+          key: cef-${{ matrix.arch }}-${{ hashFiles('third_party/cef/cef.lock') }}
+      - name: Build and check the runtime
+        run: |
+          version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
+          scripts/runtime/build.sh "${version:-0.0.0-ci.${GITHUB_RUN_NUMBER}}"
+      - name: Size
+        run: |
+          du -sh dist/runtime-${{ matrix.arch }}
+          tar -C dist -cJf dist/runtime-${{ matrix.arch }}.tar.xz runtime-${{ matrix.arch }}
+          ls -l dist/runtime-${{ matrix.arch }}.tar.xz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: window-runtime-${{ matrix.arch }}
+          path: dist/runtime-${{ matrix.arch }}.tar.xz
+          retention-days: 7

@@ -34,7 +34,9 @@ test("the launch URL opens the shell, moves the token to a cookie and loads only
 
 // Covers: REQ-GEN-012
 test("pages and the API refuse requests without the token", async ({ page, nvn, request }) => {
-  const res = await page.goto(nvn.origin + "/");
+  // Firefox under Playwright sometimes never fires "load" for a 401
+  // response; the text below proves the page rendered.
+  const res = await page.goto(nvn.origin + "/", { waitUntil: "commit" });
   expect(res?.status()).toBe(401);
   await expect(page.getByText("session link printed by nvn")).toBeVisible();
 
