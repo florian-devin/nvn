@@ -82,6 +82,7 @@ go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
   no browser installed; Firefox stays the fallback
   ([spec](specs/cli/embedded-window.md)). Implemented on `main`, not yet
   released.
+
 ### Known limitations
 
 - Parallel efficiency is about 30 % with 4 workers: the parasitic fold
