@@ -124,7 +124,9 @@ nvn-<version>-linux-<arch>/
     ├── nvn-window                helper: CEF browser process (Go + cgo, CEF C API)
     ├── nvn-window-subprocess     CEF sub-process executable (C, single-threaded)
     ├── libcef.so                 Chromium Embedded Framework, stripped
-    ├── libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json
+    ├── libvk_swiftshader.so, vk_swiftshader_icd.json, libvulkan.so.1
+    │                             and every other library of CEF's Release/ (libEGL.so and
+    │                             libGLESv2.so in the versions that ship them; CEF 156 does not)
     ├── *.pak, icudtl.dat, v8_context_snapshot.bin, locales/en-US.pak
     ├── lib/                      private copies of every other shared library
     ├── gio-modules/              empty: no GIO module of the host is loaded
@@ -154,10 +156,11 @@ nvn-<version>-linux-<arch>/
     fontconfig, FreeType, expat, ALSA, CUPS where still linked,
     `libstdc++` and `libgcc_s` for the helper;
   - opened at run time: the NSS modules `libsoftokn3.so`,
-    `libfreebl3.so`, `libfreeblpriv3.so` and `libnssckbi.so`; `libEGL.so`,
-    `libGLESv2.so`, SwiftShader (`libvk_swiftshader.so` and its ICD file)
-    and `libvulkan.so.1`, which Chromium loads even with
-    `--disable-gpu`.
+    `libfreebl3.so`, `libfreeblpriv3.so` and `libnssckbi.so`;
+    SwiftShader (`libvk_swiftshader.so` and its ICD file) and
+    `libvulkan.so.1`, which Chromium loads even with `--disable-gpu`
+    (from CEF, else from Rocky Linux); `libEGL.so` and `libGLESv2.so`
+    when the CEF version ships them.
 
   The build writes the search path into every ELF file of the runtime
   with `patchelf`: `RUNPATH=$ORIGIN:$ORIGIN/lib` on every ELF file at the
@@ -199,10 +202,10 @@ nvn-<version>-linux-<arch>/
 - The runtime is read-only at run time and can live on a shared,
   read-only file system. Everything CEF writes at run time goes to the
   private temporary directory of the session (REQ-CLI-017).
-- Size, to be measured in the implementation pull request and recorded
+- Size, measured with CEF 156 (Chromium 156.0.8078.149) and recorded
   in [packaging](../architecture/offline-and-packaging.md#deliverables):
-  the runtime is expected around 300 MB unpacked and 100 MB in the
-  compressed archive per architecture.
+  356 MB unpacked on amd64 and 448 MB on arm64 (`libcef.so` stripped),
+  about 122 MB each as `tar.xz`.
 
 ### Build
 
