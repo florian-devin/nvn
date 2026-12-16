@@ -39,16 +39,17 @@ mkdir -p "$out" "$tools/test-helper"
 # The helpers: the release one into the runtime, a window_test one aside.
 for build in release test; do
   if [ $build = release ]; then dest=/out tags=""; else dest=/tools/test-helper tags=window_test; fi
+  dbg=/tools/nvn-window-$build.debug
   "$docker" run --rm -e GOROOT=/goroot \
     -v "$goroot:/goroot:ro" -v "$root:/src:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools" -v "$out:/out" \
-    nvn-runtime-builder /src/scripts/runtime/build-helper.sh "/cef/$(basename "$archive")" /src "$dest" "$tags"
+    nvn-runtime-builder /src/scripts/runtime/build-helper.sh "/cef/$(basename "$archive")" /src "$dest" "$tags" "$dbg"
 done
 "$docker" run --rm \
   -v "$root/scripts/runtime:/scripts:ro" -v "$(dirname "$archive"):/cef:ro" -v "$tools:/tools:ro" -v "$out:/out" \
   nvn-runtime-builder /scripts/bundle.sh "/cef/$(basename "$archive")" /out "$version" "$arch" /tools/winruntime
 # Files created in the container belong to root: give them back.
 "$docker" run --rm -v "$out:/out" -v "$tools:/tools" nvn-runtime-builder \
-  chown -R "$(id -u):$(id -g)" /out /tools/test-helper
+  chown -R "$(id -u):$(id -g)" /out /tools/test-helper /tools/nvn-window-release.debug /tools/nvn-window-test.debug
 
 "$docker" run --rm --network none \
   -v "$root/scripts/runtime/check.sh:/check.sh:ro" -v "$tools:/tools:ro" -v "$out:/rt:ro" \
@@ -100,11 +101,24 @@ until "$docker" exec "$xname" test -S /tmp/.X11-unix/X99; do
 done
 cp -a "$out/." "$testrt/"
 cp "$tools/test-helper/nvn-window" "$testrt/nvn-window"
-for case in "$out closed" "$testrt open"; do
+for case in "$out closed release" "$testrt open test"; do
   set -- $case
-  "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
+  if ! "$docker" run --rm --network none --user "$(id -u):$(id -g)" --ipc "container:$xname" \
     -e DISPLAY=:99 -v "$xvol:/tmp/.X11-unix" \
     -v "$root/scripts/runtime/helper-check.sh:/helper-check.sh:ro" -v "$tools/nvn:/nvn:ro" -v "$1:/rt:ro" \
-    "$bare" /helper-check.sh /rt /nvn "$2"
+    "$bare" /helper-check.sh /rt /nvn "$2" 2>&1 | tee "$tools/helper-check.log"; then
+    : # the exit status of the pipeline is tee's; checked below
+  fi
+  if ! grep -q '^helper-check: the helper exits with code 0' "$tools/helper-check.log"; then
+    # Map the native addresses of a crash report to functions.
+    addrs=$(sed -n 's/^nvn-window: crash: .* pc \(0x[0-9a-f]*\) ret \(.*\)$/\1 \2/p' "$tools/helper-check.log" | head -n 1)
+    if [ -n "$addrs" ]; then
+      echo "runtime: crash report of the $3 helper, mapped:" >&2
+      "$docker" run --rm -v "$tools:/tools:ro" nvn-runtime-builder \
+        addr2line -f -i -C -e "/tools/nvn-window-$3.debug" $addrs >&2 || true
+    fi
+    echo "runtime: the helper check failed ($3 helper)" >&2
+    exit 1
+  fi
 done
 echo "runtime: $out"

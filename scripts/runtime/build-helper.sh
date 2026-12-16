@@ -4,7 +4,10 @@
 # (scripts/runtime/builder.Dockerfile), where it runs, so that they need
 # no glibc symbol version above 2.28:
 #
-#   build-helper.sh CEF_ARCHIVE SRC OUTDIR [TAGS]
+#   build-helper.sh CEF_ARCHIVE SRC OUTDIR [TAGS [DEBUG]]
+#
+# DEBUG, when given, receives an unstripped copy of nvn-window, which maps
+# the addresses of a crash report (addr2line).
 #
 # nvn-window is the Go program of cmd/nvn-window (cgo, build tags "cef"
 # plus TAGS, for example window_test); nvn-window-subprocess is the C
@@ -16,6 +19,7 @@ archive=${1:?usage: $0 CEF_ARCHIVE SRC OUTDIR [TAGS]}
 src=${2:?}
 out=${3:?}
 tags="cef ${4:-}"
+debug=${5:-}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -32,6 +36,8 @@ strip --strip-unneeded "$out/nvn-window-subprocess"
 export PATH="$GOROOT/bin:$PATH" GOCACHE="$work/gocache" GOPATH="$work/gopath" \
   GOTOOLCHAIN=local GOFLAGS=-mod=readonly CGO_ENABLED=1 \
   CGO_CFLAGS="-O2 -I$dist" CGO_LDFLAGS="-L$dist/Release $rpath"
-(cd "$src" && go build -trimpath -buildvcs=false -tags "$tags" -ldflags "-s -w" \
-  -o "$out/nvn-window" ./cmd/nvn-window)
+(cd "$src" && go build -trimpath -buildvcs=false -tags "$tags" \
+  -o "$work/nvn-window" ./cmd/nvn-window)
+if [ -n "$debug" ]; then cp "$work/nvn-window" "$debug"; fi
+strip --strip-unneeded -o "$out/nvn-window" "$work/nvn-window"
 echo "build-helper: built nvn-window (tags: $tags) and nvn-window-subprocess in $out" >&2

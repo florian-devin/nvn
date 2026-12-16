@@ -4,6 +4,9 @@
 #include "glue.h"
 
 #include <sched.h>
+#include <stdint.h>
+#include <signal.h>
+#include <ucontext.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -620,8 +623,62 @@ static cef_browser_process_handler_t* CEF_CALLBACK get_browser_process_handler(
 
 // --- entry points ---------------------------------------------------------------
 
+// --- crash report ----------------------------------------------------------------
+// A fault in CEF or in this file is reported by Go's handler with Go's
+// stacks only. This handler first writes the faulting address and the
+// return addresses of the native frames (the build keeps an unstripped
+// copy of the helper to map them), then gives the signal back to Go.
+
+static struct sigaction previous_segv, previous_bus;
+
+static void crash_report(int sig, siginfo_t* info, void* ctx) {
+  ucontext_t* uc = (ucontext_t*)ctx;
+  uintptr_t pc = 0, sp = 0, fp = 0, ret = 0;
+#if defined(__x86_64__)
+  pc = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
+  sp = (uintptr_t)uc->uc_mcontext.gregs[REG_RSP];
+  fp = (uintptr_t)uc->uc_mcontext.gregs[REG_RBP];
+  ret = *(uintptr_t*)sp;  // after a call to a bad address
+#elif defined(__aarch64__)
+  pc = (uintptr_t)uc->uc_mcontext.pc;
+  sp = (uintptr_t)uc->uc_mcontext.sp;
+  fp = (uintptr_t)uc->uc_mcontext.regs[29];
+  ret = (uintptr_t)uc->uc_mcontext.regs[30];
+#endif
+  char buf[512];
+  int n = snprintf(buf, sizeof(buf),
+                   "nvn-window: crash: signal %d addr 0x%lx pc 0x%lx ret 0x%lx",
+                   sig, (unsigned long)info->si_addr, (unsigned long)pc,
+                   (unsigned long)ret);
+  // Frame pointer chain, as far as it looks sane.
+  for (int i = 0; i < 12 && fp > sp && fp - sp < (1 << 20) && n < 480; i++) {
+    uintptr_t next = ((uintptr_t*)fp)[0];
+    uintptr_t r = ((uintptr_t*)fp)[1];
+    n += snprintf(buf + n, sizeof(buf) - (size_t)n, " 0x%lx", (unsigned long)r);
+    if (next <= fp) break;
+    fp = next;
+  }
+  buf[n < (int)sizeof(buf) - 1 ? n : (int)sizeof(buf) - 2] = '\n';
+  if (write(2, buf, (size_t)(n < (int)sizeof(buf) - 1 ? n + 1 : (int)sizeof(buf) - 1)) < 0) {
+  }
+  // Back to Go's handler: the faulting instruction runs again.
+  sigaction(SIGSEGV, &previous_segv, NULL);
+  sigaction(SIGBUS, &previous_bus, NULL);
+}
+
+static void install_crash_report(void) {
+  struct sigaction sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_sigaction = crash_report;
+  sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGSEGV, &sa, &previous_segv);
+  sigaction(SIGBUS, &sa, &previous_bus);
+}
+
 int nvn_init(const nvn_config* cfg, int argc, char** argv) {
   config = *cfg;
+  install_crash_report();
   // The C API needs the API version first (include/cef_api_hash.h).
   cef_api_hash(CEF_API_VERSION, 0);
   init_handlers();
