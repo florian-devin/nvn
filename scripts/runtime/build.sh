@@ -161,7 +161,8 @@ if [ -f "$root/web/dist/index.html" ]; then
     ok=0
     grep -q '^WM_CLASS(STRING) = "nvn", "nvn"$' "$1" || { echo "runtime: window WM_CLASS is not nvn" >&2; ok=1; }
     grep -q '^_GTK_THEME_VARIANT(UTF8_STRING) = "dark"$' "$1" || { echo "runtime: window has no dark _GTK_THEME_VARIANT" >&2; ok=1; }
-    grep -Eq '^_NET_WM_ICON\(CARDINAL\) = (32, 32|128, 128),' "$1" || { echo "runtime: window has no nvn icon (32 or 128 pixels)" >&2; ok=1; }
+    # xprop draws the icons: "Icon (32 x 32):", the first one only kept.
+    grep -Eq 'Icon \((32 x 32|128 x 128)\):' "$1" || { echo "runtime: window has no nvn icon (32 or 128 pixels)" >&2; ok=1; }
     if grep -q 'program specified maximum size' "$1"; then
       echo "runtime: window has a maximum size: it cannot be resized or maximised" >&2
       ok=1
@@ -215,7 +216,7 @@ if [ -f "$root/web/dist/index.html" ]; then
         # WM_CLASS nvn, the dark variant, an icon of nvn's, and no maximum
         # size (a window of fixed size has its minimum as its maximum).
         "$docker" exec -e DISPLAY=:99 "$xname" sh -c \
-          'id=$(xdotool search --onlyvisible --name . | head -n 1) && xprop -id "$id" -len 64 WM_CLASS _GTK_THEME_VARIANT _NET_WM_ICON WM_NORMAL_HINTS' \
+          'id=$(xdotool search --onlyvisible --name . | head -n 1) && xprop -id "$id" WM_CLASS _GTK_THEME_VARIANT WM_NORMAL_HINTS && xprop -id "$id" _NET_WM_ICON | head -n 2' \
           >"$sync/props.out" 2>&1 || echo "runtime: xprop failed" >&2
         props_check "$sync/props.out" || props_failed=1
         "$docker" exec -e DISPLAY=:99 "$xname" sh -c \
