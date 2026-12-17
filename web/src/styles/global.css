@@ -17,6 +17,12 @@ body {
   min-width: 320px;
 }
 
+/* Dark scroll bars everywhere (inherited). Chromium's embedded window
+   draws light ones from color-scheme alone. */
+html {
+  scrollbar-color: var(--border-strong) var(--bg-canvas);
+}
+
 h1,
 h2,
 h3,

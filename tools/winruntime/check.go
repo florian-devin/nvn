@@ -36,8 +36,9 @@ var required = []string{
 	"lib/libsoftokn3.so", "lib/libfreebl3.so", "lib/libfreeblpriv3.so", "lib/libnssckbi.so",
 }
 
-// requiredAnywhere are found at the top level or in lib/.
-var requiredAnywhere = []string{"libvulkan.so.1"}
+// requiredAnywhere are found at the top level or in lib/. The helper
+// opens libxcb with dlopen to set the window's dark variant.
+var requiredAnywhere = []string{"libvulkan.so.1", "libxcb.so.1"}
 
 var helpers = []string{"nvn-window", "nvn-window-subprocess"}
 
