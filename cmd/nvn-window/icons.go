@@ -1,3 +1,5 @@
+//go:build cef
+
 package main
 
 import _ "embed"
