@@ -387,6 +387,21 @@ pull request, so the release job always has one.
   minimum of 1024 × 640. No toolbar or address bar. With `DISPLAY` set
   the window uses Chromium's X11 backend; with only `WAYLAND_DISPLAY`,
   its Wayland backend.
+- The window can be resized, maximised and minimised like any other
+  window. (CEF's C API answers *no* for a window delegate callback left
+  unset, so the helper sets `can_resize`, `can_maximize` and
+  `can_minimize`.)
+- The window shows nvn's logo, not Chromium's: the window icon (32 px)
+  and the application icon (128 px) are the logo of the UI
+  (`web/public/favicon.svg`) rendered to PNG and embedded in the helper.
+  Its `WM_CLASS` (and Wayland app id) is `nvn`.
+- The title bar and the window border are drawn by the window manager.
+  On X11 the helper sets `_GTK_THEME_VARIANT` to `dark` on the window
+  before showing it, which window managers with GTK themes (Mutter,
+  Metacity, Marco, Muffin…) follow with the dark variant of their theme;
+  a window manager that ignores the hint keeps its own colours. The
+  window and the page background are the UI's canvas colour before the
+  page paints, and the UI sets dark scroll bars (`scrollbar-color`).
 - Keyboard: <kbd>Ctrl</kbd>+<kbd>W</kbd> closes the current window,
   <kbd>Ctrl</kbd>+<kbd>Q</kbd> closes all of them,
   <kbd>Ctrl</kbd>+<kbd>+</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd> and

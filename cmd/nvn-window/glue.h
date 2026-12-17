@@ -13,6 +13,11 @@ typedef struct {
   int no_sandbox;            // 1: no renderer sandbox (REQ-CLI-019)
   int devtools;              // 1: developer tools allowed
   int remote_debugging_port; // window_test builds only, else 0
+  int x11;                   // 1: Chromium's X11 backend (not Wayland)
+  const void* icon_small;    // PNG of the window icon (title bar)
+  int icon_small_len;
+  const void* icon_large;    // PNG of the application icon (task bar)
+  int icon_large_len;
 } nvn_config;
 
 // nvn_init initialises CEF; it returns 0 on failure.

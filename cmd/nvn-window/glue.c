@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include "glue.h"
 
+#include <dlfcn.h>
 #include <sched.h>
 #include <stdint.h>
 #include <signal.h>
@@ -21,6 +22,7 @@
 #include "include/capi/cef_dialog_handler_capi.h"
 #include "include/capi/cef_display_handler_capi.h"
 #include "include/capi/cef_download_handler_capi.h"
+#include "include/capi/cef_image_capi.h"
 #include "include/capi/cef_jsdialog_handler_capi.h"
 #include "include/capi/cef_keyboard_handler_capi.h"
 #include "include/capi/cef_life_span_handler_capi.h"
@@ -36,6 +38,9 @@
 #include "_cgo_export.h"
 
 static nvn_config config;
+
+// The UI's canvas colour (--bg-canvas in web/src/styles/tokens.css), ARGB.
+#define NVN_BACKGROUND 0xFF0E1014u
 static int closing;  // nvn_close_all was called: no "closed" event
 
 // shut_mu guards shut: once cef_shutdown starts, nvn_close_all (called
@@ -591,11 +596,92 @@ typedef struct {
   cef_browser_view_t* view;
 } window_delegate;
 
+// --- window decoration: dark title bar, nvn icon -------------------------------
+// The title bar and the border around the page are drawn by the window
+// manager, not by Chromium. _GTK_THEME_VARIANT = "dark" asks for its dark
+// variant (Mutter, Metacity, Marco, Muffin and other GTK-themed window
+// managers honour it); Chromium sets it only when a GTK dark theme is in
+// use, which nvn's hosts often lack. libxcb is one of the runtime's own
+// libraries, already loaded by libcef: it is opened with dlopen so that
+// building the helper needs no X11 headers.
+
+typedef struct { unsigned int sequence; } nvn_xcb_cookie;
+typedef struct {
+  uint8_t response_type, pad0;
+  uint16_t sequence;
+  uint32_t length;
+  uint32_t atom;
+} nvn_xcb_atom_reply;
+
+static uint32_t xcb_atom(void* c, void* lib, const char* name) {
+  nvn_xcb_cookie (*intern)(void*, uint8_t, uint16_t, const char*) =
+      dlsym(lib, "xcb_intern_atom");
+  nvn_xcb_atom_reply* (*reply)(void*, nvn_xcb_cookie, void**) =
+      dlsym(lib, "xcb_intern_atom_reply");
+  if (!intern || !reply) return 0;
+  nvn_xcb_atom_reply* r = reply(c, intern(c, 0, (uint16_t)strlen(name), name), NULL);
+  if (!r) return 0;
+  uint32_t a = r->atom;
+  free(r);
+  return a;
+}
+
+static void set_dark_variant(cef_window_t* window) {
+  if (!config.x11) return;
+  unsigned long xid = window->get_window_handle(window);
+  if (!xid) return;
+  void* lib = dlopen("libxcb.so.1", RTLD_NOW | RTLD_LOCAL);
+  if (!lib) return;
+  void* (*connect)(const char*, int*) = dlsym(lib, "xcb_connect");
+  int (*has_error)(void*) = dlsym(lib, "xcb_connection_has_error");
+  nvn_xcb_cookie (*change)(void*, uint8_t, uint32_t, uint32_t, uint32_t,
+                           uint8_t, uint32_t, const void*) =
+      dlsym(lib, "xcb_change_property");
+  int (*flush)(void*) = dlsym(lib, "xcb_flush");
+  void (*disconnect)(void*) = dlsym(lib, "xcb_disconnect");
+  if (connect && has_error && change && flush && disconnect) {
+    void* c = connect(NULL, NULL);
+    if (c && !has_error(c)) {
+      uint32_t variant = xcb_atom(c, lib, "_GTK_THEME_VARIANT");
+      uint32_t utf8 = xcb_atom(c, lib, "UTF8_STRING");
+      if (variant && utf8) {
+        // XCB_PROP_MODE_REPLACE = 0, format 8.
+        change(c, 0, (uint32_t)xid, variant, utf8, 8, 4, "dark");
+        flush(c);
+      }
+    }
+    if (c) disconnect(c);
+  }
+  dlclose(lib);
+}
+
+static cef_image_t* png_image(const void* png, int len) {
+  if (!png || len <= 0) return NULL;
+  cef_image_t* img = cef_image_create();
+  if (img && !img->add_png(img, 1.0f, png, (size_t)len)) {
+    release(img);
+    return NULL;
+  }
+  return img;
+}
+
+static void set_icons(cef_window_t* window) {
+  // Without these, the window manager shows Chromium's logo.
+  cef_image_t* small = png_image(config.icon_small, config.icon_small_len);
+  if (small) window->set_window_icon(window, small);  // reference handed over
+  cef_image_t* large = png_image(config.icon_large, config.icon_large_len);
+  if (large) window->set_window_app_icon(window, large);
+}
+
 static void CEF_CALLBACK on_window_created(cef_window_delegate_t* self,
                                            cef_window_t* window) {
   window_delegate* wd = (window_delegate*)self;
   add_ref(wd->view);  // handed over to the window, which keeps the view
   window->base.add_child_view(&window->base, &wd->view->base);
+  // Dark until the page paints, instead of a white flash.
+  window->base.base.set_background_color(&window->base.base, NVN_BACKGROUND);
+  set_icons(window);
+  set_dark_variant(window);  // before show: some window managers read it once
   int ww = 0, wh = 0;
   cef_display_t* d = window->get_display(window);
   if (d) {
@@ -643,6 +729,29 @@ static cef_size_t CEF_CALLBACK get_minimum_size(cef_view_delegate_t* self,
   return s;
 }
 
+// The window can be resized, maximised and minimised. CEF's C API answers
+// false for a callback left NULL, whatever the C++ default: all three must
+// be set (a NULL can_resize gave a window of fixed size).
+static int CEF_CALLBACK window_yes(cef_window_delegate_t* self,
+                                   cef_window_t* window) {
+  (void)self;
+  release(window);
+  return 1;
+}
+
+// WM_CLASS and the Wayland app id: "nvn", not Chromium's, so that task
+// bars group and name the windows as nvn's.
+static int CEF_CALLBACK linux_window_properties(
+    cef_window_delegate_t* self, cef_window_t* window,
+    cef_linux_window_properties_t* p) {
+  (void)self;
+  release(window);
+  set_str(&p->wm_class_class, "nvn");
+  set_str(&p->wm_class_name, "nvn");
+  set_str(&p->wayland_app_id, "nvn");
+  return 1;
+}
+
 static cef_runtime_style_t CEF_CALLBACK window_runtime_style(
     cef_window_delegate_t* self) {
   (void)self;
@@ -654,6 +763,7 @@ static void create_window(const char* url) {
   set_str(&u, url);
   cef_browser_settings_t bs = {0};
   bs.size = sizeof(bs);
+  bs.background_color = NVN_BACKGROUND;
   cef_browser_view_t* view = cef_browser_view_create(
       &client, &u, &bs, NULL, NULL, &browser_view_delegate);
   cef_string_clear(&u);
@@ -668,6 +778,10 @@ static void create_window(const char* url) {
   wd->d.on_window_destroyed = on_window_destroyed;
   wd->d.can_close = can_close;
   wd->d.get_window_runtime_style = window_runtime_style;
+  wd->d.can_resize = window_yes;
+  wd->d.can_maximize = window_yes;
+  wd->d.can_minimize = window_yes;
+  wd->d.get_linux_window_properties = linux_window_properties;
   wd->view = view;
   pending_windows++;
   release(cef_window_create_top_level(&wd->d));
@@ -805,6 +919,7 @@ int nvn_init(const nvn_config* cfg, int argc, char** argv) {
   s.persist_session_cookies = 0;
   s.log_severity = LOGSEVERITY_WARNING;
   s.remote_debugging_port = cfg->remote_debugging_port;
+  s.background_color = NVN_BACKGROUND;
 
   char path[4096];
   snprintf(path, sizeof(path), "%s/nvn-window-subprocess", cfg->runtime_dir);

@@ -4,7 +4,7 @@ package main
 
 /*
 #cgo CFLAGS: -std=gnu11 -Wall -Wno-unused-parameter
-#cgo LDFLAGS: -lcef
+#cgo LDFLAGS: -lcef -ldl
 #include <stdlib.h>
 #include "glue.h"
 */
@@ -128,6 +128,14 @@ func run(args []string) int {
 		cfg.devtools = 1
 	}
 	cfg.remote_debugging_port = C.int(h.test.debugPort)
+	if !opts.Wayland {
+		cfg.x11 = 1
+	}
+	// Copied to C memory: CEF reads them on the UI thread later.
+	cfg.icon_small = C.CBytes(iconSmall)
+	cfg.icon_small_len = C.int(len(iconSmall))
+	cfg.icon_large = C.CBytes(iconLarge)
+	cfg.icon_large_len = C.int(len(iconLarge))
 
 	argv0 := cstr(args[0])
 	argv := [2]*C.char{argv0, nil}

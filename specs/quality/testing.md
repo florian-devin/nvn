@@ -329,10 +329,13 @@ For the planned [embedded window](../cli/embedded-window.md):
   6. `NVN_RUNTIME` pointing to an incomplete copy: `auto` prints the
      REQ-CLI-012 warning and starts a fake `firefox` from `PATH`;
      `--window` prints the reason and the URL and starts nothing.
-  7. The window opens again and Ctrl+Q is typed in it through the X
-     server (`xdotool` in the X server's container): `nvn` prints `The
-     nvn window was closed.`, exits with code 0, and no runtime process
-     is left (REQ-CLI-020).
+  7. The window opens again; `xprop` in the X server's container reads
+     its decoration: `WM_CLASS` `nvn`, `_GTK_THEME_VARIANT` `dark`, an
+     nvn icon (32 or 128 px) and no maximum size in `WM_NORMAL_HINTS`
+     (resizable, specs/cli/embedded-window.md#window-behaviour). Then
+     Ctrl+Q is typed in it through the X server (`xdotool`): `nvn`
+     prints `The nvn window was closed.`, exits with code 0, and no
+     runtime process is left (REQ-CLI-020).
 
   In the first run the smoke container has a network (Docker's bridge),
   and `tcpdump` in a container that shares its network namespace

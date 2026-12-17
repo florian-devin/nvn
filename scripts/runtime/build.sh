@@ -156,6 +156,21 @@ if [ -f "$root/web/dist/index.html" ]; then
   # - SYNC/token: the processes are inspected as root from a privileged
   #   "docker exec" (the sandboxed ones are not dumpable);
   # - SYNC/close: Ctrl+Q is typed in the window through the X server.
+  # props_check FILE: the xprop output of the nvn window.
+  props_check() {
+    ok=0
+    grep -q '^WM_CLASS(STRING) = "nvn", "nvn"$' "$1" || { echo "runtime: window WM_CLASS is not nvn" >&2; ok=1; }
+    grep -q '^_GTK_THEME_VARIANT(UTF8_STRING) = "dark"$' "$1" || { echo "runtime: window has no dark _GTK_THEME_VARIANT" >&2; ok=1; }
+    # xprop draws the icons: "Icon (32 x 32):", the first one only kept.
+    grep -Eq 'Icon \((32 x 32|128 x 128)\):' "$1" || { echo "runtime: window has no nvn icon (32 or 128 pixels)" >&2; ok=1; }
+    if grep -q 'program specified maximum size' "$1"; then
+      echo "runtime: window has a maximum size: it cannot be resized or maximised" >&2
+      ok=1
+    fi
+    if [ $ok = 1 ]; then cat "$1" >&2; else echo "window-smoke: ok: window decoration (WM_CLASS nvn, dark variant, nvn icon, resizable)"; fi
+    return $ok
+  }
+  props_failed=0
   smoke() {
     sandbox=$1
     network=$2
@@ -197,6 +212,13 @@ if [ -f "$root/web/dist/index.html" ]; then
       fi
       if [ $closed = 0 ] && [ -e "$sync/close" ]; then
         closed=1
+        # The window's decoration (specs/cli/embedded-window.md#window-behaviour):
+        # WM_CLASS nvn, the dark variant, an icon of nvn's, and no maximum
+        # size (a window of fixed size has its minimum as its maximum).
+        "$docker" exec -e DISPLAY=:99 "$xname" sh -c \
+          'id=$(xdotool search --onlyvisible --name . | head -n 1) && xprop -id "$id" WM_CLASS _GTK_THEME_VARIANT WM_NORMAL_HINTS && xprop -id "$id" _NET_WM_ICON | head -n 2' \
+          >"$sync/props.out" 2>&1 || echo "runtime: xprop failed" >&2
+        props_check "$sync/props.out" || props_failed=1
         "$docker" exec -e DISPLAY=:99 "$xname" sh -c \
           'id=$(xdotool search --onlyvisible --name . | head -n 1) && xdotool windowfocus "$id" && sleep 0.5 && xdotool key ctrl+q' ||
           echo "runtime: xdotool failed" >&2
@@ -207,6 +229,10 @@ if [ -f "$root/web/dist/index.html" ]; then
     "$docker" logs "$sname" >"$tools/smoke-$sandbox.log" 2>&1 || true
     "$docker" rm -f "$sname" >/dev/null 2>&1 || true
     cat "$tools/smoke-$sandbox.log"
+    if [ "$props_failed" = 1 ]; then
+      echo "runtime: the window decoration check failed (sandbox $sandbox)" >&2
+      exit 1
+    fi
     if ! grep -q '^window-smoke: done' "$tools/smoke-$sandbox.log"; then
       echo "runtime: the window smoke tests failed (sandbox $sandbox)" >&2
       exit 1
