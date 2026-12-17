@@ -197,8 +197,11 @@ nvn builds one instance per instance named in `*I` records.
 SPEF files use the DSPF part of the model (`DSPFInfo`,
 [DSPF IR](dspf.md#ir-extension)): the header holds the SPEF keywords
 (`SPEF`, `DESIGN`, `BUS_DELIMITER`, `C_UNIT`, …), `*D_NET` sections are
-`Nets`, `*P` and `*I` records are their `Nodes`, with the `*D` cell in
-`Cell`. `*N` records are not counted as sub-nodes.
+`Nets`, `*P` and `*I` records are their `Nodes`. The `*D` cell of an
+`*I` record only chooses the master of its black-box instance (see above):
+it is not kept on the node, so that `DSPFNode` stays as small as for DSPF,
+whose files can hold billions of instance pins (REQ-GEN-022). `*N` records
+are not counted as sub-nodes.
 
 ## Fixtures
 

@@ -201,7 +201,6 @@
             "kind": "I",
             "inst": "U1",
             "pin": "Y",
-            "cell": "INVX1",
             "loc": "0:40:1"
           }
         ],

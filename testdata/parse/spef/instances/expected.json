@@ -231,7 +231,6 @@
             "kind": "I",
             "inst": "x1/u1",
             "pin": "Y",
-            "cell": "NAND2",
             "loc": "0:23:1"
           },
           {
@@ -269,7 +268,6 @@
             "kind": "I",
             "inst": "x1/u2",
             "pin": "Y",
-            "cell": "NAND2",
             "loc": "0:33:1"
           },
           {
