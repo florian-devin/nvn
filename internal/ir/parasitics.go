@@ -223,8 +223,6 @@ type DSPFNode struct {
 	Kind string `json:"kind"` // "P" or "I"
 	Inst string `json:"inst,omitempty"`
 	Pin  string `json:"pin,omitempty"`
-	// Cell is the driving cell of a SPEF *I record (*D), if any.
-	Cell string `json:"cell,omitempty"`
 	Loc  Loc    `json:"loc"`
 }
 

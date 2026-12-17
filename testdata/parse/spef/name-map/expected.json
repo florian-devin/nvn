@@ -203,7 +203,6 @@
             "kind": "I",
             "inst": "core/u_buf0",
             "pin": "Y",
-            "cell": "BUF",
             "loc": "0:34:1"
           },
           {

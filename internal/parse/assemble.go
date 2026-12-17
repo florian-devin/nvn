@@ -765,7 +765,7 @@ func (a *assembler) dspfItem(it *item.Item, f *frame) {
 		for i := 0; i+nf-1 < len(it.Names); i += nf {
 			node, kind, inst, pin, cell := it.Names[i], it.Names[i+1], it.Names[i+2], it.Names[i+3], it.Names[i+4]
 			loc := it.Locs[i/nf]
-			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Cell: cell, Loc: loc})
+			n.Nodes = append(n.Nodes, ir.DSPFNode{Node: node, Kind: kind, Inst: inst, Pin: pin, Loc: loc})
 			if key := ir.Key(node); key != netKey {
 				a.dspf.pins[key] = netKey
 			}
