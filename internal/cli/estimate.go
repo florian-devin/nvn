@@ -20,8 +20,11 @@ const (
 	estimateRate    = 50e6 // bytes per second per worker
 	estimateTarget  = 120  // seconds of reading the advised cores aim at
 	estimateMaxCPU  = 64
-	estimateMargin  = 1.2 // tolerance of the memory model (REQ-GEN-022)
+	estimateMargin  = 1.2 // headroom of the garbage collector above the peak heap
 	estimateHeapCap = 0.9 // nvn keeps its heap below 90 % of the limit
+	// estimateTotal is the end-to-end time of a comparison over its
+	// reading time: reading is about 45 % of it in the scaling test.
+	estimateTotal = 2.2
 )
 
 func estimateUsage() string {
@@ -58,6 +61,7 @@ type estimateResult struct {
 	MemoryBytes int64          `json:"memory_bytes"`
 	RequestGB   int64          `json:"request_mem_gb"`
 	ReadSeconds int64          `json:"read_seconds"`
+	Seconds     int64          `json:"seconds"`
 	LSF         string         `json:"lsf"`
 }
 
@@ -155,7 +159,12 @@ func runEstimate(env Env, o options) int {
 	}
 	res.MemoryBytes = parse.PeakMemory(ests, res.Cores)
 	res.RequestGB = int64(math.Ceil(float64(res.MemoryBytes) * estimateMargin / estimateHeapCap / (1 << 30)))
-	res.ReadSeconds = int64(math.Ceil(float64(expanded) / (estimateRate * float64(res.Cores) * efficiency(res.Cores))))
+	read := float64(expanded) / (estimateRate * float64(res.Cores) * efficiency(res.Cores))
+	res.ReadSeconds = int64(math.Ceil(read))
+	res.Seconds = res.ReadSeconds
+	if len(sides) == 2 {
+		res.Seconds = int64(math.Ceil(read * estimateTotal))
+	}
 	cmd := "nvn parse"
 	if len(sides) == 2 {
 		cmd = "nvn compare"
@@ -192,8 +201,8 @@ func runEstimate(env Env, o options) int {
 		}
 		fmt.Fprintln(w)
 	}
-	fmt.Fprintf(w, "cores: %d\nmemory: %s peak, request %dG\nread time: ~%s with %s\nlsf: %s\n",
-		res.Cores, humanBytes(res.MemoryBytes), res.RequestGB, humanSeconds(res.ReadSeconds), plural(res.Cores, "core"), res.LSF)
+	fmt.Fprintf(w, "cores: %d\nmemory: %s peak at most, request %dG\ntime: ~%s with %s (reading ~%s)\nlsf: %s\n",
+		res.Cores, humanBytes(res.MemoryBytes), res.RequestGB, humanSeconds(res.Seconds), plural(res.Cores, "core"), humanSeconds(res.ReadSeconds), res.LSF)
 	return ExitOK
 }
 

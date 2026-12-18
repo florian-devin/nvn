@@ -244,30 +244,38 @@ Sizes a job before it is submitted, for a person or an agent writing a
   underestimated. Gzip files count five times their size.
 - Advised cores: the smallest power of two, at most 64, that reads the
   expanded input in about two minutes at 50 MB/s per core and 70 %
-  parallel efficiency (REQ-GEN-020, REQ-GEN-027); `-j N` sets it. Peak
-  memory: the memory model with the fixed cost and the read buffers of
-  those cores counted once, since the sides are read one after the
-  other. Requested memory: peak × 1.2 (the tolerance of REQ-GEN-022)
-  / 0.9 (nvn keeps its heap below 90 % of the memory limit,
-  [resources](../architecture/parallelism-and-resources.md)), rounded up to a gigabyte.
-  Reading time: expanded input / (50 MB/s × cores × efficiency: 1 for
-  one core, 0.7 up to 16, 0.5 above); the comparison itself is not
-  included.
+  parallel efficiency (REQ-GEN-020, REQ-GEN-027); `-j N` sets it.
+  Peak memory, an upper bound: the fixed cost and the read buffers of
+  those cores, counted once since the sides are read one after the
+  other, plus 1.5 × the memory model of the estimated devices, nets and
+  capacitance pairs (the measured peak is up to 1.25 × the model, and the
+  sampled heads count about 10 % fewer elements); `TestScalingDesignGrowth`
+  checks that this part stays above the measured peak heap and below
+  twice it. Requested memory: peak × 1.2 (headroom of the garbage
+  collector) / 0.9 (nvn keeps its heap below 90 % of the memory limit,
+  [resources](../architecture/parallelism-and-resources.md)), rounded up
+  to a gigabyte. Reading time: expanded input / (50 MB/s × cores ×
+  efficiency: 1 for one core, 0.7 up to 16, 0.5 above); time of a
+  comparison: reading time × 2.2 (reading is about 45 % of a comparison
+  in the scaling test), on a host that meets the throughput target. The
+  counts of devices and nets are rough (`~`): they come from the heads
+  of the files.
 - Text output, one line per side then four:
 
   ```
   A: 1 file, 18.0 MiB, ~472.2k devices, ~708.4k nets
   B: 1 file, 3.1 MiB (15.6 MiB expanded), ~411.4k devices, ~617.2k nets
   cores: 1
-  memory: 2.6 GiB peak, request 4G
-  read time: ~1s with 1 core
-  lsf: bsub -n 1 -R "rusage[mem=4G]" nvn compare a.sp b.sp.gz
+  memory: 3.7 GiB peak at most, request 5G
+  time: ~2s with 1 core (reading ~1s)
+  lsf: bsub -n 1 -R "rusage[mem=5G]" nvn compare a.sp b.sp.gz
   ```
 
   The LSF line adds `span[hosts=1]` above one core and quotes paths for
   the shell. `--format json` prints one line: `{"sides": [{"side",
   "files", "bytes", "expanded_bytes", "devices", "nets", "cap_pairs"}],
-  "cores", "memory_bytes", "request_mem_gb", "read_seconds", "lsf"}`.
+  "cores", "memory_bytes", "request_mem_gb", "read_seconds", "seconds",
+  "lsf"}`.
 - Exit codes: 0, 2 for a usage error, 3 when a path is missing.
 
 ## Errors and help for scripts and AI agents

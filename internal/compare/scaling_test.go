@@ -79,6 +79,7 @@ type point struct {
 	PeakHeap     uint64  `json:"peak_heap_bytes"`
 	Model        int64   `json:"model_bytes"`
 	Estimate     int64   `json:"estimate_bytes"`
+	JobPeak      int64   `json:"job_peak_bytes"`
 	Devices      int     `json:"devices"`
 	Nets         int     `json:"nets"`
 	CapPairs     int     `json:"cap_pairs"`
@@ -194,7 +195,7 @@ func linearFit(x, y []float64) (a, b, r2 float64) {
 	return a, b, 1 - ssr/sst
 }
 
-// Covers: REQ-GEN-020, REQ-GEN-021, REQ-GEN-022, REQ-GEN-026, REQ-GEN-027, REQ-GEN-028, REQ-GEN-029, REQ-GEN-035
+// Covers: REQ-GEN-020, REQ-GEN-021, REQ-GEN-022, REQ-GEN-026, REQ-GEN-027, REQ-GEN-028, REQ-GEN-029, REQ-GEN-035, REQ-CLI-028
 func TestScalingDesignGrowth(t *testing.T) {
 	if testing.Short() || raceEnabled || os.Getenv("NVN_SCALING_MAX_MB") == "" {
 		t.Skip("scaling test: set NVN_SCALING_MAX_MB (not with -short or the race detector)")
@@ -241,9 +242,16 @@ func TestScalingDesignGrowth(t *testing.T) {
 			d, dp = d2, dp2
 		}
 		est := parse.EstimateMemory([]string{pa}, workers, 16<<20).Bytes + parse.EstimateMemory([]string{pb}, workers, 16<<20).Bytes
+		var sides []parse.SideEstimate
+		for _, p := range []string{pa, pb} {
+			po := parse.DefaultOptions()
+			po.Entries, po.Pool = []string{p}, parallel.New(workers)
+			sides = append(sides, parse.EstimateSide(po))
+		}
+		jobPeak := parse.PeakMemory(sides, workers)
 		pt := point{Cells: cells, InputBytes: size, Seconds: d.Seconds(), ParseSeconds: dp.Seconds(), PeakHeap: peak,
 			Model: modelBytes(c), Estimate: est, Devices: len(c.A.Design.Devices) + len(c.B.Design.Devices),
-			Nets: len(c.A.Design.Nets) + len(c.B.Design.Nets), CapPairs: len(c.A.Design.Caps) + len(c.B.Design.Caps)}
+			Nets: len(c.A.Design.Nets) + len(c.B.Design.Nets), CapPairs: len(c.A.Design.Caps) + len(c.B.Design.Caps), JobPeak: jobPeak}
 		pts = append(pts, pt)
 		t.Logf("%7d cells, %6.1f MB: %6.2f s (parse %5.2f s), peak heap %6.1f MB, model %6.1f MB (×%.2f), estimate %6.1f MB",
 			cells, float64(size)/(1<<20), pt.Seconds, pt.ParseSeconds, float64(peak)/(1<<20), float64(pt.Model)/(1<<20),
@@ -298,6 +306,21 @@ func TestScalingDesignGrowth(t *testing.T) {
 	t.Logf("pre-check estimate without its fixed part: %.1f MB, ×%.2f of the measured peak", estVar/(1<<20), ratio)
 	if maxMB >= 100 && (ratio < 0.75 || ratio > 1.25) {
 		t.Errorf("memory pre-check estimate is ×%.2f of the measured peak (±25 %% expected)", ratio)
+	}
+
+	// REQ-CLI-028: the peak memory nvn estimate gives for the job, without
+	// its fixed part and read buffers, is an upper bound of the measured
+	// peak, and not more than twice it from 50 MB of input on.
+	for _, p := range pts {
+		variable := float64(p.JobPeak - (256<<20 + 2*int64(workers)*16<<20))
+		t.Logf("%d cells: nvn estimate peak %.1f MB, ×%.2f of the measured peak without its fixed part", p.Cells,
+			float64(p.JobPeak)/(1<<20), variable/float64(p.PeakHeap))
+		if variable < float64(p.PeakHeap) {
+			t.Errorf("%d cells: nvn estimate peak without its fixed part (%.0f bytes) is below the measured peak %d", p.Cells, variable, p.PeakHeap)
+		}
+		if p.InputBytes >= 50<<20 && variable > 2*float64(p.PeakHeap) {
+			t.Errorf("%d cells: nvn estimate peak is ×%.2f of the measured peak (at most ×2 expected)", p.Cells, variable/float64(p.PeakHeap))
+		}
 	}
 
 	// REQ-GEN-027: parallel efficiency on the largest input, in the page

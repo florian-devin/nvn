@@ -170,13 +170,22 @@ func EstimateSide(o Options) SideEstimate {
 	return s
 }
 
-// PeakMemory is the estimated peak memory of a run that loads every side
-// with workers: the fixed cost and the read buffers are counted once,
-// since the sides are read one after the other.
+// peakFactor turns the variable part of the estimate into an upper bound
+// of the peak heap of a comparison: the measured peak is up to 1.25 times
+// the memory model (REQ-GEN-022 allows 1.2 plus a fixed allowance), and
+// the head sample counts about 10 % fewer devices, nets and pairs than the
+// comparison keeps; 1.5 leaves about 10 % above the measured peak.
+// TestScalingDesignGrowth checks the bound without the fixed part.
+const peakFactor = 1.5
+
+// PeakMemory is an upper bound of the peak memory of a comparison that
+// loads every side with workers: the fixed cost and the read buffers are
+// counted once, since the sides are read one after the other, and the
+// devices, nets and capacitance pairs of every side with peakFactor.
 func PeakMemory(sides []SideEstimate, workers int) int64 {
-	n := int64(costFixed) + 2*int64(max(workers, 1))*source.DefaultChunkSize
+	var v int64
 	for _, s := range sides {
-		n += s.Devices*costDevice + s.Nets*costNet + s.Pairs*costPair
+		v += s.Devices*costDevice + s.Nets*costNet + s.Pairs*costPair
 	}
-	return n
+	return int64(costFixed) + 2*int64(max(workers, 1))*source.DefaultChunkSize + int64(peakFactor*float64(v))
 }
