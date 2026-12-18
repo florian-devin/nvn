@@ -33,7 +33,7 @@ func queryUsage() string {
 Read rows of a result written by 'nvn compare --json', without comparing
 again. VIEW is devices (default; library for a library comparison),
 nets, caps, subckts, library or diagnostics. QUERY uses the query
-language of the view ('nvn help query'); without a status clause, only
+language of the view ('nvn help fields'); without a status clause, only
 differences are listed. Rows are paged: 20 by default.
 
 Examples:
@@ -81,7 +81,7 @@ var queryOptions = []option{
 		}},
 	{long: "id", arg: "ID", command: "query", help: "Print one row in full, with every field of the result document.",
 		set: func(o *options, v string) error { o.qID = v; return nil }},
-	{long: "format", arg: "FORMAT", command: "query", help: "Output format: text (default, one line per row) or json.",
+	{long: "format", arg: "FORMAT", command: "query,presets,version", help: "Output format: text (default) or json (nvn query, nvn presets list, nvn version).",
 		set: func(o *options, v string) error {
 			if v != "text" && v != "json" {
 				return fmt.Errorf("invalid --format %q (expected text or json)", v)
@@ -114,7 +114,11 @@ func loadResult(path string) (*compare.Result, error) {
 func queryFail(env Env, err error) int {
 	var ue usageError
 	if errors.As(err, &ue) {
-		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help query' for usage.\n", ue.msg)
+		msg := ue.msg
+		if !codeRe.MatchString(msg) {
+			msg += " [" + ue.Code() + "]"
+		}
+		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help query' for usage.\n", msg)
 		return ExitUsage
 	}
 	return usageFail(env, err)
@@ -182,7 +186,7 @@ func runQuery(env Env, o options) int {
 		if sug != "" && !strings.Contains(strings.ToLower(msg), "did you mean") {
 			msg += " (did you mean " + sug + "?)"
 		}
-		return queryFail(env, usagef("query %q: %s", q, strings.TrimSuffix(msg, ".")))
+		return queryFail(env, usageCodef("FLT-E-QUERY", "query %q: %s", q, strings.TrimSuffix(msg, ".")))
 	}
 	sortKey, desc := o.qSort, false
 	if k, ok := strings.CutSuffix(sortKey, ":desc"); ok {
@@ -205,7 +209,7 @@ func runQuery(env Env, o options) int {
 	case "devices":
 		p, err := s.Devices(session.DeviceQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return queryFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{msg: apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -214,7 +218,7 @@ func runQuery(env Env, o options) int {
 	case "nets":
 		p, err := s.Nets(session.NetQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return queryFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{msg: apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -231,7 +235,7 @@ func runQuery(env Env, o options) int {
 	case "caps":
 		p, err := s.Caps(session.CapQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return queryFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{msg: apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -252,7 +256,7 @@ func runQuery(env Env, o options) int {
 	case "subckts":
 		p, err := s.Subckts(session.SavedSubcktQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return queryFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{msg: apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for k, r := range p.Rows {
@@ -261,7 +265,7 @@ func runQuery(env Env, o options) int {
 	case "library":
 		p, err := s.LibraryRows(session.LibraryQuery{Q: q, Group: "none", Parent: -1, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return queryFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{msg: apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -331,6 +335,9 @@ func queryOne(env Env, s *session.Saved, view, id string, out *queryOut) int {
 		}
 	}
 	if row == nil {
+		if res.Detail == compare.DetailDifferences && omittedRows(res, view, "status") > 0 {
+			return queryFail(env, usagef("no %s row with id %q in this result: identical rows were left out (--json-detail differences); compare again with --json-detail all to read them", view, id))
+		}
 		return queryFail(env, usagef("no %s row with id %q in this result", view, id))
 	}
 	enc := json.NewEncoder(out.w)

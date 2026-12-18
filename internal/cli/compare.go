@@ -31,6 +31,12 @@ func compareUsage() string {
 Compare netlist A with netlist B (a file or a folder each; more paths per
 side with -a and -b), print a summary and write the result.
 
+Examples:
+  nvn compare sch.cdl pex.dspf --json result.json --json-detail differences
+  nvn compare sch.cdl pex.dspf --json - --json-detail summary --no-summary
+  nvn compare a.sp b.sp -p "Schematic vs schematic" --set tolerance=1% --report out.html
+Then read rows with 'nvn query result.json'.
+
 Options:
 `)
 	for _, opt := range optionTable {
@@ -92,7 +98,7 @@ func compareOptionsFrom(o *options, l *layers) (compare.Options, []config.Settin
 		origins["exclude"] = config.Origin{Layer: config.LayerFlags}
 	}
 	if err := compare.CheckScope(co.Exclude, nil); err != nil {
-		return co, nil, nil, usageError{"--scope: " + err.Error()}
+		return co, nil, nil, usageError{msg: "--scope: " + err.Error()}
 	}
 	return co, netlist, origins, nil
 }
@@ -117,7 +123,7 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setti
 	po.Recursive = o.recursive
 	for _, s := range netlist {
 		if err := applySetting(&po, s, side == ir.SideB); err != nil {
-			return po, usageError{err.Error()}
+			return po, usageError{msg: err.Error()}
 		}
 	}
 	if err := setDialect(&po, dialect); err != nil {
@@ -142,7 +148,7 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setti
 	}
 	po.Pool = pool
 	if err := po.Validate(); err != nil {
-		return po, usageError{err.Error()}
+		return po, usageError{msg: err.Error()}
 	}
 	return po, nil
 }
@@ -360,7 +366,7 @@ func loadWaivers(env Env, path string, mustExist bool) (*waiver.File, int) {
 	}
 	f, err := waiver.Load(path)
 	if err != nil {
-		return nil, usageFail(env, usageError{err.Error()})
+		return nil, usageFail(env, usageError{msg: err.Error()})
 	}
 	if mustExist && !f.Exists {
 		fmt.Fprintf(env.Stderr, "nvn: %s: cannot read: no such file [IN-E-NOT-FOUND]\n", path)
@@ -450,7 +456,7 @@ func strictFailure(env Env, o options, ds []ir.Diagnostic) bool {
 	if n == 0 {
 		return false
 	}
-	fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs\n", n)
+	fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", n)
 	return true
 }
 

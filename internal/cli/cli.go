@@ -88,6 +88,11 @@ func (e *Env) defaults() {
 // Main runs the command and returns the process exit code.
 func Main(env Env) (code int) {
 	env.defaults()
+	if errorFormat(env) == "json" {
+		je := &jsonErrors{w: env.Stderr}
+		env.Stderr = je
+		defer je.flush()
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			fmt.Fprintf(env.Stderr, "nvn: internal error: %v\n", r)
@@ -101,8 +106,7 @@ func Main(env Env) (code int) {
 	}
 	switch {
 	case o.version:
-		fmt.Fprintf(env.Stdout, "nvn %s\n", env.Version)
-		return ExitOK
+		return printVersion(env, o)
 	case o.help:
 		return printHelp(env, append([]string{o.command}, o.args...))
 	}
@@ -113,8 +117,7 @@ func Main(env Env) (code int) {
 		if len(o.args) > 0 {
 			return usageFail(env, usagef("version takes no argument"))
 		}
-		fmt.Fprintf(env.Stdout, "nvn %s\n", env.Version)
-		return ExitOK
+		return printVersion(env, o)
 	case "help":
 		return printHelp(env, o.args)
 	case "parse":
@@ -125,16 +128,33 @@ func Main(env Env) (code int) {
 		return runPresets(env, o)
 	case "query":
 		return runQuery(env, o)
+	case "schema":
+		return runSchema(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
 	}
 }
 
+// printVersion prints "nvn VERSION", or {"version": VERSION} with
+// --format json.
+func printVersion(env Env, o options) int {
+	if o.qFormat == "json" {
+		writeJSONLine(env.Stdout, map[string]string{"version": env.Version})
+		return ExitOK
+	}
+	fmt.Fprintf(env.Stdout, "nvn %s\n", env.Version)
+	return ExitOK
+}
+
 func usageFail(env Env, err error) int {
 	var ue usageError
 	if errors.As(err, &ue) {
-		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help' for usage.\n", ue.msg)
+		msg := ue.msg
+		if !codeRe.MatchString(msg) {
+			msg += " [" + ue.Code() + "]"
+		}
+		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help' for usage.\n", msg)
 		return ExitUsage
 	}
 	fmt.Fprintf(env.Stderr, "nvn: %v\n", err)
@@ -142,14 +162,21 @@ func usageFail(env Env, err error) int {
 }
 
 func printHelp(env Env, topic []string) int {
-	t := ""
-	for _, s := range topic {
+	t, arg := "", ""
+	for i, s := range topic {
 		if s != "" {
 			t = s
+			if i+1 < len(topic) {
+				arg = topic[i+1]
+			}
 			break
 		}
 	}
 	switch t {
+	case "fields":
+		return printQueryHelp(env.Stdout, arg)
+	case "codes":
+		return printCodesHelp(env.Stdout, arg)
 	case "", "help":
 		fmt.Fprint(env.Stdout, usageText())
 	case "resources":
@@ -187,7 +214,10 @@ func usageText() string {
   nvn query [OPTIONS] RESULT [VIEW [QUERY]]  read rows of a saved result
   nvn presets [list | show NAME]  list presets, or print one as TOML
   nvn version                 print the version
-  nvn help [resources]        print this help, or how CPU and memory are chosen
+  nvn schema                  print the JSON Schema of the result of --json
+  nvn help [TOPIC]            print this help, or a topic: a command,
+                              resources (CPU and memory), fields [VIEW]
+                              (query language), codes [PREFIX] (error codes)
 
 A and B are the netlists to compare (a file or a folder each).
 

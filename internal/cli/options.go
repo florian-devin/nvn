@@ -174,6 +174,13 @@ var optionTable = []option{
 // parseOptions are the options of nvn parse
 // (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 var parseOptions = []option{
+	{long: "error-format", arg: "FORMAT", help: "Write errors and warnings on standard error as text (default) or json, one object per line (also NVN_ERROR_FORMAT).",
+		set: func(o *options, v string) error {
+			if v != "text" && v != "json" {
+				return fmt.Errorf("invalid --error-format %q (expected text or json)", v)
+			}
+			return nil
+		}},
 	{long: "json", arg: "FILE", command: "parse,compare", help: "Write the parsed netlist (parse) or the comparison result (compare) as JSON to FILE (- for standard output).",
 		set: func(o *options, v string) error { o.jsonOut = v; return nil }},
 	{long: "json-detail", arg: "DETAIL", command: "parse,compare", help: "What --json writes: all (default), differences (compare: only the rows that differ) or summary (counts, no rows).",
@@ -344,14 +351,76 @@ func init() { optionTable = append(optionTable, parseOptions...) }
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
-	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true,
+	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true, "schema": true,
 }
 
-type usageError struct{ msg string }
+// usageError is a usage error (exit code 2) with its code
+// (specs/cli/nvn-command.md#errors, REQ-CLI-026); code is CLI-E-USAGE
+// when empty.
+type usageError struct {
+	msg  string
+	code string
+}
 
 func (e usageError) Error() string { return e.msg }
 
-func usagef(format string, a ...any) error { return usageError{fmt.Sprintf(format, a...)} }
+// Code returns the code of the error.
+func (e usageError) Code() string {
+	if e.code == "" {
+		return "CLI-E-USAGE"
+	}
+	return e.code
+}
+
+func usagef(format string, a ...any) error { return usageError{msg: fmt.Sprintf(format, a...)} }
+
+// usageCodef is usagef with a code.
+func usageCodef(code, format string, a ...any) error {
+	return usageError{msg: fmt.Sprintf(format, a...), code: code}
+}
+
+// suggestOption returns " (did you mean --NAME?)" for the option closest
+// to an unknown long option name, or "".
+func suggestOption(name string) string {
+	best, bestD := "", 3
+	for _, opt := range optionTable {
+		if opt.long == "" || opt.hidden {
+			continue
+		}
+		d := editDistance(name, opt.long)
+		if strings.HasPrefix(opt.long, name) && len(name) >= 3 {
+			d = min(d, 1)
+		}
+		if d < bestD {
+			best, bestD = opt.long, d
+		}
+	}
+	if best == "" {
+		return ""
+	}
+	return " (did you mean --" + best + "?)"
+}
+
+// editDistance is the Levenshtein distance of two short strings.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := make([]int, len(b)+1)
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(b)]
+}
 
 // parseArgs parses GNU-style options: "--name value", "--name=value", "-j 4",
 // "-j4", "-a PATH", grouped short flags ("-vq"), options anywhere, and "--"
@@ -380,7 +449,7 @@ func parseArgs(args []string) (options, error) {
 				return inline, nil
 			}
 			if i+1 >= len(args) {
-				return "", usagef("option %s needs a value (%s)", name, opt.arg)
+				return "", usageCodef("CLI-E-MISSING-VALUE", "option %s needs a value (%s)", name, opt.arg)
 			}
 			i++
 			return args[i], nil
@@ -389,7 +458,7 @@ func parseArgs(args []string) (options, error) {
 			name, inline, hasInline := strings.Cut(arg[2:], "=")
 			opt := findLong(name)
 			if opt == nil {
-				return o, usagef("unknown option --%s", name)
+				return o, usageCodef("CLI-E-UNKNOWN-OPTION", "unknown option --%s%s", name, suggestOption(name))
 			}
 			v := ""
 			if opt.arg != "" {
@@ -401,7 +470,7 @@ func parseArgs(args []string) (options, error) {
 				return o, usagef("option --%s takes no value", name)
 			}
 			if err := opt.set(&o, v); err != nil {
-				return o, usageError{err.Error()}
+				return o, usageError{msg: err.Error(), code: "CLI-E-VALUE"}
 			}
 			switch opt.command {
 			case "":
@@ -416,7 +485,7 @@ func parseArgs(args []string) (options, error) {
 		for j := 1; j < len(arg); j++ {
 			opt := findShort(arg[j])
 			if opt == nil {
-				return o, usagef("unknown option -%c", arg[j])
+				return o, usageCodef("CLI-E-UNKNOWN-OPTION", "unknown option -%c", arg[j])
 			}
 			v := ""
 			if opt.arg != "" {
@@ -428,7 +497,7 @@ func parseArgs(args []string) (options, error) {
 				j = len(arg)
 			}
 			if err := opt.set(&o, v); err != nil {
-				return o, usageError{err.Error()}
+				return o, usageError{msg: err.Error(), code: "CLI-E-VALUE"}
 			}
 			if opt.command != "" && opt.command != "interactive" {
 				restricted = append(restricted, used{opt, "-" + string(opt.short)})

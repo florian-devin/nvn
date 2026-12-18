@@ -32,9 +32,9 @@ type layers struct {
 func configError(err error) error {
 	var ce *config.Error
 	if errors.As(err, &ce) {
-		return usageError{ce.Error()}
+		return usageError{msg: ce.Error()}
 	}
-	return usageError{err.Error()}
+	return usageError{msg: err.Error()}
 }
 
 // loadLayers reads the user config (--config, else the default location
@@ -284,6 +284,23 @@ func runPresets(env Env, o options) int {
 				return " (default)"
 			}
 			return ""
+		}
+		if o.qFormat == "json" {
+			type userPreset struct {
+				Name        string `json:"name"`
+				Description string `json:"description,omitempty"`
+			}
+			out := struct {
+				Default string       `json:"default"`
+				Builtin []string     `json:"builtin"`
+				User    []userPreset `json:"user"`
+				UserDir string       `json:"user_dir,omitempty"`
+			}{Default: def, Builtin: compare.Presets, User: []userPreset{}, UserDir: l.presets.Dir}
+			for _, n := range l.presets.Names() {
+				out.User = append(out.User, userPreset{n, l.presets.Get(n).Description})
+			}
+			writeJSONLine(env.Stdout, out)
+			return ExitOK
 		}
 		fmt.Fprintln(env.Stdout, "Built-in presets:")
 		for _, n := range compare.Presets {

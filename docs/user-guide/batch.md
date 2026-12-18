@@ -72,6 +72,15 @@ The views are `devices` (or `library`), `nets`, `caps`, `subckts` and
 interface. `--format json` prints JSON, `--limit` and `--offset` page
 the rows.
 
+## Scripts and AI agents
+
+- `--error-format json` (or `NVN_ERROR_FORMAT=json`) writes errors and
+  warnings on standard error as one JSON object per line, each with its
+  code (`nvn help codes PREFIX` explains a code).
+- `nvn help fields [VIEW]` lists the fields of the query language.
+- `nvn schema` prints the JSON Schema of the `--json` result.
+- `nvn version --format json` and `nvn presets list --format json`.
+
 ## Inspecting one netlist
 
 `nvn parse PATH...` reads one side and prints the files with their

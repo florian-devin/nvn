@@ -24,6 +24,11 @@ order) and print its files, include tree, subcircuits, device counts and
 diagnostics. With --sections, list the library sections of the entry
 files instead, each read as in a library comparison.
 
+Examples:
+  nvn parse top.sp -I models/ --tree
+  nvn parse pex/ --json - --json-detail summary
+  nvn parse --sections models.lib
+
 Options:
 `)
 	for _, opt := range optionTable {
@@ -242,6 +247,7 @@ func runParse(env Env, o options) int {
 		return ExitInput // no entry file (an empty folder)
 	}
 	if o.strict && counts[ir.SevError]+counts[ir.SevWarning] > 0 {
+		fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", counts[ir.SevError]+counts[ir.SevWarning])
 		return ExitInput
 	}
 	return ExitOK
@@ -307,6 +313,7 @@ func runSections(env Env, o options, alloc resources.Allocation, po parse.Option
 		return ExitInput // no entry file (an empty folder)
 	}
 	if o.strict && errs+warns > 0 {
+		fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", errs+warns)
 		return ExitInput
 	}
 	return ExitOK
