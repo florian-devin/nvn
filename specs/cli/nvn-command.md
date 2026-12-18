@@ -243,43 +243,52 @@ Sizes a job before it is submitted, for a person or an agent writing a
   `--options`, `--set`, the dialect and define options apply); included
   files are not followed, so a netlist made mostly of includes is
   underestimated. Gzip files count five times their size.
-- Advised cores: the smallest power of two, at most 64, that reads the
-  expanded input in about two minutes at 50 MB/s per core and 70 %
-  parallel efficiency (REQ-GEN-020, REQ-GEN-027); `-j N` sets it.
-  Peak memory, an upper bound: the fixed cost and the read buffers of
-  those cores, counted once since the sides are read one after the
-  other, plus 1.5 × the memory model of the estimated devices, nets and
-  capacitance pairs (the measured peak is up to 1.25 × the model, and the
-  sampled heads count about 10 % fewer elements); `TestScalingDesignGrowth`
-  checks that this part stays above the measured peak heap and below
-  twice it. Requested memory: peak × 1.2 (headroom of the garbage
-  collector) / 0.9 (nvn keeps its heap below 90 % of the memory limit,
-  [resources](../architecture/parallelism-and-resources.md)), rounded up
-  to a gigabyte. Reading time: expanded input / (50 MB/s × cores ×
-  efficiency: 1 for one core, 0.7 up to 16, 0.5 above); time of a
-  comparison: reading time × 2.2 (reading is about 45 % of a comparison
-  in the scaling test). Both are lower bounds, printed with `≥`: they
-  assume the throughput target of REQ-GEN-020, and shared hosts are
-  slower (7 MB/s end to end with one worker was measured on a CI
-  runner). The
-  counts of devices and nets are rough (`~`): they come from the heads
-  of the files.
+- The values are the expected ones, calibrated on measurements, not
+  bounds: a job that requests them runs at full speed without being
+  killed. Calibration (2026-12-18, `tools/gennetlist` schematic against
+  its DSPF extraction, 94 MB, 4-core host): 14.1 s with one worker,
+  10.9 s with two, 8.2 s with four; resident memory 2.6 GB without a
+  limit, 1.8 GB and the same time with `--memory-limit 2G`. Recalibrate
+  from the nightly scaling report.
+- Time on one core, t1: expanded input / 6.5 MB/s for a comparison
+  (end to end, both sides read), / 14 MB/s for `nvn parse`. Time on n
+  cores: t1 × (0.45 + 0.55 / n) (Amdahl's law, serial fraction 0.45
+  measured above).
+- Advised cores: starting from one, doubled while the run takes more
+  than a minute and doubling saves at least 10 % of its time, at most
+  64 (with the measured serial fraction, at most 8); `-j N` sets it.
+- Expected peak memory: the fixed cost and the read buffers of those
+  cores, counted once since the sides are read one after the other,
+  plus 1.1 × the memory model of the estimated devices, nets and
+  capacitance pairs (the measured peak is about the model, and the
+  sampled heads count about 10 % fewer elements);
+  `TestScalingDesignGrowth` checks that this part is within 25 % of the
+  measured peak heap.
+- Requested memory: peak × 1.35 (headroom of the garbage collector,
+  which slows down by a third when the limit is within 15 % of the
+  live heap) / 0.9 (nvn keeps its heap below 90 % of the memory limit,
+  [resources](../architecture/parallelism-and-resources.md)), rounded
+  up to 512 MiB; written in G when it is a whole number of gigabytes,
+  else in M. `TestScalingDesignGrowth` checks that 90 % of it is at
+  least 1.2 × the measured peak heap.
+- Shared or slower hosts take longer: the time is what the calibration
+  host takes, printed with `~`. The counts of devices and nets are
+  rough (`~`): they come from the heads of the files.
 - Text output, one line per side then four:
 
   ```
-  A: 1 file, 18.0 MiB, ~472.2k devices, ~708.4k nets
-  B: 1 file, 3.1 MiB (15.6 MiB expanded), ~411.4k devices, ~617.2k nets
+  A: 1 file, 3.9 MiB, ~138.9k devices, ~208.4k nets
+  B: 1 file, 90.0 MiB, ~240.8k devices, ~361.2k nets, ~136.0k cap pairs
   cores: 1
-  memory: 3.7 GiB peak at most, request 5G
-  time: ≥2s with 1 core (reading ≥1s)
-  lsf: bsub -n 1 -R "rusage[mem=5G]" nvn compare a.sp b.sp.gz
+  memory: ~1.6 GiB peak, request 2560M
+  time: ~16s with 1 core
+  lsf: bsub -n 1 -R "rusage[mem=2560M]" nvn compare sch.cir ext.dspf
   ```
 
   The LSF line adds `span[hosts=1]` above one core and quotes paths for
   the shell. `--format json` prints one line: `{"sides": [{"side",
   "files", "bytes", "expanded_bytes", "devices", "nets", "cap_pairs"}],
-  "cores", "memory_bytes", "request_mem_gb", "read_seconds", "seconds",
-  "lsf"}`.
+  "cores", "memory_bytes", "request_mem_mb", "seconds", "lsf"}`.
 - Exit codes: 0, 2 for a usage error, 3 when a path is missing.
 
 ## Skill for AI agents

@@ -83,9 +83,10 @@ the rows.
 - `--progress json` reports each stage on standard error, so that a long
   run is not taken for a stuck one.
 - `nvn estimate A B` sizes the job before you submit it: devices and
-  nets per side, cores, memory and a `bsub` line ready to copy, from the
-  file sizes alone (`--format json` for scripts). It is rough: included
-  files are not followed.
+  nets per side, cores, the expected peak memory and time, the memory
+  to request and a `bsub` line ready to copy, from the file sizes alone
+  (`--format json` for scripts). The values are calibrated on measured
+  runs, not bounds; included files are not followed.
 - `nvn mcp` serves nvn to an agent that speaks the Model Context
   Protocol: register `{"command": "nvn", "args": ["mcp"]}` as a server;
   its tools are `compare`, `query`, `estimate` and `help`.

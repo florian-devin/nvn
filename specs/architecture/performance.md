@@ -53,7 +53,7 @@ elements). Memory is driven by what the comparison actually needs.
 
 | Kept in memory | Cost |
 | --- | --- |
-| Designed devices (all parameters, origins, locations), counted over the whole comparison: netlist, elaborated design and result rows | ≤ 2,200 bytes each |
+| Designed devices (all parameters, origins, locations), counted over the whole comparison: netlist, elaborated design and result rows | ≤ 2,700 bytes each |
 | Nets (names, aliases, flags), same scope | ≤ 400 bytes each |
 | Capacitance aggregates per net pair (sums, counts, top contributors) | ≤ 64 bytes per pair + 32 bytes per kept contributor |
 | Parasitic nodes resolved by network folding, deferred capacitor endpoints | ≤ 64 bytes each |
@@ -64,7 +64,10 @@ The device and net costs were 300 and 200 bytes until M8, counting only
 the elaborated design; `TestScalingDesignGrowth` measured the peak of a
 whole comparison (both netlists, both designs and the classified result
 are alive together) at about 2.7 KB per designed device including its
-nets, and the costs were set from that measurement.
+nets, and the costs were set from that measurement. The device cost was
+2,200 bytes until 1.5: the peak then sat at ×1.22 of the model, at the
+limit of REQ-GEN-022, and was raised to 2,700 bytes (peak ×1.0 of the
+model from 22 to 192 MB of input, 2026-12-18).
 
 - **REQ-GEN-022** Peak memory MUST stay within the model above (×1.2 for
   allocator and GC overhead). Parasitic elements resolved by DSPF net sections

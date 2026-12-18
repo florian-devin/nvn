@@ -56,7 +56,7 @@ func TestEstimate(t *testing.T) {
 		t.Fatalf("json: exit %d, %v\n%s", code, err, out)
 	}
 	if len(r.Sides) != 1 || r.Sides[0].Side != "A" || r.Sides[0].Devices < 10000 || r.Sides[0].Devices > 40000 ||
-		r.Cores != 8 || r.MemoryBytes <= 0 || r.RequestGB < 1 || !strings.Contains(r.LSF, `-n 8 -R "span[hosts=1] rusage[mem=`) ||
+		r.Cores != 8 || r.MemoryBytes <= 0 || r.RequestMB < 512 || r.RequestMB%512 != 0 || r.Seconds < 1 || !strings.Contains(r.LSF, `-n 8 -R "span[hosts=1] rusage[mem=`) ||
 		!strings.HasSuffix(r.LSF, "nvn parse "+a) {
 		t.Errorf("json: %+v", r)
 	}
@@ -68,14 +68,15 @@ func TestEstimate(t *testing.T) {
 	}
 }
 
-// The advised cores read the expanded input in about two minutes.
+// Cores are doubled while the run takes over a minute and doubling saves
+// 10 %: with a serial fraction of 0.45 that stops at 8 cores.
 func TestAdvisedCores(t *testing.T) {
 	for _, c := range []struct {
-		bytes int64
-		want  int
-	}{{0, 1}, {1 << 30, 1}, {10 << 30, 4}, {100 << 30, 32}, {1 << 40, 64}} {
-		if got := advisedCores(c.bytes); got != c.want {
-			t.Errorf("advisedCores(%d) = %d, want %d", c.bytes, got, c.want)
+		t1   float64
+		want int
+	}{{0, 1}, {30, 1}, {100, 4}, {1000, 8}, {1e6, 8}} {
+		if got := advisedCores(c.t1); got != c.want {
+			t.Errorf("advisedCores(%g) = %d, want %d", c.t1, got, c.want)
 		}
 	}
 }
