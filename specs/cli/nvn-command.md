@@ -13,8 +13,9 @@ nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
 nvn presets [list | show NAME]        list or print presets
+nvn schema                            JSON Schema of the result document
 nvn version
-nvn help [COMMAND | resources]
+nvn help [COMMAND | resources | fields [VIEW] | codes [PREFIX]]
 ```
 
 `A` and `B` are each a **file or a folder** ([input sources](../input/sources.md)).
@@ -210,7 +211,11 @@ nvn query result.json diagnostics INC-E
 - A document written with `--json-detail differences` lacks identical
   rows: when the query may select some (nets, capacitance, a `status`
   clause), the first line counts them: `nets: 0 rows match (5 left out:
-  --json-detail differences)`; JSON gives `omitted`. A document written
+  --json-detail differences)`; JSON gives `omitted`, and `--id` on a
+  row that is not there says that identical rows were left out. Rows
+  without an id of their own (nets, capacitance, subcircuits) are
+  indexed in the document read: their index differs between an `all`
+  and a `differences` document. A document written
   with `--json-detail summary` has no rows and is refused (exit code 3,
   `IN-E-RESULT`, asking to compare again with `--json-detail
   differences`).
@@ -220,6 +225,36 @@ nvn query result.json diagnostics INC-E
   suggestion of the query language), sort key, limit or id, and 3 when
   RESULT cannot be read or is not a result document with rows
   (`IN-E-RESULT`). Usage errors point to `nvn help query`.
+
+## Errors and help for scripts and AI agents
+
+nvn is often driven by scripts and AI agents, which read every byte nvn
+prints and pay for it. Errors are short and machine-readable, and help is
+given on request, by topic.
+
+- **REQ-CLI-026** Every usage error MUST end with a code in brackets
+  (`CLI-E-USAGE`, `CLI-E-UNKNOWN-OPTION`, `CLI-E-MISSING-VALUE`,
+  `CLI-E-VALUE`, `FLT-E-QUERY`), like input errors (`IN-E-NOT-FOUND`);
+  an unknown long option suggests the closest one (`unknown option
+  --jsn (did you mean --json?)`).
+- `--error-format json`, or `NVN_ERROR_FORMAT=json`, writes each line nvn
+  writes on standard error as one JSON object:
+  `{"severity", "code", "message", "location"}` (`code` and `location`
+  when known; the `Run 'nvn help'` line is left out). Data on standard
+  output does not change.
+- `nvn help fields` prints the query language in a few lines and the
+  field names of each view; `nvn help fields VIEW` (`devices`, `nets`,
+  `caps`, `subckts`, `library`) each field of the view with its type and
+  meaning. `nvn help codes [PREFIX]` prints the codes of the
+  [diagnostics catalogue](../parsing/diagnostics.md#catalogue) that start
+  with PREFIX (case ignored), one per line; the catalogue is generated
+  from that table (`tools/gencodes`). `nvn schema` prints the JSON Schema
+  of the result document ([exports](../reports/exports.md#json)).
+- `nvn version --format json` prints `{"version"}`; `nvn presets list
+  --format json` prints `{"default", "builtin", "user": [{"name",
+  "description"}], "user_dir"}`.
+- The help of `nvn compare`, `nvn parse` and `nvn query` starts with
+  examples.
 
 ## Options common to all modes
 
@@ -241,6 +276,7 @@ nvn query result.json diagnostics INC-E
 | `--memory-limit SIZE` | Memory limit (`120G`, `512M`); `auto` (default) detects it from cgroups and resource limits. |
 | `-v`, `-q`, `--log-level L` | Verbosity (`error`, `warn`, `info`, `debug`). |
 | `--log-file FILE` | Also write logs to a file. |
+| `--error-format text\|json` | Write errors and warnings on standard error as text (default) or one JSON object per line (REQ-CLI-026). |
 
 Interactive-only options: `--run`, `--no-browser`, `--browser CMD`,
 `--window`, `--no-window` ([embedded window](embedded-window.md)),
@@ -361,6 +397,7 @@ diagnostics or is not printed.
 | `LSB_JOBID`, `LSB_MCPU_HOSTS`, `LSB_DJOB_HOSTFILE`, `LSB_HOSTS`, `LSB_DJOB_NUMPROC`, `LSB_MAX_NUM_PROCESSORS` | Read (never written) to find the cores allocated by LSF. |
 | `XDG_CONFIG_HOME` | Base of the config directory (default `~/.config`). |
 | `NO_COLOR` | Disable coloured terminal output. |
+| `NVN_ERROR_FORMAT` | `json`: same as `--error-format json`. |
 
 Netlist include paths may also reference environment variables
 (`$PDK_ROOT/models.lib`), see [includes](../input/includes-and-libraries.md).

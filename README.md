@@ -84,8 +84,9 @@ go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
   released.
 - **AI agents (1.5)**: bounded JSON output (`--json-detail`), queries on
   a saved result, machine-readable errors, job sizing, an agent skill and
-  an MCP server ([roadmap](specs/roadmap.md#15--ai-agents)). Step 1
-  (`--json-detail`) is on `main`.
+  an MCP server ([roadmap](specs/roadmap.md#15--ai-agents)). Steps 1
+  to 3 (`--json-detail`, `nvn query`, coded errors and help topics) are
+  on `main`.
 
 ### Known limitations
 

@@ -24,6 +24,11 @@ order) and print its files, include tree, subcircuits, device counts and
 diagnostics. With --sections, list the library sections of the entry
 files instead, each read as in a library comparison.
 
+Examples:
+  nvn parse top.sp -I models/ --tree
+  nvn parse pex/ --json - --json-detail summary
+  nvn parse --sections models.lib
+
 Options:
 `)
 	for _, opt := range optionTable {

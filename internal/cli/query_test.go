@@ -75,7 +75,7 @@ func TestQueryReducedResult(t *testing.T) {
 	if code != ExitOK || !strings.Contains(out, `"path": "R9"`) {
 		t.Errorf("--id 3: exit %d\n%s%s", code, out, errb)
 	}
-	if code, _, errb := runNvn("query", path, "devices", "--id", "0"); code != ExitUsage || !strings.Contains(errb, "no devices row with id") {
+	if code, _, errb := runNvn("query", path, "devices", "--id", "0"); code != ExitUsage || !strings.Contains(errb, "identical rows were left out (--json-detail differences)") {
 		t.Errorf("--id 0 (left out): exit %d: %s", code, errb)
 	}
 	// The rows left out are counted where a query may select them.
@@ -116,7 +116,7 @@ func TestQueryViewsAndErrors(t *testing.T) {
 	}{
 		{[]string{"query"}, ExitUsage, "needs a RESULT"},
 		{[]string{"query", path, "wires"}, ExitUsage, `unknown view "wires"`},
-		{[]string{"query", path, "devices", "typ:nmos"}, ExitUsage, "Did you mean `type`?\nRun 'nvn help query' for usage."},
+		{[]string{"query", path, "devices", "typ:nmos"}, ExitUsage, "Did you mean `type`? [FLT-E-QUERY]\nRun 'nvn help query' for usage."},
 		{[]string{"query", path, "devices", "--sort", "size"}, ExitUsage, "cannot sort by"},
 		{[]string{"query", path, "library"}, ExitUsage, "not a library comparison"},
 		{[]string{"query", path, "--limit", "0"}, ExitUsage, "invalid --limit"},

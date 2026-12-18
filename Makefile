@@ -43,10 +43,12 @@ web/node_modules: web/package-lock.json
 gentypes:
 	$(GO) run ./tools/gentypes
 	$(GO) run ./tools/genschema
+	$(GO) run ./tools/gencodes
 
 check-gentypes:
 	$(GO) run ./tools/gentypes -check
 	$(GO) run ./tools/genschema -check
+	$(GO) run ./tools/gencodes -check
 
 test: go-test web-test
 

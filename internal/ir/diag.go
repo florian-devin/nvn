@@ -122,3 +122,9 @@ func (n *Netlist) Counts() map[Severity]int {
 	}
 	return c
 }
+
+// CodeDoc is a code of the catalogue with its meaning.
+type CodeDoc struct {
+	Code    string
+	Meaning string
+}
