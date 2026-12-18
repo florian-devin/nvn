@@ -81,7 +81,7 @@ var queryOptions = []option{
 		}},
 	{long: "id", arg: "ID", command: "query", help: "Print one row in full, with every field of the result document.",
 		set: func(o *options, v string) error { o.qID = v; return nil }},
-	{long: "format", arg: "FORMAT", command: "query,presets,version", help: "Output format: text (default) or json (nvn query, nvn presets list, nvn version).",
+	{long: "format", arg: "FORMAT", command: "query,presets,version,estimate", help: "Output format: text (default) or json (nvn query, nvn estimate, nvn presets list, nvn version).",
 		set: func(o *options, v string) error {
 			if v != "text" && v != "json" {
 				return fmt.Errorf("invalid --format %q (expected text or json)", v)

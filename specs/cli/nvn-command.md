@@ -12,6 +12,7 @@ nvn [OPTIONS] [A [B]]                 interactive: start the UI in Firefox
 nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
+nvn estimate [OPTIONS] A [B]          size a job: cores, memory, LSF line
 nvn presets [list | show NAME]        list or print presets
 nvn schema                            JSON Schema of the result document
 nvn version
@@ -226,6 +227,49 @@ nvn query result.json diagnostics INC-E
   RESULT cannot be read or is not a result document with rows
   (`IN-E-RESULT`). Usage errors point to `nvn help query`.
 
+## Estimate mode: `nvn estimate`
+
+Sizes a job before it is submitted, for a person or an agent writing a
+`bsub` line, in a few lines and without parsing.
+
+- **REQ-CLI-028** `nvn estimate [OPTIONS] A [B]` MUST estimate, from the
+  sizes of the input files and the first 64 KiB of each (the
+  [memory pre-check](../architecture/performance.md#memory-model)
+  model, REQ-GEN-035), the devices, nets and capacitance pairs of each
+  side, the advised number of cores, the peak memory and the reading
+  time, and print a job line for LSF. It reads no file past its head.
+- Folders are scanned as `nvn compare` does (`-r`, `-I`, `-a`/`-b`,
+  `--options`, `--set`, the dialect and define options apply); included
+  files are not followed, so a netlist made mostly of includes is
+  underestimated. Gzip files count five times their size.
+- Advised cores: the smallest power of two, at most 64, that reads the
+  expanded input in about two minutes at 50 MB/s per core and 70 %
+  parallel efficiency (REQ-GEN-020, REQ-GEN-027); `-j N` sets it. Peak
+  memory: the memory model with the fixed cost and the read buffers of
+  those cores counted once, since the sides are read one after the
+  other. Requested memory: peak × 1.2 (the tolerance of REQ-GEN-022)
+  / 0.9 (nvn keeps its heap below 90 % of the memory limit,
+  [resources](../architecture/parallelism-and-resources.md)), rounded up to a gigabyte.
+  Reading time: expanded input / (50 MB/s × cores × efficiency: 1 for
+  one core, 0.7 up to 16, 0.5 above); the comparison itself is not
+  included.
+- Text output, one line per side then four:
+
+  ```
+  A: 1 file, 18.0 MiB, ~472.2k devices, ~708.4k nets
+  B: 1 file, 3.1 MiB (15.6 MiB expanded), ~411.4k devices, ~617.2k nets
+  cores: 1
+  memory: 2.6 GiB peak, request 4G
+  read time: ~1s with 1 core
+  lsf: bsub -n 1 -R "rusage[mem=4G]" nvn compare a.sp b.sp.gz
+  ```
+
+  The LSF line adds `span[hosts=1]` above one core and quotes paths for
+  the shell. `--format json` prints one line: `{"sides": [{"side",
+  "files", "bytes", "expanded_bytes", "devices", "nets", "cap_pairs"}],
+  "cores", "memory_bytes", "request_mem_gb", "read_seconds", "lsf"}`.
+- Exit codes: 0, 2 for a usage error, 3 when a path is missing.
+
 ## Errors and help for scripts and AI agents
 
 nvn is often driven by scripts and AI agents, which read every byte nvn
@@ -274,11 +318,13 @@ given on request, by topic.
     "bytes", "bytes_done", "elapsed_ms"}}` when a stage starts (`read A`,
     `read B`, the comparison stages, `classify`, `write`, `done`; `read`
     for `nvn parse`) and every 5 s while it runs; the counts are given
-    while files are read. Library comparisons report no stages yet.
+    while files are read, and the `done` line gives `exit_code`.
+    Library comparisons report no stages yet.
   - When standard output is not a terminal, the version, CPU and memory
     lines that open the reports of `nvn compare` and `nvn parse` go to
     standard error, so that standard output holds the data alone
-    (REQ-GEN-036 is still met).
+    (REQ-GEN-036 is still met). Release note: a script that read these
+    lines on standard output must read standard error.
   - The most frequent codes have a hint, a short fix (`nvn help codes`
     prints it as `fix:`, `--error-format json` as `hint`); hints are
     given per code, never stored in each diagnostic.

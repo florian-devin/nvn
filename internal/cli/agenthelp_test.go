@@ -139,12 +139,17 @@ func TestProgressJSON(t *testing.T) {
 			t.Errorf("%v: exit %d, stdout changed", extra, code)
 		}
 		var stages []string
+		var last progressLine
 		for _, l := range strings.Split(strings.TrimSpace(errb), "\n") {
 			var p progressLine
 			if err := json.Unmarshal([]byte(l), &p); err != nil {
 				t.Fatalf("%v: not a progress line: %q", extra, l)
 			}
 			stages = append(stages, p.Progress.Stage)
+			last = p
+		}
+		if last.Progress.ExitCode == nil || *last.Progress.ExitCode != ExitDifferences {
+			t.Errorf("%v: done line without exit code 1: %+v", extra, last.Progress)
 		}
 		got := strings.Join(stages, ",")
 		if !strings.HasPrefix(got, "read A,read B,elaborate") || !strings.HasSuffix(got, "classify,write,done") {

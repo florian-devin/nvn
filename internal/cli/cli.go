@@ -130,6 +130,8 @@ func Main(env Env) (code int) {
 		return runQuery(env, o)
 	case "schema":
 		return runSchema(env, o)
+	case "estimate":
+		return runEstimate(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
@@ -191,6 +193,8 @@ func printHelp(env Env, topic []string) int {
 		fmt.Fprint(env.Stdout, presetsUsage)
 	case "query":
 		fmt.Fprint(env.Stdout, queryUsage())
+	case "estimate":
+		fmt.Fprint(env.Stdout, estimateUsage())
 	default:
 		return usageFail(env, usagef("no help for %q", t))
 	}
@@ -212,6 +216,7 @@ func usageText() string {
   nvn compare [OPTIONS] A B   compare two netlists and write the result
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
   nvn query [OPTIONS] RESULT [VIEW [QUERY]]  read rows of a saved result
+  nvn estimate [OPTIONS] A [B]  cores, memory and LSF line for a job
   nvn presets [list | show NAME]  list presets, or print one as TOML
   nvn version                 print the version
   nvn schema                  print the JSON Schema of the result of --json

@@ -16,5 +16,4 @@ var Hints = map[string]string{
 	"FLT-E-QUERY":            "nvn help fields VIEW lists the fields of the view",
 	"IN-E-RESULT":            "write the result with nvn compare --json FILE",
 	"CLI-E-UNKNOWN-OPTION":   "nvn help COMMAND lists the options of a command",
-	"CLI-E-NONINTERACTIVE":   "use nvn compare, or set NVN_NONINTERACTIVE=0",
 }

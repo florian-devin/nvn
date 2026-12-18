@@ -158,7 +158,7 @@ func netlistKey(k string, sideB bool) (key string, ok bool) {
 }
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
-func runParse(env Env, o options) int {
+func runParse(env Env, o options) (code int) {
 	if o.jsonDetail != "" && o.jsonOut == "" {
 		return usageFail(env, usagef("--json-detail needs --json FILE"))
 	}
@@ -203,8 +203,8 @@ func runParse(env Env, o options) int {
 	prog := newProgress(env, o)
 	po.Progress = &parse.Progress{}
 	prog.Stage("read", po.Progress)
+	defer func() { prog.Stop(code) }()
 	nl := parse.Load(po)
-	prog.Stop()
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {

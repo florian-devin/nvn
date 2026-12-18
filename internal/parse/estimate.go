@@ -135,3 +135,48 @@ func (a *assembler) precheck(paths []string) {
 }
 
 func gib(n int64) string { return fmt.Sprintf("%.1f GiB", float64(n)/(1<<30)) }
+
+// SideEstimate is the estimate of one side for nvn estimate (REQ-CLI-028).
+type SideEstimate struct {
+	Estimate
+	Files int   // files that would be read first: entry and folder files
+	Size  int64 // their size on disk
+	// Expanded is their size once decompressed (gzip counted ×5).
+	Expanded int64
+}
+
+// EstimateSide estimates the side described by o without parsing it:
+// folders are discovered as Load does, then the files are sized and their
+// heads sampled by EstimateMemory. Included files are not followed.
+func EstimateSide(o Options) SideEstimate {
+	o.fill()
+	a := newAssembler(&o, &files{o: &o, cache: map[fileKey]*future{}})
+	_, all := a.collectEntries()
+	var s SideEstimate
+	for _, p := range all {
+		st, err := os.Stat(p)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		s.Files++
+		s.Size += st.Size()
+		if source.IsGzip(p) {
+			s.Expanded += st.Size() * gzipFactor
+		} else {
+			s.Expanded += st.Size()
+		}
+	}
+	s.Estimate = EstimateMemory(all, o.Pool.Workers(), source.DefaultChunkSize)
+	return s
+}
+
+// PeakMemory is the estimated peak memory of a run that loads every side
+// with workers: the fixed cost and the read buffers are counted once,
+// since the sides are read one after the other.
+func PeakMemory(sides []SideEstimate, workers int) int64 {
+	n := int64(costFixed) + 2*int64(max(workers, 1))*source.DefaultChunkSize
+	for _, s := range sides {
+		n += s.Devices*costDevice + s.Nets*costNet + s.Pairs*costPair
+	}
+	return n
+}

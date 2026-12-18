@@ -105,6 +105,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-025 | `nvn query RESULT [VIEW [QUERY]]`: paged rows of a saved result with the query language, one row in full with `--id`, text or JSON. | [CLI](../cli/nvn-command.md#query-mode-nvn-query) | 1.5 | Implemented |
 | REQ-CLI-026 | Coded usage errors with suggestions, `--error-format json`, `nvn help fields`, `nvn help codes`, `nvn schema`, JSON `version` and `presets list`, help examples. | [CLI](../cli/nvn-command.md#errors-and-help-for-scripts-and-ai-agents) | 1.5 | Implemented |
 | REQ-CLI-027 | No interface in CI or an agent (`CLI-E-NONINTERACTIVE`), `--progress json`, report header on standard error when piped, hints for frequent codes. | [CLI](../cli/nvn-command.md#errors-and-help-for-scripts-and-ai-agents) | 1.5 | Implemented |
+| REQ-CLI-028 | `nvn estimate A [B]`: devices, nets, advised cores, peak and requested memory, reading time and an LSF line from file sizes and heads, without parsing; text or JSON. | [CLI](../cli/nvn-command.md#estimate-mode-nvn-estimate) | 1.5 | Implemented |
 
 ### Inputs and includes
 
