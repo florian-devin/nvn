@@ -54,6 +54,10 @@ type options struct {
 	help        bool
 	version     bool
 
+	// nvn query (REQ-CLI-025).
+	qSort, qID, qFormat string
+	qLimit, qOffset     int
+
 	// nvn parse and nvn compare
 	jsonOut       string
 	jsonDetail    string
@@ -340,7 +344,7 @@ func init() { optionTable = append(optionTable, parseOptions...) }
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
-	"version": true, "help": true, "compare": true, "parse": true, "presets": true,
+	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true,
 }
 
 type usageError struct{ msg string }

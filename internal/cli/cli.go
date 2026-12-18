@@ -123,6 +123,8 @@ func Main(env Env) (code int) {
 		return runCompare(env, o)
 	case "presets":
 		return runPresets(env, o)
+	case "query":
+		return runQuery(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
@@ -160,6 +162,8 @@ func printHelp(env Env, topic []string) int {
 		fmt.Fprint(env.Stdout, compareUsage())
 	case "presets":
 		fmt.Fprint(env.Stdout, presetsUsage)
+	case "query":
+		fmt.Fprint(env.Stdout, queryUsage())
 	default:
 		return usageFail(env, usagef("no help for %q", t))
 	}
@@ -180,6 +184,7 @@ func usageText() string {
   nvn [OPTIONS] [A [B]]       start the user interface in Firefox
   nvn compare [OPTIONS] A B   compare two netlists and write the result
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
+  nvn query [OPTIONS] RESULT [VIEW [QUERY]]  read rows of a saved result
   nvn presets [list | show NAME]  list presets, or print one as TOML
   nvn version                 print the version
   nvn help [resources]        print this help, or how CPU and memory are chosen

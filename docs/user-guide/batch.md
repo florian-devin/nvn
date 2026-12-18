@@ -53,6 +53,25 @@ bsub -n 16 -R "span[hosts=1]" -o compare.log \
 directory. Results do not depend on the number of cores: the JSON output is
 byte-identical for identical inputs and options.
 
+## Looking into a saved result
+
+`nvn query` reads a result written with `--json`, a page at a time,
+without comparing again:
+
+```bash
+nvn compare sch.cdl pex.dspf --json result.json --json-detail differences
+nvn query result.json                               # the first 20 differences
+nvn query result.json devices 'type:nmos delta>5%' --sort delta:desc
+nvn query result.json devices --id 123              # one row in full
+nvn query result.json nets 'net:BL*' --offset 20
+nvn query result.json diagnostics INC-E
+```
+
+The views are `devices` (or `library`), `nets`, `caps`, `subckts` and
+`diagnostics`; the query is the one of the matching view of the
+interface. `--format json` prints JSON, `--limit` and `--offset` page
+the rows.
+
 ## Inspecting one netlist
 
 `nvn parse PATH...` reads one side and prints the files with their

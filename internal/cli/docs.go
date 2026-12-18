@@ -14,8 +14,8 @@ import (
 
 // subcommands are the sub-subcommands, and the help topics.
 var (
-	subcommands = []string{"compare", "parse", "presets", "version", "help"}
-	helpTopics  = []string{"compare", "parse", "presets", "version", "resources"}
+	subcommands = []string{"compare", "parse", "presets", "query", "version", "help"}
+	helpTopics  = []string{"compare", "parse", "presets", "query", "version", "resources"}
 	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 
@@ -29,6 +29,8 @@ func argValues(opt option) []string {
 		return []string{"error", "warn", "info", "debug"}
 	case "WHAT":
 		return []string{"any", "topology", "never"}
+	case "FORMAT":
+		return []string{"text", "json"}
 	case "DETAIL":
 		return []string{"summary", "differences", "all"}
 	}
@@ -107,6 +109,7 @@ func ManPage(version, date string) string {
 		{"compare", "Compare A with B without a browser, print a summary and write reports (batch mode)."},
 		{"parse", "Read the netlist of one side and print its files, dialects, include tree, subcircuits, device counts and diagnostics."},
 		{"presets", "List the built-in and user presets, or print one with every option it sets."},
+		{"query", "Read paged rows of a result written by nvn compare --json (devices, nets, caps, subckts, library, diagnostics), filtered by a query, without comparing again."},
 		{"version", "Print the version."},
 		{"help", "Print the usage of nvn or of a command; help resources explains how CPU cores and memory are chosen."},
 	} {
@@ -140,6 +143,7 @@ func ManPage(version, date string) string {
 	})
 	section("COMPARE OPTIONS", func(o option) bool { return o.command == "compare" })
 	section("PARSE OPTIONS", func(o option) bool { return o.command == "parse" })
+	section("QUERY OPTIONS", func(o option) bool { return o.command == "query" })
 	p(".PP")
 	p("%s", roff("Comparison options for --set KEY=VALUE: "+strings.Join(compare.Keys(), ", ")+"."))
 	p(".PP")
@@ -279,6 +283,7 @@ func bashFunction() string {
     case "$cmd" in
     compare) opts="%s" ;;
     parse) opts="%s" ;;
+    query) opts="%s" ;;
     presets)
         COMPREPLY=($(compgen -W "list show" -- "$cur")); return ;;
     help)
@@ -295,7 +300,7 @@ func bashFunction() string {
     fi
 }
 complete -o filenames -F _nvn nvn
-`, optsFor("compare"), optsFor("parse"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
+`, optsFor("compare"), optsFor("parse"), optsFor("query"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
 	return b.String()
 }
 

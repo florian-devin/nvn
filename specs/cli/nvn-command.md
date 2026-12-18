@@ -11,6 +11,7 @@
 nvn [OPTIONS] [A [B]]                 interactive: start the UI in Firefox
 nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
+nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
 nvn presets [list | show NAME]        list or print presets
 nvn version
 nvn help [COMMAND | resources]
@@ -161,6 +162,64 @@ section), and says whether the side is a library and why
 `--json FILE` it writes the same as JSON instead of the IR. `--sections`
 and `--tree` cannot be combined. A duplicate section
 (`LIB-E-DUPLICATE-SECTION`) makes the exit code 3 only with `--strict`.
+
+## Query mode: `nvn query`
+
+Reads rows of a result document written by `nvn compare --json` (any
+`--json-detail` but `summary`), without reading the netlists or comparing
+again, so that a script or an AI agent can look into a large result a
+page at a time.
+
+```bash
+nvn compare sch.cdl pex.dspf --json result.json --json-detail differences
+nvn query result.json                                  # first differences
+nvn query result.json devices 'type:nmos delta>5%' --sort delta:desc
+nvn query result.json devices --id 123                 # one row in full
+nvn query result.json nets 'net:BL*' --limit 50 --offset 50
+nvn query result.json diagnostics INC-E
+```
+
+- **REQ-CLI-025** `nvn query RESULT [VIEW [QUERY]]` MUST list the rows of
+  a saved result that QUERY selects, a page at a time (20 rows by
+  default), and print one row in full with `--id`, with the views and
+  the query language of the UI.
+- VIEW is `devices` (default; `library` for a library comparison),
+  `nets`, `caps`, `subckts`, `library` or `diagnostics`. QUERY is a query
+  of the view ([query language](../filtering/query-language.md)); as in
+  the UI, without a `status` clause the devices and library views list
+  only unwaived differences, and the subcircuits view only subcircuits
+  with differences. The diagnostics view takes a text instead, matched
+  against codes and messages (case ignored).
+- What needs the netlists is not available: the `cell` and `file` fields
+  of a device give no value when the document lacks them, the aliases of
+  side B and the source lines are not known, and capacitance pairs are
+  never merged by ground.
+- Options: `--sort KEY` (`:desc` for the descending order; the sort keys
+  of the view in the [HTTP API](../api/http-api.md)), `--limit N` (1 to
+  1,000, default 20), `--offset N`, `--id ID` (a device by its `id`, a
+  library row by its `id`, other rows by their index in the document) and
+  `--format text|json`.
+- Text output: a line `VIEW: N rows match "QUERY"; F to L:` (`1 row
+  matches`), a line naming the tab-separated columns, one line per row,
+  and `… K more (--offset X)` when rows are left. A capacitance pair
+  found on one side only shows `new` or `removed` instead of a delta; a
+  diagnostic line starts with its index, for `--id`. JSON output: one
+  line, `{"view", "query", "total", "offset", "rows", "omitted"}`, rows
+  as in the HTTP API. `--id` prints the row of the document as JSON
+  (indented in text format).
+- A document written with `--json-detail differences` lacks identical
+  rows: when the query may select some (nets, capacitance, a `status`
+  clause), the first line counts them: `nets: 0 rows match (5 left out:
+  --json-detail differences)`; JSON gives `omitted`. A document written
+  with `--json-detail summary` has no rows and is refused (exit code 3,
+  `IN-E-RESULT`, asking to compare again with `--json-detail
+  differences`).
+- The diagnostics view keeps the order of the document: `--sort` is a
+  usage error there.
+- Exit codes: 0, or 2 for an unknown view, an invalid query (with the
+  suggestion of the query language), sort key, limit or id, and 3 when
+  RESULT cannot be read or is not a result document with rows
+  (`IN-E-RESULT`). Usage errors point to `nvn help query`.
 
 ## Options common to all modes
 
