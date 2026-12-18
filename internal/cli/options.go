@@ -54,27 +54,28 @@ type options struct {
 	help        bool
 	version     bool
 
-	// nvn parse and nvn compare
-	jsonOut string
 	// nvn query (REQ-CLI-025).
 	qSort, qID, qFormat string
 	qLimit, qOffset     int
-	jsonDetail          string
-	tree                bool
-	sections            bool
-	dialect             string // parse: --dialect
-	dialectA            string
-	dialectB            string
-	includePaths        []string // both sides
-	includePathsA       []string
-	includePathsB       []string
-	defines             []string // both sides
-	definesA            []string
-	definesB            []string
-	sets                []string
-	strict              bool
-	chunkSize           int64
-	recursive           bool
+
+	// nvn parse and nvn compare
+	jsonOut       string
+	jsonDetail    string
+	tree          bool
+	sections      bool
+	dialect       string // parse: --dialect
+	dialectA      string
+	dialectB      string
+	includePaths  []string // both sides
+	includePathsA []string
+	includePathsB []string
+	defines       []string // both sides
+	definesA      []string
+	definesB      []string
+	sets          []string
+	strict        bool
+	chunkSize     int64
+	recursive     bool
 
 	// nvn compare
 	topA, topB string

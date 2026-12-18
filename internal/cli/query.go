@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -109,17 +110,31 @@ func loadResult(path string) (*compare.Result, error) {
 	return &res, nil
 }
 
+// queryFail reports a usage error of nvn query and points to its help.
+func queryFail(env Env, err error) int {
+	var ue usageError
+	if errors.As(err, &ue) {
+		fmt.Fprintf(env.Stderr, "nvn: %s\nRun 'nvn help query' for usage.\n", ue.msg)
+		return ExitUsage
+	}
+	return usageFail(env, err)
+}
+
 // runQuery implements nvn query (REQ-CLI-025).
 func runQuery(env Env, o options) int {
 	if len(o.args) == 0 {
-		return usageFail(env, usagef("nvn query needs a RESULT file (written by nvn compare --json)"))
+		return queryFail(env, usagef("nvn query needs a RESULT file (written by nvn compare --json)"))
 	}
 	if len(o.args) > 3 {
-		return usageFail(env, usagef("nvn query takes RESULT [VIEW [QUERY]]; quote a query that has spaces"))
+		return queryFail(env, usagef("nvn query takes RESULT [VIEW [QUERY]]; quote a query that has spaces"))
 	}
 	res, err := loadResult(o.args[0])
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "nvn: %v\n", err)
+		return ExitInput
+	}
+	if res.Detail == compare.DetailSummary {
+		fmt.Fprintf(env.Stderr, "nvn: %s: written with --json-detail summary, it has no rows; compare again with --json-detail differences [IN-E-RESULT]\n", o.args[0])
 		return ExitInput
 	}
 	view := "devices"
@@ -134,7 +149,7 @@ func runQuery(env Env, o options) int {
 		known = known || v == view
 	}
 	if !known {
-		return usageFail(env, usagef("unknown view %q (expected %s)", view, strings.Join(queryViews, ", ")))
+		return queryFail(env, usagef("unknown view %q (expected %s)", view, strings.Join(queryViews, ", ")))
 	}
 	q := ""
 	if len(o.args) > 2 {
@@ -142,11 +157,11 @@ func runQuery(env Env, o options) int {
 	}
 	l, err := loadLayers(env, o)
 	if err != nil {
-		return usageFail(env, err)
+		return queryFail(env, err)
 	}
 	ro, err := resolveResources(env, o, l)
 	if err != nil {
-		return usageFail(env, err)
+		return queryFail(env, err)
 	}
 	host := resources.SystemHost()
 	if env.Host != nil {
@@ -159,15 +174,15 @@ func runQuery(env Env, o options) int {
 	s := session.OpenSaved(res, parallel.New(alloc.CPU.Workers))
 	if (view == "library") != s.Library() && view != "nets" && view != "caps" && view != "subckts" && view != "diagnostics" {
 		if s.Library() {
-			return usageFail(env, usagef("this result is a library comparison: use the library view"))
+			return queryFail(env, usagef("this result is a library comparison: use the library view"))
 		}
-		return usageFail(env, usagef("this result is not a library comparison: use the devices view"))
+		return queryFail(env, usagef("this result is not a library comparison: use the devices view"))
 	}
 	if msg, sug := s.QueryError(view, q); msg != "" {
-		if sug != "" {
+		if sug != "" && !strings.Contains(strings.ToLower(msg), "did you mean") {
 			msg += " (did you mean " + sug + "?)"
 		}
-		return usageFail(env, usagef("query %q: %s; see 'nvn help query'", q, msg))
+		return queryFail(env, usagef("query %q: %s", q, strings.TrimSuffix(msg, ".")))
 	}
 	sortKey, desc := o.qSort, false
 	if k, ok := strings.CutSuffix(sortKey, ":desc"); ok {
@@ -179,7 +194,7 @@ func runQuery(env Env, o options) int {
 	if limit == 0 {
 		limit = defaultQueryLimit
 	}
-	out := &queryOut{w: env.Stdout, json: o.qFormat == "json", view: view, query: q}
+	out := &queryOut{w: env.Stdout, json: o.qFormat == "json", view: view, query: q, omitted: omittedRows(res, view, q)}
 	if o.qID != "" {
 		return queryOne(env, s, view, o.qID, out)
 	}
@@ -190,7 +205,7 @@ func runQuery(env Env, o options) int {
 	case "devices":
 		p, err := s.Devices(session.DeviceQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return usageFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -199,7 +214,7 @@ func runQuery(env Env, o options) int {
 	case "nets":
 		p, err := s.Nets(session.NetQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return usageFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -216,7 +231,7 @@ func runQuery(env Env, o options) int {
 	case "caps":
 		p, err := s.Caps(session.CapQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return usageFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
@@ -224,13 +239,20 @@ func runQuery(env Env, o options) int {
 			if r.Outside {
 				flag = "\toutside"
 			}
-			lines = append(lines, fmt.Sprintf("%d\t%s\t%s\t%s → %s\t%+.2f%%%s", r.ID, pair(r.NetsA), pair(r.NetsB),
-				eng(r.CA, "F"), eng(r.CB, "F"), r.Delta*100, flag))
+			delta := fmt.Sprintf("%+.2f%%", r.Delta*100)
+			switch {
+			case r.New:
+				delta = "new"
+			case r.Removed:
+				delta = "removed"
+			}
+			lines = append(lines, fmt.Sprintf("%d\t%s\t%s\t%s → %s\t%s%s", r.ID, pair(r.NetsA), pair(r.NetsB),
+				eng(r.CA, "F"), eng(r.CB, "F"), delta, flag))
 		}
 	case "subckts":
 		p, err := s.Subckts(session.SavedSubcktQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return usageFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for k, r := range p.Rows {
@@ -239,20 +261,25 @@ func runQuery(env Env, o options) int {
 	case "library":
 		p, err := s.LibraryRows(session.LibraryQuery{Q: q, Group: "none", Parent: -1, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
-			return usageFail(env, usageError{apiMessage(err)})
+			return queryFail(env, usageError{apiMessage(err)})
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
 			lines = append(lines, fmt.Sprintf("%s\t%s\t%s\t%s\t%s", r.ID, r.Status, r.Kind, r.Label, r.Summary))
 		}
 	case "diagnostics":
-		ds := filterDiags(res.Diagnostics, q)
-		total, offset = len(ds), min(o.qOffset, len(ds))
-		ds = ds[offset:min(offset+limit, len(ds))]
-		page = ds
-		for _, d := range ds {
-			lines = append(lines, diagLine(res, d))
+		if o.qSort != "" {
+			return queryFail(env, usagef("the diagnostics view cannot be sorted: it keeps the order of the result"))
 		}
+		idx := filterDiags(res.Diagnostics, q)
+		total, offset = len(idx), min(o.qOffset, len(idx))
+		idx = idx[offset:min(offset+limit, len(idx))]
+		ds := make([]ir.Diagnostic, len(idx))
+		for k, i := range idx {
+			ds[k] = res.Diagnostics[i]
+			lines = append(lines, fmt.Sprintf("%d\t%s", i, diagLine(res, res.Diagnostics[i])))
+		}
+		page = ds
 	}
 	return out.page(page, total, offset, lines, limit)
 }
@@ -304,7 +331,7 @@ func queryOne(env Env, s *session.Saved, view, id string, out *queryOut) int {
 		}
 	}
 	if row == nil {
-		return usageFail(env, usagef("no %s row with id %q in this result", view, id))
+		return queryFail(env, usagef("no %s row with id %q in this result", view, id))
 	}
 	enc := json.NewEncoder(out.w)
 	enc.SetEscapeHTML(false)
@@ -325,6 +352,51 @@ type queryOut struct {
 	json  bool
 	view  string
 	query string
+	// omitted is the number of rows of the view left out of the
+	// document by --json-detail differences, when they may match.
+	omitted int
+}
+
+// queryColumns name the columns of the text output of each view.
+var queryColumns = map[string]string{
+	"devices":     "id\tstatus\ttype\tA\tB\tsummary",
+	"nets":        "index\tA\tB\tmethod\tpins A/B\tC A/B\t[R A/B]",
+	"caps":        "index\tnets A\tnets B\tC A → B\tdelta\t[outside]",
+	"subckts":     "index\tpath\tcell\tdifferences\tdevices A/B",
+	"library":     "id\tstatus\tkind\tname\tsummary",
+	"diagnostics": "index\tlocation: severity: message [code]",
+}
+
+// omittedRows is the number of rows of view that --json-detail
+// differences left out and that q may select: identical rows, which the
+// devices, subckts and library views list only with a status clause.
+func omittedRows(res *compare.Result, view, q string) int {
+	if res.Omitted == nil {
+		return 0
+	}
+	o := res.Omitted
+	statusClause := strings.Contains(q, "status")
+	switch view {
+	case "devices":
+		if statusClause {
+			return o.Devices
+		}
+	case "subckts":
+		if statusClause {
+			return o.Subcircuits
+		}
+	case "library":
+		if statusClause {
+			return o.LibraryRows
+		}
+	case "nets":
+		return o.Nets
+	case "caps":
+		return o.Capacitance
+	case "diagnostics":
+		return o.Diagnostics
+	}
+	return 0
 }
 
 func (q *queryOut) page(rows any, total, offset int, lines []string, limit int) int {
@@ -332,23 +404,31 @@ func (q *queryOut) page(rows any, total, offset int, lines []string, limit int) 
 		enc := json.NewEncoder(q.w)
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(struct {
-			View   string `json:"view"`
-			Query  string `json:"query"`
-			Total  int    `json:"total"`
-			Offset int    `json:"offset"`
-			Rows   any    `json:"rows"`
-		}{q.view, q.query, total, offset, rows})
+			View    string `json:"view"`
+			Query   string `json:"query"`
+			Total   int    `json:"total"`
+			Offset  int    `json:"offset"`
+			Rows    any    `json:"rows"`
+			Omitted int    `json:"omitted,omitempty"`
+		}{q.view, q.query, total, offset, rows, q.omitted})
 		return ExitOK
 	}
 	what := "rows match"
+	if total == 1 {
+		what = "row matches"
+	}
 	if q.query != "" {
-		what = fmt.Sprintf("rows match %q", q.query)
+		what += fmt.Sprintf(" %q", q.query)
+	}
+	note := ""
+	if q.omitted > 0 {
+		note = fmt.Sprintf(" (%d left out: --json-detail %s)", q.omitted, compare.DetailDifferences)
 	}
 	if len(lines) == 0 {
-		fmt.Fprintf(q.w, "%s: %d %s\n", q.view, total, what)
+		fmt.Fprintf(q.w, "%s: %d %s%s\n", q.view, total, what, note)
 		return ExitOK
 	}
-	fmt.Fprintf(q.w, "%s: %d %s; %d to %d:\n", q.view, total, what, offset+1, offset+len(lines))
+	fmt.Fprintf(q.w, "%s: %d %s%s; %d to %d:\n%s\n", q.view, total, what, note, offset+1, offset+len(lines), queryColumns[q.view])
 	for _, l := range lines {
 		fmt.Fprintln(q.w, l)
 	}
@@ -408,17 +488,14 @@ func eng(v float64, unit string) string {
 	return strconv.FormatFloat(v, 'g', 3, 64) + unit
 }
 
-// filterDiags keeps the diagnostics whose code or message contains q
-// (case ignored).
-func filterDiags(ds []ir.Diagnostic, q string) []ir.Diagnostic {
-	if q == "" {
-		return ds
-	}
+// filterDiags returns the indexes of the diagnostics whose code or
+// message contains q (case ignored).
+func filterDiags(ds []ir.Diagnostic, q string) []int {
 	q = strings.ToLower(q)
-	var out []ir.Diagnostic
-	for _, d := range ds {
-		if strings.Contains(strings.ToLower(d.Code), q) || strings.Contains(strings.ToLower(d.Message), q) {
-			out = append(out, d)
+	var out []int
+	for i, d := range ds {
+		if q == "" || strings.Contains(strings.ToLower(d.Code), q) || strings.Contains(strings.ToLower(d.Message), q) {
+			out = append(out, i)
 		}
 	}
 	return out

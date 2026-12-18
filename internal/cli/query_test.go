@@ -41,11 +41,11 @@ func TestQueryDevices(t *testing.T) {
 	}
 	_, out, _ = runNvn("query", path, "devices", "status:identical,conn", "--limit", "2", "--sort", "id:desc")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 4 || lines[0] != `devices: 3 rows match "status:identical,conn"; 1 to 2:` || lines[3] != "… 1 more (--offset 2)" {
+	if len(lines) != 5 || lines[0] != `devices: 3 rows match "status:identical,conn"; 1 to 2:` || lines[1] != "id\tstatus\ttype\tA\tB\tsummary" || lines[4] != "… 1 more (--offset 2)" {
 		t.Errorf("paged:\n%s", out)
 	}
 	_, out, _ = runNvn("query", path, "devices", "status:identical,conn", "--limit", "2", "--sort", "id:desc", "--offset", "2")
-	if !strings.Contains(out, "3 to 3:\n") || strings.Contains(out, lines[1]) || strings.Contains(out, lines[2]) {
+	if !strings.Contains(out, "3 to 3:\n") || strings.Contains(out, lines[2]) || strings.Contains(out, lines[3]) {
 		t.Errorf("offset:\n%s", out)
 	}
 	var page struct {
@@ -78,17 +78,36 @@ func TestQueryReducedResult(t *testing.T) {
 	if code, _, errb := runNvn("query", path, "devices", "--id", "0"); code != ExitUsage || !strings.Contains(errb, "no devices row with id") {
 		t.Errorf("--id 0 (left out): exit %d: %s", code, errb)
 	}
+	// The rows left out are counted where a query may select them.
+	if _, out, _ := runNvn("query", path, "nets"); out != "nets: 0 rows match (5 left out: --json-detail differences)\n" {
+		t.Errorf("nets of a reduced result:\n%s", out)
+	}
+	if _, out, _ := runNvn("query", path, "devices", "status:identical"); !strings.Contains(out, "(2 left out: --json-detail differences)") {
+		t.Errorf("identical devices of a reduced result:\n%s", out)
+	}
+	if _, out, _ := runNvn("query", path); strings.Contains(out, "left out") {
+		t.Errorf("differences need no note:\n%s", out)
+	}
+	// A summary document has no rows: it is refused.
+	summary := savedResult(t, "conn-difference", "--json-detail", "summary")
+	if code, _, errb := runNvn("query", summary, "nets"); code != ExitInput || !strings.Contains(errb, "compare again with --json-detail differences [IN-E-RESULT]") {
+		t.Errorf("summary: exit %d: %s", code, errb)
+	}
 }
 
 // The other views, and the errors.
 // Covers: REQ-CLI-025, REQ-CLI-007
 func TestQueryViewsAndErrors(t *testing.T) {
 	path := savedResult(t, "conn-difference")
-	if code, out, _ := runNvn("query", path, "nets", "net:c"); code != ExitOK || !strings.Contains(out, "nets: 1 rows match") || !strings.Contains(out, "\tc\tc\tanchor-port") {
+	if code, out, _ := runNvn("query", path, "nets", "net:c"); code != ExitOK || !strings.Contains(out, "nets: 1 row matches") || !strings.Contains(out, "\tc\tc\tanchor-port") {
 		t.Errorf("nets: exit %d\n%s", code, out)
 	}
-	if code, out, _ := runNvn("query", path, "diagnostics", "partial"); code != ExitOK || !strings.Contains(out, "[CMP-W-PARTIAL-MATCH]") || strings.Contains(out, "LIB-I-MODE") {
+	if code, out, _ := runNvn("query", path, "diagnostics", "partial"); code != ExitOK || !strings.Contains(out, "\n0\t-: warning: ") ||
+		!strings.Contains(out, "[CMP-W-PARTIAL-MATCH]") || strings.Contains(out, "LIB-I-MODE") {
 		t.Errorf("diagnostics: exit %d\n%s", code, out)
+	}
+	if code, out, _ := runNvn("query", path, "diagnostics", "--id", "0"); code != ExitOK || !strings.Contains(out, `"code": "CMP-W-PARTIAL-MATCH"`) {
+		t.Errorf("diagnostics --id 0: exit %d\n%s", code, out)
 	}
 	for _, c := range []struct {
 		args []string
@@ -97,10 +116,11 @@ func TestQueryViewsAndErrors(t *testing.T) {
 	}{
 		{[]string{"query"}, ExitUsage, "needs a RESULT"},
 		{[]string{"query", path, "wires"}, ExitUsage, `unknown view "wires"`},
-		{[]string{"query", path, "devices", "typ:nmos"}, ExitUsage, "did you mean type"},
+		{[]string{"query", path, "devices", "typ:nmos"}, ExitUsage, "Did you mean `type`?\nRun 'nvn help query' for usage."},
 		{[]string{"query", path, "devices", "--sort", "size"}, ExitUsage, "cannot sort by"},
 		{[]string{"query", path, "library"}, ExitUsage, "not a library comparison"},
 		{[]string{"query", path, "--limit", "0"}, ExitUsage, "invalid --limit"},
+		{[]string{"query", path, "diagnostics", "--sort", "code"}, ExitUsage, "cannot be sorted"},
 		{[]string{"query", filepath.Join(t.TempDir(), "missing.json")}, ExitInput, "IN-E-NOT-FOUND"},
 	} {
 		code, _, errb := runNvn(c.args...)
@@ -125,11 +145,22 @@ func TestQueryLibrary(t *testing.T) {
 	if code != ExitOK || !strings.HasPrefix(out, "library: ") || strings.Contains(out, "\tidentical\t") {
 		t.Fatalf("library: exit %d\n%s%s", code, out, errb)
 	}
-	id := strings.SplitN(strings.Split(out, "\n")[1], "\t", 2)[0]
+	id := strings.SplitN(strings.Split(out, "\n")[2], "\t", 2)[0]
 	if code, out, _ := runNvn("query", path, "library", "--id", id); code != ExitOK || !strings.Contains(out, `"id": "`+id+`"`) {
 		t.Errorf("--id %s: exit %d\n%s", id, code, out)
 	}
 	if code, _, errb := runNvn("query", path, "devices"); code != ExitUsage || !strings.Contains(errb, "library comparison") {
 		t.Errorf("devices of a library result: exit %d: %s", code, errb)
+	}
+}
+
+// A capacitance pair found on one side only shows new or removed, not a
+// percentage.
+// Covers: REQ-CLI-025
+func TestQueryCapsNew(t *testing.T) {
+	path := savedResult(t, "schematic-vs-dspf")
+	code, out, errb := runNvn("query", path, "caps", "", "--limit", "1000")
+	if code != ExitOK || !strings.Contains(out, "\tnew") && !strings.Contains(out, "\tremoved") || strings.Contains(out, "+0.00%") && strings.Contains(out, "0F → ") {
+		t.Errorf("caps: exit %d\n%s%s", code, out, errb)
 	}
 }

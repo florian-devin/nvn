@@ -199,14 +199,27 @@ nvn query result.json diagnostics INC-E
   1,000, default 20), `--offset N`, `--id ID` (a device by its `id`, a
   library row by its `id`, other rows by their index in the document) and
   `--format text|json`.
-- Text output: a line `VIEW: N rows match "QUERY"; F to L:`, one
-  tab-separated line per row, and `… K more (--offset X)` when rows are
-  left. JSON output: one line, `{"view", "query", "total", "offset",
-  "rows"}`, rows as in the HTTP API. `--id` prints the row of the
-  document as JSON (indented in text format).
+- Text output: a line `VIEW: N rows match "QUERY"; F to L:` (`1 row
+  matches`), a line naming the tab-separated columns, one line per row,
+  and `… K more (--offset X)` when rows are left. A capacitance pair
+  found on one side only shows `new` or `removed` instead of a delta; a
+  diagnostic line starts with its index, for `--id`. JSON output: one
+  line, `{"view", "query", "total", "offset", "rows", "omitted"}`, rows
+  as in the HTTP API. `--id` prints the row of the document as JSON
+  (indented in text format).
+- A document written with `--json-detail differences` lacks identical
+  rows: when the query may select some (nets, capacitance, a `status`
+  clause), the first line counts them: `nets: 0 rows match (5 left out:
+  --json-detail differences)`; JSON gives `omitted`. A document written
+  with `--json-detail summary` has no rows and is refused (exit code 3,
+  `IN-E-RESULT`, asking to compare again with `--json-detail
+  differences`).
+- The diagnostics view keeps the order of the document: `--sort` is a
+  usage error there.
 - Exit codes: 0, or 2 for an unknown view, an invalid query (with the
   suggestion of the query language), sort key, limit or id, and 3 when
-  RESULT cannot be read or is not a result document (`IN-E-RESULT`).
+  RESULT cannot be read or is not a result document with rows
+  (`IN-E-RESULT`). Usage errors point to `nvn help query`.
 
 ## Options common to all modes
 
