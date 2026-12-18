@@ -144,6 +144,9 @@ type matcher struct {
 	nameB map[string]int32 // normalised names of B vertices
 	st    Stats
 	stop  bool // cancelled
+
+	// deferred: the last partial pass left ambiguous pairs waiting.
+	deferred bool
 }
 
 func hashString(s string) uint64 {
@@ -220,15 +223,26 @@ func Match(a, b *elab.Design, o Options) *Result {
 			m.refine()
 			continue
 		}
+		// When the last partial pass left ambiguous pairs waiting, the
+		// nets its pairs reach are paired by vote first, so that those
+		// pairs can be told apart.
+		if m.deferred {
+			m.deferred = false
+			if k := m.vote(true); k > 0 {
+				m.st.Votes += k
+				m.refine()
+				continue
+			}
+		}
+		if m.partialPass() > 0 {
+			m.refine()
+			continue
+		}
 		// Nets around a difference may have lost every paired neighbour
 		// to the disturbance: pairing them by vote lets partial pairing
 		// resume from them.
 		if k := m.vote(true); k > 0 {
 			m.st.Votes += k
-			m.refine()
-			continue
-		}
-		if m.partialPass() > 0 {
 			m.refine()
 			continue
 		}
@@ -985,7 +999,9 @@ type cand struct {
 	same  bool // equal normalised names
 	dist  float64
 	// ambiguous: another candidate of a or of b is as good (same score,
-	// name equality and distance), so the choice is arbitrary.
+	// name equality and distance), so the choice is arbitrary. Only set
+	// by assign: in the large groups that greedy pairs, deferring would
+	// commit a few pairs per pass, and each pass is quadratic.
 	ambiguous bool
 }
 
@@ -1105,6 +1121,12 @@ func (m *matcher) partialPass() int {
 	}
 	sure := bestSure >= m.o.PartialThreshold && bestSure > 0
 	if sure {
+		for _, c := range all {
+			if c.ambiguous && c.score >= m.o.PartialThreshold {
+				m.deferred = true
+				break
+			}
+		}
 		best = bestSure
 	}
 	n := 0
@@ -1139,22 +1161,6 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		}
 	}
 	sortCands(cs)
-	// A candidate is ambiguous when another candidate of its A or B
-	// device ranks the same.
-	type key struct {
-		v     int32
-		score float64
-		same  bool
-		dist  float64
-	}
-	count := map[key]int{}
-	for _, c := range cs {
-		count[key{c.a, c.score, c.same, c.dist}]++
-		count[key{c.b, c.score, c.same, c.dist}]++
-	}
-	for i, c := range cs {
-		cs[i].ambiguous = count[key{c.a, c.score, c.same, c.dist}] > 1 || count[key{c.b, c.score, c.same, c.dist}] > 1
-	}
 	takenA, takenB := map[int32]bool{}, map[int32]bool{}
 	var out []cand
 	for _, c := range cs {
