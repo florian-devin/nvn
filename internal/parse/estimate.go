@@ -14,7 +14,7 @@ import (
 // measured over the whole comparison of a side (netlist, elaborated design
 // and result rows) by the design-growth scaling test.
 const (
-	costDevice  = 2200
+	costDevice  = 2700
 	costNet     = 400
 	costPair    = 64 + 4*32 // a capacitance pair with four kept contributors
 	costFixed   = 256 << 20
@@ -171,11 +171,11 @@ func EstimateSide(o Options) SideEstimate {
 }
 
 // peakFactor turns the variable part of the estimate into the expected
-// peak heap of a comparison: the measured peak is about 1.2 times the
-// memory model, and the head sample counts about 10 % fewer devices, nets
-// and pairs than the comparison keeps. TestScalingDesignGrowth checks the
+// peak heap of a comparison: the measured peak is about the memory model,
+// and the head sample counts about 10 % fewer devices, nets and pairs than
+// the comparison keeps. TestScalingDesignGrowth checks the
 // expected peak against the measured one.
-const peakFactor = 1.3
+const peakFactor = 1.1
 
 // PeakMemory is the expected peak memory of a comparison that loads every
 // side with workers: the fixed cost and the read buffers, counted once

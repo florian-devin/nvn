@@ -165,7 +165,7 @@ func modelBytes(c *compare.Compare) int64 {
 	var n int64
 	for _, s := range []*compare.Side{&c.A, &c.B} {
 		d := s.Design
-		n += int64(len(d.Devices))*2200 + int64(len(d.Nets))*400
+		n += int64(len(d.Devices))*2700 + int64(len(d.Nets))*400
 		for _, p := range d.Caps {
 			n += 64 + 32*int64(len(p.Top))
 		}

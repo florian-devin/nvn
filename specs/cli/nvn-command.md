@@ -259,8 +259,8 @@ Sizes a job before it is submitted, for a person or an agent writing a
   64 (with the measured serial fraction, at most 8); `-j N` sets it.
 - Expected peak memory: the fixed cost and the read buffers of those
   cores, counted once since the sides are read one after the other,
-  plus 1.3 × the memory model of the estimated devices, nets and
-  capacitance pairs (the measured peak is about 1.2 × the model, and the
+  plus 1.1 × the memory model of the estimated devices, nets and
+  capacitance pairs (the measured peak is about the model, and the
   sampled heads count about 10 % fewer elements);
   `TestScalingDesignGrowth` checks that this part is within 25 % of the
   measured peak heap.
