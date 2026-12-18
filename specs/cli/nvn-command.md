@@ -328,7 +328,11 @@ tools, without a shell:
   cores. Tool calls run concurrently and the server keeps answering
   (`ping`, `tools/list`) meanwhile; one `compare` or `estimate` runs at
   a time, since each uses every core of the job. `notifications/cancelled`
-  kills the process of the call, which then gets no answer.
+  kills the process of the call, which then gets no answer; so does the
+  end of standard input, for every call still running, and the death of
+  the server (`Pdeathsig` on Linux). A command killed by a signal (most
+  often out of memory) is a tool error that says so and points to the
+  estimate tool.
   - `compare` {`a`, `b`, `result`, `detail`, `args`}: writes the result
     (`--json-detail differences` by default, `all` on request) to
     `result` or a new file in a private temporary folder kept after the

@@ -18,36 +18,41 @@ func mcpEnv(e Env) Env {
 	return e
 }
 
-// mcpSession sends JSON-RPC messages to nvn mcp and returns its answers
-// by id.
-func mcpSession(t *testing.T, msgs ...any) map[string]map[string]any {
+// mcpSession sends JSON-RPC messages to nvn mcp, waits for want
+// answers, closes standard input and returns the answers by id.
+func mcpSession(t *testing.T, want int, msgs ...any) map[string]map[string]any {
 	t.Helper()
-	var in strings.Builder
-	for _, m := range msgs {
-		b, err := json.Marshal(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		in.Write(b)
-		in.WriteByte('\n')
-	}
-	e, out, errb := env([]string{"mcp"}, nil)
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	e, _, errb := env([]string{"mcp"}, nil)
 	e = mcpEnv(e)
-	e.Stdin = strings.NewReader(in.String())
-	if code := Main(e); code != ExitOK {
-		t.Fatalf("nvn mcp: exit %d: %s", code, errb)
-	}
+	e.Stdin, e.Stdout = inR, outW
+	done := make(chan int, 1)
+	go func() { done <- Main(e); outW.Close() }()
+	go func() {
+		for _, m := range msgs {
+			b, _ := json.Marshal(m)
+			inW.Write(append(b, '\n'))
+		}
+	}()
 	answers := map[string]map[string]any{}
-	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+	sc := bufio.NewScanner(outR)
+	sc.Buffer(nil, 1<<20)
+	for len(answers) < want && sc.Scan() {
 		var r map[string]any
-		if err := json.Unmarshal([]byte(line), &r); err != nil {
-			t.Fatalf("not one JSON message per line: %v\n%s", err, line)
+		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
+			t.Fatalf("not one JSON message per line: %v\n%s", err, sc.Text())
 		}
 		if r["jsonrpc"] != "2.0" {
-			t.Errorf("no jsonrpc 2.0: %s", line)
+			t.Errorf("no jsonrpc 2.0: %s", sc.Text())
 		}
 		id, _ := json.Marshal(r["id"])
 		answers[string(id)] = r
+	}
+	inW.Close()
+	go io.Copy(io.Discard, outR)
+	if code := <-done; code != ExitOK {
+		t.Fatalf("nvn mcp: exit %d: %s", code, errb)
 	}
 	return answers
 }
@@ -85,7 +90,7 @@ func TestMCPServer(t *testing.T) {
 	dir := filepath.Join(compareCases, "conn-difference")
 	result := filepath.Join(t.TempDir(), "r.json")
 	meta := map[string]any{"_meta": map[string]any{"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}
-	a := mcpSession(t,
+	a := mcpSession(t, 11,
 		rpc(1, "initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "test", "version": "1"}}),
 		rpc(nil, "notifications/initialized", nil),
 		rpc(2, "server/discover", meta),
@@ -101,7 +106,7 @@ func TestMCPServer(t *testing.T) {
 	)
 	// Tool calls run concurrently: the queries go in a second session,
 	// once the result is written.
-	for id, r := range mcpSession(t,
+	for id, r := range mcpSession(t, 2,
 		toolCall(5, "query", map[string]any{"result": result}),
 		toolCall(6, "query", map[string]any{"result": result, "view": "devices", "query": "typ:nmos"})) {
 		a[id] = r
@@ -175,8 +180,18 @@ func TestMCPMalformed(t *testing.T) {
 	}
 }
 
+// A command killed by a signal is a tool error that says so.
+// Covers: REQ-CLI-030
+func TestMCPKilledCommand(t *testing.T) {
+	t.Setenv("NVN_CLI_TEST_SIGKILL", "1")
+	a := mcpSession(t, 1, toolCall(1, "estimate", map[string]any{"a": "x.sp"}))
+	if text, isErr := toolText(t, a["1"]); !isErr || !strings.Contains(text, "nvn estimate was killed by signal 9") || !strings.Contains(text, "out of memory") {
+		t.Errorf("killed: %v %s", isErr, text)
+	}
+}
+
 // The server answers while a comparison runs, and a cancelled call gets
-// no answer: its process is killed.
+// no answer: its process is killed, also when standard input closes.
 // Covers: REQ-CLI-030
 func TestMCPConcurrentAndCancelled(t *testing.T) {
 	dir := t.TempDir()
@@ -220,6 +235,10 @@ func TestMCPConcurrentAndCancelled(t *testing.T) {
 	if r := next(); r["id"] != float64(4) {
 		t.Errorf("answer %v, want the ping", r)
 	}
+	// Closing standard input ends the session: the call still running
+	// is cancelled, without an answer.
+	send(toolCall(5, "compare", map[string]any{"a": a, "b": b, "result": filepath.Join(dir, "r3.json")}))
+	time.Sleep(100 * time.Millisecond)
 	inW.Close()
 	if code := <-done; code != ExitOK {
 		t.Errorf("exit %d", code)

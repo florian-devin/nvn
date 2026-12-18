@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -110,6 +111,13 @@ func runMCP(env Env, o options) int {
 			s.handle(t)
 		}
 		if err == io.EOF {
+			// The client closed standard input: the session is over,
+			// and the calls still running are cancelled.
+			s.mu.Lock()
+			for _, cancel := range s.calls {
+				cancel()
+			}
+			s.mu.Unlock()
 			return ExitOK
 		}
 		if err != nil {
@@ -515,9 +523,18 @@ func (s *mcpServer) run(ctx context.Context, argv []string) (int, string, string
 		}
 	}
 	cmd.Env = append(cmd.Env, "NVN_NONINTERACTIVE=1")
+	killWithParent(cmd)
 	err = cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ctx.Err() == nil {
+		if ee.ExitCode() < 0 {
+			// Killed by a signal: most often the kernel, out of memory.
+			why := "killed"
+			if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+				why = fmt.Sprintf("killed by signal %d (%s)", int(ws.Signal()), ws.Signal())
+			}
+			return 0, "", "", fmt.Errorf("nvn %s was %s, probably out of memory: size the job with the estimate tool", argv[0], why)
+		}
 		return ee.ExitCode(), out.String(), errb.String(), nil
 	}
 	if err != nil {
