@@ -21,6 +21,8 @@ type progressLine struct {
 		Bytes     int64  `json:"bytes,omitempty"`
 		BytesDone int64  `json:"bytes_done,omitempty"`
 		ElapsedMS int64  `json:"elapsed_ms"`
+		// ExitCode is the exit code of the command, on the done line.
+		ExitCode *int `json:"exit_code,omitempty"`
 	} `json:"progress"`
 }
 
@@ -34,6 +36,7 @@ type progressReporter struct {
 	start time.Time
 	stage string
 	read  *parse.Progress
+	code  *int
 	stop  chan struct{}
 	done  sync.WaitGroup
 }
@@ -74,14 +77,17 @@ func (p *progressReporter) Stage(stage string, read *parse.Progress) {
 	p.write()
 }
 
-// Stop ends the reporter after a last "done" line.
-func (p *progressReporter) Stop() {
+// Stop ends the reporter after a last "done" line with the exit code.
+func (p *progressReporter) Stop(code int) {
 	if p == nil {
 		return
 	}
 	close(p.stop)
 	p.done.Wait()
-	p.Stage("done", nil)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stage, p.read, p.code = "done", nil, &code
+	p.write()
 }
 
 func (p *progressReporter) write() {
@@ -91,6 +97,7 @@ func (p *progressReporter) write() {
 	var l progressLine
 	l.Progress.Stage = p.stage
 	l.Progress.ElapsedMS = time.Since(p.start).Milliseconds()
+	l.Progress.ExitCode = p.code
 	if r := p.read; r != nil {
 		l.Progress.Files, l.Progress.FilesDone = r.Files.Load(), r.FilesDone.Load()
 		l.Progress.Bytes, l.Progress.BytesDone = r.Bytes.Load(), r.BytesDone.Load()

@@ -14,8 +14,8 @@ import (
 
 // subcommands are the sub-subcommands, and the help topics.
 var (
-	subcommands = []string{"compare", "parse", "presets", "query", "schema", "version", "help"}
-	helpTopics  = []string{"compare", "parse", "presets", "query", "version", "resources", "fields", "codes"}
+	subcommands = []string{"compare", "parse", "presets", "query", "estimate", "schema", "version", "help"}
+	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "version", "resources", "fields", "codes"}
 	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 
@@ -110,6 +110,7 @@ func ManPage(version, date string) string {
 		{"parse", "Read the netlist of one side and print its files, dialects, include tree, subcircuits, device counts and diagnostics."},
 		{"presets", "List the built-in and user presets, or print one with every option it sets."},
 		{"query", "Read paged rows of a result written by nvn compare --json (devices, nets, caps, subckts, library, diagnostics), filtered by a query, without comparing again."},
+		{"estimate", "Estimate the cores, memory and read time of a job on A [and B] from file sizes and sampled heads, without parsing, and print an LSF job line."},
 		{"schema", "Print the JSON Schema of the result document written by nvn compare --json."},
 		{"version", "Print the version."},
 		{"help", "Print the usage of nvn or of a command; help resources explains how CPU cores and memory are chosen."},
@@ -144,7 +145,7 @@ func ManPage(version, date string) string {
 	})
 	section("COMPARE OPTIONS", func(o option) bool { return o.command == "compare" })
 	section("PARSE OPTIONS", func(o option) bool { return o.command == "parse" })
-	section("QUERY, PRESETS AND VERSION OPTIONS", func(o option) bool { return o.validIn("query") && !o.validIn("compare") })
+	section("QUERY, ESTIMATE, PRESETS AND VERSION OPTIONS", func(o option) bool { return o.validIn("query") && !o.validIn("compare") })
 	p(".PP")
 	p("%s", roff("Comparison options for --set KEY=VALUE: "+strings.Join(compare.Keys(), ", ")+"."))
 	p(".PP")
@@ -285,6 +286,7 @@ func bashFunction() string {
     compare) opts="%s" ;;
     parse) opts="%s" ;;
     query) opts="%s" ;;
+    estimate) opts="%s" ;;
     presets)
         COMPREPLY=($(compgen -W "list show" -- "$cur")); return ;;
     help)
@@ -301,7 +303,7 @@ func bashFunction() string {
     fi
 }
 complete -o filenames -F _nvn nvn
-`, optsFor("compare"), optsFor("parse"), optsFor("query"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
+`, optsFor("compare"), optsFor("parse"), optsFor("query"), optsFor("estimate"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
 	return b.String()
 }
 

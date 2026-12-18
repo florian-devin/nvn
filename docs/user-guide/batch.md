@@ -82,6 +82,10 @@ the rows.
 - `nvn version --format json` and `nvn presets list --format json`.
 - `--progress json` reports each stage on standard error, so that a long
   run is not taken for a stuck one.
+- `nvn estimate A B` sizes the job before you submit it: devices and
+  nets per side, cores, memory and a `bsub` line ready to copy, from the
+  file sizes alone (`--format json` for scripts). It is rough: included
+  files are not followed.
 - In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
   without a command does not open the interface; use `nvn compare`.
 

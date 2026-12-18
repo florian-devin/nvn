@@ -216,7 +216,7 @@ pays for every byte it reads. Requested by the product owner on
 | 2 | `nvn query`: paged rows and row details of a saved result, without comparing again. | Query tests on the golden results. |
 | 3 | Machine-readable errors and help: usage error codes, suggestions, `--error-format json`, help examples, `nvn help query`, `nvn help codes`, `nvn schema`, JSON for `version` and `presets`. | Tests of every new output. |
 | 4 | Agent ergonomics: no UI without a terminal, `--progress json`, banner on standard error, hints on frequent diagnostics. | Tests without a TTY. |
-| 5 | `nvn estimate`: memory, cores and an LSF line from the input sizes, without parsing. | Estimate checked against the scaling tests. |
+| 5 | `nvn estimate`: memory, cores and an LSF line from the input sizes, without parsing (REQ-CLI-028). | Estimate checked against the scaling tests: the estimated peak stays above the measured peak. |
 | 6 | Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`). | Release archive check. |
 | 7 | `nvn mcp`: MCP server on standard input and output over a session. | End-to-end tests with a JSON-RPC test client. |
 

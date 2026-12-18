@@ -154,7 +154,7 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setti
 }
 
 // runCompare implements nvn compare (specs/cli/nvn-command.md#batch-mode-nvn-compare).
-func runCompare(env Env, o options) int {
+func runCompare(env Env, o options) (code int) {
 	if o.jsonDetail != "" && o.jsonOut == "" {
 		return usageFail(env, usagef("--json-detail needs --json FILE"))
 	}
@@ -217,7 +217,7 @@ func runCompare(env Env, o options) int {
 		return runLibraries(env, o, co, sides, [2]*parse.Library{}, "", wf, origins, alloc, pool)
 	}
 	prog := newProgress(env, o)
-	defer prog.Stop()
+	defer func() { prog.Stop(code) }()
 	sides[0].Progress, sides[1].Progress = &parse.Progress{}, &parse.Progress{}
 	prog.Stage("read A", sides[0].Progress)
 	nlA := parse.Load(sides[0])

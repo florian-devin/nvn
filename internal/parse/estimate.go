@@ -135,3 +135,57 @@ func (a *assembler) precheck(paths []string) {
 }
 
 func gib(n int64) string { return fmt.Sprintf("%.1f GiB", float64(n)/(1<<30)) }
+
+// SideEstimate is the estimate of one side for nvn estimate (REQ-CLI-028).
+type SideEstimate struct {
+	Estimate
+	Files int   // files that would be read first: entry and folder files
+	Size  int64 // their size on disk
+	// Expanded is their size once decompressed (gzip counted ×5).
+	Expanded int64
+}
+
+// EstimateSide estimates the side described by o without parsing it:
+// folders are discovered as Load does, then the files are sized and their
+// heads sampled by EstimateMemory. Included files are not followed.
+func EstimateSide(o Options) SideEstimate {
+	o.fill()
+	a := newAssembler(&o, &files{o: &o, cache: map[fileKey]*future{}})
+	_, all := a.collectEntries()
+	var s SideEstimate
+	for _, p := range all {
+		st, err := os.Stat(p)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		s.Files++
+		s.Size += st.Size()
+		if source.IsGzip(p) {
+			s.Expanded += st.Size() * gzipFactor
+		} else {
+			s.Expanded += st.Size()
+		}
+	}
+	s.Estimate = EstimateMemory(all, o.Pool.Workers(), source.DefaultChunkSize)
+	return s
+}
+
+// peakFactor turns the variable part of the estimate into an upper bound
+// of the peak heap of a comparison: the measured peak is up to 1.25 times
+// the memory model (REQ-GEN-022 allows 1.2 plus a fixed allowance), and
+// the head sample counts about 10 % fewer devices, nets and pairs than the
+// comparison keeps; 1.5 leaves about 10 % above the measured peak.
+// TestScalingDesignGrowth checks the bound without the fixed part.
+const peakFactor = 1.5
+
+// PeakMemory is an upper bound of the peak memory of a comparison that
+// loads every side with workers: the fixed cost and the read buffers are
+// counted once, since the sides are read one after the other, and the
+// devices, nets and capacitance pairs of every side with peakFactor.
+func PeakMemory(sides []SideEstimate, workers int) int64 {
+	var v int64
+	for _, s := range sides {
+		v += s.Devices*costDevice + s.Nets*costNet + s.Pairs*costPair
+	}
+	return int64(costFixed) + 2*int64(max(workers, 1))*source.DefaultChunkSize + int64(peakFactor*float64(v))
+}
