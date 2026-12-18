@@ -1,0 +1,29 @@
+* b: six DAC switch slices sharing the sampling net samp
+.model nch nmos level=1
+.subckt top start clk vref vin
+MSQ samp clk 0 0 nch w=1u l=1u
+XJ0/MN ctl0 start 0 0 nch w=1u l=1u
+XQW0/MMN bp0 ctl0 vref 0 nch w=1u l=1u
+XQW0/MMS bp0 samp vin 0 nch w=1u l=1u
+XQW0/MMD bp0 0 vref 0 nch w=1u l=1u
+XJ1/MN ctl1 ctl0 0 0 nch w=1u l=1u
+XQW1/MMN bp1 ctl1 vref 0 nch w=1u l=1u
+XQW1/MMS bp1 samp vin 0 nch w=1u l=1u
+XQW1/MMD bp1 0 vref 0 nch w=1u l=1u
+XJ2/MN ctl2 ctl1 0 0 nch w=1u l=1u
+XQW2/MMN bp2 ctl2 vref 0 nch w=1u l=1u
+XQW2/MMS bp2 samp vin 0 nch w=1u l=1u
+XQW2/MMD bp2 samp vref 0 nch w=1u l=1u
+XJ3/MN ctl3 ctl2 0 0 nch w=1u l=1u
+XQW3/MMN bp3 ctl3 vref 0 nch w=1u l=1u
+XQW3/MMS bp3 samp vin 0 nch w=1u l=1u
+XQW3/MMD bp3 0 vref 0 nch w=1u l=1u
+XJ4/MN ctl4 ctl3 0 0 nch w=1u l=1u
+XQW4/MMN bp4 ctl4 vref 0 nch w=1u l=1u
+XQW4/MMS bp4 samp vin 0 nch w=1u l=1u
+XQW4/MMD bp4 0 vref 0 nch w=1u l=1u
+XJ5/MN ctl5 ctl4 0 0 nch w=1u l=1u
+XQW5/MMN bp5 ctl5 vref 0 nch w=1u l=1u
+XQW5/MMS bp5 samp vin 0 nch w=1u l=1u
+XQW5/MMD bp5 0 vref 0 nch w=1u l=1u
+.ends

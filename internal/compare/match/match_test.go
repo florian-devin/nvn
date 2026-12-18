@@ -1,9 +1,11 @@
 package match
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
 	"testing"
+	"time"
 
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -293,5 +295,83 @@ func TestPartialPrefersEqualNamesAroundAModifiedDummy(t *testing.T) {
 	}
 	if r.Stats.Heuristic != 1 {
 		t.Errorf("heuristic pairs %d, want 1 (the modified dummy)", r.Stats.Heuristic)
+	}
+}
+
+// Covers: REQ-CMP-040, REQ-CMP-042
+func TestModifiedDummyOnHubNetWithDifferentNames(t *testing.T) {
+	// Same circuit as above, but every B device is renamed: names cannot
+	// help. Unambiguous partial pairs go first, the slice nets they reach
+	// are paired by vote, and only then are the equal-score dummies
+	// paired, each with the dummy of its own slice.
+	ports := []string{"start", "clk", "vref", "vin"}
+	a := design(ir.SideA, dacSlices(6, -1), ports...)
+	bd := dacSlices(6, 2)
+	for i := range bd {
+		bd[i].name = "Q" + bd[i].name
+	}
+	b := design(ir.SideB, bd, ports...)
+	r := Match(a, b, Options{NetNames: "ports", IgnoreInstanceNames: true, MatchModel: true, PartialThreshold: 0.5})
+	for i, p := range r.DevA {
+		if p < 0 || "Q"+a.Devices[i].Path != b.Devices[p].Path {
+			t.Errorf("%s paired with %d", a.Devices[i].Path, p)
+		}
+	}
+	for i, p := range r.NetA {
+		if p < 0 || a.Nets[i].Name != b.Nets[p].Name {
+			t.Errorf("net %s paired with %d", a.Nets[i].Name, p)
+		}
+	}
+	if r.Stats.Heuristic != 1 {
+		t.Errorf("heuristic pairs %d, want 1 (the modified dummy)", r.Stats.Heuristic)
+	}
+}
+
+// inverterChain builds n inverters in series between ports in and out;
+// with drop > 0, the NMOS of every drop-th inverter is left out.
+func inverterChain(n, drop int, prefix string) []dev {
+	var ds []dev
+	for i := 1; i <= n; i++ {
+		in, out := fmt.Sprintf("n%d", i-1), fmt.Sprintf("n%d", i)
+		if i == 1 {
+			in = "in"
+		}
+		if i == n {
+			out = "out"
+		}
+		ds = append(ds, dev{fmt.Sprintf("%sXI%d/MP", prefix, i), "pmos", "pch", []string{"d=" + out, "g=" + in, "s=vdd", "b=vdd"}, map[string]float64{"w": 1, "l": 1}})
+		if drop == 0 || i%drop != 0 {
+			ds = append(ds, nmos(fmt.Sprintf("%sXI%d/MN", prefix, i), out, in, "0", 0.5))
+		}
+	}
+	return ds
+}
+
+// Covers: REQ-CMP-043
+func TestPartialPairingTimeOnLongChain(t *testing.T) {
+	// 1 % of the NMOS removed from a chain of 1,000 inverters with other
+	// names: partial pairing and votes recover the chain step by step.
+	// Voting before every partial pass, or deferring the ambiguous pairs
+	// of large (greedy) groups, made this take minutes; it takes about
+	// 2 s on one core.
+	if testing.Short() || raceEnabled {
+		t.Skip("timing test")
+	}
+	ports := []string{"in", "out", "vdd"}
+	a := design(ir.SideA, inverterChain(1000, 0, ""), ports...)
+	b := design(ir.SideB, inverterChain(1000, 100, "Q"), ports...)
+	start := time.Now()
+	r := Match(a, b, Options{NetNames: "ports", IgnoreInstanceNames: true, MatchModel: true, PartialThreshold: 0.5})
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("matching took %v, want under 5 s", d)
+	}
+	only := 0
+	for _, p := range r.DevA {
+		if p < 0 {
+			only++
+		}
+	}
+	if only != 10 {
+		t.Errorf("%d A-only devices, want the 10 removed NMOS", only)
 	}
 }

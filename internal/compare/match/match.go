@@ -144,6 +144,9 @@ type matcher struct {
 	nameB map[string]int32 // normalised names of B vertices
 	st    Stats
 	stop  bool // cancelled
+
+	// deferred: the last partial pass left ambiguous pairs waiting.
+	deferred bool
 }
 
 func hashString(s string) uint64 {
@@ -219,6 +222,17 @@ func Match(a, b *elab.Design, o Options) *Result {
 		if m.tieBreak() > 0 {
 			m.refine()
 			continue
+		}
+		// When the last partial pass left ambiguous pairs waiting, the
+		// nets its pairs reach are paired by vote first, so that those
+		// pairs can be told apart.
+		if m.deferred {
+			m.deferred = false
+			if k := m.vote(true); k > 0 {
+				m.st.Votes += k
+				m.refine()
+				continue
+			}
 		}
 		if m.partialPass() > 0 {
 			m.refine()
@@ -984,6 +998,11 @@ type cand struct {
 	score float64
 	same  bool // equal normalised names
 	dist  float64
+	// ambiguous: another candidate of a or of b is as good (same score,
+	// name equality and distance), so the choice is arbitrary. Only set
+	// by assign: in the large groups that greedy pairs, deferring would
+	// commit a few pairs per pass, and each pass is quadratic.
+	ambiguous bool
 }
 
 // sameName reports whether two devices have equal, non-empty normalised
@@ -1091,16 +1110,31 @@ func (m *matcher) partialPass() int {
 	}
 	// Most confident first: only the best score of this pass is
 	// committed; refinement then sharpens the others.
-	best := 0.0
+	// Unambiguous pairs go first: an arbitrary choice among equals is
+	// left to a later pass, once the pairs made around it can decide.
+	best, bestSure := 0.0, 0.0
 	for _, c := range all {
 		best = math.Max(best, c.score)
+		if !c.ambiguous {
+			bestSure = math.Max(bestSure, c.score)
+		}
+	}
+	sure := bestSure >= m.o.PartialThreshold && bestSure > 0
+	if sure {
+		for _, c := range all {
+			if c.ambiguous && c.score >= m.o.PartialThreshold {
+				m.deferred = true
+				break
+			}
+		}
+		best = bestSure
 	}
 	n := 0
 	if best < m.o.PartialThreshold || best <= 0 {
 		return 0
 	}
 	for _, c := range all {
-		if c.score < best-1e-12 || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
+		if c.score < best-1e-12 || sure && c.ambiguous || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
 			continue
 		}
 		meth := Partial
@@ -1122,7 +1156,7 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		for _, vb := range m.candidates(va, true) {
 			s := Score(m.device(va), m.device(vb), pf)
 			if s > 0 {
-				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb))})
+				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb)), false})
 			}
 		}
 	}
@@ -1198,7 +1232,14 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 	for i := 0; i < na; i++ {
 		j := assignment[i]
 		if j < nb && sc[i][j] > 0 {
-			out = append(out, cand{as[i], bs[j], sc[i][j], same[i][j], ds[i][j]})
+			c := cand{as[i], bs[j], sc[i][j], same[i][j], ds[i][j], false}
+			for k := 0; k < nb && !c.ambiguous; k++ {
+				c.ambiguous = k != j && sc[i][k] > 0 && math.Abs(cost[i][k]-cost[i][j]) < 1e-12
+			}
+			for k := 0; k < na && !c.ambiguous; k++ {
+				c.ambiguous = k != i && sc[k][j] > 0 && math.Abs(cost[k][j]-cost[i][j]) < 1e-12
+			}
+			out = append(out, c)
 		}
 	}
 	sortCands(out)
