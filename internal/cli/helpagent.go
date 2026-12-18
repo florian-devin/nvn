@@ -98,6 +98,9 @@ func printCodesHelp(w io.Writer, prefix string) int {
 	for _, c := range ir.Catalogue {
 		if strings.HasPrefix(c.Code, strings.ToUpper(prefix)) {
 			fmt.Fprintf(w, "%s  %s\n", c.Code, c.Meaning)
+			if h := ir.Hints[c.Code]; h != "" {
+				fmt.Fprintf(w, "  fix: %s\n", h)
+			}
 			n++
 		}
 	}

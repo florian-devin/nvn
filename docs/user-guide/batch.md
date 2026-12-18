@@ -80,6 +80,10 @@ the rows.
 - `nvn help fields [VIEW]` lists the fields of the query language.
 - `nvn schema` prints the JSON Schema of the `--json` result.
 - `nvn version --format json` and `nvn presets list --format json`.
+- `--progress json` reports each stage on standard error, so that a long
+  run is not taken for a stuck one.
+- In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
+  without a command does not open the interface; use `nvn compare`.
 
 ## Inspecting one netlist
 

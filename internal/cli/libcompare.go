@@ -104,9 +104,7 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 }
 
 func printLibrarySummary(t term, version string, a resources.Allocation, libs [2]*parse.Library, r *compare.Result, lim summaryLimits) {
-	t.line(t.style("1", "nvn "+version))
-	t.field("CPU", a.CPULine())
-	t.field("Memory", a.MemoryLine())
+	t.header(version, a)
 	for i, lib := range libs {
 		dialects := map[ir.Dialect]bool{}
 		entry := ""

@@ -31,7 +31,7 @@ Positional `A` is equivalent to `-a A`, positional `B` to `-b B`.
 
 - **REQ-CLI-001** `nvn` with no sub-command MUST start the local server, print
   the session URL, open it in Firefox, and keep running in the foreground until
-  stopped.
+  stopped (except in a script or an agent, REQ-CLI-027).
 - **REQ-CLI-002** Given input paths, nvn MUST start loading them immediately in
   the background, so that the UI shows parsing progress as soon as it opens.
 - With `--run` and both sides given, the comparison starts as soon as both
@@ -240,7 +240,8 @@ given on request, by topic.
 - `--error-format json`, or `NVN_ERROR_FORMAT=json`, writes each line nvn
   writes on standard error as one JSON object:
   `{"severity", "code", "message", "location"}` (`code` and `location`
-  when known; the `Run 'nvn help …'` lines are left out). A line
+  when known; the `Run 'nvn help …'` lines and the start-up banner are
+  left out, and JSON lines such as `--progress json` pass unchanged). A line
   `nvn: …` is an error (a warning when it says so), a diagnostic keeps
   its severity, a log line of the text handler its level (`level=WARN`
   is a warning), and any other line (a note such as `Using options from
@@ -259,6 +260,28 @@ given on request, by topic.
   "description"}], "user_dir"}`.
 - The help of `nvn compare`, `nvn parse` and `nvn query` starts with
   examples.
+- **REQ-CLI-027** nvn MUST NOT leave a script or an agent waiting or
+  guessing:
+  - `nvn` without a command, when `NVN_NONINTERACTIVE` (any value but
+    `0`, `false`, `no`), `CI` or `CLAUDECODE` is set and no
+    interactive-only option is given (`--no-browser`, `--run`,
+    `--window`…), does not start the interface, which would wait for a
+    person until the idle timeout: it fails with `CLI-E-NONINTERACTIVE`
+    (exit code 2) and names `nvn compare`. `NVN_NONINTERACTIVE=0` starts
+    it anyway.
+  - `--progress json` (`nvn compare`, `nvn parse`) writes on standard
+    error one line `{"progress": {"stage", "files", "files_done",
+    "bytes", "bytes_done", "elapsed_ms"}}` when a stage starts (`read A`,
+    `read B`, the comparison stages, `classify`, `write`, `done`; `read`
+    for `nvn parse`) and every 5 s while it runs; the counts are given
+    while files are read. Library comparisons report no stages yet.
+  - When standard output is not a terminal, the version, CPU and memory
+    lines that open the reports of `nvn compare` and `nvn parse` go to
+    standard error, so that standard output holds the data alone
+    (REQ-GEN-036 is still met).
+  - The most frequent codes have a hint, a short fix (`nvn help codes`
+    prints it as `fix:`, `--error-format json` as `hint`); hints are
+    given per code, never stored in each diagnostic.
 
 ## Options common to all modes
 
@@ -402,6 +425,7 @@ diagnostics or is not printed.
 | `XDG_CONFIG_HOME` | Base of the config directory (default `~/.config`). |
 | `NO_COLOR` | Disable coloured terminal output. |
 | `NVN_ERROR_FORMAT` | `json`: same as `--error-format json`. |
+| `NVN_NONINTERACTIVE` | `1`: nvn runs in a script or an agent, `nvn` without a command does not start the interface (also when `CI` or `CLAUDECODE` is set); `0` starts it anyway (REQ-CLI-027). |
 
 Netlist include paths may also reference environment variables
 (`$PDK_ROOT/models.lib`), see [includes](../input/includes-and-libraries.md).

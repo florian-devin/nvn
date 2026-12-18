@@ -104,6 +104,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-024 | `--json-detail summary\|differences\|all` bounds the JSON of `nvn compare` and `nvn parse`; `detail` and `omitted` say what was left out. | [CLI](../cli/nvn-command.md#batch-mode-nvn-compare), [exports](../reports/exports.md#json-detail) | 1.5 | Implemented |
 | REQ-CLI-025 | `nvn query RESULT [VIEW [QUERY]]`: paged rows of a saved result with the query language, one row in full with `--id`, text or JSON. | [CLI](../cli/nvn-command.md#query-mode-nvn-query) | 1.5 | Implemented |
 | REQ-CLI-026 | Coded usage errors with suggestions, `--error-format json`, `nvn help fields`, `nvn help codes`, `nvn schema`, JSON `version` and `presets list`, help examples. | [CLI](../cli/nvn-command.md#errors-and-help-for-scripts-and-ai-agents) | 1.5 | Implemented |
+| REQ-CLI-027 | No interface in CI or an agent (`CLI-E-NONINTERACTIVE`), `--progress json`, report header on standard error when piped, hints for frequent codes. | [CLI](../cli/nvn-command.md#errors-and-help-for-scripts-and-ai-agents) | 1.5 | Implemented |
 
 ### Inputs and includes
 

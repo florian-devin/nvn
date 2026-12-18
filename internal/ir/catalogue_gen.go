@@ -84,4 +84,5 @@ var Catalogue = []CodeDoc{
 	{"CLI-E-UNKNOWN-OPTION", "Unknown option; the closest option is suggested."},
 	{"CLI-E-MISSING-VALUE", "An option that takes a value is the last argument."},
 	{"CLI-E-VALUE", "Invalid option value (number, enumeration, duration, size)."},
+	{"CLI-E-NONINTERACTIVE", "nvn without a command in a script, CI or an AI agent (NVN_NONINTERACTIVE, CI, CLAUDECODE): the interface is not started."},
 }

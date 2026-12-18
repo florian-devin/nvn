@@ -14,6 +14,11 @@ import (
 type term struct {
 	w     io.Writer
 	color bool
+	// hw receives the version, CPU and memory lines that open a report:
+	// standard output on a terminal, standard error otherwise, so that a
+	// script or an AI agent reading standard output gets the data alone
+	// (REQ-CLI-027).
+	hw io.Writer
 }
 
 func newTerm(env Env) term {
@@ -23,7 +28,32 @@ func newTerm(env Env) term {
 			color = true
 		}
 	}
-	return term{w: env.Stdout, color: color}
+	hw := env.Stderr
+	if color || isTerminal(env.Stdout) {
+		hw = env.Stdout
+	}
+	return term{w: env.Stdout, color: color, hw: hw}
+}
+
+// isTerminal reports whether w is a terminal.
+func isTerminal(w any) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+// header prints the version, CPU and memory lines of a report on hw.
+func (t term) header(version string, a resources.Allocation) {
+	h := t
+	if t.hw != nil {
+		h.w = t.hw
+	}
+	h.line(h.style("1", "nvn "+version))
+	h.field("CPU", a.CPULine())
+	h.field("Memory", a.MemoryLine())
 }
 
 func (t term) style(code, s string) string {

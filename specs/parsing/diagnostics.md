@@ -116,3 +116,4 @@ New codes are added here in the pull request that introduces them.
 | `CLI-E-UNKNOWN-OPTION` | error | Unknown option; the closest option is suggested. |
 | `CLI-E-MISSING-VALUE` | error | An option that takes a value is the last argument. |
 | `CLI-E-VALUE` | error | Invalid option value (number, enumeration, duration, size). |
+| `CLI-E-NONINTERACTIVE` | error | `nvn` without a command in a script, CI or an AI agent (`NVN_NONINTERACTIVE`, `CI`, `CLAUDECODE`): the interface is not started. |

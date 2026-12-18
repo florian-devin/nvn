@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/florian-devin/nvn/internal/ir"
 )
 
 // errorFormat returns the error format asked for by --error-format or
@@ -33,9 +35,10 @@ func errorFormat(env Env) string {
 
 // jsonErrors turns the lines nvn writes on standard error into one JSON
 // object per line: {"severity", "code", "message", "location"}. Lines
-// are "nvn: [warning: ]MESSAGE [CODE]" or diagnostics
-// "file:line:col: severity: MESSAGE [CODE]"; the "Run 'nvn help'" hint
-// is dropped. A line is written once it is complete.
+// are "nvn: [warning: ]MESSAGE [CODE]", "Warning: MESSAGE" or
+// diagnostics "file:line:col: severity: MESSAGE [CODE]"; JSON lines pass
+// through, and other lines (the start-up report, the "Run 'nvn help'"
+// hint) are dropped. A line is written once it is complete.
 type jsonErrors struct {
 	mu  sync.Mutex
 	w   io.Writer
@@ -44,7 +47,11 @@ type jsonErrors struct {
 
 var (
 	codeRe = regexp.MustCompile(`\s*\[([A-Z]+-[EWI]-[A-Z0-9-]+)\]$`)
-	diagRe = regexp.MustCompile(`^(\S+:\d+:\d+|-): (error|warning|info): (.*)$`)
+	// bannerRe matches the start-up banner of the reports ("nvn 1.5.0",
+	// "  CPU     8 workers…"), written on standard error when standard
+	// output is not a terminal.
+	bannerRe = regexp.MustCompile(`^(nvn \d\S*|  (CPU|Memory) .*)$`)
+	diagRe   = regexp.MustCompile(`^(\S+:\d+:\d+|-): (error|warning|info): (.*)$`)
 )
 
 type jsonError struct {
@@ -52,6 +59,7 @@ type jsonError struct {
 	Code     string `json:"code,omitempty"`
 	Message  string `json:"message"`
 	Location string `json:"location,omitempty"`
+	Hint     string `json:"hint,omitempty"`
 }
 
 func (j *jsonErrors) Write(p []byte) (int, error) {
@@ -73,11 +81,20 @@ func (j *jsonErrors) Write(p []byte) (int, error) {
 
 func (j *jsonErrors) line(line string) error {
 	line = strings.TrimRight(line, " \r")
-	if line == "" || strings.HasPrefix(line, "Run 'nvn help") {
+	if line == "" || strings.HasPrefix(line, "Run 'nvn help") || bannerRe.MatchString(line) {
+		// Hints and the start-up banner are for people.
 		return nil
+	}
+	if strings.HasPrefix(line, "{") {
+		// Already JSON (--progress json).
+		_, err := io.WriteString(j.w, line+"\n")
+		return err
 	}
 	e := jsonError{Severity: "info"}
 	rest := strings.TrimSpace(line)
+	if w, ok := strings.CutPrefix(rest, "Warning: "); ok {
+		rest = "nvn: warning: " + w
+	}
 	nvnLine := strings.HasPrefix(rest, "nvn: ")
 	switch m := diagRe.FindStringSubmatch(strings.TrimPrefix(rest, "nvn: ")); {
 	case m != nil:
@@ -100,6 +117,7 @@ func (j *jsonErrors) line(line string) error {
 	}
 	if m := codeRe.FindStringSubmatchIndex(rest); m != nil {
 		e.Code = rest[m[2]:m[3]]
+		e.Hint = ir.Hints[e.Code]
 		rest = rest[:m[0]]
 	}
 	e.Message = rest
