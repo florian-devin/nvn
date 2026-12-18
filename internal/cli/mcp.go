@@ -3,22 +3,28 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // nvn mcp: a Model Context Protocol server on standard input and output
 // (specs/cli/nvn-command.md#mcp-server-nvn-mcp, REQ-CLI-030). Each tool
-// runs the nvn command it names in this process and returns what that
-// command prints, so that the server and the command line answer alike.
-// Written with the standard library: JSON-RPC 2.0, one message per line.
+// runs the nvn command it names in a child nvn process and returns what
+// that command prints, so that the server and the command line answer
+// alike; the server keeps answering while a tool runs, and a cancelled
+// call kills its process. Written with the standard library: JSON-RPC
+// 2.0, one message per line.
 
 const mcpUsage = `Usage: nvn mcp
 
@@ -68,11 +74,19 @@ const (
 )
 
 type mcpServer struct {
-	env     Env
-	out     *json.Encoder
-	mu      sync.Mutex
-	dir     string // where compare writes results by default
+	env Env
+	out *json.Encoder
+	mu  sync.Mutex // out, dir, results, calls
+	dir string     // where compare writes results by default
+	// results numbers the result files of compare.
 	results int
+	// calls are the tool calls running, by request id, with the function
+	// that cancels them.
+	calls map[string]context.CancelFunc
+	// heavy lets one comparison or estimate run at a time: each uses
+	// every core of the job.
+	heavy chan struct{}
+	wg    sync.WaitGroup
 }
 
 // runMCP implements nvn mcp (REQ-CLI-030).
@@ -82,8 +96,9 @@ func runMCP(env Env, o options) int {
 	}
 	enc := json.NewEncoder(env.Stdout)
 	enc.SetEscapeHTML(false)
-	s := &mcpServer{env: env, out: enc}
+	s := &mcpServer{env: env, out: enc, calls: map[string]context.CancelFunc{}, heavy: make(chan struct{}, 1)}
 	defer func() {
+		s.wg.Wait()
 		if s.dir != "" {
 			fmt.Fprintf(env.Stderr, "nvn mcp: results kept in %s\n", s.dir)
 		}
@@ -104,6 +119,19 @@ func runMCP(env Env, o options) int {
 	}
 }
 
+// validID reports whether id is a string or a number.
+func validID(id json.RawMessage) bool {
+	var v any
+	if json.Unmarshal(id, &v) != nil {
+		return false
+	}
+	switch v.(type) {
+	case string, float64:
+		return true
+	}
+	return false
+}
+
 func (s *mcpServer) send(r mcpResponse) {
 	r.JSONRPC = "2.0"
 	if r.ID == nil {
@@ -122,23 +150,45 @@ func (s *mcpServer) fail(id json.RawMessage, code int, msg string, data any) {
 
 // handle answers one message; a notification (no id) gets no answer.
 func (s *mcpServer) handle(msg []byte) {
-	if msg[0] == '[' {
+	var raw any
+	if err := json.Unmarshal(msg, &raw); err != nil {
+		s.fail(nil, rpcParseError, "parse error: "+err.Error(), nil)
+		return
+	}
+	if _, ok := raw.([]any); ok {
 		s.fail(nil, rpcInvalidRequest, "batches are not supported", nil)
+		return
+	}
+	if _, ok := raw.(map[string]any); !ok {
+		s.fail(nil, rpcInvalidRequest, "a request is a JSON object", nil)
 		return
 	}
 	var req mcpRequest
 	if err := json.Unmarshal(msg, &req); err != nil {
-		s.fail(nil, rpcParseError, "parse error: "+err.Error(), nil)
+		s.fail(nil, rpcInvalidRequest, "invalid request: "+err.Error(), nil)
+		return
+	}
+	if req.ID != nil && !validID(req.ID) {
+		s.fail(nil, rpcInvalidRequest, "the id of a request is a string or a number", nil)
 		return
 	}
 	if req.JSONRPC != "2.0" || req.Method == "" {
-		if req.ID != nil {
-			s.fail(req.ID, rpcInvalidRequest, "not a JSON-RPC 2.0 request", nil)
-		}
+		s.fail(req.ID, rpcInvalidRequest, "not a JSON-RPC 2.0 request", nil)
 		return
 	}
 	if req.ID == nil {
-		return // notifications/initialized, notifications/cancelled…
+		if req.Method == "notifications/cancelled" {
+			var p struct {
+				RequestID json.RawMessage `json:"requestId"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			s.mu.Lock()
+			if cancel, ok := s.calls[string(p.RequestID)]; ok {
+				cancel()
+			}
+			s.mu.Unlock()
+		}
+		return // notifications/initialized…
 	}
 	var params struct {
 		Meta            map[string]json.RawMessage `json:"_meta"`
@@ -182,7 +232,27 @@ func (s *mcpServer) handle(msg []byte) {
 		s.send(mcpResponse{ID: req.ID, Result: map[string]any{
 			"resultType": "complete", "tools": mcpTools, "ttlMs": 3600000, "cacheScope": "public"}})
 	case "tools/call":
-		s.call(req.ID, params.Name, params.Arguments)
+		ctx, cancel := context.WithCancel(context.Background())
+		s.mu.Lock()
+		if _, busy := s.calls[string(req.ID)]; busy {
+			s.mu.Unlock()
+			cancel()
+			s.fail(req.ID, rpcInvalidRequest, "a request with this id is running", nil)
+			return
+		}
+		s.calls[string(req.ID)] = cancel
+		s.mu.Unlock()
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			defer func() {
+				s.mu.Lock()
+				delete(s.calls, string(req.ID))
+				s.mu.Unlock()
+				cancel()
+			}()
+			s.call(ctx, req.ID, params.Name, params.Arguments)
+		}()
 	default:
 		s.fail(req.ID, rpcMethodNotFound, "method not found: "+req.Method, nil)
 	}
@@ -265,7 +335,30 @@ type mcpArgs struct {
 // call runs a tool. Errors the agent can fix (a usage or input error of
 // the command) are tool results with isError; an unknown tool or invalid
 // arguments are protocol errors.
-func (s *mcpServer) call(id json.RawMessage, name string, raw json.RawMessage) {
+func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, raw json.RawMessage) {
+	var tool *mcpTool
+	for i := range mcpTools {
+		if mcpTools[i].Name == name {
+			tool = &mcpTools[i]
+		}
+	}
+	if tool == nil {
+		s.fail(id, rpcInvalidParams, "unknown tool: "+name, nil)
+		return
+	}
+	// Only the arguments of the tool's schema are taken.
+	var keys map[string]json.RawMessage
+	if len(raw) > 0 && json.Unmarshal(raw, &keys) != nil {
+		s.fail(id, rpcInvalidParams, "the arguments are a JSON object", nil)
+		return
+	}
+	props := tool.InputSchema["properties"].(map[string]any)
+	for k := range keys {
+		if _, ok := props[k]; !ok {
+			s.fail(id, rpcInvalidParams, fmt.Sprintf("%s takes no argument %q", name, k), nil)
+			return
+		}
+	}
 	var a mcpArgs
 	if len(raw) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(raw))
@@ -302,7 +395,10 @@ func (s *mcpServer) call(id json.RawMessage, name string, raw json.RawMessage) {
 		if detail == "" {
 			detail = "differences"
 		}
-		argv = append([]string{"compare", "--json", resultPath, "--json-detail", detail}, a.Args...)
+		// Five differences and diagnostics by default: the rows are read
+		// with query; args may ask for more.
+		argv = append([]string{"compare", "--json", resultPath, "--json-detail", detail,
+			"--max-differences", "5", "--max-diagnostics", "5"}, a.Args...)
 		argv = append(argv, "--", a.A, a.B)
 	case "query":
 		if a.Result == "" {
@@ -355,14 +451,32 @@ func (s *mcpServer) call(id json.RawMessage, name string, raw json.RawMessage) {
 				argv = append(argv, a.Arg)
 			}
 		}
-	default:
-		s.fail(id, rpcInvalidParams, "unknown tool: "+name, nil)
+	}
+	if name == "compare" || name == "estimate" {
+		select {
+		case s.heavy <- struct{}{}:
+			defer func() { <-s.heavy }()
+		case <-ctx.Done():
+			return // cancelled while waiting: no answer
+		}
+	}
+	code, out, errb, err := s.run(ctx, argv)
+	if ctx.Err() != nil {
+		return // cancelled: no answer (MCP cancellation)
+	}
+	if err != nil {
+		s.toolResult(id, "nvn: "+err.Error(), true, nil)
 		return
 	}
-	code, out, errb := s.run(argv)
 	text := out
 	if code >= ExitUsage || code == ExitInternal {
-		text = strings.TrimSuffix(errb, "Run 'nvn help' for usage.\n") + out
+		var keep []string
+		for _, l := range strings.SplitAfter(errb, "\n") {
+			if !strings.HasPrefix(l, "Run 'nvn help") {
+				keep = append(keep, l)
+			}
+		}
+		text = strings.Join(keep, "") + out
 	}
 	var structured map[string]any
 	if name == "compare" {
@@ -383,29 +497,40 @@ func (s *mcpServer) toolResult(id json.RawMessage, text string, isError bool, st
 	s.send(mcpResponse{ID: id, Result: res})
 }
 
-// run runs an nvn command in this process, as a script would: no
-// interface, plain text errors.
-func (s *mcpServer) run(argv []string) (int, string, string) {
-	var out, errb bytes.Buffer
-	env := s.env
-	env.Args, env.Stdout, env.Stderr, env.Stdin = argv, &out, &errb, nil
-	getenv := s.env.Getenv
-	env.Getenv = func(k string) string {
-		switch k {
-		case "NVN_NONINTERACTIVE":
-			return "1"
-		case "NVN_ERROR_FORMAT":
-			return ""
-		}
-		return getenv(k)
+// run runs an nvn command in a child process, as a script would: no
+// interface, plain text errors. Cancelling ctx kills it.
+func (s *mcpServer) run(ctx context.Context, argv []string) (int, string, string, error) {
+	exe, err := s.env.Executable()
+	if err != nil {
+		return 0, "", "", fmt.Errorf("cannot find the nvn executable: %v", err)
 	}
-	code := Main(env)
-	return code, out.String(), errb.String()
+	var out, errb bytes.Buffer
+	cmd := exec.CommandContext(ctx, exe, argv...)
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	cmd.Dir = s.env.Cwd
+	cmd.WaitDelay = 5 * time.Second
+	for _, kv := range s.env.Environ() {
+		if !strings.HasPrefix(kv, "NVN_ERROR_FORMAT=") && !strings.HasPrefix(kv, "NVN_NONINTERACTIVE=") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	cmd.Env = append(cmd.Env, "NVN_NONINTERACTIVE=1")
+	err = cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ctx.Err() == nil {
+		return ee.ExitCode(), out.String(), errb.String(), nil
+	}
+	if err != nil {
+		return 0, "", "", err
+	}
+	return ExitOK, out.String(), errb.String(), nil
 }
 
 // newResultPath returns a new result file in a private temporary folder,
 // made on the first comparison and kept when the server stops.
 func (s *mcpServer) newResultPath() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.dir == "" {
 		d, err := os.MkdirTemp("", "nvn-mcp-")
 		if err != nil {
