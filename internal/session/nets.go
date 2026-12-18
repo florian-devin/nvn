@@ -200,6 +200,15 @@ func (s *Session) newNetView(r *run) *netView {
 		}
 		return b.Nets[n].Aliases
 	}
+	fillNetView(nv, r.res, pool, r.cmpOptions.NameCase != "sensitive", aliases)
+	return nv
+}
+
+// fillNetView builds the summary and the table of a net view whose rows
+// and methods are set; aliases gives the other names of a row's net on a
+// side (0: A, 1: B).
+func fillNetView(nv *netView, res *compare.Result, pool *parallel.Pool, fold bool, aliases func(i, k int) []string) {
+	rows := nv.rows
 	rowShards := parallel.Shards(len(rows), shard)
 	sums := make([]api.NetSummary, len(rowShards))
 	pool.For(len(rowShards), func(si int) {
@@ -230,11 +239,11 @@ func (s *Session) newNetView(r *run) *netView {
 		nv.sum.UnpairedA += sm.UnpairedA
 		nv.sum.UnpairedB += sm.UnpairedB
 	}
-	nv.sum.NetsA, nv.sum.NetsB = r.res.Summary.Nets.NetsA, r.res.Summary.Nets.NetsB
-	rs := r.res.Summary.Resistance
+	nv.sum.NetsA, nv.sum.NetsB = res.Summary.Nets.NetsA, res.Summary.Nets.NetsB
+	rs := res.Summary.Resistance
 	nv.sum.Resistance = api.NetResSummary{Compared: rs.Compared, Reason: rs.Reason, Nets: rs.Nets, Outside: rs.Outside,
-		Tolerance: r.res.Options.ResTolerance, AbsTolerance: r.res.Options.ResAbsTolerance, TotalA: rs.TotalA, TotalB: rs.TotalB}
-	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.NetSchema(), fold: r.cmpOptions.NameCase != "sensitive"}
+		Tolerance: res.Options.ResTolerance, AbsTolerance: res.Options.ResAbsTolerance, TotalA: rs.TotalA, TotalB: rs.TotalB}
+	t := &table{n: len(rows), pool: pool, schema: query.NetSchema(), fold: fold}
 	names := func(i, k int) []string {
 		x := &rows[i]
 		n := x.A
@@ -331,7 +340,6 @@ func (s *Session) newNetView(r *run) *netView {
 		}},
 	}
 	nv.t = t
-	return nv
 }
 
 // NetQuery are the parameters of a net listing.
@@ -348,13 +356,19 @@ type NetQuery struct {
 
 // Nets lists the net pairs (GET /runs/{run}/nets).
 func (s *Session) Nets(id string, nq NetQuery) (api.NetPage, error) {
-	start := time.Now()
 	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.NetPage{}, err
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	nv := s.netViewOf(r)
+	return netPage(nv, r.version, nq, func(i int) api.NetRow { return nv.apiRow(r, i) })
+}
+
+// netPage lists the rows of a net view; row gives the API row of a row.
+func netPage(nv *netView, version int, nq NetQuery, row func(i int) api.NetRow) (api.NetPage, error) {
+	start := time.Now()
 	if nq.Sort == "" {
 		nq.Sort = "a"
 	}
@@ -367,8 +381,7 @@ func (s *Session) Nets(id string, nq NetQuery) (api.NetPage, error) {
 		}
 	}
 	nq.Offset, nq.Limit = pageLimits(nq.Offset, nq.Limit)
-	nv := s.netViewOf(r)
-	page := api.NetPage{Version: r.version, Offset: nq.Offset, Rows: []api.NetRow{}, Summary: nv.sum}
+	page := api.NetPage{Version: version, Offset: nq.Offset, Rows: []api.NetRow{}, Summary: nv.sum}
 	n, qerr := parseQuery(nq.Q, nv.t.schema)
 	page.Error = qerr
 	var base query.Predicate
@@ -381,15 +394,26 @@ func (s *Session) Nets(id string, nq NetQuery) (api.NetPage, error) {
 	}
 	page.Total, page.Facets = l.total, l.facets
 	for _, i := range l.rows {
-		page.Rows = append(page.Rows, nv.apiRow(r, i))
+		page.Rows = append(page.Rows, row(i))
 	}
 	page.ElapsedMicros = time.Since(start).Microseconds()
 	return page, nil
 }
 
 func (nv *netView) apiRow(r *run, i int) api.NetRow {
-	x := &nv.rows[i]
-	out := api.NetRow{ID: i, A: x.A, B: x.B, Method: nv.method[i], Port: x.Port, Global: x.Global, Ground: x.Ground,
+	out := netAPIRow(i, &nv.rows[i], nv.method[i])
+	if n := nv.idx[i][0]; n >= 0 {
+		out.AliasesA = len(r.cmp.A.Design.Nets[n].Aliases)
+	}
+	if n := nv.idx[i][1]; n >= 0 {
+		out.AliasesB = len(r.cmp.B.Design.Nets[n].Aliases)
+	}
+	return out
+}
+
+// netAPIRow is the API row of a net pair, without the alias counts.
+func netAPIRow(i int, x *compare.NetRow, method string) api.NetRow {
+	out := api.NetRow{ID: i, A: x.A, B: x.B, Method: method, Port: x.Port, Global: x.Global, Ground: x.Ground,
 		PinsA: x.PinsA, PinsB: x.PinsB, CTotalA: x.CTotalA, CTotalB: x.CTotalB, Delta: netDelta(x),
 		RTotalA: x.RTotalA, RTotalB: x.RTotalB, RCountA: x.RCountA, RCountB: x.RCountB,
 		ROutside: x.ROutside, RWaived: x.RWaived, RWaivedBy: x.RWaivedBy}
@@ -400,12 +424,6 @@ func (nv *netView) apiRow(r *run, i int) api.NetRow {
 		out.RNew = true
 	} else {
 		out.RDelta = d
-	}
-	if n := nv.idx[i][0]; n >= 0 {
-		out.AliasesA = len(r.cmp.A.Design.Nets[n].Aliases)
-	}
-	if n := nv.idx[i][1]; n >= 0 {
-		out.AliasesB = len(r.cmp.B.Design.Nets[n].Aliases)
 	}
 	return out
 }

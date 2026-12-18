@@ -702,15 +702,19 @@ var libStatusRank = map[string]int{diff.Mismatch: 0, diff.AOnly: 1, diff.BOnly: 
 
 // LibraryRows lists library rows with facets.
 func (s *Session) LibraryRows(id string, lq LibraryQuery) (api.LibraryPage, error) {
-	start := time.Now()
 	r, err := s.libraryRun(id)
 	if err != nil {
 		return api.LibraryPage{}, err
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	v := s.libViewOf(r)
-	out := api.LibraryPage{Version: r.version, Rows: []api.LibraryRow{}, Facets: map[string][]api.FacetValue{}}
+	return libraryPage(s.libViewOf(r), r.version, lq)
+}
+
+// libraryPage lists the rows of a library view.
+func libraryPage(v *libView, version int, lq LibraryQuery) (api.LibraryPage, error) {
+	start := time.Now()
+	out := api.LibraryPage{Version: version, Rows: []api.LibraryRow{}, Facets: map[string][]api.FacetValue{}}
 	l := v.grouped
 	if lq.Group == "none" || lq.Parent >= 0 {
 		l = v.flat

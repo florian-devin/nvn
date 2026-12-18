@@ -60,7 +60,7 @@ func (s *Session) capViewOf(r *run, ground bool) *capView {
 				parts[i] = []int{i}
 			}
 		}
-		r.vw.caps[k] = s.newCapView(rows, r.cmpOptions)
+		r.vw.caps[k] = newCapView(s.cfg.Pool, rows, r.cmpOptions)
 		r.vw.caps[k].parts = parts
 	}
 	return r.vw.caps[k]
@@ -207,7 +207,7 @@ func boolValue(b bool) string {
 	return "false"
 }
 
-func (s *Session) newCapView(rows []compare.CapRow, o compare.Options) *capView {
+func newCapView(pool *parallel.Pool, rows []compare.CapRow, o compare.Options) *capView {
 	cv := &capView{rows: rows}
 	side := func(i, k int) *compare.CapSide {
 		if k == 0 {
@@ -216,7 +216,7 @@ func (s *Session) newCapView(rows []compare.CapRow, o compare.Options) *capView 
 		return rows[i].B
 	}
 	absDelta := func(i int) float64 { return math.Abs(rows[i].CB - rows[i].CA) }
-	t := &table{n: len(rows), pool: s.cfg.Pool, schema: query.CapacitanceSchema(), fold: o.NameCase != "sensitive"}
+	t := &table{n: len(rows), pool: pool, schema: query.CapacitanceSchema(), fold: o.NameCase != "sensitive"}
 	t.text = map[string]func(int, query.Side, func(string) bool) bool{
 		"net": func(i int, sd query.Side, y func(string) bool) bool {
 			return eachSide(sd, func(k int) ([2]string, bool) {
@@ -303,7 +303,7 @@ func (s *Session) newCapView(rows []compare.CapRow, o compare.Options) *capView 
 	}
 	shards := parallel.Shards(len(rows), shard)
 	parts := make([]part, len(shards))
-	s.cfg.Pool.For(len(shards), func(si int) {
+	pool.For(len(shards), func(si int) {
 		ps := &parts[si]
 		for i := shards[si][0]; i < shards[si][1]; i++ {
 			x := &rows[i]
@@ -357,13 +357,18 @@ func checkKeys(what, key string, keys []string) error {
 
 // Caps lists the net pairs of the Capacitance view (GET /runs/{run}/caps).
 func (s *Session) Caps(id string, cq CapQuery) (api.CapPage, error) {
-	start := time.Now()
 	r, err := s.netlistRun(id)
 	if err != nil {
 		return api.CapPage{}, err
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	return capPage(s.capViewOf(r, cq.GroundMerge), r.version, cq)
+}
+
+// capPage lists the rows of a capacitance view.
+func capPage(cv *capView, version int, cq CapQuery) (api.CapPage, error) {
+	start := time.Now()
 	if cq.Sort == "" {
 		cq.Sort, cq.Desc = "delta", true
 	}
@@ -376,8 +381,7 @@ func (s *Session) Caps(id string, cq CapQuery) (api.CapPage, error) {
 		}
 	}
 	cq.Offset, cq.Limit = pageLimits(cq.Offset, cq.Limit)
-	cv := s.capViewOf(r, cq.GroundMerge)
-	page := api.CapPage{Version: r.version, Offset: cq.Offset, Rows: []api.CapRow{}, Summary: cv.sum}
+	page := api.CapPage{Version: version, Offset: cq.Offset, Rows: []api.CapRow{}, Summary: cv.sum}
 	n, qerr := parseQuery(cq.Q, cv.t.schema)
 	page.Error = qerr
 	var base query.Predicate

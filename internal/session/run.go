@@ -931,14 +931,18 @@ type DeviceQuery struct {
 
 // Devices lists device rows (GET /runs/{run}/devices).
 func (s *Session) Devices(id string, dq DeviceQuery) (api.DevicePage, error) {
-	start := time.Now()
 	r, err := s.doneRun(id)
 	if err != nil {
 		return api.DevicePage{}, err
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	st := r.st
+	return devicePage(r.st, r.version, dq)
+}
+
+// devicePage lists the rows of a device store.
+func devicePage(st *store, version int, dq DeviceQuery) (api.DevicePage, error) {
+	start := time.Now()
 	if dq.Limit <= 0 {
 		dq.Limit = 100
 	}
@@ -967,7 +971,7 @@ func (s *Session) Devices(id string, dq DeviceQuery) (api.DevicePage, error) {
 			return api.DevicePage{}, errorf(400, "API-E-BAD-REQUEST", "unknown facet %q (expected %s)", f, strings.Join(FacetNames, ", "))
 		}
 	}
-	page := api.DevicePage{Version: r.version, Offset: dq.Offset, Rows: []api.DeviceRow{}, Facets: map[string][]api.FacetValue{}}
+	page := api.DevicePage{Version: version, Offset: dq.Offset, Rows: []api.DeviceRow{}, Facets: map[string][]api.FacetValue{}}
 	n, perr := query.Parse(dq.Q)
 	var qerr *query.Error
 	if perr != nil {

@@ -55,23 +55,26 @@ type options struct {
 	version     bool
 
 	// nvn parse and nvn compare
-	jsonOut       string
-	jsonDetail    string
-	tree          bool
-	sections      bool
-	dialect       string // parse: --dialect
-	dialectA      string
-	dialectB      string
-	includePaths  []string // both sides
-	includePathsA []string
-	includePathsB []string
-	defines       []string // both sides
-	definesA      []string
-	definesB      []string
-	sets          []string
-	strict        bool
-	chunkSize     int64
-	recursive     bool
+	jsonOut string
+	// nvn query (REQ-CLI-025).
+	qSort, qID, qFormat string
+	qLimit, qOffset     int
+	jsonDetail          string
+	tree                bool
+	sections            bool
+	dialect             string // parse: --dialect
+	dialectA            string
+	dialectB            string
+	includePaths        []string // both sides
+	includePathsA       []string
+	includePathsB       []string
+	defines             []string // both sides
+	definesA            []string
+	definesB            []string
+	sets                []string
+	strict              bool
+	chunkSize           int64
+	recursive           bool
 
 	// nvn compare
 	topA, topB string
@@ -340,7 +343,7 @@ func init() { optionTable = append(optionTable, parseOptions...) }
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
-	"version": true, "help": true, "compare": true, "parse": true, "presets": true,
+	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true,
 }
 
 type usageError struct{ msg string }
