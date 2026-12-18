@@ -36,6 +36,26 @@ func (s Side) String() string {
 // MarshalJSON writes "A", "B" or "".
 func (s Side) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
 
+// UnmarshalJSON reads what MarshalJSON writes, so that a written
+// document can be read back.
+func (s *Side) UnmarshalJSON(b []byte) error {
+	var v string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "A", "a":
+		*s = SideA
+	case "B", "b":
+		*s = SideB
+	case "":
+		*s = SideNone
+	default:
+		return fmt.Errorf("invalid side %q", v)
+	}
+	return nil
+}
+
 // Dialect is a netlist dialect (specs/input/format-detection.md).
 type Dialect string
 
@@ -117,6 +137,35 @@ func (l Loc) String() string {
 
 // MarshalJSON writes the compact form of String.
 func (l Loc) MarshalJSON() ([]byte, error) { return json.Marshal(l.String()) }
+
+// UnmarshalJSON reads the form String writes ("-" for no location).
+func (l *Loc) UnmarshalJSON(b []byte) error {
+	var v string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*l = NoLoc
+	if v == "" || v == "-" {
+		return nil
+	}
+	parts := strings.SplitN(v, ":", 3)
+	if len(parts) != 3 {
+		return fmt.Errorf("invalid location %q", v)
+	}
+	col, end, _ := strings.Cut(parts[2], "-")
+	var n [4]int64
+	var err error
+	for i, p := range []string{parts[0], parts[1], col, end} {
+		if p == "" && i == 3 {
+			break
+		}
+		if n[i], err = strconv.ParseInt(p, 10, 32); err != nil {
+			return fmt.Errorf("invalid location %q", v)
+		}
+	}
+	*l = Loc{File: FileID(n[0]), Line: int32(n[1]), Col: int32(n[2]), EndLine: int32(n[3])}
+	return nil
+}
 
 // Valid reports whether the location points into a file.
 func (l Loc) Valid() bool { return l.File >= 0 && l.Line > 0 }

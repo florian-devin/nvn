@@ -86,7 +86,7 @@ func runLibraries(env Env, o options, co compare.Options, sides [2]parse.Options
 	}
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
-		if code := writeResult(env, o.jsonOut, res); code != ExitOK {
+		if code := writeResult(env, o.jsonOut, res.Reduce(o.jsonDetail, keep, o.maxDiagnostics)); code != ExitOK {
 			return code
 		}
 	}

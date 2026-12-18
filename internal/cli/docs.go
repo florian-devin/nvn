@@ -29,6 +29,8 @@ func argValues(opt option) []string {
 		return []string{"error", "warn", "info", "debug"}
 	case "WHAT":
 		return []string{"any", "topology", "never"}
+	case "DETAIL":
+		return []string{"summary", "differences", "all"}
 	}
 	return nil
 }
