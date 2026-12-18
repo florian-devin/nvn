@@ -15,7 +15,7 @@ import (
 // subcommands are the sub-subcommands, and the help topics.
 var (
 	subcommands = []string{"compare", "parse", "presets", "query", "estimate", "schema", "version", "help"}
-	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "version", "resources", "fields", "codes"}
+	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "version", "resources", "fields", "codes", "agents"}
 	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 

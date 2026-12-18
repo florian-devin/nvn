@@ -102,7 +102,8 @@ nvn-<version>-linux-amd64.tar.xz
 ├── README.md, LICENSE, THIRD_PARTY_NOTICES.md
 ├── schema/nvn.result-1.json
 ├── share/man/man1/nvn.1
-└── share/completions/
+├── share/completions/
+└── share/nvn/agents/           skill for AI agents (SKILL.md, reference/)
 ```
 
 The `nvn-cli` archive holds `nvn` alone with the same documents:
@@ -115,12 +116,15 @@ nvn-cli-<version>-linux-amd64.tar.gz
 ├── THIRD_PARTY_NOTICES.md
 ├── schema/nvn.result-1.json    JSON Schema of the result
 ├── share/man/man1/nvn.1        man page
-└── share/completions/          nvn.bash, _nvn (zsh), nvn.tcsh
+├── share/completions/          nvn.bash, _nvn (zsh), nvn.tcsh
+└── share/nvn/agents/           skill for AI agents (REQ-CLI-029)
 ```
 
 `LICENSE` is the MIT licence of nvn (OQ-10).
 The man page and the completion scripts are generated from the option
-table of `internal/cli` by `tools/gendocs` when the archive is built; the
+table of `internal/cli` by `tools/gendocs` when the archive is built,
+which also writes the agent skill embedded in the binary to
+`share/nvn/agents/`; the
 user guide is embedded in the binary and served at `/docs`. Install
 them with, for example:
 

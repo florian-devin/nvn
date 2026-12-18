@@ -16,7 +16,7 @@ nvn estimate [OPTIONS] A [B]          size a job: cores, memory, LSF line
 nvn presets [list | show NAME]        list or print presets
 nvn schema                            JSON Schema of the result document
 nvn version
-nvn help [COMMAND | resources | fields [VIEW] | codes [PREFIX]]
+nvn help [COMMAND | resources | fields [VIEW] | codes [PREFIX] | agents [TOPIC]]
 ```
 
 `A` and `B` are each a **file or a folder** ([input sources](../input/sources.md)).
@@ -257,7 +257,10 @@ Sizes a job before it is submitted, for a person or an agent writing a
   to a gigabyte. Reading time: expanded input / (50 MB/s × cores ×
   efficiency: 1 for one core, 0.7 up to 16, 0.5 above); time of a
   comparison: reading time × 2.2 (reading is about 45 % of a comparison
-  in the scaling test), on a host that meets the throughput target. The
+  in the scaling test). Both are lower bounds, printed with `≥`: they
+  assume the throughput target of REQ-GEN-020, and shared hosts are
+  slower (7 MB/s end to end with one worker was measured on a CI
+  runner). The
   counts of devices and nets are rough (`~`): they come from the heads
   of the files.
 - Text output, one line per side then four:
@@ -267,7 +270,7 @@ Sizes a job before it is submitted, for a person or an agent writing a
   B: 1 file, 3.1 MiB (15.6 MiB expanded), ~411.4k devices, ~617.2k nets
   cores: 1
   memory: 3.7 GiB peak at most, request 5G
-  time: ~2s with 1 core (reading ~1s)
+  time: ≥2s with 1 core (reading ≥1s)
   lsf: bsub -n 1 -R "rusage[mem=5G]" nvn compare a.sp b.sp.gz
   ```
 
@@ -277,6 +280,29 @@ Sizes a job before it is submitted, for a person or an agent writing a
   "cores", "memory_bytes", "request_mem_gb", "read_seconds", "seconds",
   "lsf"}`.
 - Exit codes: 0, 2 for a usage error, 3 when a path is missing.
+
+## Skill for AI agents
+
+An agent reads instructions before it uses a tool; they cost it tokens
+each time, so they are short and the rest is read on demand.
+
+- **REQ-CLI-029** nvn MUST ship a skill for AI agents: `SKILL.md` (front
+  matter `name`, `description`; under 60 lines and 3 KB) with the rules
+  (never the interface, compare once then query, estimate large jobs),
+  the workflow `compare --json-detail differences` → `query` →
+  `help codes`, frequent options and where to read more, and reference
+  pages (`reference/results.md`: JSON detail levels, query views,
+  statuses, exit codes; `reference/jobs.md`: estimate, cores, memory,
+  progress). The files live in `internal/cli/agents/`, are embedded in
+  the binary and written by `tools/gendocs` to `share/nvn/agents/` in the
+  release archives ([packaging](../architecture/offline-and-packaging.md#deliverables)).
+- `nvn help agents` prints `SKILL.md`; `nvn help agents TOPIC` a
+  reference page (`results`, `jobs`).
+- `nvn --help` has one line for agents, right after the synopsis:
+  `AI agents: read 'nvn help agents'`, followed by the path of the
+  installed `SKILL.md` when one is found next to the executable or above
+  `bin/`.
+- A test keeps every command and topic the skill names valid.
 
 ## Errors and help for scripts and AI agents
 

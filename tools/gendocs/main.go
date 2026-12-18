@@ -5,7 +5,7 @@
 //	go run ./tools/gendocs -version 1.0.0 -o DIR
 //
 // writes DIR/share/man/man1/nvn.1 and DIR/share/completions/{nvn.bash,
-// _nvn,nvn.tcsh}.
+// _nvn,nvn.tcsh} and the skill for AI agents in DIR/share/nvn/agents/.
 package main
 
 import (
@@ -38,6 +38,9 @@ func main() {
 			fail(err)
 		}
 		write(filepath.Join("share/completions", name), s)
+	}
+	for rel, content := range cli.AgentFiles() {
+		write(filepath.Join("share/nvn/agents", rel), content)
 	}
 }
 
