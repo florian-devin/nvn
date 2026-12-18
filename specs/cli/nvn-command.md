@@ -240,8 +240,12 @@ given on request, by topic.
 - `--error-format json`, or `NVN_ERROR_FORMAT=json`, writes each line nvn
   writes on standard error as one JSON object:
   `{"severity", "code", "message", "location"}` (`code` and `location`
-  when known; the `Run 'nvn help'` line is left out). Data on standard
-  output does not change.
+  when known; the `Run 'nvn help …'` lines are left out). A line
+  `nvn: …` is an error (a warning when it says so), a diagnostic keeps
+  its severity, a log line of the text handler its level (`level=WARN`
+  is a warning), and any other line (a note such as `Using options from
+  ./nvn.toml`) is `info`. Data on standard output does not change.
+  `--strict` fails with `IN-E-STRICT`.
 - `nvn help fields` prints the query language in a few lines and the
   field names of each view; `nvn help fields VIEW` (`devices`, `nets`,
   `caps`, `subckts`, `library`) each field of the view with its type and

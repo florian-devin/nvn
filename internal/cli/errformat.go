@@ -73,21 +73,30 @@ func (j *jsonErrors) Write(p []byte) (int, error) {
 
 func (j *jsonErrors) line(line string) error {
 	line = strings.TrimRight(line, " \r")
-	if line == "" || strings.HasPrefix(line, "Run 'nvn help'") {
+	if line == "" || strings.HasPrefix(line, "Run 'nvn help") {
 		return nil
 	}
-	e := jsonError{Severity: "error"}
+	e := jsonError{Severity: "info"}
 	rest := strings.TrimSpace(line)
-	if m := diagRe.FindStringSubmatch(strings.TrimPrefix(rest, "nvn: ")); m != nil {
+	nvnLine := strings.HasPrefix(rest, "nvn: ")
+	switch m := diagRe.FindStringSubmatch(strings.TrimPrefix(rest, "nvn: ")); {
+	case m != nil:
 		e.Location, e.Severity, rest = m[1], m[2], m[3]
 		if e.Location == "-" {
 			e.Location = ""
 		}
-	} else {
-		rest = strings.TrimPrefix(rest, "nvn: ")
+	case nvnLine:
+		// "nvn: MESSAGE": an error, unless it says it is a warning.
+		e.Severity, rest = "error", strings.TrimPrefix(rest, "nvn: ")
 		if r, ok := strings.CutPrefix(rest, "warning: "); ok {
 			e.Severity, rest = "warning", r
 		}
+	default:
+		if lvl, msg, ok := slogLine(rest); ok {
+			e.Severity, rest = lvl, msg
+		}
+		// Any other line (a note such as "Using options from
+		// ./nvn.toml") is information.
 	}
 	if m := codeRe.FindStringSubmatchIndex(rest); m != nil {
 		e.Code = rest[m[2]:m[3]]
@@ -97,6 +106,31 @@ func (j *jsonErrors) line(line string) error {
 	enc := json.NewEncoder(j.w)
 	enc.SetEscapeHTML(false)
 	return enc.Encode(e)
+}
+
+// slogLine reads a log line of the text handler of log/slog
+// ("time=… level=WARN msg=… k=v"): its severity and the rest after the
+// time and level.
+func slogLine(line string) (severity, msg string, ok bool) {
+	if !strings.HasPrefix(line, "time=") {
+		return "", "", false
+	}
+	_, after, found := strings.Cut(line, " level=")
+	if !found {
+		return "", "", false
+	}
+	level, rest, _ := strings.Cut(after, " ")
+	switch level {
+	case "ERROR":
+		severity = "error"
+	case "WARN":
+		severity = "warning"
+	case "DEBUG":
+		severity = "debug"
+	default:
+		severity = "info"
+	}
+	return severity, rest, true
 }
 
 // flush writes a last line without newline.

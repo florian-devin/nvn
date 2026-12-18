@@ -456,7 +456,7 @@ func strictFailure(env Env, o options, ds []ir.Diagnostic) bool {
 	if n == 0 {
 		return false
 	}
-	fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs\n", n)
+	fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", n)
 	return true
 }
 

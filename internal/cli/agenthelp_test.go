@@ -87,3 +87,35 @@ func TestAgentHelpTopics(t *testing.T) {
 		}
 	}
 }
+
+// --error-format json: help hints are dropped, notes and slog lines keep
+// their severity, --strict has a code; help fields names arguments.
+// Covers: REQ-CLI-026
+func TestJSONErrorSeverities(t *testing.T) {
+	var out strings.Builder
+	j := &jsonErrors{w: &out}
+	for _, l := range []string{
+		"nvn: query \"x\": bad [FLT-E-QUERY]",
+		"Run 'nvn help query' for usage.",
+		"Using options from ./nvn.toml",
+		`time=2026-12-18T10:00:00Z level=WARN msg="slow disk" path=/x`,
+		"a.sp:3:1: warning: odd [IN-W-X]",
+	} {
+		j.Write([]byte(l + "\n"))
+	}
+	want := `{"severity":"error","code":"FLT-E-QUERY","message":"query \"x\": bad"}
+{"severity":"info","message":"Using options from ./nvn.toml"}
+{"severity":"warning","message":"msg=\"slow disk\" path=/x"}
+{"severity":"warning","code":"IN-W-X","message":"odd","location":"a.sp:3:1"}
+`
+	if out.String() != want {
+		t.Errorf("got\n%swant\n%s", out.String(), want)
+	}
+	dir := filepath.Join(compareCases, "conn-difference")
+	if code, _, errb := runNvn("compare", "--strict", "--no-summary", filepath.Join(dir, "a"), filepath.Join(dir, "b")); code != ExitInput || !strings.Contains(errb, "[IN-E-STRICT]") {
+		t.Errorf("--strict: exit %d: %s", code, errb)
+	}
+	if _, out, _ := runNvn("help", "fields"); !strings.Contains(out, " delta.PARAM ") || !strings.Contains(out, " ctotal.a|b ") || strings.Contains(out, "absdelta. ") {
+		t.Errorf("help fields:\n%s", out)
+	}
+}

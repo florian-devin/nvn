@@ -110,6 +110,7 @@ New codes are added here in the pull request that introduces them.
 | `LIB-W-AHDL-NOT-FOUND` | warning | In a library comparison, a Verilog-A file (`ahdl_include`, `.hdl`) is not found; its `ahdl` row compares it as missing (REQ-CMP-088). |
 | `LIB-W-BIN-GAP` | warning | A family's bins leave a hole inside their bounding box on one side (REQ-CMP-085). |
 | `FLT-E-QUERY` | error | A query does not parse or check: a scope filter (`exclude`, `--scope`; the comparison does not run) or the query of `nvn query`. |
+| `IN-E-STRICT` | error | `--strict`: the inputs have errors or warnings (exit code 3); the message counts them. |
 | `IN-E-RESULT` | error | `nvn query`: the file is not a result document written by `nvn compare --json`. |
 | `CLI-E-USAGE` | error | Usage error (exit code 2): a wrong argument, combination of options or value. |
 | `CLI-E-UNKNOWN-OPTION` | error | Unknown option; the closest option is suggested. |

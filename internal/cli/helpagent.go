@@ -43,7 +43,11 @@ func printQueryHelp(w io.Writer, view string) int {
 		fmt.Fprint(w, queryHelpHead)
 		fmt.Fprintln(w, "Fields ('nvn help fields VIEW' explains them):")
 		for _, v := range queryHelpSchemas {
-			fmt.Fprintf(w, "  %-8s %s\n", v.name, strings.Join(v.schema().FieldNames(), " "))
+			var names []string
+			for _, f := range v.schema().Fields {
+				names = append(names, fieldName(f))
+			}
+			fmt.Fprintf(w, "  %-8s %s\n", v.name, strings.Join(names, " "))
 		}
 		return ExitOK
 	}
@@ -53,10 +57,7 @@ func printQueryHelp(w io.Writer, view string) int {
 		}
 		fmt.Fprintf(w, "%s: %s\n", v.name, v.note)
 		for _, f := range v.schema().Fields {
-			name := f.Name
-			if f.Arg {
-				name += ".ARG"
-			}
+			name := fieldName(f)
 			if f.Sided {
 				name = "[a.|b.]" + name
 			}
@@ -74,6 +75,20 @@ func printQueryHelp(w io.Writer, view string) int {
 	}
 	fmt.Fprintf(w, "no view %q (expected %s)\n", view, strings.Join(names, ", "))
 	return ExitUsage
+}
+
+// fieldName writes a field with its argument: ctotal.a|b, pin.ROLE,
+// delta.PARAM.
+func fieldName(f *query.Field) string {
+	switch {
+	case !f.Arg:
+		return f.Name
+	case strings.Contains(f.Doc, f.Name+".a"):
+		return f.Name + ".a|b"
+	case f.Name == "pin":
+		return f.Name + ".ROLE"
+	}
+	return f.Name + ".PARAM"
 }
 
 // printCodesHelp prints the codes of the catalogue that start with

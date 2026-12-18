@@ -247,6 +247,7 @@ func runParse(env Env, o options) int {
 		return ExitInput // no entry file (an empty folder)
 	}
 	if o.strict && counts[ir.SevError]+counts[ir.SevWarning] > 0 {
+		fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", counts[ir.SevError]+counts[ir.SevWarning])
 		return ExitInput
 	}
 	return ExitOK
@@ -312,6 +313,7 @@ func runSections(env Env, o options, alloc resources.Allocation, po parse.Option
 		return ExitInput // no entry file (an empty folder)
 	}
 	if o.strict && errs+warns > 0 {
+		fmt.Fprintf(env.Stderr, "nvn: --strict: %d errors and warnings in the inputs [IN-E-STRICT]\n", errs+warns)
 		return ExitInput
 	}
 	return ExitOK
