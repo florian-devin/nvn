@@ -2,6 +2,7 @@ package compare
 
 import (
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/library"
@@ -52,8 +53,9 @@ type Omitted struct {
 //     waived, capacitance pairs that are outside tolerance, new, removed,
 //     unmatched or waived, subcircuits with differences and cells that
 //     are not identical.
-//   - summary: no rows, no options and run record, only the entry
-//     files of the inputs, and at most maxDiags diagnostics.
+//   - summary: no rows, no options and run record, at most maxDiags
+//     entry files per side (no other input file) and at most maxDiags
+//     diagnostics, their messages cut to MaxSummaryMessage bytes.
 //
 // Rows keep their id, so that a reduced document still addresses the
 // rows of the full one. Omitted counts what was left out.
@@ -99,12 +101,13 @@ func (r *Result) Reduce(detail string, keep func(int) bool, maxDiags int) *Resul
 	if none {
 		// The caller knows the options it gave; the summary stays small.
 		out.Options, out.Run = Options{}, nil
-		// Only the entry files: a side may include thousands of files.
+		// Only the first entry files: a side may include, or be a folder
+		// of, thousands of files.
 		out.Inputs = make(map[string]SideInfo, len(r.Inputs))
 		for k, si := range r.Inputs {
 			files := []FileInfo{}
 			for _, f := range si.Files {
-				if f.Entry {
+				if f.Entry && (maxDiags <= 0 || len(files) < maxDiags) {
 					files = append(files, f)
 				} else {
 					om.Files++
@@ -114,14 +117,39 @@ func (r *Result) Reduce(detail string, keep func(int) bool, maxDiags int) *Resul
 			out.Inputs[k] = si
 		}
 	}
-	if none && maxDiags > 0 && len(r.Diagnostics) > maxDiags {
-		out.Diagnostics = append([]ir.Diagnostic(nil), r.Diagnostics[:maxDiags]...)
-		om.Diagnostics = len(r.Diagnostics) - maxDiags
+	if none {
+		n := len(r.Diagnostics)
+		if maxDiags > 0 && n > maxDiags {
+			n, om.Diagnostics = maxDiags, n-maxDiags
+		}
+		out.Diagnostics = ShortDiagnostics(r.Diagnostics[:n])
 	}
 	if *om != (Omitted{}) {
 		out.Omitted = om
 	}
 	return &out
+}
+
+// MaxSummaryMessage is the longest diagnostic message of a summary
+// document: a few messages list names (IN-W-MULTI-ROOT lists the entry
+// files of a folder) and would grow with the inputs.
+const MaxSummaryMessage = 200
+
+// ShortDiagnostics returns the diagnostics with their messages cut to
+// MaxSummaryMessage bytes, ending with "…" when cut.
+func ShortDiagnostics(ds []ir.Diagnostic) []ir.Diagnostic {
+	out := make([]ir.Diagnostic, len(ds))
+	for i, d := range ds {
+		if len(d.Message) > MaxSummaryMessage {
+			cut := MaxSummaryMessage
+			for cut > 0 && !utf8.RuneStart(d.Message[cut]) {
+				cut--
+			}
+			d.Message = d.Message[:cut] + "…"
+		}
+		out[i] = d
+	}
+	return out
 }
 
 // filterRows returns the rows ok selects, never nil (the lists are

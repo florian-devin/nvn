@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 
+	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
 )
 
@@ -16,7 +17,8 @@ const ParseSummarySchema = "nvn.parse-summary/1"
 type parseSummary struct {
 	Schema string  `json:"schema"`
 	Side   ir.Side `json:"side"`
-	// Files are the entry files; OmittedFiles counts the others.
+	// Files are the first entry files (--max-diagnostics); OmittedFiles
+	// counts the others.
 	Files        []*ir.File `json:"files"`
 	OmittedFiles int        `json:"omitted_files,omitempty"`
 	// Includes counts the include statements by status; Unresolved
@@ -43,7 +45,7 @@ type parseSummary struct {
 }
 
 // writeParseSummary writes the summary of a parsed netlist as compact
-// JSON: the entry files, and at most maxDiags unresolved includes and
+// JSON: at most maxDiags entry files, unresolved includes and
 // diagnostics (0: all), so that its size does not grow with the inputs.
 func writeParseSummary(w io.Writer, nl *ir.Netlist, maxDiags int) error {
 	subs, kinds, nets := netlistCounts(nl)
@@ -54,7 +56,7 @@ func writeParseSummary(w io.Writer, nl *ir.Netlist, maxDiags int) error {
 		DiagnosticCounts: nl.Counts(), Diagnostics: nl.Diags, DiagOverflow: nl.DiagOverflow,
 	}
 	for _, f := range nl.Files {
-		if f.IncludedAt == nil {
+		if f.IncludedAt == nil && (maxDiags <= 0 || len(s.Files) < maxDiags) {
 			s.Files = append(s.Files, f)
 		} else {
 			s.OmittedFiles++
@@ -78,9 +80,7 @@ func writeParseSummary(w io.Writer, nl *ir.Netlist, maxDiags int) error {
 		s.OmittedDiagnostics = len(s.Diagnostics) - maxDiags
 		s.Diagnostics = s.Diagnostics[:maxDiags]
 	}
-	if s.Diagnostics == nil {
-		s.Diagnostics = []ir.Diagnostic{}
-	}
+	s.Diagnostics = compare.ShortDiagnostics(s.Diagnostics)
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	return enc.Encode(s)

@@ -138,8 +138,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
   `--timestamps`).
 - **REQ-CLI-024** `--json-detail` MUST bound what `--json` writes, so that
   a script or an AI agent can read the result of a large comparison:
-  `summary` writes no row and a document of a few kilobytes whatever the
-  size of the inputs; `differences` writes only the rows that differ;
+  `summary` writes no row, and a document whose size does not grow with
+  the inputs (at most `--max-diagnostics` entry files per side and
+  diagnostics); `differences` writes only the rows that differ;
   `all` (default) writes every row. A reduced document says so (`detail`)
   and counts what it leaves out (`omitted`). The exit code never depends
   on the detail level ([JSON detail](../reports/exports.md#json-detail)).
@@ -211,13 +212,13 @@ the netlist and comparison options of `nvn compare` (`--dialect-a/-b`,
 
 `nvn parse --json FILE --json-detail summary` writes, instead of the IR,
 a `nvn.parse-summary/1` document whose size does not grow with the
-inputs: `side`, `files` (the entry files) and `omitted_files`,
+inputs: `side`, the first `--max-diagnostics` entry `files` and `omitted_files`,
 `includes` (count per status), the first `--max-diagnostics`
 `unresolved_includes` (the include statements whose status is not `ok`)
 and `omitted_unresolved_includes`, `subckts`, `elements` (count per kind, as written),
 `top_elements`, `nets`, `models`, `params`, `stats`,
 `diagnostic_counts` (per severity), the first `--max-diagnostics`
-`diagnostics` (default 20, `0` all), `omitted_diagnostics` and
+`diagnostics` (default 20, `0` all; messages cut to 200 bytes), `omitted_diagnostics` and
 `diagnostics_not_stored` (REQ-CLI-024). `--json-detail differences` is a
 usage error with `nvn parse`, and `--json-detail` without `--json` with
 both commands; `--sections` ignores `--json-detail`.

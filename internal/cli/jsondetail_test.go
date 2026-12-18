@@ -195,6 +195,43 @@ func TestJSONSummaryBoundedByFiles(t *testing.T) {
 	}
 }
 
+// A folder of many files: the summaries list at most --max-diagnostics
+// entry files.
+// Covers: REQ-CLI-024
+func TestJSONSummaryBoundedByFolder(t *testing.T) {
+	dir := t.TempDir()
+	for _, side := range []string{"a", "b"} {
+		d := filepath.Join(dir, side)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 111; i++ {
+			text := fmt.Sprintf("* part\n.subckt cell_with_a_long_name_%04d a b\nR1 a b 1k\n.ends\n", i)
+			if err := os.WriteFile(filepath.Join(d, fmt.Sprintf("part_with_a_rather_long_file_name_%04d.sp", i)), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	args := []string{"compare", "-j", "1", "--json", "-", "--json-detail", "summary", "--top-a", "cell_with_a_long_name_0000",
+		"--top-b", "cell_with_a_long_name_0000", a, b}
+	v, _, _ := decodeJSON(t, args...)
+	if files := v["inputs"].(map[string]any)["a"].(map[string]any)["files"].([]any); len(files) != 20 {
+		t.Errorf("compare summary: %d files of A", len(files))
+	}
+	if om := v["omitted"].(map[string]any); om["files"] != float64(2*91) {
+		t.Errorf("compare summary: omitted %v", om)
+	}
+	v, _, errb := decodeJSON(t, append(args, "--max-diagnostics", "5")...)
+	if n := len(mustMarshal(v)); n > 6000 {
+		t.Errorf("compare summary, 5 files and diagnostics: %d bytes; stderr: %s", n, errb)
+	}
+	p, _, _ := decodeJSON(t, "parse", "-j", "1", "--json", "-", "--json-detail", "summary", "--max-diagnostics", "5", a)
+	if listLen(p, "files") != 5 || p["omitted_files"] != float64(106) || len(mustMarshal(p)) > 6000 {
+		t.Errorf("parse summary: %d files, %v omitted, %d bytes", listLen(p, "files"), p["omitted_files"], len(mustMarshal(p)))
+	}
+}
+
 // --json-detail needs --json; nvn parse --sections ignores it.
 // Covers: REQ-CLI-024
 func TestJSONDetailUsage(t *testing.T) {
