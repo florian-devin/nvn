@@ -243,3 +243,55 @@ func TestPartialAndLeftovers(t *testing.T) {
 		t.Errorf("closest of M9: %d", r.ClosestA[4])
 	}
 }
+
+// dacSlices builds n symmetric switch slices that share a sampling net:
+// each slice has a switch to vref driven by its own control net (from an
+// inverter chain), a sampling switch on samp and an edge dummy whose gate
+// is tied to ground, except for slice faulty, whose dummy gate is on samp.
+func dacSlices(n, faulty int) []dev {
+	var ds []dev
+	ds = append(ds, nmos("MSB", "samp", "clk", "0", 1))
+	for k := 0; k < n; k++ {
+		s := string(rune('0' + k))
+		in := "start"
+		if k > 0 {
+			in = "ctl" + string(rune('0'+k-1))
+		}
+		g := "0"
+		if k == faulty {
+			g = "samp"
+		}
+		ds = append(ds,
+			nmos("XI"+s+"/MN", "ctl"+s, in, "0", 1),
+			nmos("XSW"+s+"/MMN", "bp"+s, "ctl"+s, "vref", 1),
+			nmos("XSW"+s+"/MMS", "bp"+s, "samp", "vin", 1),
+			nmos("XSW"+s+"/MMD", "bp"+s, g, "vref", 1),
+		)
+	}
+	return ds
+}
+
+// Covers: REQ-CMP-040, REQ-CMP-042
+func TestPartialPrefersEqualNamesAroundAModifiedDummy(t *testing.T) {
+	// The dummy of slice 2 has its gate moved from ground to samp. samp
+	// is not a port, so its degree differs and refinement alone pairs
+	// nothing around it: partial pairing must keep the dummies of the
+	// other slices with their namesakes instead of shifting them by one.
+	ports := []string{"start", "clk", "vref", "vin"}
+	a := design(ir.SideA, dacSlices(6, -1), ports...)
+	b := design(ir.SideB, dacSlices(6, 2), ports...)
+	r := Match(a, b, Options{NetNames: "ports", IgnoreInstanceNames: true, MatchModel: true, PartialThreshold: 0.5})
+	for i, p := range r.DevA {
+		if p < 0 || a.Devices[i].Path != b.Devices[p].Path {
+			t.Errorf("%s paired with %d", a.Devices[i].Path, p)
+		}
+	}
+	for i, p := range r.NetA {
+		if p < 0 || a.Nets[i].Name != b.Nets[p].Name {
+			t.Errorf("net %s paired with %d", a.Nets[i].Name, p)
+		}
+	}
+	if r.Stats.Heuristic != 1 {
+		t.Errorf("heuristic pairs %d, want 1 (the modified dummy)", r.Stats.Heuristic)
+	}
+}

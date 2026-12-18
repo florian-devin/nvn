@@ -116,7 +116,9 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
    with unequal counts are resolved by a local assignment (Hungarian algorithm
    on classes of up to 64 × 64, greedy above) using the similarity score below;
    pairs with a score below `partial_match_threshold` (default 0.5) are not
-   made.
+   made. Among assignments of equal total score, pairs of devices with equal
+   normalised names are preferred, then smaller parameter distance (the
+   tie-breaking order without criterion 1).
 7. **Leftovers.** Unpaired devices are `a-only` / `b-only`. Each gets a
    *closest candidate* hint: the unpaired device of the other side with the
    highest similarity score, if any.
@@ -197,8 +199,24 @@ both sides (A and B vertices together), so that a colour is a class and
   member of a class has the same neighbour colours, so it always ties.
 - Partial pairing groups unpaired devices by label. Groups of up to
   64 × 64 are solved with the Hungarian algorithm (score first, then
-  parameter distance); larger groups are paired greedily among candidates
-  that share one of the two least connected paired nets of the device.
+  equal normalised paths, then parameter distance, as one cost whose
+  terms are scaled so that each criterion only breaks ties of the one
+  before); larger groups are paired greedily among candidates that share
+  one of the two least connected paired nets of the device, in the same
+  order. Without the name criterion, symmetric slices whose devices all
+  score the same were assigned by index: when one slice changed (an edge
+  dummy whose gate moves from ground to an internal sampling net), the
+  equal-score devices of the other slices shifted by one and every slice
+  after it was reported as `conn` (`testdata/compare/dummy-gate-moved`).
+- An internal net whose degree differs between the sides (the sampling
+  net above, when it is not a port) never shares a class with its
+  counterpart, and the colours of everything around it split A from B:
+  refinement alone can then commit nothing beyond the anchors, and the
+  devices are paired by partial pairing and the nets by vote. The result
+  is right when names are equal or the slices differ by their
+  parameters; between netlists whose names differ (schematic against
+  layout), a change on such a hub net can still be followed by
+  arbitrary pairs among symmetric slices.
   Each pass commits only the pairs with the best score found in it, then
   refinement runs again. A pair whose pins are all on counterpart nets
   once matching ends is recorded as `topology`; only pairs whose final
