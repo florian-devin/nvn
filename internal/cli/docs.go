@@ -14,8 +14,8 @@ import (
 
 // subcommands are the sub-subcommands, and the help topics.
 var (
-	subcommands = []string{"compare", "parse", "presets", "query", "estimate", "schema", "version", "help"}
-	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "version", "resources", "fields", "codes", "agents"}
+	subcommands = []string{"compare", "parse", "presets", "query", "estimate", "mcp", "schema", "version", "help"}
+	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "mcp", "version", "resources", "fields", "codes", "agents"}
 	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 
@@ -111,6 +111,7 @@ func ManPage(version, date string) string {
 		{"presets", "List the built-in and user presets, or print one with every option it sets."},
 		{"query", "Read paged rows of a result written by nvn compare --json (devices, nets, caps, subckts, library, diagnostics), filtered by a query, without comparing again."},
 		{"estimate", "Estimate the cores, memory and read time of a job on A [and B] from file sizes and sampled heads, without parsing, and print an LSF job line."},
+		{"mcp", "Serve nvn to an AI agent: a Model Context Protocol server on standard input and output, with the tools compare, query, estimate and help, each run in a child nvn process."},
 		{"schema", "Print the JSON Schema of the result document written by nvn compare --json."},
 		{"version", "Print the version."},
 		{"help", "Print the usage of nvn or of a command; help resources explains how CPU cores and memory are chosen."},

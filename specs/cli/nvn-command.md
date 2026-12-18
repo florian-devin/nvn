@@ -13,6 +13,7 @@ nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
 nvn estimate [OPTIONS] A [B]          size a job: cores, memory, LSF line
+nvn mcp                               MCP server for AI agents (stdio)
 nvn presets [list | show NAME]        list or print presets
 nvn schema                            JSON Schema of the result document
 nvn version
@@ -303,6 +304,59 @@ each time, so they are short and the rest is read on demand.
   installed `SKILL.md` when one is found next to the executable or above
   `bin/`.
 - A test keeps every command and topic the skill names valid.
+
+## MCP server: `nvn mcp`
+
+Agents that use the Model Context Protocol get nvn as a server with four
+tools, without a shell:
+
+```json
+{"mcpServers": {"nvn": {"command": "nvn", "args": ["mcp"]}}}
+```
+
+- **REQ-CLI-030** `nvn mcp` MUST serve the tools `compare`, `query`,
+  `estimate` and `help` over the MCP stdio transport (JSON-RPC 2.0, one
+  message per line on standard input and output, logs on standard
+  error), with protocol versions 2026-07-28 (`server/discover`, version
+  in each request's `_meta`) and 2025-11-25, 2025-06-18, 2025-03-26,
+  2024-11-05 (`initialize` handshake, `ping`). It is written with the
+  Go standard library.
+- Each tool runs the nvn command of the same name in a child `nvn`
+  process (the same executable, `NVN_NONINTERACTIVE=1`, text errors) and
+  returns what it prints: the answers are those of the command line,
+  bounded the same way, and each process has its own memory limit and
+  cores. Tool calls run concurrently and the server keeps answering
+  (`ping`, `tools/list`) meanwhile; one `compare` or `estimate` runs at
+  a time, since each uses every core of the job. `notifications/cancelled`
+  kills the process of the call, which then gets no answer; so does the
+  end of standard input, for every call still running, and the death of
+  the server (`Pdeathsig` on Linux). A command killed by a signal (most
+  often out of memory) is a tool error that says so and points to the
+  estimate tool.
+  - `compare` {`a`, `b`, `result`, `detail`, `args`}: writes the result
+    (`--json-detail differences` by default, `all` on request) to
+    `result` or a new file in a private temporary folder kept after the
+    server stops, and returns the text summary (5 differences and 5
+    diagnostics unless `args` asks for more), then `result: PATH`;
+    `structuredContent` gives `exit_code` and `result`. `args` holds more
+    command-line options; `--json` and `--json-detail` there are refused.
+  - `query` {`result`, `view`, `query`, `sort`, `limit`, `offset`,
+    `id`}: `nvn query`.
+  - `estimate` {`a`, `b`, `args`}: `nvn estimate`.
+  - `help` {`topic`, `arg`}: `agents`, `fields`, `codes`, a command,
+    `results` and `jobs` (the reference pages of the skill),
+    `resources`.
+- The server gives short instructions (compare once, then query;
+  estimate large inputs), the tools in a fixed order, and results with
+  `resultType: "complete"` (`ttlMs` and `cacheScope` on `tools/list` and
+  `server/discover`). A usage, input or internal error of a command is a
+  tool result with `isError: true` and the message (without the `Run
+  'nvn help …'` line); an unknown tool, an argument the tool's schema
+  does not name, an unknown method or protocol version (`-32022`, with
+  the supported versions) are JSON-RPC errors. A message that is not a
+  JSON object (`null`, a number), lacks `jsonrpc` or `method`, or has an
+  id that is neither a string nor a number is an invalid request
+  (`-32600`); notifications get no answer; batches are refused.
 
 ## Errors and help for scripts and AI agents
 

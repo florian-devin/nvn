@@ -86,6 +86,9 @@ the rows.
   nets per side, cores, memory and a `bsub` line ready to copy, from the
   file sizes alone (`--format json` for scripts). It is rough: included
   files are not followed.
+- `nvn mcp` serves nvn to an agent that speaks the Model Context
+  Protocol: register `{"command": "nvn", "args": ["mcp"]}` as a server;
+  its tools are `compare`, `query`, `estimate` and `help`.
 - In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
   without a command does not open the interface; use `nvn compare`.
 

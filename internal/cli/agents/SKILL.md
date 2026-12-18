@@ -28,10 +28,11 @@ default: ask for details only when you need them.
    --sort delta:desc`; page with `--offset`; one row in full:
    `--id N`.
 4. On an error, the code is in brackets: `nvn help codes CODE` gives its
-   meaning and a fix.
+   meaning, and often a fix.
 
 Add `--error-format json` to read errors as JSON lines, and
-`--format json` to `nvn query` for JSON rows.
+`--format json` to `nvn query` for JSON rows. With MCP, `nvn mcp` serves
+the same steps as tools (compare, query, estimate, help).
 
 ## Frequent options of nvn compare
 - `-p "Schematic vs schematic"` (default: Schematic vs post-layout; also
