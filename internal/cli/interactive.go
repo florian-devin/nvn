@@ -138,7 +138,33 @@ func newLogger(env Env, o options) (*slog.Logger, io.Closer, error) {
 
 // runInteractive implements REQ-CLI-001: start the server, print the session
 // URL, open it in Firefox and run until stopped.
+// nonInteractive names the environment variable that says nvn runs in a
+// script, CI or an AI agent (REQ-CLI-027): NVN_NONINTERACTIVE (1, or 0
+// to start the interface anyway), CI or CLAUDECODE. The interface would
+// then wait for a person until the idle timeout; an interactive-only
+// option (--no-browser, --run, --window…) says it is wanted.
+func nonInteractive(env Env) string {
+	switch env.Getenv("NVN_NONINTERACTIVE") {
+	case "0", "false", "no":
+		return ""
+	case "":
+	default:
+		return "NVN_NONINTERACTIVE"
+	}
+	for _, v := range []string{"CI", "CLAUDECODE"} {
+		if x := env.Getenv(v); x != "" && x != "0" && x != "false" {
+			return v
+		}
+	}
+	return ""
+}
+
 func runInteractive(env Env, o options) int {
+	if why := nonInteractive(env); why != "" && !o.interactiveFlags {
+		return usageFail(env, usageCodef("CLI-E-NONINTERACTIVE",
+			"nvn without a command starts the interface, which waits for a person; %s says this is a script or an agent. "+
+				"Use 'nvn compare A B --json - --json-detail summary', or set NVN_NONINTERACTIVE=0 to start the interface", why))
+	}
 	lay, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)

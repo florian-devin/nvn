@@ -216,7 +216,12 @@ func runCompare(env Env, o options) int {
 	if co.CompareMode == compare.ModeLibraries {
 		return runLibraries(env, o, co, sides, [2]*parse.Library{}, "", wf, origins, alloc, pool)
 	}
+	prog := newProgress(env, o)
+	defer prog.Stop()
+	sides[0].Progress, sides[1].Progress = &parse.Progress{}, &parse.Progress{}
+	prog.Stage("read A", sides[0].Progress)
 	nlA := parse.Load(sides[0])
+	prog.Stage("read B", sides[1].Progress)
 	nlB := parse.Load(sides[1])
 	for _, nl := range []*ir.Netlist{nlA, nlB} {
 		for _, d := range nl.Diags {
@@ -245,15 +250,18 @@ func runCompare(env Env, o options) int {
 			modeReason = m.Reason
 		}
 	}
-	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1]})
+	cmp := compare.Run(nlA, nlB, co, compare.Env{Pool: pool, TopA: o.topA, TopB: o.topB, ParseA: &sides[0], ParseB: &sides[1],
+		Progress: func(stage string) { prog.Stage(stage, nil) }})
 	if modeReason != "" {
 		cmp.Diags.Addf("LIB-I-MODE", nil, "%s", modeReason)
 	}
 	if len(co.Sections) > 0 || len(co.SectionMap) > 0 {
 		cmp.Diags.Addf("LIB-W-SECTION", nil, "sections and section_map apply to library comparisons only; ignored in this netlist comparison")
 	}
+	prog.Stage("classify", nil)
 	res := cmp.Classify(env.Version)
 	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
+	prog.Stage("write", nil)
 	keep, code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool)
 	if code != ExitOK {
 		return code
@@ -468,9 +476,7 @@ func printHiddenDiagnostics(t term, n int) {
 }
 
 func printSummary(t term, version string, a resources.Allocation, c *compare.Compare, r *compare.Result, lim summaryLimits) {
-	t.line(t.style("1", "nvn "+version))
-	t.field("CPU", a.CPULine())
-	t.field("Memory", a.MemoryLine())
+	t.header(version, a)
 	for _, s := range []struct {
 		label string
 		side  compare.Side

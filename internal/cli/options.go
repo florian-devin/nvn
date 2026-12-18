@@ -76,6 +76,11 @@ type options struct {
 	strict        bool
 	chunkSize     int64
 	recursive     bool
+	// progress is the --progress format ("" or "json").
+	progress string
+	// interactiveFlags is set when an interactive-only option is given
+	// (--run, --no-browser, --window…): the interface is wanted.
+	interactiveFlags bool
 
 	// nvn compare
 	topA, topB string
@@ -188,6 +193,14 @@ var parseOptions = []option{
 			d, err := compare.ParseDetail(v)
 			o.jsonDetail = d
 			return err
+		}},
+	{long: "progress", arg: "FORMAT", command: "parse,compare", help: "Report progress on standard error: json (one line per stage and every 5 s).",
+		set: func(o *options, v string) error {
+			if v != "json" {
+				return fmt.Errorf("invalid --progress %q (expected json)", v)
+			}
+			o.progress = v
+			return nil
 		}},
 	{long: "tree", command: "parse", help: "Print only the include tree.",
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
@@ -504,6 +517,7 @@ func parseArgs(args []string) (options, error) {
 			}
 		}
 	}
+	o.interactiveFlags = len(interactiveOnly) > 0
 	if len(operands) > 0 && commands[operands[0]] {
 		o.command, o.args = operands[0], operands[1:]
 	} else {

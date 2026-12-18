@@ -71,13 +71,19 @@ func TestParseExitCodes(t *testing.T) {
 
 func TestParseReport(t *testing.T) {
 	dir := writeNetlists(t)
-	e, out, _ := parseEnv(t, []string{filepath.Join(dir, "top.sp")}, nil)
+	e, out, errb := parseEnv(t, []string{filepath.Join(dir, "top.sp")}, nil)
 	if code := Main(e); code != ExitOK {
 		t.Fatalf("exit %d", code)
 	}
+	// Standard output is not a terminal: the version, CPU and memory
+	// lines go to standard error (REQ-CLI-027).
+	for _, want := range []string{"nvn 1.0.0", "CPU     16 workers (LSF job 812345"} { // REQ-GEN-036
+		if !strings.Contains(errb.String(), want) || strings.Contains(out.String(), want) {
+			t.Errorf("%q not on standard error alone:\nstdout:\n%s\nstderr:\n%s", want, out.String(), errb.String())
+		}
+	}
 	s := out.String()
 	for _, want := range []string{
-		"nvn 1.0.0", "CPU     16 workers (LSF job 812345", // REQ-GEN-036
 		"Files", "spice · ", "Include tree", "cells.inc", "NOT FOUND",
 		"Subcircuits (1)", "inv", "nmos       1", "instance   1",
 		"ignored analysis and output statements: .tran 1",

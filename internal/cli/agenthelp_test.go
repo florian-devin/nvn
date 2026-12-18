@@ -24,7 +24,7 @@ func TestErrorCodesAndJSONErrors(t *testing.T) {
 	}
 	ev, _, errbuf := env([]string{"compare", "/no/such/a.sp", "/no/such/b.sp"}, map[string]string{"NVN_ERROR_FORMAT": "json"})
 	code = Main(ev)
-	if err := json.Unmarshal([]byte(errbuf.String()), &e); err != nil || code != ExitInput || e["code"] != "IN-E-NOT-FOUND" {
+	if err := json.Unmarshal([]byte(errbuf.String()), &e); err != nil || code != ExitInput || e["code"] != "IN-E-NOT-FOUND" || e["hint"] == "" {
 		t.Errorf("NVN_ERROR_FORMAT: exit %d, %v: %q", code, err, errbuf.String())
 	}
 	// Diagnostics printed by --strict keep their location.
@@ -60,8 +60,11 @@ func TestAgentHelpTopics(t *testing.T) {
 	if code != ExitOK || !strings.Contains(out, "INC-E-NOT-FOUND  ") {
 		t.Errorf("help codes: exit %d\n%s", code, out)
 	}
+	if !strings.Contains(out, "  fix: add the directory of the file with -I DIR") {
+		t.Errorf("help codes inc-e: no fix for INC-E-NOT-FOUND\n%s", out)
+	}
 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-		if !strings.HasPrefix(l, "INC-E-") {
+		if !strings.HasPrefix(l, "INC-E-") && !strings.HasPrefix(l, "  fix: ") {
 			t.Errorf("help codes inc-e: %q", l)
 		}
 	}
@@ -98,12 +101,14 @@ func TestJSONErrorSeverities(t *testing.T) {
 		"nvn: query \"x\": bad [FLT-E-QUERY]",
 		"Run 'nvn help query' for usage.",
 		"Using options from ./nvn.toml",
+		"nvn 1.5.0",
+		"  CPU     8 workers (LSF: 8 slots)",
 		`time=2026-12-18T10:00:00Z level=WARN msg="slow disk" path=/x`,
 		"a.sp:3:1: warning: odd [IN-W-X]",
 	} {
 		j.Write([]byte(l + "\n"))
 	}
-	want := `{"severity":"error","code":"FLT-E-QUERY","message":"query \"x\": bad"}
+	want := `{"severity":"error","code":"FLT-E-QUERY","message":"query \"x\": bad","hint":"nvn help fields VIEW lists the fields of the view"}
 {"severity":"info","message":"Using options from ./nvn.toml"}
 {"severity":"warning","message":"msg=\"slow disk\" path=/x"}
 {"severity":"warning","code":"IN-W-X","message":"odd","location":"a.sp:3:1"}
@@ -117,5 +122,58 @@ func TestJSONErrorSeverities(t *testing.T) {
 	}
 	if _, out, _ := runNvn("help", "fields"); !strings.Contains(out, " delta.PARAM ") || !strings.Contains(out, " ctotal.a|b ") || strings.Contains(out, "absdelta. ") {
 		t.Errorf("help fields:\n%s", out)
+	}
+}
+
+// --progress json reports each stage on standard error, as JSON lines
+// that --error-format json keeps; standard output does not change.
+// Covers: REQ-CLI-027
+func TestProgressJSON(t *testing.T) {
+	dir := filepath.Join(compareCases, "conn-difference")
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	_, plain, _ := runNvn("compare", "-j", "1", "--json", "-", a, b)
+	for _, extra := range [][]string{nil, {"--error-format", "json"}} {
+		args := append([]string{"compare", "-j", "1", "--json", "-", "--progress", "json", a, b}, extra...)
+		code, out, errb := runNvn(args...)
+		if code != ExitDifferences || out != plain {
+			t.Errorf("%v: exit %d, stdout changed", extra, code)
+		}
+		var stages []string
+		for _, l := range strings.Split(strings.TrimSpace(errb), "\n") {
+			var p progressLine
+			if err := json.Unmarshal([]byte(l), &p); err != nil {
+				t.Fatalf("%v: not a progress line: %q", extra, l)
+			}
+			stages = append(stages, p.Progress.Stage)
+		}
+		got := strings.Join(stages, ",")
+		if !strings.HasPrefix(got, "read A,read B,elaborate") || !strings.HasSuffix(got, "classify,write,done") {
+			t.Errorf("%v: stages %s", extra, got)
+		}
+	}
+	if code, _, errb := runNvn("parse", "--progress", "text", a); code != ExitUsage || !strings.Contains(errb, "invalid --progress") {
+		t.Errorf("--progress text: exit %d: %s", code, errb)
+	}
+}
+
+// nvn without a command does not start the interface in CI, an agent or
+// with NVN_NONINTERACTIVE; NVN_NONINTERACTIVE=0 overrides.
+// Covers: REQ-CLI-027
+func TestNoInterfaceWhenNonInteractive(t *testing.T) {
+	for _, vars := range []map[string]string{{"CI": "true"}, {"CLAUDECODE": "1"}, {"NVN_NONINTERACTIVE": "1"}} {
+		e, _, errb := env([]string{"a.sp", "b.sp"}, vars)
+		if code := Main(e); code != ExitUsage || !strings.Contains(errb.String(), "[CLI-E-NONINTERACTIVE]") ||
+			!strings.Contains(errb.String(), "nvn compare A B") {
+			t.Errorf("%v: exit %d: %s", vars, code, errb.String())
+		}
+	}
+	o, err := parseArgs([]string{"--no-browser", "a.sp"})
+	if err != nil || !o.interactiveFlags {
+		t.Errorf("--no-browser: interactive flags not seen (%v)", err)
+	}
+	for _, vars := range []map[string]string{nil, {"CI": "true", "NVN_NONINTERACTIVE": "0"}, {"CI": "false"}} {
+		if why := nonInteractive(Env{Getenv: func(k string) string { return vars[k] }}); why != "" {
+			t.Errorf("%v: non-interactive because of %s", vars, why)
+		}
 	}
 }

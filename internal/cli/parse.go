@@ -200,7 +200,11 @@ func runParse(env Env, o options) int {
 	if o.jsonDetail == compare.DetailDifferences {
 		return usageFail(env, usagef("invalid --json-detail differences for nvn parse (expected summary or all)"))
 	}
+	prog := newProgress(env, o)
+	po.Progress = &parse.Progress{}
+	prog.Stage("read", po.Progress)
 	nl := parse.Load(po)
+	prog.Stop()
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
@@ -320,9 +324,7 @@ func runSections(env Env, o options, alloc resources.Allocation, po parse.Option
 }
 
 func printSections(t term, version string, a resources.Allocation, lib *parse.Library) {
-	t.line(t.style("1", "nvn "+version))
-	t.field("CPU", a.CPULine())
-	t.field("Memory", a.MemoryLine())
+	t.header(version, a)
 	t.line("")
 	det := lib.Detect()
 	verdict := "no"
@@ -409,9 +411,7 @@ func printSections(t term, version string, a resources.Allocation, lib *parse.Li
 }
 
 func printReport(t term, version string, a resources.Allocation, nl *ir.Netlist) {
-	t.line(t.style("1", "nvn "+version))
-	t.field("CPU", a.CPULine())
-	t.field("Memory", a.MemoryLine())
+	t.header(version, a)
 	t.line("")
 	t.line(t.style("1", "Files"))
 	for _, f := range nl.Files {
