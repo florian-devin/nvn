@@ -220,15 +220,15 @@ func Match(a, b *elab.Design, o Options) *Result {
 			m.refine()
 			continue
 		}
-		if m.partialPass() > 0 {
-			m.refine()
-			continue
-		}
 		// Nets around a difference may have lost every paired neighbour
 		// to the disturbance: pairing them by vote lets partial pairing
 		// resume from them.
 		if k := m.vote(true); k > 0 {
 			m.st.Votes += k
+			m.refine()
+			continue
+		}
+		if m.partialPass() > 0 {
 			m.refine()
 			continue
 		}
@@ -984,6 +984,9 @@ type cand struct {
 	score float64
 	same  bool // equal normalised names
 	dist  float64
+	// ambiguous: another candidate of a or of b is as good (same score,
+	// name equality and distance), so the choice is arbitrary.
+	ambiguous bool
 }
 
 // sameName reports whether two devices have equal, non-empty normalised
@@ -1091,16 +1094,25 @@ func (m *matcher) partialPass() int {
 	}
 	// Most confident first: only the best score of this pass is
 	// committed; refinement then sharpens the others.
-	best := 0.0
+	// Unambiguous pairs go first: an arbitrary choice among equals is
+	// left to a later pass, once the pairs made around it can decide.
+	best, bestSure := 0.0, 0.0
 	for _, c := range all {
 		best = math.Max(best, c.score)
+		if !c.ambiguous {
+			bestSure = math.Max(bestSure, c.score)
+		}
+	}
+	sure := bestSure >= m.o.PartialThreshold && bestSure > 0
+	if sure {
+		best = bestSure
 	}
 	n := 0
 	if best < m.o.PartialThreshold || best <= 0 {
 		return 0
 	}
 	for _, c := range all {
-		if c.score < best-1e-12 || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
+		if c.score < best-1e-12 || sure && c.ambiguous || m.partner[c.a] >= 0 || m.partner[c.b] >= 0 {
 			continue
 		}
 		meth := Partial
@@ -1122,11 +1134,27 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		for _, vb := range m.candidates(va, true) {
 			s := Score(m.device(va), m.device(vb), pf)
 			if s > 0 {
-				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb))})
+				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb)), false})
 			}
 		}
 	}
 	sortCands(cs)
+	// A candidate is ambiguous when another candidate of its A or B
+	// device ranks the same.
+	type key struct {
+		v     int32
+		score float64
+		same  bool
+		dist  float64
+	}
+	count := map[key]int{}
+	for _, c := range cs {
+		count[key{c.a, c.score, c.same, c.dist}]++
+		count[key{c.b, c.score, c.same, c.dist}]++
+	}
+	for i, c := range cs {
+		cs[i].ambiguous = count[key{c.a, c.score, c.same, c.dist}] > 1 || count[key{c.b, c.score, c.same, c.dist}] > 1
+	}
 	takenA, takenB := map[int32]bool{}, map[int32]bool{}
 	var out []cand
 	for _, c := range cs {
@@ -1198,7 +1226,14 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 	for i := 0; i < na; i++ {
 		j := assignment[i]
 		if j < nb && sc[i][j] > 0 {
-			out = append(out, cand{as[i], bs[j], sc[i][j], same[i][j], ds[i][j]})
+			c := cand{as[i], bs[j], sc[i][j], same[i][j], ds[i][j], false}
+			for k := 0; k < nb && !c.ambiguous; k++ {
+				c.ambiguous = k != j && sc[i][k] > 0 && math.Abs(cost[i][k]-cost[i][j]) < 1e-12
+			}
+			for k := 0; k < na && !c.ambiguous; k++ {
+				c.ambiguous = k != i && sc[k][j] > 0 && math.Abs(cost[k][j]-cost[i][j]) < 1e-12
+			}
+			out = append(out, c)
 		}
 	}
 	sortCands(out)

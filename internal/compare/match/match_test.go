@@ -295,3 +295,32 @@ func TestPartialPrefersEqualNamesAroundAModifiedDummy(t *testing.T) {
 		t.Errorf("heuristic pairs %d, want 1 (the modified dummy)", r.Stats.Heuristic)
 	}
 }
+
+// Covers: REQ-CMP-040, REQ-CMP-042
+func TestModifiedDummyOnHubNetWithDifferentNames(t *testing.T) {
+	// Same circuit as above, but every B device is renamed: names cannot
+	// help. Unambiguous partial pairs go first, the slice nets they reach
+	// are paired by vote, and only then are the equal-score dummies
+	// paired, each with the dummy of its own slice.
+	ports := []string{"start", "clk", "vref", "vin"}
+	a := design(ir.SideA, dacSlices(6, -1), ports...)
+	bd := dacSlices(6, 2)
+	for i := range bd {
+		bd[i].name = "Q" + bd[i].name
+	}
+	b := design(ir.SideB, bd, ports...)
+	r := Match(a, b, Options{NetNames: "ports", IgnoreInstanceNames: true, MatchModel: true, PartialThreshold: 0.5})
+	for i, p := range r.DevA {
+		if p < 0 || "Q"+a.Devices[i].Path != b.Devices[p].Path {
+			t.Errorf("%s paired with %d", a.Devices[i].Path, p)
+		}
+	}
+	for i, p := range r.NetA {
+		if p < 0 || a.Nets[i].Name != b.Nets[p].Name {
+			t.Errorf("net %s paired with %d", a.Nets[i].Name, p)
+		}
+	}
+	if r.Stats.Heuristic != 1 {
+		t.Errorf("heuristic pairs %d, want 1 (the modified dummy)", r.Stats.Heuristic)
+	}
+}

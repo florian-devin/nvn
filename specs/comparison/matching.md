@@ -118,7 +118,9 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
    pairs with a score below `partial_match_threshold` (default 0.5) are not
    made. Among assignments of equal total score, pairs of devices with equal
    normalised names are preferred, then smaller parameter distance (the
-   tie-breaking order without criterion 1).
+   tie-breaking order without criterion 1). A choice that stays arbitrary
+   (another candidate ranks the same) waits while other pairs can be made,
+   and unpaired nets are paired by vote (step 8) before each partial pass.
 7. **Leftovers.** Unpaired devices are `a-only` / `b-only`. Each gets a
    *closest candidate* hint: the unpaired device of the other side with the
    highest similarity score, if any.
@@ -203,33 +205,40 @@ both sides (A and B vertices together), so that a colour is a class and
   terms are scaled so that each criterion only breaks ties of the one
   before); larger groups are paired greedily among candidates that share
   one of the two least connected paired nets of the device, in the same
-  order. Without the name criterion, symmetric slices whose devices all
-  score the same were assigned by index: when one slice changed (an edge
-  dummy whose gate moves from ground to an internal sampling net), the
-  equal-score devices of the other slices shifted by one and every slice
-  after it was reported as `conn` (`testdata/compare/dummy-gate-moved`).
-- An internal net whose degree differs between the sides (the sampling
-  net above, when it is not a port) never shares a class with its
-  counterpart, and the colours of everything around it split A from B:
-  refinement alone can then commit nothing beyond the anchors, and the
-  devices are paired by partial pairing and the nets by vote. The result
-  is right when names are equal or the slices differ by their
-  parameters; between netlists whose names differ (schematic against
-  layout), a change on such a hub net can still be followed by
-  arbitrary pairs among symmetric slices.
-  Each pass commits only the pairs with the best score found in it, then
-  refinement runs again. A pair whose pins are all on counterpart nets
-  once matching ends is recorded as `topology`; only pairs whose final
-  score is below 1 are `partial`, and only those and tie-breaks count for
+  order. A pair is *ambiguous* when another candidate of its A or B
+  device ranks the same (equal score, name equality and distance). Each
+  pass commits only the pairs with the best score found in it, taken
+  among the unambiguous pairs when at least one reaches
+  `partial_match_threshold`, else among all pairs; then refinement runs
+  again. A pair whose pins are all on counterpart nets once matching
+  ends is recorded as `topology`; only pairs whose final score is below
+  1 are `partial`, and only those and tie-breaks count for
   `CMP-W-PARTIAL-MATCH`.
-- When neither tie-breaking nor partial pairing makes a pair, nets are
-  paired by vote (step 8) and frozen into the partition, and the loop
-  resumes: a difference can leave nets with no paired neighbour, whose
-  devices then score 0, and voting lets partial pairing recover them
-  step by step. The final votes run up to four passes, since a net paired
-  by vote can change the pin correspondence of its devices. The pin correspondence of a device
-  pair maps each A pin to a B pin of the same class, preferring pins
-  whose nets are already paired with each other, then the same role.
+- When tie-breaking makes no pair, unpaired nets are first paired by
+  vote (step 8) and frozen into the partition, and only when voting
+  pairs nothing does partial pairing run; the loop then resumes. A
+  difference can leave nets with no paired neighbour, whose devices then
+  score 0, and voting lets partial pairing recover them step by step.
+  The final votes run up to four passes, since a net paired by vote can
+  change the pin correspondence of its devices. The pin correspondence
+  of a device pair maps each A pin to a B pin of the same class,
+  preferring pins whose nets are already paired with each other, then
+  the same role.
+- An internal net whose degree differs between the sides (a sampling
+  net shared by symmetric slices, when it is not a port, and an edge
+  dummy whose gate moves from ground to it) never shares a class with
+  its counterpart, and the colours of everything around it split A from
+  B: refinement alone can then commit nothing beyond the anchors, and
+  matching proceeds by partial pairing and votes. Three rules keep the
+  pairs right there. Equal names break ties of equal score
+  (`testdata/compare/dummy-gate-moved`). Without them (names differ, as
+  between a schematic and a layout), ambiguous pairs wait: the
+  unambiguous ones (the switches driven by their own control net) go
+  first, and voting before the next partial pass pairs the slice nets
+  they reach, so that the equal-score dummies then score differently
+  (`testdata/compare/dummy-gate-moved-renamed`). Before these rules, the
+  equal-score dummies were assigned by index, shifted by one slice, and
+  every slice after the change was reported as `conn`.
 - Building the graph and labels is linear and, since M8, runs over fixed
   shards of devices on the pool (labels, pin-class mixes, device
   adjacency; the net adjacency is one linear pass in device order, so

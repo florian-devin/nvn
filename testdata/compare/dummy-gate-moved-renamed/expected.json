@@ -1,0 +1,2244 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/top.cir",
+          "dialect": "spice",
+          "size": 1038,
+          "entry": true,
+          "mode": "full",
+          "sha256": "543bd4af8b61722be1a6f08ee3bc8363c5c80f91fe67adb84177f15202ce37d8"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/top.cir",
+          "dialect": "spice",
+          "size": 1041,
+          "entry": true,
+          "mode": "full",
+          "sha256": "851b2c5fc5c82f173af7241bcf628d18a8af361193ef9a7b3e8300d96d84a214"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": true,
+    "net_names": "ports",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "merge_series_mos": false,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": [],
+    "model_cards": "flag"
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "differs",
+    "differences": 1,
+    "devices": {
+      "total": 25,
+      "matched": 25,
+      "by_status": {
+        "conn": 1,
+        "identical": 24
+      },
+      "devices_a": 25,
+      "devices_b": 25,
+      "by_method": {
+        "partial": 1,
+        "topology": 24
+      }
+    },
+    "nets": {
+      "nets_a": 18,
+      "nets_b": 18,
+      "paired": 18,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {
+        "anchor-port": 5,
+        "topology": 3,
+        "vote": 10
+      }
+    },
+    "capacitance": {
+      "pairs": 0,
+      "outside": 0,
+      "caps_a": 0,
+      "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 19,
+      "tie_breaks": 0,
+      "partial": 19,
+      "votes": 10,
+      "heuristic_pairs": 1,
+      "edge_visits": 954
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 25
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 25
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "CMP-W-PARTIAL-MATCH",
+      "severity": "warning",
+      "side": "",
+      "message": "1 device pairs depend on tie-breaking or partial matching"
+    },
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "netlists: A is not a library (it defines 1 model but also 1 subcircuit without parameters or model card of their own (cells, not macro-model wrappers); use --libraries to compare it as a library)"
+    }
+  ],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "MSB",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "samp",
+          "g": "clk",
+          "s": "0"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "b": {
+        "path": "MSQ",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "samp",
+          "g": "clk",
+          "s": "0"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI0/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl0",
+          "g": "start",
+          "s": "0"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "b": {
+        "path": "XJ0/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl0",
+          "g": "start",
+          "s": "0"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW0/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "ctl0",
+          "s": "vref"
+        },
+        "source": [
+          "0:6:1"
+        ]
+      },
+      "b": {
+        "path": "XQW0/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "ctl0",
+          "s": "vref"
+        },
+        "source": [
+          "0:6:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW0/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "b": {
+        "path": "XQW0/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW0/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:8:1"
+        ]
+      },
+      "b": {
+        "path": "XQW0/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp0",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:8:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI1/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl1",
+          "g": "ctl0",
+          "s": "0"
+        },
+        "source": [
+          "0:9:1"
+        ]
+      },
+      "b": {
+        "path": "XJ1/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl1",
+          "g": "ctl0",
+          "s": "0"
+        },
+        "source": [
+          "0:9:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW1/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "ctl1",
+          "s": "vref"
+        },
+        "source": [
+          "0:10:1"
+        ]
+      },
+      "b": {
+        "path": "XQW1/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "ctl1",
+          "s": "vref"
+        },
+        "source": [
+          "0:10:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW1/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "b": {
+        "path": "XQW1/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW1/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:12:1"
+        ]
+      },
+      "b": {
+        "path": "XQW1/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp1",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:12:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI2/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl2",
+          "g": "ctl1",
+          "s": "0"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "b": {
+        "path": "XJ2/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl2",
+          "g": "ctl1",
+          "s": "0"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW2/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "ctl2",
+          "s": "vref"
+        },
+        "source": [
+          "0:14:1"
+        ]
+      },
+      "b": {
+        "path": "XQW2/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "ctl2",
+          "s": "vref"
+        },
+        "source": [
+          "0:14:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW2/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:15:1"
+        ]
+      },
+      "b": {
+        "path": "XQW2/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:15:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "underlying_status": "conn",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW2/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:16:1"
+        ]
+      },
+      "b": {
+        "path": "XQW2/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp2",
+          "g": "samp",
+          "s": "vref"
+        },
+        "source": [
+          "0:16:1"
+        ]
+      },
+      "method": "partial",
+      "score": 0.75,
+      "status": "conn",
+      "delta_max": 0,
+      "summary": "nets differ on g",
+      "explanation": "Partially matched by connectivity — 3/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ],
+      "terminals": [
+        {
+          "role": "d",
+          "a": "bp2",
+          "b": "bp2",
+          "paired": true,
+          "method": "vote"
+        },
+        {
+          "role": "g",
+          "a": "0",
+          "b": "samp",
+          "paired": false,
+          "method": "anchor-port"
+        },
+        {
+          "role": "s",
+          "a": "vref",
+          "b": "vref",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "b",
+          "a": "0",
+          "b": "0",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI3/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl3",
+          "g": "ctl2",
+          "s": "0"
+        },
+        "source": [
+          "0:17:1"
+        ]
+      },
+      "b": {
+        "path": "XJ3/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl3",
+          "g": "ctl2",
+          "s": "0"
+        },
+        "source": [
+          "0:17:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW3/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "ctl3",
+          "s": "vref"
+        },
+        "source": [
+          "0:18:1"
+        ]
+      },
+      "b": {
+        "path": "XQW3/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "ctl3",
+          "s": "vref"
+        },
+        "source": [
+          "0:18:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW3/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:19:1"
+        ]
+      },
+      "b": {
+        "path": "XQW3/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:19:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW3/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:20:1"
+        ]
+      },
+      "b": {
+        "path": "XQW3/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp3",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:20:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI4/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl4",
+          "g": "ctl3",
+          "s": "0"
+        },
+        "source": [
+          "0:21:1"
+        ]
+      },
+      "b": {
+        "path": "XJ4/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl4",
+          "g": "ctl3",
+          "s": "0"
+        },
+        "source": [
+          "0:21:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW4/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "ctl4",
+          "s": "vref"
+        },
+        "source": [
+          "0:22:1"
+        ]
+      },
+      "b": {
+        "path": "XQW4/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "ctl4",
+          "s": "vref"
+        },
+        "source": [
+          "0:22:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW4/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:23:1"
+        ]
+      },
+      "b": {
+        "path": "XQW4/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:23:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW4/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:24:1"
+        ]
+      },
+      "b": {
+        "path": "XQW4/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp4",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:24:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XI5/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl5",
+          "g": "ctl4",
+          "s": "0"
+        },
+        "source": [
+          "0:25:1"
+        ]
+      },
+      "b": {
+        "path": "XJ5/MN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "ctl5",
+          "g": "ctl4",
+          "s": "0"
+        },
+        "source": [
+          "0:25:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW5/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "ctl5",
+          "s": "vref"
+        },
+        "source": [
+          "0:26:1"
+        ]
+      },
+      "b": {
+        "path": "XQW5/MMN",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "ctl5",
+          "s": "vref"
+        },
+        "source": [
+          "0:26:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW5/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:27:1"
+        ]
+      },
+      "b": {
+        "path": "XQW5/MMS",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "samp",
+          "s": "vin"
+        },
+        "source": [
+          "0:27:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "underlying_status": "identical",
+      "kind": "nmos",
+      "a": {
+        "path": "XSW5/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:28:1"
+        ]
+      },
+      "b": {
+        "path": "XQW5/MMD",
+        "model": "nch",
+        "kind": "nmos",
+        "nets": {
+          "b": "0",
+          "d": "bp5",
+          "g": "0",
+          "s": "vref"
+        },
+        "source": [
+          "0:28:1"
+        ]
+      },
+      "method": "topology",
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "l",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "nf",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        },
+        {
+          "name": "w",
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "net_a": "start",
+      "net_b": "start",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "clk",
+      "net_b": "clk",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "vref",
+      "net_b": "vref",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 12,
+      "pins_b": 12,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "vin",
+      "net_b": "vin",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 6,
+      "pins_b": 6,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "samp",
+      "net_b": "samp",
+      "method": "vote",
+      "pins_a": 7,
+      "pins_b": 8,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "0",
+      "net_b": "0",
+      "method": "anchor-port",
+      "global": true,
+      "ground": true,
+      "pins_a": 38,
+      "pins_b": 37,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl0",
+      "net_b": "ctl0",
+      "method": "topology",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp0",
+      "net_b": "bp0",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl1",
+      "net_b": "ctl1",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp1",
+      "net_b": "bp1",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl2",
+      "net_b": "ctl2",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp2",
+      "net_b": "bp2",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl3",
+      "net_b": "ctl3",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp3",
+      "net_b": "bp3",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl4",
+      "net_b": "ctl4",
+      "method": "topology",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp4",
+      "net_b": "bp4",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "ctl5",
+      "net_b": "ctl5",
+      "method": "topology",
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "bp5",
+      "net_b": "bp5",
+      "method": "vote",
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    }
+  ],
+  "capacitance": [],
+  "subcircuits": []
+}
