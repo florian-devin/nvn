@@ -149,6 +149,9 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setti
 
 // runCompare implements nvn compare (specs/cli/nvn-command.md#batch-mode-nvn-compare).
 func runCompare(env Env, o options) int {
+	if o.jsonDetail != "" && o.jsonOut == "" {
+		return usageFail(env, usagef("--json-detail needs --json FILE"))
+	}
 	switch len(o.args) {
 	case 0:
 	case 1:
@@ -245,13 +248,14 @@ func runCompare(env Env, o options) int {
 	}
 	res := cmp.Classify(env.Version)
 	session.ApplyWaivers(cmp, [2]*ir.Netlist{nlA, nlB}, res, wf, pool)
-	if code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool); code != ExitOK {
+	keep, code := exportResult(env, o, cmp, [2]*ir.Netlist{nlA, nlB}, res, origins, alloc, pool)
+	if code != ExitOK {
 		return code
 	}
 
 	toStdout := o.jsonOut == "-"
 	if o.jsonOut != "" {
-		if code := writeResult(env, o.jsonOut, res); code != ExitOK {
+		if code := writeResult(env, o.jsonOut, res.Reduce(o.jsonDetail, keep, o.maxDiagnostics)); code != ExitOK {
 			return code
 		}
 	}
@@ -284,9 +288,10 @@ func runCompare(env Env, o options) int {
 
 // exportResult records how the result was made and writes the CSV
 // files and HTML report (specs/reports/exports.md); the JSON document is
-// written by the caller.
+// written by the caller, with the rows of the --view query (keep, nil
+// for all).
 func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, res *compare.Result,
-	origins map[string]config.Origin, alloc resources.Allocation, pool *parallel.Pool) int {
+	origins map[string]config.Origin, alloc resources.Allocation, pool *parallel.Pool) (keep func(int) bool, code int) {
 	info := &compare.RunInfo{OptionOrigins: map[string]string{}, View: o.view}
 	for k, v := range origins {
 		info.OptionOrigins[k] = v.String()
@@ -300,29 +305,28 @@ func exportResult(env Env, o options, cmp *compare.Compare, nls [2]*ir.Netlist, 
 	}
 	res.Run = info
 	if cmp.Fatal || o.jsonOut == "" && o.csvDir == "" && o.report == "" {
-		return ExitOK
+		return nil, ExitOK
 	}
 	export.HashInputs(res, pool, o.timestamps, nil)
-	var keep func(int) bool
 	if o.view != "" {
 		var err error
 		if keep, err = session.ViewMatcher(cmp, nls, res, pool)(o.view); err != nil {
-			return usageFail(env, usagef("--view: %v", err))
+			return nil, usageFail(env, usagef("--view: %v", err))
 		}
 	}
 	if o.csvDir != "" {
 		if err := export.WriteCSVDir(o.csvDir, res, keep, o.csvParams); err != nil {
 			fmt.Fprintf(env.Stderr, "nvn: cannot write the CSV files: %v\n", err)
-			return ExitInput
+			return nil, ExitInput
 		}
 	}
 	if o.report != "" {
 		if err := writeReport(o.report, res, export.ReportOptions{Keep: keep, Netlists: nls}); err != nil {
 			fmt.Fprintf(env.Stderr, "nvn: cannot write the report: %v\n", err)
-			return ExitInput
+			return nil, ExitInput
 		}
 	}
-	return ExitOK
+	return keep, ExitOK
 }
 
 func writeReport(path string, res *compare.Result, o export.ReportOptions) error {

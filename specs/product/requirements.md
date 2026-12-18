@@ -101,6 +101,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-021 | Stopping nvn closes the helper and CEF processes (stdin, `SIGTERM` after 1 s, `SIGKILL` after 3 s). | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-CLI-022 | Remote debugging and test switches only in `window_test` builds; `command_line_args_disabled`; release check. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-CLI-023 | Helper started with a private environment (`HOME`, `XDG_*`, `TMPDIR` in the private temp dir; display and `XAUTHORITY` kept). | [embedded window](../cli/embedded-window.md#protocol-between-nvn-and-the-helper) | 1.4 | Implemented |
+| REQ-CLI-024 | `--json-detail summary\|differences\|all` bounds the JSON of `nvn compare` and `nvn parse`; `detail` and `omitted` say what was left out. | [CLI](../cli/nvn-command.md#batch-mode-nvn-compare), [exports](../reports/exports.md#json-detail) | 1.5 | Implemented |
 
 ### Inputs and includes
 

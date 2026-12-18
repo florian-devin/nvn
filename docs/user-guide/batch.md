@@ -12,8 +12,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | --- | --- |
 | `--report FILE` | Self-contained HTML report. |
 | `--json FILE` | Full result as JSON (`-` for standard output). |
+| `--json-detail summary\|differences\|all` | What `--json` writes: everything (`all`, default), only the rows that differ (`differences`), or the counts without any row (`summary`, a few kilobytes). |
 | `--csv DIR` | One CSV file per table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`). |
-| `--view QUERY` | Export only the device rows that match a query. |
+| `--view QUERY` | Export only the device rows that match a query (CSV, HTML report and JSON). |
 | `--waivers FILE` | Apply a waiver file. |
 | `--fail-on any\|topology\|never` | Which unwaived differences give exit code 1 (default `any`: device differences, capacitance pairs and net resistances outside tolerance). |
 | `--strict` | Treat warnings (missing include, unknown statement) as input errors. |
@@ -57,7 +58,8 @@ byte-identical for identical inputs and options.
 `nvn parse PATH...` reads one side and prints the files with their
 detected dialect, the include tree, the subcircuits, the devices per kind
 and the diagnostics. `--tree` prints only the include tree; `--json FILE`
-writes everything that was read. Use it to check include paths and dialect
+writes everything that was read (`--json-detail summary`: only the
+files, unresolved includes, counts and the first diagnostics). Use it to check include paths and dialect
 detection before comparing.
 
 `nvn parse --sections models.lib` reads a SPICE or Spectre model library

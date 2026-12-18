@@ -120,8 +120,9 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | --- | --- |
 | `--report FILE` | Self-contained HTML report ([exports](../reports/exports.md)). |
 | `--json FILE` | Full machine-readable result. |
+| `--json-detail summary\|differences\|all` | How much `--json` writes (default `all`): see [JSON detail](../reports/exports.md#json-detail). |
 | `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
-| `--view QUERY` | Apply a view filter to the exported rows ([query language](../filtering/query-language.md)). |
+| `--view QUERY` | Apply a view filter to the exported rows, JSON included ([query language](../filtering/query-language.md)). |
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
 | `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
 | `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
@@ -135,6 +136,14 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 - **REQ-CLI-006** Batch mode MUST produce byte-identical JSON output for
   identical inputs and options (stable ordering, no timestamps unless
   `--timestamps`).
+- **REQ-CLI-024** `--json-detail` MUST bound what `--json` writes, so that
+  a script or an AI agent can read the result of a large comparison:
+  `summary` writes no row, and a document whose size does not grow with
+  the inputs (at most `--max-diagnostics` entry files per side and
+  diagnostics); `differences` writes only the rows that differ;
+  `all` (default) writes every row. A reduced document says so (`detail`)
+  and counts what it leaves out (`omitted`). The exit code never depends
+  on the detail level ([JSON detail](../reports/exports.md#json-detail)).
 
 ## Inspect mode: `nvn parse`
 
@@ -201,6 +210,19 @@ the netlist and comparison options of `nvn compare` (`--dialect-a/-b`,
 `--top-a/-b`, `-I`, `--include-path-a/-b`, `-D`, `--define-a/-b`,
 `--set`, `--preset`, `--scope`, `-r`) as the session's initial values.
 
+`nvn parse --json FILE --json-detail summary` writes, instead of the IR,
+a `nvn.parse-summary/1` document whose size does not grow with the
+inputs: `side`, the first `--max-diagnostics` entry `files` and `omitted_files`,
+`includes` (count per status), the first `--max-diagnostics`
+`unresolved_includes` (the include statements whose status is not `ok`)
+and `omitted_unresolved_includes`, `subckts`, `elements` (count per kind, as written),
+`top_elements`, `nets`, `models`, `params`, `stats`,
+`diagnostic_counts` (per severity), the first `--max-diagnostics`
+`diagnostics` (default 20, `0` all; messages cut to 200 bytes), `omitted_diagnostics` and
+`diagnostics_not_stored` (REQ-CLI-024). `--json-detail differences` is a
+usage error with `nvn parse`, and `--json-detail` without `--json` with
+both commands; `--sections` ignores `--json-detail`.
+
 `nvn parse` reads files of the six dialects (M2: the SPICE family; M3:
 Spectre, DSPF, folders and parasitic reduction). A PATH may be a folder
 ([folder discovery](../input/sources.md#folders)). Its options, valid only
@@ -262,7 +284,8 @@ list of warnings and errors with one line that counts them
 (`Diagnostics  N errors and warnings (hidden by --no-diagnostics)`); a truncated list ends with
 `… K more (--max-differences 0 lists them all; see also --json)`. These
 options change only the text summary, never the JSON, CSV or HTML
-outputs nor the exit code. When `--strict` fails (exit code 3), nvn
+outputs nor the exit code, except that `--max-diagnostics` also limits
+the diagnostics of `--json-detail summary` (REQ-CLI-024). When `--strict` fails (exit code 3), nvn
 also writes `nvn: --strict: N errors and warnings in the inputs` to
 standard error, so the reason is shown even when the summary hides the
 diagnostics or is not printed.

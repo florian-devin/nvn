@@ -611,6 +611,37 @@
       ],
       "type": "object"
     },
+    "compare.Omitted": {
+      "additionalProperties": false,
+      "properties": {
+        "capacitance": {
+          "type": "integer"
+        },
+        "cells": {
+          "type": "integer"
+        },
+        "devices": {
+          "type": "integer"
+        },
+        "diagnostics": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "library_rows": {
+          "type": "integer"
+        },
+        "nets": {
+          "type": "integer"
+        },
+        "subcircuits": {
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "compare.Options": {
       "additionalProperties": false,
       "properties": {
@@ -2032,6 +2063,9 @@
         "null"
       ]
     },
+    "detail": {
+      "type": "string"
+    },
     "devices": {
       "items": {
         "$ref": "#/$defs/compare.DeviceRow"
@@ -2079,6 +2113,16 @@
       "type": [
         "array",
         "null"
+      ]
+    },
+    "omitted": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/compare.Omitted"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "options": {
@@ -2131,7 +2175,6 @@
     "diagnostics",
     "inputs",
     "nets",
-    "options",
     "schema",
     "subcircuits",
     "summary",

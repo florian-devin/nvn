@@ -201,6 +201,25 @@ product owner on 2026-12-15.
 | 5 | `feat/window-launch` (done) | Runtime lookup, selection order and modes, options, config keys, private environment, lifecycle, terminal output, user guide and man page (REQ-CLI-010…012, 015, 020, 021, 023). | Go tests with a fake helper; window smoke tests green on both architectures. |
 | 6 | `feat/window-release` (done) | Full and `nvn-cli` archives; end-to-end suite in the real window (Playwright over the `window_test` helper's debugging port); smoke tests for closing the window, other origins and a packet capture. | End-to-end suite in the real window green on both architectures; release archives checked. |
 
+## 1.5 — AI agents
+
+Make nvn efficient to drive from an AI agent: bounded machine-readable
+output, targeted queries on a result, machine-readable errors and help,
+job sizing, an agent skill shipped with nvn and an MCP server. Every
+output is short by default and detailed on request, because an agent
+pays for every byte it reads. Requested by the product owner on
+2026-12-18.
+
+| Step | Content | Exit criteria |
+| --- | --- | --- |
+| 1 | `--json-detail summary\|differences\|all` for `nvn compare` and `nvn parse`; `--view` also filters the JSON (REQ-CLI-024; release note: behaviour change of `--view`). | Reduced documents follow the schema; summary of a few kilobytes. |
+| 2 | `nvn query`: paged rows and row details of a saved result, without comparing again. | Query tests on the golden results. |
+| 3 | Machine-readable errors and help: usage error codes, suggestions, `--error-format json`, help examples, `nvn help query`, `nvn help codes`, `nvn schema`, JSON for `version` and `presets`. | Tests of every new output. |
+| 4 | Agent ergonomics: no UI without a terminal, `--progress json`, banner on standard error, hints on frequent diagnostics. | Tests without a TTY. |
+| 5 | `nvn estimate`: memory, cores and an LSF line from the input sizes, without parsing. | Estimate checked against the scaling tests. |
+| 6 | Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`). | Release archive check. |
+| 7 | `nvn mcp`: MCP server on standard input and output over a session. | End-to-end tests with a JSON-RPC test client. |
+
 ## After 1.0 (candidates)
 
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:

@@ -19,7 +19,7 @@ const SchemaFile = "docs/schema/nvn.result-1.json"
 // JSONSchema returns the JSON Schema (draft 2020-12) of the result
 // document, derived from the Go types so that it cannot drift from what
 // nvn writes: struct fields with their JSON names, required unless
-// omitempty; slices and pointers may be null.
+// omitempty or omitzero; slices and pointers may be null.
 func JSONSchema() []byte {
 	g := &schemaGen{defs: map[string]any{}}
 	root := g.object(reflect.TypeOf(compare.Result{}))
@@ -136,7 +136,7 @@ func (g *schemaGen) object(t reflect.Type) map[string]any {
 				name = f.Name
 			}
 			props[name] = g.of(f.Type)
-			if !strings.Contains(opts, "omitempty") {
+			if !strings.Contains(opts, "omitempty") && !strings.Contains(opts, "omitzero") {
 				required = append(required, name)
 			}
 		}

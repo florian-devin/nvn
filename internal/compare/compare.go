@@ -470,9 +470,14 @@ type Result struct {
 	Schema  string `json:"schema"`
 	Version string `json:"version"`
 	// Mode is "libraries" for a library comparison, empty for netlists.
-	Mode    string              `json:"mode,omitempty"`
+	Mode string `json:"mode,omitempty"`
+	// Detail is the JSON detail level when it is not "all", Omitted
+	// what that level or the view query left out (REQ-CLI-024).
+	Detail  string              `json:"detail,omitempty"`
+	Omitted *Omitted            `json:"omitted,omitempty"`
 	Inputs  map[string]SideInfo `json:"inputs"`
-	Options Options             `json:"options"`
+	// Options is left out by the summary detail level (REQ-CLI-024).
+	Options Options `json:"options,omitzero"`
 	// Run records how the result was made, for exports.
 	Run         *RunInfo        `json:"run,omitempty"`
 	Summary     Summary         `json:"summary"`

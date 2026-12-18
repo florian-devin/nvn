@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
@@ -153,6 +154,9 @@ func netlistKey(k string, sideB bool) (key string, ok bool) {
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 func runParse(env Env, o options) int {
+	if o.jsonDetail != "" && o.jsonOut == "" {
+		return usageFail(env, usagef("--json-detail needs --json FILE"))
+	}
 	l, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)
@@ -188,6 +192,9 @@ func runParse(env Env, o options) int {
 		}
 		return runSections(env, o, alloc, po)
 	}
+	if o.jsonDetail == compare.DetailDifferences {
+		return usageFail(env, usagef("invalid --json-detail differences for nvn parse (expected summary or all)"))
+	}
 	nl := parse.Load(po)
 
 	toStdout := o.jsonOut == "-"
@@ -201,7 +208,11 @@ func runParse(env Env, o options) int {
 			}
 			w = f
 		}
-		err = ir.WriteJSON(w, nl)
+		if o.jsonDetail == compare.DetailSummary {
+			err = writeParseSummary(w, nl, o.maxDiagnostics)
+		} else {
+			err = ir.WriteJSON(w, nl)
+		}
 		if f != nil {
 			if cerr := f.Close(); err == nil {
 				err = cerr
@@ -416,33 +427,7 @@ func printReport(t term, version string, a resources.Allocation, nl *ir.Netlist)
 	printTree(t, nl)
 
 	t.line("")
-	kinds := map[ir.DeviceKind]int{}
-	var subs []*ir.Subckt
-	var walk func(m map[string]*ir.Subckt)
-	walk = func(m map[string]*ir.Subckt) {
-		for _, k := range sortedKeys(m) {
-			subs = append(subs, m[k])
-			walk(m[k].Subckts)
-		}
-	}
-	walk(nl.Subckts)
-	nets := 0
-	for _, s := range append([]*ir.Subckt{nl.Top}, subs...) {
-		seen := map[string]bool{}
-		for _, p := range s.Ports {
-			seen[ir.Key(p)] = true
-		}
-		for _, e := range s.Elements {
-			kinds[e.Kind]++
-			if e.Kind == ir.KindMutual {
-				continue
-			}
-			for _, n := range e.Nodes {
-				seen[ir.Key(n)] = true
-			}
-		}
-		nets += len(seen)
-	}
+	subs, kinds, nets := netlistCounts(nl)
 	t.line(t.style("1", fmt.Sprintf("Subcircuits (%d)", len(subs))))
 	for _, s := range subs {
 		state := ""
@@ -491,6 +476,38 @@ func printReport(t term, version string, a resources.Allocation, nl *ir.Netlist)
 	for _, code := range sortedKeys(nl.DiagOverflow) {
 		t.line(fmt.Sprintf("... and %d more [%s]", nl.DiagOverflow[code], code))
 	}
+}
+
+// netlistCounts returns the subcircuit definitions (nested ones after
+// their parent, by name), the elements by kind as written (before
+// flattening) and the distinct node names per subcircuit, summed.
+func netlistCounts(nl *ir.Netlist) (subs []*ir.Subckt, kinds map[ir.DeviceKind]int, nets int) {
+	kinds = map[ir.DeviceKind]int{}
+	var walk func(m map[string]*ir.Subckt)
+	walk = func(m map[string]*ir.Subckt) {
+		for _, k := range sortedKeys(m) {
+			subs = append(subs, m[k])
+			walk(m[k].Subckts)
+		}
+	}
+	walk(nl.Subckts)
+	for _, s := range append([]*ir.Subckt{nl.Top}, subs...) {
+		seen := map[string]bool{}
+		for _, p := range s.Ports {
+			seen[ir.Key(p)] = true
+		}
+		for _, e := range s.Elements {
+			kinds[e.Kind]++
+			if e.Kind == ir.KindMutual {
+				continue
+			}
+			for _, n := range e.Nodes {
+				seen[ir.Key(n)] = true
+			}
+		}
+		nets += len(seen)
+	}
+	return subs, kinds, nets
 }
 
 func sortedKeys[V any](m map[string]V) []string {

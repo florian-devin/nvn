@@ -82,6 +82,10 @@ go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
   no browser installed; Firefox stays the fallback
   ([spec](specs/cli/embedded-window.md)). Implemented on `main`, not yet
   released.
+- **AI agents (1.5)**: bounded JSON output (`--json-detail`), queries on
+  a saved result, machine-readable errors, job sizing, an agent skill and
+  an MCP server ([roadmap](specs/roadmap.md#15--ai-agents)). Step 1
+  (`--json-detail`) is on `main`.
 
 ### Known limitations
 

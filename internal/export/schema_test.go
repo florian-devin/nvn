@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/florian-devin/nvn/internal/compare"
 )
 
 // validate checks a JSON value against the subset of JSON Schema that
@@ -162,6 +164,19 @@ func TestResultsFollowTheSchema(t *testing.T) {
 		}
 		if err := validate(s, s, v, "$"); err != nil {
 			t.Errorf("%s: %v", f, err)
+		}
+		// The reduced documents of --json-detail follow it too (REQ-CLI-024).
+		var res compare.Result
+		if err := json.Unmarshal(data, &res); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for _, d := range []string{compare.DetailDifferences, compare.DetailSummary} {
+			red, _ := json.Marshal(res.Reduce(d, nil, 1))
+			var rv any
+			_ = json.Unmarshal(red, &rv)
+			if err := validate(s, s, rv, "$"); err != nil {
+				t.Errorf("%s at detail %s: %v", f, d, err)
+			}
 		}
 	}
 	r := sampleResult()

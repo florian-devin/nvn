@@ -2,6 +2,7 @@ package ir
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"math/big"
 	"math/bits"
@@ -88,6 +89,30 @@ func (s CapSum) MarshalJSON() ([]byte, error) {
 	}{s.Float64(), s.Units()})
 }
 
+// UnmarshalJSON reads what MarshalJSON writes, from the exact units.
+func (s *CapSum) UnmarshalJSON(b []byte) error {
+	var v struct {
+		Units string `json:"units_1e-24"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	return s.setUnits(v.Units)
+}
+
+func (s *CapSum) setUnits(u string) error {
+	if u == "" {
+		*s = CapSum{}
+		return nil
+	}
+	bi, ok := new(big.Int).SetString(u, 10)
+	if !ok {
+		return fmt.Errorf("invalid sum %q", u)
+	}
+	*s = fromBig(bi)
+	return nil
+}
+
 // ResUnit is the resolution of resistance sums: 10⁻⁹ Ω (REQ-CMP-064).
 const ResUnit = 1e-9
 
@@ -139,6 +164,17 @@ func (s ResSum) MarshalJSON() ([]byte, error) {
 		Ohm   float64 `json:"ohm"`
 		Units string  `json:"units_1e-9"`
 	}{s.Float64(), s.Units()})
+}
+
+// UnmarshalJSON reads what MarshalJSON writes, from the exact units.
+func (s *ResSum) UnmarshalJSON(b []byte) error {
+	var v struct {
+		Units string `json:"units_1e-9"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	return s.s.setUnits(v.Units)
 }
 
 // NetRes is the total resistance of the parasitic resistors folded into

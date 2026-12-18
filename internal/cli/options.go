@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/florian-devin/nvn/internal/compare"
 )
 
 // option describes one command-line option. Help text, completion scripts
@@ -54,6 +56,7 @@ type options struct {
 
 	// nvn parse and nvn compare
 	jsonOut       string
+	jsonDetail    string
 	tree          bool
 	sections      bool
 	dialect       string // parse: --dialect
@@ -169,6 +172,12 @@ var optionTable = []option{
 var parseOptions = []option{
 	{long: "json", arg: "FILE", command: "parse,compare", help: "Write the parsed netlist (parse) or the comparison result (compare) as JSON to FILE (- for standard output).",
 		set: func(o *options, v string) error { o.jsonOut = v; return nil }},
+	{long: "json-detail", arg: "DETAIL", command: "parse,compare", help: "What --json writes: all (default), differences (compare: only the rows that differ) or summary (counts, no rows).",
+		set: func(o *options, v string) error {
+			d, err := compare.ParseDetail(v)
+			o.jsonDetail = d
+			return err
+		}},
 	{long: "tree", command: "parse", help: "Print only the include tree.",
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
 	{long: "sections", command: "parse", help: "List the library sections of the entry files, each read as in a library comparison, with their counts (with --json, write them as JSON).",
@@ -232,7 +241,7 @@ var parseOptions = []option{
 			o.maxDifferences = n
 			return err
 		}},
-	{long: "max-diagnostics", arg: "N", command: "compare", help: "List at most N errors and warnings in the text summary (default 20; 0 lists them all).",
+	{long: "max-diagnostics", arg: "N", command: "parse,compare", help: "List at most N errors and warnings in the text summary and with --json-detail summary (default 20; 0 lists them all).",
 		set: func(o *options, v string) error {
 			n, err := parseLimit("--max-diagnostics", v)
 			o.maxDiagnostics = n
