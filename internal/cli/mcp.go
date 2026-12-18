@@ -1,0 +1,418 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+// nvn mcp: a Model Context Protocol server on standard input and output
+// (specs/cli/nvn-command.md#mcp-server-nvn-mcp, REQ-CLI-030). Each tool
+// runs the nvn command it names in this process and returns what that
+// command prints, so that the server and the command line answer alike.
+// Written with the standard library: JSON-RPC 2.0, one message per line.
+
+const mcpUsage = `Usage: nvn mcp
+
+Serve nvn to an AI agent: a Model Context Protocol server reading
+JSON-RPC messages on standard input and writing answers on standard
+output, one per line. Tools: compare, query, estimate, help. Logs go to
+standard error. Register it in an agent, for example:
+
+  {"mcpServers": {"nvn": {"command": "nvn", "args": ["mcp"]}}}
+`
+
+// mcpVersions are the protocol versions served, newest first: the
+// 2026-07-28 revision (no handshake, server/discover) and the revisions
+// with the initialize handshake.
+var mcpVersions = []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
+
+// mcpInstructions are given to the agent with the server identity.
+const mcpInstructions = `nvn compares two netlists (SPICE, CDL, Spectre, DSPF, SPEF). Call compare once: it writes a result file and returns a short summary. Then call query on that result for rows (devices, nets, caps, subckts, diagnostics), 20 at a time; never compare again to see other rows. For inputs over about 1 GB call estimate first. help topic=agents gives the workflow, help topic=fields the query language.`
+
+type mcpRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type mcpError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Data    any    `json:"data,omitempty"`
+}
+
+type mcpResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *mcpError       `json:"error,omitempty"`
+}
+
+// JSON-RPC and MCP error codes.
+const (
+	rpcParseError         = -32700
+	rpcInvalidRequest     = -32600
+	rpcMethodNotFound     = -32601
+	rpcInvalidParams      = -32602
+	mcpUnsupportedVersion = -32022
+)
+
+type mcpServer struct {
+	env     Env
+	out     *json.Encoder
+	mu      sync.Mutex
+	dir     string // where compare writes results by default
+	results int
+}
+
+// runMCP implements nvn mcp (REQ-CLI-030).
+func runMCP(env Env, o options) int {
+	if len(o.args) > 0 {
+		return usageFail(env, usagef("nvn mcp takes no argument"))
+	}
+	enc := json.NewEncoder(env.Stdout)
+	enc.SetEscapeHTML(false)
+	s := &mcpServer{env: env, out: enc}
+	defer func() {
+		if s.dir != "" {
+			fmt.Fprintf(env.Stderr, "nvn mcp: results kept in %s\n", s.dir)
+		}
+	}()
+	r := bufio.NewReaderSize(env.Stdin, 1<<16)
+	for {
+		line, err := r.ReadBytes('\n')
+		if t := bytes.TrimSpace(line); len(t) > 0 {
+			s.handle(t)
+		}
+		if err == io.EOF {
+			return ExitOK
+		}
+		if err != nil {
+			fmt.Fprintf(env.Stderr, "nvn mcp: %v\n", err)
+			return ExitInternal
+		}
+	}
+}
+
+func (s *mcpServer) send(r mcpResponse) {
+	r.JSONRPC = "2.0"
+	if r.ID == nil {
+		r.ID = json.RawMessage("null")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.out.Encode(r); err != nil {
+		fmt.Fprintf(s.env.Stderr, "nvn mcp: %v\n", err)
+	}
+}
+
+func (s *mcpServer) fail(id json.RawMessage, code int, msg string, data any) {
+	s.send(mcpResponse{ID: id, Error: &mcpError{Code: code, Message: msg, Data: data}})
+}
+
+// handle answers one message; a notification (no id) gets no answer.
+func (s *mcpServer) handle(msg []byte) {
+	if msg[0] == '[' {
+		s.fail(nil, rpcInvalidRequest, "batches are not supported", nil)
+		return
+	}
+	var req mcpRequest
+	if err := json.Unmarshal(msg, &req); err != nil {
+		s.fail(nil, rpcParseError, "parse error: "+err.Error(), nil)
+		return
+	}
+	if req.JSONRPC != "2.0" || req.Method == "" {
+		if req.ID != nil {
+			s.fail(req.ID, rpcInvalidRequest, "not a JSON-RPC 2.0 request", nil)
+		}
+		return
+	}
+	if req.ID == nil {
+		return // notifications/initialized, notifications/cancelled…
+	}
+	var params struct {
+		Meta            map[string]json.RawMessage `json:"_meta"`
+		ProtocolVersion string                     `json:"protocolVersion"`
+		Name            string                     `json:"name"`
+		Arguments       json.RawMessage            `json:"arguments"`
+	}
+	if len(req.Params) > 0 {
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			s.fail(req.ID, rpcInvalidParams, "invalid params: "+err.Error(), nil)
+			return
+		}
+	}
+	if v, ok := params.Meta["io.modelcontextprotocol/protocolVersion"]; ok {
+		var version string
+		_ = json.Unmarshal(v, &version)
+		if !slices.Contains(mcpVersions, version) {
+			s.fail(req.ID, mcpUnsupportedVersion, "unsupported protocol version",
+				map[string]any{"supported": mcpVersions, "requested": version})
+			return
+		}
+	}
+	serverInfo := map[string]string{"name": "nvn", "version": s.env.Version}
+	caps := map[string]any{"tools": map[string]any{}}
+	switch req.Method {
+	case "initialize":
+		v := params.ProtocolVersion
+		if !slices.Contains(mcpVersions[1:], v) {
+			v = mcpVersions[1]
+		}
+		s.send(mcpResponse{ID: req.ID, Result: map[string]any{
+			"protocolVersion": v, "capabilities": caps, "serverInfo": serverInfo, "instructions": mcpInstructions}})
+	case "server/discover":
+		s.send(mcpResponse{ID: req.ID, Result: map[string]any{
+			"resultType": "complete", "supportedVersions": mcpVersions, "capabilities": caps,
+			"_meta":        map[string]any{"io.modelcontextprotocol/serverInfo": serverInfo},
+			"instructions": mcpInstructions, "ttlMs": 3600000, "cacheScope": "public"}})
+	case "ping":
+		s.send(mcpResponse{ID: req.ID, Result: map[string]any{}})
+	case "tools/list":
+		s.send(mcpResponse{ID: req.ID, Result: map[string]any{
+			"resultType": "complete", "tools": mcpTools, "ttlMs": 3600000, "cacheScope": "public"}})
+	case "tools/call":
+		s.call(req.ID, params.Name, params.Arguments)
+	default:
+		s.fail(req.ID, rpcMethodNotFound, "method not found: "+req.Method, nil)
+	}
+}
+
+// mcpTool describes a tool for tools/list.
+type mcpTool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+	Annotations map[string]any `json:"annotations,omitempty"`
+}
+
+func schemaOf(required []string, props map[string]any) map[string]any {
+	return map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
+}
+
+func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+func integer(desc string) map[string]any {
+	return map[string]any{"type": "integer", "description": desc}
+}
+
+var extraArgs = map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+	"description": `More command-line options, e.g. ["-p", "Schematic vs schematic", "--set", "tolerance=1%", "--top-a", "INV"] ('help topic=compare' lists them).`}
+
+// mcpTools are the tools of nvn mcp, in a fixed order.
+var mcpTools = []mcpTool{
+	{Name: "compare", Description: "Compare netlist A with netlist B (a file or a folder each). Writes a result file with the differing rows and returns a short summary and its path; read rows with query. Exit status: 0 same, 1 differences.",
+		InputSchema: schemaOf([]string{"a", "b"}, map[string]any{
+			"a":      str("Path of side A (often the schematic)."),
+			"b":      str("Path of side B (often the extracted layout)."),
+			"result": str("Where to write the result (JSON); default: a new file in a temporary folder."),
+			"detail": map[string]any{"type": "string", "enum": []string{"differences", "all"}, "description": "Rows kept in the result: differences (default) or all, identical ones included (large)."},
+			"args":   extraArgs,
+		}),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}},
+	{Name: "query", Description: "Read rows of a result written by compare, 20 at a time: devices (default), nets, caps, subckts, library or diagnostics, filtered by a query ('help topic=fields'). Without a status clause only differences are listed.",
+		InputSchema: schemaOf([]string{"result"}, map[string]any{
+			"result": str("Path of the result file returned by compare."),
+			"view":   map[string]any{"type": "string", "enum": queryViews},
+			"query":  str(`Query of the view, e.g. "type:nmos delta>5%"; for diagnostics, a text in the code or message.`),
+			"sort":   str("Sort key, :desc for descending, e.g. delta:desc."),
+			"limit":  integer("Rows per page, 1 to 1000 (default 20)."),
+			"offset": integer("Rows to skip."),
+			"id":     str("Print this row in full (device id, or index of the row)."),
+		}),
+		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
+	{Name: "estimate", Description: "Estimate the cores, memory and reading time of a comparison of A and B (or of reading A) from the file sizes, without parsing, with an LSF job line.",
+		InputSchema: schemaOf([]string{"a"}, map[string]any{
+			"a":    str("Path of side A."),
+			"b":    str("Path of side B (optional)."),
+			"args": extraArgs,
+		}),
+		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
+	{Name: "help", Description: "Short help: agents (workflow), fields [VIEW] (query language), codes [CODE or prefix] (error codes and fixes), compare (every option), results, jobs.",
+		InputSchema: schemaOf([]string{"topic"}, map[string]any{
+			"topic": map[string]any{"type": "string", "enum": []string{"agents", "fields", "codes", "compare", "query", "estimate", "results", "jobs", "resources"}},
+			"arg":   str("A view for fields, a code or prefix for codes."),
+		}),
+		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
+}
+
+// mcpArgs are the arguments of every tool.
+type mcpArgs struct {
+	A      string   `json:"a"`
+	B      string   `json:"b"`
+	Result string   `json:"result"`
+	Detail string   `json:"detail"`
+	Args   []string `json:"args"`
+	View   string   `json:"view"`
+	Query  string   `json:"query"`
+	Sort   string   `json:"sort"`
+	Limit  *int     `json:"limit"`
+	Offset *int     `json:"offset"`
+	ID     string   `json:"id"`
+	Topic  string   `json:"topic"`
+	Arg    string   `json:"arg"`
+}
+
+// call runs a tool. Errors the agent can fix (a usage or input error of
+// the command) are tool results with isError; an unknown tool or invalid
+// arguments are protocol errors.
+func (s *mcpServer) call(id json.RawMessage, name string, raw json.RawMessage) {
+	var a mcpArgs
+	if len(raw) > 0 {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&a); err != nil {
+			s.fail(id, rpcInvalidParams, "invalid arguments: "+err.Error(), nil)
+			return
+		}
+	}
+	var argv []string
+	for _, x := range a.Args {
+		if x == "--json" || strings.HasPrefix(x, "--json=") || x == "--json-detail" || strings.HasPrefix(x, "--json-detail=") {
+			s.toolResult(id, "nvn: give the result path and detail as the result and detail arguments, not in args", true, nil)
+			return
+		}
+	}
+	var resultPath string
+	switch name {
+	case "compare":
+		if a.A == "" || a.B == "" {
+			s.fail(id, rpcInvalidParams, "compare needs a and b", nil)
+			return
+		}
+		resultPath = a.Result
+		if resultPath == "" {
+			p, err := s.newResultPath()
+			if err != nil {
+				s.toolResult(id, "nvn: "+err.Error(), true, nil)
+				return
+			}
+			resultPath = p
+		}
+		detail := a.Detail
+		if detail == "" {
+			detail = "differences"
+		}
+		argv = append([]string{"compare", "--json", resultPath, "--json-detail", detail}, a.Args...)
+		argv = append(argv, "--", a.A, a.B)
+	case "query":
+		if a.Result == "" {
+			s.fail(id, rpcInvalidParams, "query needs result", nil)
+			return
+		}
+		argv = []string{"query"}
+		if a.Sort != "" {
+			argv = append(argv, "--sort", a.Sort)
+		}
+		if a.Limit != nil {
+			argv = append(argv, "--limit", strconv.Itoa(*a.Limit))
+		}
+		if a.Offset != nil {
+			argv = append(argv, "--offset", strconv.Itoa(*a.Offset))
+		}
+		if a.ID != "" {
+			argv = append(argv, "--id", a.ID)
+		}
+		argv = append(argv, "--", a.Result)
+		if a.View != "" || a.Query != "" {
+			view := a.View
+			if view == "" {
+				view = "devices"
+			}
+			argv = append(argv, view)
+			if a.Query != "" {
+				argv = append(argv, a.Query)
+			}
+		}
+	case "estimate":
+		if a.A == "" {
+			s.fail(id, rpcInvalidParams, "estimate needs a", nil)
+			return
+		}
+		argv = append(append([]string{"estimate"}, a.Args...), "--", a.A)
+		if a.B != "" {
+			argv = append(argv, a.B)
+		}
+	case "help":
+		switch a.Topic {
+		case "results", "jobs":
+			argv = []string{"help", "agents", a.Topic}
+		case "":
+			s.fail(id, rpcInvalidParams, "help needs topic", nil)
+			return
+		default:
+			argv = []string{"help", a.Topic}
+			if a.Arg != "" {
+				argv = append(argv, a.Arg)
+			}
+		}
+	default:
+		s.fail(id, rpcInvalidParams, "unknown tool: "+name, nil)
+		return
+	}
+	code, out, errb := s.run(argv)
+	text := out
+	if code >= ExitUsage || code == ExitInternal {
+		text = strings.TrimSuffix(errb, "Run 'nvn help' for usage.\n") + out
+	}
+	var structured map[string]any
+	if name == "compare" {
+		meaning := map[int]string{ExitOK: "no difference", ExitDifferences: "differences found"}[code]
+		if code <= ExitDifferences {
+			text += fmt.Sprintf("result: %s (%s; read rows with the query tool)\n", resultPath, meaning)
+			structured = map[string]any{"exit_code": code, "result": resultPath}
+		}
+	}
+	s.toolResult(id, text, code > ExitDifferences, structured)
+}
+
+func (s *mcpServer) toolResult(id json.RawMessage, text string, isError bool, structured map[string]any) {
+	res := map[string]any{"resultType": "complete", "content": []map[string]string{{"type": "text", "text": text}}, "isError": isError}
+	if structured != nil {
+		res["structuredContent"] = structured
+	}
+	s.send(mcpResponse{ID: id, Result: res})
+}
+
+// run runs an nvn command in this process, as a script would: no
+// interface, plain text errors.
+func (s *mcpServer) run(argv []string) (int, string, string) {
+	var out, errb bytes.Buffer
+	env := s.env
+	env.Args, env.Stdout, env.Stderr, env.Stdin = argv, &out, &errb, nil
+	getenv := s.env.Getenv
+	env.Getenv = func(k string) string {
+		switch k {
+		case "NVN_NONINTERACTIVE":
+			return "1"
+		case "NVN_ERROR_FORMAT":
+			return ""
+		}
+		return getenv(k)
+	}
+	code := Main(env)
+	return code, out.String(), errb.String()
+}
+
+// newResultPath returns a new result file in a private temporary folder,
+// made on the first comparison and kept when the server stops.
+func (s *mcpServer) newResultPath() (string, error) {
+	if s.dir == "" {
+		d, err := os.MkdirTemp("", "nvn-mcp-")
+		if err != nil {
+			return "", fmt.Errorf("cannot make a folder for results: %v", err)
+		}
+		s.dir = d
+	}
+	s.results++
+	return filepath.Join(s.dir, fmt.Sprintf("result-%d.json", s.results)), nil
+}

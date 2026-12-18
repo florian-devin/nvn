@@ -37,6 +37,28 @@ func TestAgentSkill(t *testing.T) {
 			}
 		}
 	}
+	// Every option the skill names exists, short or long.
+	known := map[string]bool{}
+	for _, opt := range optionTable {
+		if opt.long != "" {
+			known["--"+opt.long] = true
+		}
+		if opt.short != 0 {
+			known["-"+string(opt.short)] = true
+		}
+	}
+	seen := 0
+	for name, content := range files {
+		for _, m := range regexp.MustCompile("(?:^|[\\s`(\\[\"])(--?[a-z][a-z0-9-]*)").FindAllStringSubmatch(content, -1) {
+			seen++
+			if !known[m[1]] {
+				t.Errorf("%s names an unknown option %s", name, m[1])
+			}
+		}
+	}
+	if seen < 10 {
+		t.Errorf("only %d options found in the skill: the pattern is broken", seen)
+	}
 	if code, _, errb := runNvn("help", "agents", "nope"); code != ExitUsage || !strings.Contains(errb, "jobs, results") {
 		t.Errorf("unknown topic: exit %d %s", code, errb)
 	}

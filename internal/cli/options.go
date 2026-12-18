@@ -364,7 +364,7 @@ func init() { optionTable = append(optionTable, parseOptions...) }
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
-	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true, "schema": true, "estimate": true,
+	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true, "schema": true, "estimate": true, "mcp": true,
 }
 
 // usageError is a usage error (exit code 2) with its code

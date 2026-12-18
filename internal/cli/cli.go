@@ -30,6 +30,8 @@ type Env struct {
 	Stdout  io.Writer
 	Stderr  io.Writer
 	Getenv  func(string) string
+	// Stdin is read by nvn mcp; nil reads nothing.
+	Stdin io.Reader
 
 	// Signals delivers SIGINT/SIGTERM; nil subscribes to the real signals.
 	Signals <-chan os.Signal
@@ -64,6 +66,9 @@ func (e *Env) defaults() {
 	}
 	if e.Getenv == nil {
 		e.Getenv = func(string) string { return "" }
+	}
+	if e.Stdin == nil {
+		e.Stdin = strings.NewReader("")
 	}
 	if e.LookPath == nil {
 		e.LookPath = exec.LookPath
@@ -132,6 +137,8 @@ func Main(env Env) (code int) {
 		return runSchema(env, o)
 	case "estimate":
 		return runEstimate(env, o)
+	case "mcp":
+		return runMCP(env, o)
 	default:
 		fmt.Fprintf(env.Stderr, "nvn: the %s command is not available yet in nvn %s (see specs/roadmap.md)\n", o.command, env.Version)
 		return ExitUsage
@@ -197,6 +204,8 @@ func printHelp(env Env, topic []string) int {
 		fmt.Fprint(env.Stdout, queryUsage())
 	case "estimate":
 		fmt.Fprint(env.Stdout, estimateUsage())
+	case "mcp":
+		fmt.Fprint(env.Stdout, mcpUsage)
 	default:
 		return usageFail(env, usagef("no help for %q", t))
 	}
@@ -219,6 +228,7 @@ func usageText() string {
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
   nvn query [OPTIONS] RESULT [VIEW [QUERY]]  read rows of a saved result
   nvn estimate [OPTIONS] A [B]  cores, memory and LSF line for a job
+  nvn mcp                     serve nvn to an AI agent (MCP over stdio)
   nvn presets [list | show NAME]  list presets, or print one as TOML
   nvn version                 print the version
   nvn schema                  print the JSON Schema of the result of --json

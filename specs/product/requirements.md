@@ -107,6 +107,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-027 | No interface in CI or an agent (`CLI-E-NONINTERACTIVE`), `--progress json`, report header on standard error when piped, hints for frequent codes. | [CLI](../cli/nvn-command.md#errors-and-help-for-scripts-and-ai-agents) | 1.5 | Implemented |
 | REQ-CLI-028 | `nvn estimate A [B]`: devices, nets, advised cores, peak and requested memory, reading time and an LSF line from file sizes and heads, without parsing; text or JSON. | [CLI](../cli/nvn-command.md#estimate-mode-nvn-estimate) | 1.5 | Implemented |
 | REQ-CLI-029 | Skill for AI agents (short `SKILL.md` and reference pages) embedded, printed by `nvn help agents [TOPIC]`, shipped in `share/nvn/agents/`, one line in `nvn --help`. | [CLI](../cli/nvn-command.md#skill-for-ai-agents) | 1.5 | Implemented |
+| REQ-CLI-030 | `nvn mcp`: MCP server on stdio (versions 2026-07-28 and 2024-11-05 to 2025-11-25) with the tools compare, query, estimate and help, answering as the command line. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.5 | Implemented |
 
 ### Inputs and includes
 

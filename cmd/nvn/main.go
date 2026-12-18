@@ -16,6 +16,7 @@ func main() {
 		Version: version,
 		Stdout:  os.Stdout,
 		Stderr:  os.Stderr,
+		Stdin:   os.Stdin,
 		Getenv:  os.Getenv,
 	}))
 }
