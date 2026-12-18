@@ -179,6 +179,8 @@ func printHelp(env Env, topic []string) int {
 		return printQueryHelp(env.Stdout, arg)
 	case "codes":
 		return printCodesHelp(env.Stdout, arg)
+	case "agents":
+		return printAgentsHelp(env, arg)
 	case "", "help":
 		fmt.Fprint(env.Stdout, usageText())
 	case "resources":
@@ -222,10 +224,13 @@ func usageText() string {
   nvn schema                  print the JSON Schema of the result of --json
   nvn help [TOPIC]            print this help, or a topic: a command,
                               resources (CPU and memory), fields [VIEW]
-                              (query language), codes [PREFIX] (error codes)
+                              (query language), codes [PREFIX] (error codes),
+                              agents (instructions for AI agents)
 
 A and B are the netlists to compare (a file or a folder each).
-
+`)
+	b.WriteString("AI agents: read 'nvn help agents'" + skillPathNote() + ".\n")
+	b.WriteString(`
 Options:
 `)
 	for _, opt := range optionTable {

@@ -201,7 +201,7 @@ func runEstimate(env Env, o options) int {
 		}
 		fmt.Fprintln(w)
 	}
-	fmt.Fprintf(w, "cores: %d\nmemory: %s peak at most, request %dG\ntime: ~%s with %s (reading ~%s)\nlsf: %s\n",
+	fmt.Fprintf(w, "cores: %d\nmemory: %s peak at most, request %dG\ntime: ≥%s with %s (reading ≥%s)\nlsf: %s\n",
 		res.Cores, humanBytes(res.MemoryBytes), res.RequestGB, humanSeconds(res.Seconds), plural(res.Cores, "core"), humanSeconds(res.ReadSeconds), res.LSF)
 	return ExitOK
 }

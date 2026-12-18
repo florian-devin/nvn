@@ -62,6 +62,9 @@ nvn compare sch.cdl pex.dspf --report report.html --json result.json
   `source`), zsh (`_nvn`, to put in a directory of your `fpath`) and tcsh
   (`nvn.tcsh`, to `source`).
 - `schema/nvn.result-1.json` is the JSON Schema of `nvn compare --json`.
+- `share/nvn/agents/SKILL.md` tells an AI agent how to drive nvn, in a
+  few lines (`nvn help agents` prints it too); point your agent to it or
+  copy the folder into its skills directory.
 
 Third-party components bundled in nvn and their licences are listed in
 `THIRD_PARTY_NOTICES.md`; those of the window runtime (CEF, Chromium and

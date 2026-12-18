@@ -1,0 +1,29 @@
+# nvn results for agents
+
+## What --json writes (--json-detail)
+- `summary`: counts, settings and at most --max-diagnostics diagnostics;
+  no rows. A few kilobytes. Best to decide if anything differs.
+- `differences`: only the rows that differ, with their ids. Best default.
+- `all` (default): every row, identical ones included. Large: avoid.
+`omitted` in the document counts what was left out.
+
+## Views of nvn query
+- `devices`: one row per device pair (status, type, names, delta).
+- `nets`: nets, ports, capacitance and resistance totals.
+- `caps`: capacitance pairs (net to net, net to ground).
+- `subckts`: one row per subcircuit instance with its differences.
+- `library`: model library rows (with --libraries).
+- `diagnostics`: errors and warnings whose code or message contains the
+  query (e.g. `INC-E`).
+Without a `status:` clause only differences are listed. Rows are paged
+(20, --limit up to 1000). The header says how many rows match, the last
+line how to get the next page.
+
+## Statuses
+identical, mismatch (values differ), conn (connections differ),
+a-only, b-only (unmatched device), waived.
+
+## Exit codes
+0 no difference (or none selected by --fail-on), 1 differences,
+2 usage error (CLI-E-…, FLT-E-QUERY), 3 input error (IN-E-…),
+4 internal error, 130 interrupted.

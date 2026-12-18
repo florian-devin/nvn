@@ -5,7 +5,8 @@
 #   dist/nvn-<version>-linux-<arch>.tar.xz      full archive: bin/nvn and the
 #                                               window runtime in libexec/nvn/,
 #                                               README.md, LICENSE, notices,
-#                                               schema/, share/man, share/completions
+#                                               schema/, share/man, share/completions,
+#                                               share/nvn/agents
 #   dist/nvn-cli-<version>-linux-<arch>.tar.gz  nvn alone with the same documents
 #   dist/nvn-<version>-src.tar.gz               sources with a prebuilt web/dist
 #   dist/SHA256SUMS
@@ -70,7 +71,8 @@ docs() {
   cp LICENSE "$1/LICENSE"
   mkdir -p "$1/schema"
   cp docs/schema/nvn.result-1.json "$1/schema/nvn.result-1.json"
-  # Man page and completion scripts, generated from the option table.
+  # Man page and completion scripts, generated from the option table,
+  # and the agent skill embedded in nvn.
   go run ./tools/gendocs -version "$version" -date "$(printf '%s' "$mtime" | cut -c1-10)" -o "$1"
 }
 
