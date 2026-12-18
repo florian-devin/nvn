@@ -308,18 +308,21 @@ func TestScalingDesignGrowth(t *testing.T) {
 		t.Errorf("memory pre-check estimate is ×%.2f of the measured peak (±25 %% expected)", ratio)
 	}
 
-	// REQ-CLI-028: the peak memory nvn estimate gives for the job, without
-	// its fixed part and read buffers, is an upper bound of the measured
-	// peak, and not more than twice it from 50 MB of input on.
+	// REQ-CLI-028: the peak memory nvn estimate expects for the job,
+	// without its fixed part and read buffers, is within 25 % of the
+	// measured peak, and the memory it advises to request keeps the heap
+	// below 90 % of the limit with the garbage collector's headroom (×1.2).
 	for _, p := range pts {
 		variable := float64(p.JobPeak - (256<<20 + 2*int64(workers)*16<<20))
-		t.Logf("%d cells: nvn estimate peak %.1f MB, ×%.2f of the measured peak without its fixed part", p.Cells,
-			float64(p.JobPeak)/(1<<20), variable/float64(p.PeakHeap))
-		if variable < float64(p.PeakHeap) {
-			t.Errorf("%d cells: nvn estimate peak without its fixed part (%.0f bytes) is below the measured peak %d", p.Cells, variable, p.PeakHeap)
+		ratio := variable / float64(p.PeakHeap)
+		request := parse.RequestMemory(p.JobPeak)
+		t.Logf("%d cells: nvn estimate peak %.1f MB (×%.2f of the measured peak without its fixed part), request %d MB", p.Cells,
+			float64(p.JobPeak)/(1<<20), ratio, request>>20)
+		if p.InputBytes >= 16<<20 && (ratio < 0.75 || ratio > 1.25) {
+			t.Errorf("%d cells: nvn estimate peak is ×%.2f of the measured peak (0.75 to 1.25 expected)", p.Cells, ratio)
 		}
-		if p.InputBytes >= 50<<20 && variable > 2*float64(p.PeakHeap) {
-			t.Errorf("%d cells: nvn estimate peak is ×%.2f of the measured peak (at most ×2 expected)", p.Cells, variable/float64(p.PeakHeap))
+		if 0.9*float64(request) < 1.2*float64(p.PeakHeap) {
+			t.Errorf("%d cells: nvn estimate request %d bytes is too small for the measured peak %d", p.Cells, request, p.PeakHeap)
 		}
 	}
 

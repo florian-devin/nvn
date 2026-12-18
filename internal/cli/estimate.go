@@ -13,19 +13,40 @@ import (
 	"github.com/florian-devin/nvn/internal/resources"
 )
 
-// Throughput model of nvn estimate (specs/architecture/performance.md):
-// REQ-GEN-020 asks for 50 MB/s per worker, REQ-GEN-027 for a parallel
-// efficiency of 70 % up to 16 workers and 50 % up to 64.
+// Time model of nvn estimate, calibrated on measurements (2026-12-18,
+// tools/gennetlist schematic against its DSPF extraction, 94 MB, 4-core
+// host: 14.1 s with one worker, 10.9 s with two, 8.2 s with four). A
+// comparison runs at about 6.5 MB/s per core end to end, reading alone
+// (nvn parse) at about 14 MB/s, and the time with n cores follows
+// Amdahl's law with a serial fraction of 0.45. Recalibrate from the
+// nightly scaling report (mb_per_s_per_worker, parallel_efficiency).
 const (
-	estimateRate    = 50e6 // bytes per second per worker
-	estimateTarget  = 120  // seconds of reading the advised cores aim at
-	estimateMaxCPU  = 64
-	estimateMargin  = 1.2 // headroom of the garbage collector above the peak heap
-	estimateHeapCap = 0.9 // nvn keeps its heap below 90 % of the limit
-	// estimateTotal is the end-to-end time of a comparison over its
-	// reading time: reading is about 45 % of it in the scaling test.
-	estimateTotal = 2.2
+	compareRate    = 6.5e6 // bytes per second, one core, end to end
+	parseRate      = 14e6  // bytes per second, one core, nvn parse
+	serialFraction = 0.45
+	estimateMaxCPU = 64
+	// Cores are doubled while the run takes more than a minute and
+	// doubling saves at least 10 % of the time.
+	worthCores  = 60
+	worthSaving = 0.10
 )
+
+// estimatedSeconds is the time of a run that takes t1 seconds on one core
+// when it runs on n cores.
+func estimatedSeconds(t1 float64, n int) float64 {
+	return t1 * (serialFraction + (1-serialFraction)/float64(n))
+}
+
+// advisedCores is the number of cores worth reserving for a run of t1
+// seconds on one core: a power of two from 1 to 64.
+func advisedCores(t1 float64) int {
+	n := 1
+	for n < estimateMaxCPU && estimatedSeconds(t1, n) > worthCores &&
+		estimatedSeconds(t1, 2*n) <= (1-worthSaving)*estimatedSeconds(t1, n) {
+		n *= 2
+	}
+	return n
+}
 
 func estimateUsage() string {
 	var b strings.Builder
@@ -59,8 +80,7 @@ type estimateResult struct {
 	Sides       []estimateSide `json:"sides"`
 	Cores       int            `json:"cores"`
 	MemoryBytes int64          `json:"memory_bytes"`
-	RequestGB   int64          `json:"request_mem_gb"`
-	ReadSeconds int64          `json:"read_seconds"`
+	RequestMB   int64          `json:"request_mem_mb"`
 	Seconds     int64          `json:"seconds"`
 	LSF         string         `json:"lsf"`
 }
@@ -73,28 +93,6 @@ type estimateSide struct {
 	Devices       int64  `json:"devices"`
 	Nets          int64  `json:"nets"`
 	CapPairs      int64  `json:"cap_pairs"`
-}
-
-// advisedCores is the number of cores that reads expanded bytes in about
-// estimateTarget seconds, as a power of two from 1 to 64.
-func advisedCores(expanded int64) int {
-	need := float64(expanded) / (estimateRate * estimateTarget * efficiency(16))
-	w := 1
-	for float64(w) < need && w < estimateMaxCPU {
-		w *= 2
-	}
-	return w
-}
-
-func efficiency(w int) float64 {
-	switch {
-	case w <= 1:
-		return 1
-	case w <= 16:
-		return 0.7
-	default:
-		return 0.5
-	}
 }
 
 // runEstimate implements nvn estimate (REQ-CLI-028).
@@ -153,18 +151,18 @@ func runEstimate(env Env, o options) int {
 		res.Sides = append(res.Sides, estimateSide{Side: side.String(), Files: e.Files, Bytes: e.Size,
 			ExpandedBytes: e.Expanded, Devices: e.Devices, Nets: e.Nets, CapPairs: e.Pairs})
 	}
-	res.Cores = advisedCores(expanded)
+	rate := float64(parseRate)
+	if len(sides) == 2 {
+		rate = compareRate
+	}
+	t1 := float64(expanded) / rate
+	res.Cores = advisedCores(t1)
 	if o.jobsSet && o.jobs > 0 {
 		res.Cores = o.jobs
 	}
 	res.MemoryBytes = parse.PeakMemory(ests, res.Cores)
-	res.RequestGB = int64(math.Ceil(float64(res.MemoryBytes) * estimateMargin / estimateHeapCap / (1 << 30)))
-	read := float64(expanded) / (estimateRate * float64(res.Cores) * efficiency(res.Cores))
-	res.ReadSeconds = int64(math.Ceil(read))
-	res.Seconds = res.ReadSeconds
-	if len(sides) == 2 {
-		res.Seconds = int64(math.Ceil(read * estimateTotal))
-	}
+	res.RequestMB = parse.RequestMemory(res.MemoryBytes) >> 20
+	res.Seconds = int64(math.Ceil(estimatedSeconds(t1, res.Cores)))
 	cmd := "nvn parse"
 	if len(sides) == 2 {
 		cmd = "nvn compare"
@@ -184,7 +182,7 @@ func runEstimate(env Env, o options) int {
 	if res.Cores > 1 {
 		span = "span[hosts=1] "
 	}
-	res.LSF = fmt.Sprintf(`bsub -n %d -R "%srusage[mem=%dG]" %s`, res.Cores, span, res.RequestGB, cmd)
+	res.LSF = fmt.Sprintf(`bsub -n %d -R "%srusage[mem=%s]" %s`, res.Cores, span, lsfMemory(res.RequestMB), cmd)
 	if o.qFormat == "json" {
 		writeJSONLine(env.Stdout, res)
 		return ExitOK
@@ -201,9 +199,18 @@ func runEstimate(env Env, o options) int {
 		}
 		fmt.Fprintln(w)
 	}
-	fmt.Fprintf(w, "cores: %d\nmemory: %s peak at most, request %dG\ntime: ≥%s with %s (reading ≥%s)\nlsf: %s\n",
-		res.Cores, humanBytes(res.MemoryBytes), res.RequestGB, humanSeconds(res.Seconds), plural(res.Cores, "core"), humanSeconds(res.ReadSeconds), res.LSF)
+	fmt.Fprintf(w, "cores: %d\nmemory: ~%s peak, request %s\ntime: ~%s with %s\nlsf: %s\n",
+		res.Cores, humanBytes(res.MemoryBytes), lsfMemory(res.RequestMB), humanSeconds(res.Seconds), plural(res.Cores, "core"), res.LSF)
 	return ExitOK
+}
+
+// lsfMemory writes a memory request in megabytes as LSF reads it: in G
+// when it is a whole number of gigabytes, else in M.
+func lsfMemory(mb int64) string {
+	if mb%1024 == 0 {
+		return fmt.Sprintf("%dG", mb/1024)
+	}
+	return fmt.Sprintf("%dM", mb)
 }
 
 var shellSafe = regexp.MustCompile(`^[A-Za-z0-9_./=:,+@%-]+$`)

@@ -170,22 +170,38 @@ func EstimateSide(o Options) SideEstimate {
 	return s
 }
 
-// peakFactor turns the variable part of the estimate into an upper bound
-// of the peak heap of a comparison: the measured peak is up to 1.25 times
-// the memory model (REQ-GEN-022 allows 1.2 plus a fixed allowance), and
-// the head sample counts about 10 % fewer devices, nets and pairs than the
-// comparison keeps; 1.5 leaves about 10 % above the measured peak.
-// TestScalingDesignGrowth checks the bound without the fixed part.
-const peakFactor = 1.5
+// peakFactor turns the variable part of the estimate into the expected
+// peak heap of a comparison: the measured peak is about 1.2 times the
+// memory model, and the head sample counts about 10 % fewer devices, nets
+// and pairs than the comparison keeps. TestScalingDesignGrowth checks the
+// expected peak against the measured one.
+const peakFactor = 1.3
 
-// PeakMemory is an upper bound of the peak memory of a comparison that
-// loads every side with workers: the fixed cost and the read buffers are
-// counted once, since the sides are read one after the other, and the
-// devices, nets and capacitance pairs of every side with peakFactor.
+// PeakMemory is the expected peak memory of a comparison that loads every
+// side with workers: the fixed cost and the read buffers, counted once
+// since the sides are read one after the other, and the devices, nets and
+// capacitance pairs of every side with peakFactor.
 func PeakMemory(sides []SideEstimate, workers int) int64 {
 	var v int64
 	for _, s := range sides {
 		v += s.Devices*costDevice + s.Nets*costNet + s.Pairs*costPair
 	}
 	return int64(costFixed) + 2*int64(max(workers, 1))*source.DefaultChunkSize + int64(peakFactor*float64(v))
+}
+
+// Memory request of a job (REQ-CLI-028): nvn keeps its heap below 90 % of
+// the limit, and the garbage collector needs about a third more than the
+// live heap to run without slowing down (measured: a limit 1.25 times
+// the peak cost 35 % more time, 1.5 times none).
+const (
+	requestHeadroom = 1.35
+	requestHeapCap  = 0.9
+	requestStep     = 512 << 20
+)
+
+// RequestMemory is the memory to request for a job whose expected peak is
+// peak, rounded up to 512 MiB.
+func RequestMemory(peak int64) int64 {
+	n := int64(float64(peak) * requestHeadroom / requestHeapCap)
+	return (n + requestStep - 1) / requestStep * requestStep
 }
