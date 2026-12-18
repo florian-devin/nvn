@@ -982,7 +982,16 @@ func Score(a, b *elab.Device, partner func(elab.NetID) elab.NetID) float64 {
 type cand struct {
 	a, b  int32 // vertices
 	score float64
+	same  bool // equal normalised names
 	dist  float64
+}
+
+// sameName reports whether two devices have equal, non-empty normalised
+// paths: in partial pairing, the criterion after the score and before the
+// parameter distance, as in the tie-breaking order.
+func (m *matcher) sameName(va, vb int32) bool {
+	p := m.device(va).NormPath
+	return p != "" && p == m.device(vb).NormPath
 }
 
 // candidates returns the unpaired B devices with the label of A device va
@@ -1113,7 +1122,7 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		for _, vb := range m.candidates(va, true) {
 			s := Score(m.device(va), m.device(vb), pf)
 			if s > 0 {
-				cs = append(cs, cand{va, vb, s, Distance(m.device(va), m.device(vb))})
+				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb))})
 			}
 		}
 	}
@@ -1136,6 +1145,9 @@ func sortCands(cs []cand) {
 		if x.score != y.score {
 			return x.score > y.score
 		}
+		if x.same != y.same {
+			return x.same
+		}
 		if x.dist != y.dist {
 			return x.dist < y.dist
 		}
@@ -1154,6 +1166,7 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 	cost := make([][]float64, n)
 	sc := make([][]float64, na)
 	ds := make([][]float64, na)
+	same := make([][]bool, na)
 	any := false
 	for i := range cost {
 		cost[i] = make([]float64, n)
@@ -1161,12 +1174,20 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 	for i, va := range as {
 		sc[i] = make([]float64, nb)
 		ds[i] = make([]float64, nb)
+		same[i] = make([]bool, nb)
 		for j, vb := range bs {
 			s := Score(m.device(va), m.device(vb), pf)
 			d := Distance(m.device(va), m.device(vb))
-			sc[i][j], ds[i][j] = s, d
+			sc[i][j], ds[i][j], same[i][j] = s, d, m.sameName(va, vb)
 			any = any || s > 0
-			cost[i][j] = -s + 1e-9*math.Min(d, 1e3)
+			// Lexicographic order: score, then equal names, then
+			// parameter distance. Over at most 64 rows, the name terms
+			// (≤ 6.4e-5) stay below any score step and the distance
+			// terms (≤ 6.4e-7) below one name term.
+			cost[i][j] = -s + 1e-8*math.Min(d, 10)/10
+			if !same[i][j] {
+				cost[i][j] += 1e-6
+			}
 		}
 	}
 	if !any {
@@ -1177,7 +1198,7 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 	for i := 0; i < na; i++ {
 		j := assignment[i]
 		if j < nb && sc[i][j] > 0 {
-			out = append(out, cand{as[i], bs[j], sc[i][j], ds[i][j]})
+			out = append(out, cand{as[i], bs[j], sc[i][j], same[i][j], ds[i][j]})
 		}
 	}
 	sortCands(out)
@@ -1399,7 +1420,7 @@ func (m *matcher) closest(base, n int32, fromA bool) []int32 {
 		best := cand{a: -1, b: -1}
 		for _, w := range m.candidates(v, fromA) {
 			s := Score(m.device(v), m.device(w), pf)
-			c := cand{v, w, s, Distance(m.device(v), m.device(w))}
+			c := cand{a: v, b: w, score: s, dist: Distance(m.device(v), m.device(w))}
 			if s > 0 && (best.b < 0 || c.score > best.score || c.score == best.score && (c.dist < best.dist || c.dist == best.dist && c.b < best.b)) {
 				best = c
 			}
