@@ -210,14 +210,17 @@ the netlist and comparison options of `nvn compare` (`--dialect-a/-b`,
 `--set`, `--preset`, `--scope`, `-r`) as the session's initial values.
 
 `nvn parse --json FILE --json-detail summary` writes, instead of the IR,
-a `nvn.parse-summary/1` document: `side`, `files`, `includes` (count per
-status), `unresolved_includes` (the include statements whose status is
-not `ok`), `subckts`, `elements` (count per kind, as written),
+a `nvn.parse-summary/1` document whose size does not grow with the
+inputs: `side`, `files` (the entry files) and `omitted_files`,
+`includes` (count per status), the first `--max-diagnostics`
+`unresolved_includes` (the include statements whose status is not `ok`)
+and `omitted_unresolved_includes`, `subckts`, `elements` (count per kind, as written),
 `top_elements`, `nets`, `models`, `params`, `stats`,
 `diagnostic_counts` (per severity), the first `--max-diagnostics`
 `diagnostics` (default 20, `0` all), `omitted_diagnostics` and
 `diagnostics_not_stored` (REQ-CLI-024). `--json-detail differences` is a
-usage error with `nvn parse`; `--sections` ignores `--json-detail`.
+usage error with `nvn parse`, and `--json-detail` without `--json` with
+both commands; `--sections` ignores `--json-detail`.
 
 `nvn parse` reads files of the six dialects (M2: the SPICE family; M3:
 Spectre, DSPF, folders and parasitic reduction). A PATH may be a folder

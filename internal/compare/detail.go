@@ -35,6 +35,9 @@ type Omitted struct {
 	Cells       int `json:"cells,omitempty"`
 	LibraryRows int `json:"library_rows,omitempty"`
 	Diagnostics int `json:"diagnostics,omitempty"`
+	// Files counts the input files other than the entry files, left out
+	// by the summary level.
+	Files int `json:"files,omitempty"`
 }
 
 // Reduce returns the result document written at a JSON detail level
@@ -49,8 +52,8 @@ type Omitted struct {
 //     waived, capacitance pairs that are outside tolerance, new, removed,
 //     unmatched or waived, subcircuits with differences and cells that
 //     are not identical.
-//   - summary: no rows, no options and run record, and at most
-//     maxDiags diagnostics.
+//   - summary: no rows, no options and run record, only the entry
+//     files of the inputs, and at most maxDiags diagnostics.
 //
 // Rows keep their id, so that a reduced document still addresses the
 // rows of the full one. Omitted counts what was left out.
@@ -96,6 +99,20 @@ func (r *Result) Reduce(detail string, keep func(int) bool, maxDiags int) *Resul
 	if none {
 		// The caller knows the options it gave; the summary stays small.
 		out.Options, out.Run = Options{}, nil
+		// Only the entry files: a side may include thousands of files.
+		out.Inputs = make(map[string]SideInfo, len(r.Inputs))
+		for k, si := range r.Inputs {
+			files := []FileInfo{}
+			for _, f := range si.Files {
+				if f.Entry {
+					files = append(files, f)
+				} else {
+					om.Files++
+				}
+			}
+			si.Files = files
+			out.Inputs[k] = si
+		}
 	}
 	if none && maxDiags > 0 && len(r.Diagnostics) > maxDiags {
 		out.Diagnostics = append([]ir.Diagnostic(nil), r.Diagnostics[:maxDiags]...)

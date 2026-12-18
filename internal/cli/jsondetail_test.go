@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,8 +131,10 @@ func TestParseJSONSummary(t *testing.T) {
 	if el := v["elements"].(map[string]any); el["res"] != float64(25) {
 		t.Errorf("elements: %v", el)
 	}
-	if listLen(v, "diagnostics") != 3 || v["omitted_diagnostics"] != float64(20) || listLen(v, "unresolved_includes") != 23 {
-		t.Errorf("diagnostics: %d listed, %v omitted, %d unresolved", listLen(v, "diagnostics"), v["omitted_diagnostics"], listLen(v, "unresolved_includes"))
+	if listLen(v, "diagnostics") != 3 || v["omitted_diagnostics"] != float64(20) ||
+		listLen(v, "unresolved_includes") != 3 || v["omitted_unresolved_includes"] != float64(20) {
+		t.Errorf("diagnostics: %d listed, %v omitted, %d unresolved, %v omitted", listLen(v, "diagnostics"), v["omitted_diagnostics"],
+			listLen(v, "unresolved_includes"), v["omitted_unresolved_includes"])
 	}
 	if inc := v["includes"].(map[string]any); inc["not-found"] != float64(23) {
 		t.Errorf("includes: %v", inc)
@@ -138,6 +142,118 @@ func TestParseJSONSummary(t *testing.T) {
 	e, _, eb := env([]string{"parse", "--json", "-", "--json-detail", "differences", a}, nil)
 	if code := Main(e); code != ExitUsage {
 		t.Errorf("parse --json-detail differences: exit %d: %s", code, eb.String())
+	}
+}
+
+// includesCase writes two sides whose top file includes n files.
+func includesCase(t *testing.T, n int) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, side := range []string{"a", "b"} {
+		d := filepath.Join(dir, side)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var top strings.Builder
+		top.WriteString("* top\n")
+		for i := 0; i < n; i++ {
+			name := fmt.Sprintf("part_with_a_rather_long_file_name_%04d.sp", i)
+			fmt.Fprintf(&top, ".include %s\n", name)
+			if err := os.WriteFile(filepath.Join(d, name), []byte(fmt.Sprintf("R%d n%d n%d 1k\n", i, i, i+1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(d, "top.sp"), []byte(top.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(dir, "a", "top.sp"), filepath.Join(dir, "b", "top.sp")
+}
+
+// The summary documents do not grow with the number of input files.
+// Covers: REQ-CLI-024
+func TestJSONSummaryBoundedByFiles(t *testing.T) {
+	a, b := includesCase(t, 300)
+	e, out, errb := env([]string{"compare", "-j", "1", "--json", "-", "--json-detail", "summary", a, b}, nil)
+	Main(e)
+	if n := len(out.String()); n > 4000 {
+		t.Errorf("compare summary: %d bytes; stderr: %s", n, errb.String())
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out.String()), &v); err != nil {
+		t.Fatal(err)
+	}
+	if om := v["omitted"].(map[string]any); om["files"] != float64(600) {
+		t.Errorf("compare summary: omitted %v", om)
+	}
+	if files := v["inputs"].(map[string]any)["a"].(map[string]any)["files"].([]any); len(files) != 1 {
+		t.Errorf("compare summary: %d files of A", len(files))
+	}
+	p, code, _ := decodeJSON(t, "parse", "-j", "1", "--json", "-", "--json-detail", "summary", a)
+	if code != ExitOK || listLen(p, "files") != 1 || p["omitted_files"] != float64(300) || len(mustMarshal(p)) > 4000 {
+		t.Errorf("parse summary: exit %d, %d files, %v omitted, %d bytes", code, listLen(p, "files"), p["omitted_files"], len(mustMarshal(p)))
+	}
+}
+
+// --json-detail needs --json; nvn parse --sections ignores it.
+// Covers: REQ-CLI-024
+func TestJSONDetailUsage(t *testing.T) {
+	dir := filepath.Join(compareCases, "conn-difference")
+	for _, args := range [][]string{
+		{"compare", "--json-detail", "summary", filepath.Join(dir, "a"), filepath.Join(dir, "b")},
+		{"parse", "--json-detail", "summary", filepath.Join(dir, "a")},
+	} {
+		e, _, errb := env(args, nil)
+		if code := Main(e); code != ExitUsage || !strings.Contains(errb.String(), "--json-detail needs --json") {
+			t.Errorf("%v: exit %d: %s", args, code, errb.String())
+		}
+	}
+	lib := filepath.Join(compareCases, "lib-structural", "a", "models.lib")
+	e, _, errb := env([]string{"parse", "--sections", "--json", "-", "--json-detail", "differences", lib}, nil)
+	if code := Main(e); code == ExitUsage {
+		t.Errorf("parse --sections --json-detail differences: exit %d: %s", code, errb.String())
+	}
+}
+
+// Library mode: differences keeps the library rows that differ, --view
+// selects library rows, summary writes none.
+// Covers: REQ-CLI-024
+func TestLibraryJSONDetail(t *testing.T) {
+	dir := filepath.Join(compareCases, "lib-structural")
+	base := []string{"compare", "-j", "1", "--json", "-", filepath.Join(dir, "a"), filepath.Join(dir, "b")}
+	rows := func(v map[string]any) []any {
+		l, _ := v["library"].(map[string]any)["rows"].([]any)
+		return l
+	}
+	all, _, _ := decodeJSON(t, base...)
+	total := len(rows(all))
+	diffs, _, _ := decodeJSON(t, append(base, "--json-detail", "differences")...)
+	identical := 0
+	for _, r := range rows(all) {
+		if r.(map[string]any)["status"] == "identical" {
+			identical++
+		}
+	}
+	if identical == 0 || len(rows(diffs)) != total-identical || diffs["omitted"].(map[string]any)["library_rows"] != float64(identical) {
+		t.Errorf("differences: %d of %d rows (%d identical), omitted %v", len(rows(diffs)), total, identical, diffs["omitted"])
+	}
+	for _, r := range rows(diffs) {
+		if r.(map[string]any)["status"] == "identical" {
+			t.Errorf("differences: identical row %v", r.(map[string]any)["id"])
+		}
+	}
+	view, _, errb := decodeJSON(t, append(base, "--view", "kind:model")...)
+	for _, r := range rows(view) {
+		if r.(map[string]any)["kind"] != "model" {
+			t.Errorf("--view kind:model: row of kind %v", r.(map[string]any)["kind"])
+		}
+	}
+	if len(rows(view)) == 0 || len(rows(view)) == total {
+		t.Errorf("--view kind:model: %d of %d rows; stderr: %s", len(rows(view)), total, errb)
+	}
+	sum, _, _ := decodeJSON(t, append(base, "--json-detail", "summary")...)
+	if len(rows(sum)) != 0 || sum["omitted"].(map[string]any)["library_rows"] != float64(total) {
+		t.Errorf("summary: %d rows, omitted %v", len(rows(sum)), sum["omitted"])
 	}
 }
 

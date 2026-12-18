@@ -626,6 +626,9 @@
         "diagnostics": {
           "type": "integer"
         },
+        "files": {
+          "type": "integer"
+        },
         "library_rows": {
           "type": "integer"
         },

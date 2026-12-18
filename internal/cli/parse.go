@@ -154,6 +154,9 @@ func netlistKey(k string, sideB bool) (key string, ok bool) {
 
 // runParse implements nvn parse (specs/cli/nvn-command.md#inspect-mode-nvn-parse).
 func runParse(env Env, o options) int {
+	if o.jsonDetail != "" && o.jsonOut == "" {
+		return usageFail(env, usagef("--json-detail needs --json FILE"))
+	}
 	l, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)
@@ -183,14 +186,14 @@ func runParse(env Env, o options) int {
 			return ExitInput
 		}
 	}
-	if o.jsonDetail == compare.DetailDifferences {
-		return usageFail(env, usagef("invalid --json-detail differences for nvn parse (expected summary or all)"))
-	}
 	if o.sections {
 		if o.tree {
 			return usageFail(env, usagef("--sections and --tree cannot be used together"))
 		}
 		return runSections(env, o, alloc, po)
+	}
+	if o.jsonDetail == compare.DetailDifferences {
+		return usageFail(env, usagef("invalid --json-detail differences for nvn parse (expected summary or all)"))
 	}
 	nl := parse.Load(po)
 

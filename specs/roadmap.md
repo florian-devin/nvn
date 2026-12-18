@@ -212,7 +212,7 @@ pays for every byte it reads. Requested by the product owner on
 
 | Step | Content | Exit criteria |
 | --- | --- | --- |
-| 1 | `--json-detail summary\|differences\|all` for `nvn compare` and `nvn parse`; `--view` also filters the JSON (REQ-CLI-024). | Reduced documents follow the schema; summary of a few kilobytes. |
+| 1 | `--json-detail summary\|differences\|all` for `nvn compare` and `nvn parse`; `--view` also filters the JSON (REQ-CLI-024; release note: behaviour change of `--view`). | Reduced documents follow the schema; summary of a few kilobytes. |
 | 2 | `nvn query`: paged rows and row details of a saved result, without comparing again. | Query tests on the golden results. |
 | 3 | Machine-readable errors and help: usage error codes, suggestions, `--error-format json`, help examples, `nvn help query`, `nvn help codes`, `nvn schema`, JSON for `version` and `presets`. | Tests of every new output. |
 | 4 | Agent ergonomics: no UI without a terminal, `--progress json`, banner on standard error, hints on frequent diagnostics. | Tests without a TTY. |

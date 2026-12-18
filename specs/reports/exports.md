@@ -99,16 +99,19 @@ export of the UI is always the full document.
 | --- | --- | --- |
 | `all` (default) | Every row; with `--view`, only the device rows (library mode: the library rows) the query matches. | — |
 | `differences` | Device and library rows whose `status` is not `identical` (waived rows included); nets unpaired on a side or whose resistance is outside tolerance or waived; capacitance pairs outside tolerance, new, removed, unmatched or waived; subcircuits with differences or different device counts; cells that are not `identical`. `--view` also applies. | — |
-| `summary` | None: every row list is empty. | `options` and `run`; the diagnostics after the first `--max-diagnostics` (default 20, `0` keeps all). |
+| `summary` | None: every row list is empty. | `options` and `run`; the input files other than the entry files; the diagnostics after the first `--max-diagnostics` (default 20, `0` keeps all). |
 
 - A reduced document (a level other than `all`, or `--view`) has
   `omitted`, with the number of rows left out per list (`devices`,
-  `nets`, `capacitance`, `subcircuits`, `cells`, `library_rows`) and of
-  `diagnostics`; zero counts are not written. A level other than `all`
+  `nets`, `capacitance`, `subcircuits`, `cells`, `library_rows`), of
+  `diagnostics` and of input `files`; zero counts are not written. A level other than `all`
   is written as `detail`.
 - Rows keep their `id`, so that a reduced document addresses the same
   rows as the full one. `summary` (the counts) is always the summary of
   the whole comparison, whatever the level and the view.
+- `--json-detail` without `--json` is a usage error.
+- Before 1.5, `--view` filtered only the CSV files and the HTML report;
+  it now also filters the rows of the JSON document (release note).
 - The document stays `nvn.result/1`: `detail`, `omitted` and `options`
   are optional members. With `--json -` and `--json-detail summary` the
   standard output is one line of a few kilobytes.

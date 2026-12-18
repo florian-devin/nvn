@@ -149,6 +149,9 @@ func sideOptions(env Env, o options, co *compare.Options, netlist []config.Setti
 
 // runCompare implements nvn compare (specs/cli/nvn-command.md#batch-mode-nvn-compare).
 func runCompare(env Env, o options) int {
+	if o.jsonDetail != "" && o.jsonOut == "" {
+		return usageFail(env, usagef("--json-detail needs --json FILE"))
+	}
 	switch len(o.args) {
 	case 0:
 	case 1:
