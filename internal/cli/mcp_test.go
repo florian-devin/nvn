@@ -129,7 +129,7 @@ func TestMCPServer(t *testing.T) {
 	for _, tool := range a["3"]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "compare,query,estimate,help" {
+	if strings.Join(names, ",") != "compare,query,parse,estimate,help" {
 		t.Errorf("tools: %v", names)
 	}
 	text, isErr := toolText(t, a["4"])
@@ -248,5 +248,29 @@ func TestMCPConcurrentAndCancelled(t *testing.T) {
 	}
 	if d := time.Since(start); d > 20*time.Second {
 		t.Errorf("the cancelled comparison was not stopped (%v)", d)
+	}
+}
+
+// The parse tool returns the brief report by default and the settings
+// on request, as short text, and refuses the options it sets itself.
+// Covers: REQ-CLI-032
+func TestMCPParse(t *testing.T) {
+	top := filepath.Join("..", "..", "testdata", "parse", "hspice", "options-all", "top.sp")
+	a := mcpSession(t, 3,
+		toolCall(1, "parse", map[string]any{"a": top, "args": []string{"-j", "1"}}),
+		toolCall(2, "parse", map[string]any{"a": top, "settings": "options", "args": []string{"-j", "1", "--max-settings", "3"}}),
+		toolCall(3, "parse", map[string]any{"a": top, "args": []string{"--tree"}}),
+	)
+	text, isErr := toolText(t, a["1"])
+	if isErr || !strings.Contains(text, "Options: 9, global parameters: 1, library parameters: 0") || !strings.Contains(text, "Settings: nvn parse --settings") ||
+		strings.Count(text, "\n") > 20 || a["1"]["result"].(map[string]any)["structuredContent"].(map[string]any)["exit_code"] != float64(0) {
+		t.Errorf("parse: %v\n%s", isErr, text)
+	}
+	text, isErr = toolText(t, a["2"])
+	if isErr || !strings.HasPrefix(text, "Options (9)\n") || !strings.Contains(text, "… 6 more (--max-settings 0 lists them all)") || strings.Contains(text, "Parameters") {
+		t.Errorf("parse settings: %v\n%s", isErr, text)
+	}
+	if text, isErr := toolText(t, a["3"]); !isErr || !strings.Contains(text, "settings argument") {
+		t.Errorf("--tree in args: %v %s", isErr, text)
 	}
 }

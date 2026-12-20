@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,9 @@ type option struct {
 	// in: "interactive", "parse", "compare" or "parse,compare".
 	command string
 	hidden  bool // not listed in the help (test-only options)
+	// choices, for an option whose value is optional (arg in brackets):
+	// the next argument is its value only when it is one of them.
+	choices []string
 }
 
 // options are the parsed command line.
@@ -59,10 +63,16 @@ type options struct {
 	qLimit, qOffset     int
 
 	// nvn parse and nvn compare
-	jsonOut       string
-	jsonDetail    string
-	tree          bool
-	sections      bool
+	jsonOut    string
+	jsonDetail string
+	tree       bool
+	sections   bool
+	// nvn parse --settings (REQ-CLI-031): settings is "" when not asked,
+	// else options, params or all; --brief prints the short report.
+	settings      string
+	maxSettings   int
+	library       bool
+	brief         bool
 	dialect       string // parse: --dialect
 	dialectA      string
 	dialectB      string
@@ -102,7 +112,7 @@ type options struct {
 
 func defaultOptions() options {
 	return options{logLevel: "warn", host: "127.0.0.1", idleTimeout: 15 * time.Minute,
-		maxDifferences: defaultSummaryLimit, maxDiagnostics: defaultSummaryLimit}
+		maxDifferences: defaultSummaryLimit, maxDiagnostics: defaultSummaryLimit, maxSettings: defaultSettingsLimit}
 }
 
 var optionTable = []option{
@@ -206,6 +216,29 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.tree = true; return nil }},
 	{long: "sections", command: "parse", help: "List the library sections of the entry files, each read as in a library comparison, with their counts (with --json, write them as JSON).",
 		set: func(o *options, _ string) error { o.sections = true; return nil }},
+	{long: "settings", arg: "[KIND]", command: "parse", choices: []string{"options", "params", "all"},
+		help: "Print the simulator options and global parameters instead of the report: options, params or all (default); with --json, write them as JSON.",
+		set: func(o *options, v string) error {
+			switch v {
+			case "":
+				o.settings = "all"
+			case "options", "params", "all":
+				o.settings = v
+			default:
+				return fmt.Errorf("invalid --settings %q (expected options, params or all)", v)
+			}
+			return nil
+		}},
+	{long: "max-settings", arg: "N", command: "parse", help: "List at most N settings per list with --settings (default 50; 0 lists them all).",
+		set: func(o *options, v string) error {
+			n, err := parseLimit("--max-settings", v)
+			o.maxSettings = n
+			return err
+		}},
+	{long: "library", command: "parse", help: "With --settings, also list the parameters defined in model library files.",
+		set: func(o *options, _ string) error { o.library = true; return nil }},
+	{long: "brief", command: "parse", help: "Print a short report whose size does not grow with the inputs.",
+		set: func(o *options, _ string) error { o.brief = true; return nil }},
 	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf, spef.",
 		set: func(o *options, v string) error { o.dialect = v; return nil }},
 	{long: "dialect-a", arg: "D", command: "parse,compare,interactive,estimate", help: "Force the dialect of side A (nvn parse: same as --dialect).",
@@ -318,6 +351,10 @@ func parseLimit(name, v string) (int, error) {
 	}
 	return n, nil
 }
+
+// defaultSettingsLimit is the number of settings per list that nvn parse
+// --settings prints when --max-settings is not given.
+const defaultSettingsLimit = 50
 
 // defaultSummaryLimit is the number of differences and of diagnostics
 // the text summary lists when no --max-… option is given.
@@ -460,6 +497,13 @@ func parseArgs(args []string) (options, error) {
 		takeValue := func(opt *option, inline string, hasInline bool, name string) (string, error) {
 			if hasInline {
 				return inline, nil
+			}
+			if opt.choices != nil {
+				if i+1 < len(args) && slices.Contains(opt.choices, args[i+1]) {
+					i++
+					return args[i], nil
+				}
+				return "", nil
 			}
 			if i+1 >= len(args) {
 				return "", usageCodef("CLI-E-MISSING-VALUE", "option %s needs a value (%s)", name, opt.arg)

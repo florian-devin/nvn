@@ -108,8 +108,8 @@ The initial request, and where each point is addressed:
 | REQ-CLI-028 | `nvn estimate A [B]`: devices, nets, advised cores, expected peak and requested memory, expected time (calibrated on measurements) and an LSF line from file sizes and heads, without parsing; text or JSON. | [CLI](../cli/nvn-command.md#estimate-mode-nvn-estimate) | 1.5 | Implemented |
 | REQ-CLI-029 | Skill for AI agents (short `SKILL.md` and reference pages) embedded, printed by `nvn help agents [TOPIC]`, shipped in `share/nvn/agents/`, one line in `nvn --help`. | [CLI](../cli/nvn-command.md#skill-for-ai-agents) | 1.5 | Implemented |
 | REQ-CLI-030 | `nvn mcp`: MCP server on stdio (versions 2026-07-28 and 2024-11-05 to 2025-11-25) with the tools compare, query, estimate and help, answering as the command line. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.5 | Implemented |
-| REQ-CLI-031 | `nvn parse --settings`: options and global parameters of one side, effective and overridden, text and JSON, bounded by `--max-settings`; library parameters on request. | [options and parameters](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings) | 1.6 | Draft |
-| REQ-CLI-032 | `nvn mcp` tool `parse`: one netlist's brief report or settings, short text by default. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.6 | Draft |
+| REQ-CLI-031 | `nvn parse --settings`: options and global parameters of one side, effective and overridden, text and JSON, bounded by `--max-settings`; library parameters on request. | [options and parameters](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings) | 1.6 | Implemented |
+| REQ-CLI-032 | `nvn mcp` tool `parse`: one netlist's brief report or settings, short text by default. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.6 | Implemented |
 
 ### Inputs and includes
 

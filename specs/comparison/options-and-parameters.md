@@ -42,8 +42,10 @@ reads.
   it is a literal), whether it is a **flag** (an option written without
   a value, such as `post` in `.option post`), the dialect of the
   statement, the Spectre statement name (`opts` in `opts options …`),
-  the enclosing subcircuit when the statement is inside one, and its
-  location. Nothing is dropped: the options nvn uses itself (`scale`,
+  the enclosing subcircuit when the statement is inside one, and the
+  location of its statement (as for element parameters, the options of
+  one statement share its location). A flag has no value: the JSON
+  outputs leave `value` out. Nothing is dropped: the options nvn uses itself (`scale`,
   `scalm`, `search`) are definitions too.
 - Values follow the [lexical rules](../parsing/lexical-rules.md): a
   value is one token, a quoted string or an expression (`'…'`, `{…}`);

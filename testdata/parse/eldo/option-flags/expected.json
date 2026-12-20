@@ -55,18 +55,12 @@
   "option_defs": [
     {
       "name": "aex",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "eldo",
       "loc": "0:2:1"
     },
     {
       "name": "nomod",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "eldo",
       "loc": "0:2:1"

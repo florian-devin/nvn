@@ -440,3 +440,33 @@ func TestPresetFilesOverHTTP(t *testing.T) {
 		t.Errorf("GET preset export: %d", code)
 	}
 }
+
+// Covers: REQ-CLI-031
+func TestSideSettingsOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/parse/spectre/options-override/top.scs")
+	var js api.JobStarted
+	call(t, s, "PUT", "/api/v1/sides/a", `{"paths":["`+fx+`"]}`, &js)
+	app.Wait(js.Job)
+	var doc struct {
+		Schema  string           `json:"schema"`
+		Options []map[string]any `json:"options"`
+		Params  []map[string]any `json:"params"`
+		Omitted map[string]int   `json:"omitted"`
+	}
+	if code := call(t, s, "GET", "/api/v1/sides/a/settings", "", &doc); code != 200 || doc.Schema != "nvn.parse-settings/1" ||
+		len(doc.Options) != 4 || len(doc.Params) != 1 || doc.Omitted["library_params"] != 2 {
+		t.Errorf("settings: %d %+v", code, doc)
+	}
+	doc.Options, doc.Params = nil, nil
+	if code := call(t, s, "GET", "/api/v1/sides/a/settings?kind=params&library=true&max=2", "", &doc); code != 200 ||
+		len(doc.Options) != 0 || len(doc.Params) != 2 || doc.Omitted["params"] != 1 {
+		t.Errorf("params: %d %+v", code, doc)
+	}
+	if code := call(t, s, "GET", "/api/v1/sides/a/settings?kind=nope", "", nil); code != 400 {
+		t.Errorf("bad kind: %d", code)
+	}
+	if code := call(t, s, "GET", "/api/v1/sides/b/settings", "", nil); code != 409 {
+		t.Errorf("empty side: %d", code)
+	}
+}

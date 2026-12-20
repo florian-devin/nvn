@@ -89,7 +89,8 @@ the rows.
   runs, not bounds; included files are not followed.
 - `nvn mcp` serves nvn to an agent that speaks the Model Context
   Protocol: register `{"command": "nvn", "args": ["mcp"]}` as a server;
-  its tools are `compare`, `query`, `estimate` and `help`.
+  its tools are `compare`, `query`, `parse` (one netlist: a short report,
+  or its options and parameters), `estimate` and `help`.
 - In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
   without a command does not open the interface; use `nvn compare`.
 
@@ -100,7 +101,25 @@ detected dialect, the include tree, the subcircuits, the devices per kind
 and the diagnostics. `--tree` prints only the include tree; `--json FILE`
 writes everything that was read (`--json-detail summary`: only the
 files, unresolved includes, counts and the first diagnostics). Use it to check include paths and dialect
-detection before comparing.
+detection before comparing. `--brief` prints a short report (entry
+files, top cell candidates, counts and the first diagnostics) whose size
+does not depend on the netlist.
+
+`nvn parse --settings top.cir` lists the simulator options (`.option`,
+flags such as `post`, `.temp`, Spectre `options` statements) and the
+global parameters (`.param`, Spectre `parameters`) with their effective
+value and `file:line`; a setting defined several times shows its earlier,
+overridden definitions under it (the last definition is the one used).
+`--settings options` or `--settings params` lists one kind; each list
+shows at most 50 settings (`--max-settings N`, `0` for all). Parameters
+read from model library files (PDK corner sections) are only counted
+unless `--library` is given. With `--json FILE` the same is written as a
+`nvn.parse-settings/1` document.
+
+```bash
+nvn parse --settings pex.scs
+nvn parse --settings params --library top.sp
+```
 
 `nvn parse --sections models.lib` reads a SPICE or Spectre model library
 the way a library comparison does: it lists every section (`.lib tt` …
