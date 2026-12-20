@@ -1,0 +1,117 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.cir",
+      "dialect": "spice",
+      "confidence": "forced",
+      "size": 117,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "0",
+          "0"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "w2",
+              "num": 0.000003,
+              "expr": "w2",
+              "str": "w2"
+            },
+            "loc": "0:5:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1u",
+              "num": 1e-7
+            },
+            "loc": "0:5:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:5:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "option_defs": [
+    {
+      "name": "temp",
+      "value": {
+        "raw": "85",
+        "num": 85
+      },
+      "dialect": "spice",
+      "loc": "0:2:1"
+    }
+  ],
+  "params": [
+    {
+      "name": "w1",
+      "default": {
+        "raw": "1u",
+        "num": 0.000001
+      },
+      "loc": "0:3:1"
+    },
+    {
+      "name": "w2",
+      "default": {
+        "raw": "'w1*2'",
+        "expr": "(w1*2)"
+      },
+      "loc": "0:3:1"
+    },
+    {
+      "name": "w2",
+      "default": {
+        "raw": "'w1*3'",
+        "num": 0.000003,
+        "expr": "(w1*3)"
+      },
+      "loc": "0:4:1"
+    }
+  ],
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": [
+    {
+      "code": "LEX-I-TITLE",
+      "severity": "info",
+      "side": "A",
+      "message": "first line treated as title: \"Temperature and parameter overrides\"",
+      "loc": "0:1:1"
+    },
+    {
+      "code": "PAR-I-OVERRIDDEN",
+      "severity": "info",
+      "side": "A",
+      "message": "parameter w2 is defined 2 times with different values; the last one ('w1*3') is used",
+      "loc": "0:4:1",
+      "related": [
+        "0:3:1"
+      ]
+    }
+  ]
+}

@@ -54,6 +54,18 @@
   },
   "subckts": {},
   "models": {},
+  "option_defs": [
+    {
+      "name": "search",
+      "value": {
+        "raw": "'libs'",
+        "expr": "libs",
+        "str": "libs"
+      },
+      "dialect": "hspice",
+      "loc": "0:2:1"
+    }
+  ],
   "stats": {
     "statements": 3
   },

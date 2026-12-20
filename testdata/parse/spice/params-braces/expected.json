@@ -110,6 +110,17 @@
       "loc": "0:4:1"
     }
   ],
+  "defines": [
+    {
+      "name": "a",
+      "default": {
+        "raw": "2u",
+        "num": 0.000002
+      },
+      "loc": "-",
+      "origin": "define"
+    }
+  ],
   "stats": {
     "statements": 5
   },

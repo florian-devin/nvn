@@ -15,7 +15,7 @@ import (
 var ignoredKeywords = map[string]bool{
 	"tran": true, "ac": true, "dc": true, "op": true, "print": true, "plot": true,
 	"probe": true, "meas": true, "measure": true, "ic": true, "nodeset": true,
-	"temp": true, "save": true, "noise": true, "four": true, "sens": true, "tf": true,
+	"save": true, "noise": true, "four": true, "sens": true, "tf": true,
 	"pz": true, "disto": true, "width": true, "step": true, "title": true, "lprint": true,
 	"extract": true, "defmac": true, "setbus": true, "sigbus": true, "chrent": true,
 	"plotbus": true, "chrsim": true, "graph": true, "net": true, "stim": true,
@@ -175,15 +175,37 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		}
 		p.add(it)
 	case "option", "options", "opt", "opts":
-		// Options are flags or name=value pairs with one-token values.
+		// Options are flags or name=value pairs with one-token values
+		// (REQ-PAR-060).
 		it := item.Item{Kind: item.Option, Loc: loc}
 		for i := 0; i < len(rest); i++ {
-			if i+2 < len(rest) && rest[i].Kind == lex.Word && rest[i+1].Kind == lex.Equals {
+			if rest[i].Kind != lex.Word {
+				continue
+			}
+			if i+2 < len(rest) && rest[i+1].Kind == lex.Equals {
 				raw := st.Text[rest[i+2].Off:rest[i+2].End]
 				v, _ := MakeValue(raw, p.fam)
-				it.Params = append(it.Params, ir.ParamDef{Name: rest[i].Text, Default: v, Loc: loc})
+				it.Options = append(it.Options, ir.OptionDef{Name: rest[i].Text, Value: v, Loc: loc})
 				i += 2
+				continue
 			}
+			if i+1 < len(rest) && rest[i+1].Kind == lex.Equals {
+				i++ // "name=" without a value: nothing to keep
+				continue
+			}
+			it.Options = append(it.Options, ir.OptionDef{Name: rest[i].Text, Flag: true, Loc: loc})
+		}
+		p.add(it)
+	case "temp":
+		// The temperature is the option temp; several values stay one
+		// definition whose raw value is the list as written.
+		it := item.Item{Kind: item.Option, Loc: loc}
+		if restText != "" {
+			v := ir.Value{Raw: restText}
+			if len(rest) == 1 {
+				v, _ = MakeValue(restText, p.fam)
+			}
+			it.Options = append(it.Options, ir.OptionDef{Name: "temp", Value: v, Loc: loc})
 		}
 		p.add(it)
 	case "if", "elseif":

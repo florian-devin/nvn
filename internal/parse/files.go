@@ -381,6 +381,9 @@ func fixItem(it *item.Item, id ir.FileID, base int32) {
 	for i := range it.Params {
 		fixLoc(&it.Params[i].Loc, id, base)
 	}
+	for i := range it.Options {
+		fixLoc(&it.Options[i].Loc, id, base)
+	}
 	if it.Model != nil {
 		fixLoc(&it.Model.Loc, id, base)
 		for j := range it.Model.Params {

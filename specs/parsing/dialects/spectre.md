@@ -98,4 +98,4 @@ ends sram_ctrl
 `testdata/parse/spectre/`: `lang-switch`, `include-section`, `inline-subckt`,
 `escaped-names`, `case-sensitive-nets`, `primitives`, `model-type-param`,
 `mega-vs-milli`, `continuation-backslash`, `blocks`, `analyses-options`,
-`include-detection`, `parasitic-extracted`.
+`include-detection`, `parasitic-extracted`, `options-override`.

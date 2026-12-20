@@ -145,6 +145,11 @@ type frame struct {
 	once  bool
 	stmt  *item.Item
 	block int // depth of skipped Spectre { … } blocks
+	// lib is set in a model library file (REQ-INC-007): a file matched by
+	// model_library_globs or reached through a library section, and the
+	// files it includes; libSection is the section that reached it.
+	lib        bool
+	libSection string
 	// copyRuns is set when the file result was already assembled
 	// (include_once = false): its elements are copied, because the
 	// resolution pass updates elements in place.
@@ -194,6 +199,7 @@ func newAssembler(o *Options, fs *files) *assembler {
 			a.nl.Options = map[string]ir.Value{}
 		}
 		a.nl.Options["define."+strings.ToLower(d.Name)] = v
+		a.nl.Defines = append(a.nl.Defines, ir.ParamDef{Name: d.Name, Default: v, Loc: ir.NoLoc, Origin: "define"})
 		switch {
 		case ok && v.IsNum:
 			a.global.DefineValue(d.Name, v.Num)
@@ -205,7 +211,9 @@ func newAssembler(o *Options, fs *files) *assembler {
 		a.defined[ir.Key(d.Name)] = true
 	}
 	if o.Scale > 0 {
-		a.setOption("scale", ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true})
+		v := ir.Value{Raw: strconv.FormatFloat(o.Scale, 'g', -1, 64), Num: o.Scale, IsNum: true}
+		a.setOption("scale", v)
+		a.nl.OptionDefs = append(a.nl.OptionDefs, ir.OptionDef{Name: "scale", Value: v, Origin: "config", Loc: ir.NoLoc})
 	}
 	return a
 }
@@ -257,6 +265,9 @@ func (a *assembler) readPrelude() {
 func (a *assembler) finish() *ir.Netlist {
 	a.materialize(a.nl.Top)
 	a.resolve()
+	if !a.discover {
+		a.nl.OverriddenDiags(&a.diags)
+	}
 	a.nl.Diags = a.diags.List
 	for i := range a.nl.Diags {
 		a.nl.Diags[i].Side = a.o.Side
@@ -622,6 +633,9 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	case item.Param:
 		if len(a.scopes) == 1 {
 			for _, p := range it.Params {
+				if f.lib {
+					p.Library, p.Section = true, f.libSection
+				}
 				a.nl.Params = append(a.nl.Params, p)
 				if a.defined[ir.Key(p.Name)] {
 					continue // -D replaces the value
@@ -649,7 +663,29 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	case item.Include:
 		a.include(it, f)
 	case item.Option:
-		for _, p := range it.Params {
+		dialect := f.dialect
+		switch {
+		case it.Spectre:
+			dialect = ir.Spectre
+		case dialect == ir.Spectre:
+			dialect = ir.Spice // a simulator lang=spice part of a Spectre file
+		}
+		subckt := ""
+		if inBody {
+			subckt = a.scope().Name
+		}
+		for _, o := range it.Options {
+			o.Dialect, o.Subckt = dialect, subckt
+			a.nl.OptionDefs = append(a.nl.OptionDefs, o)
+		}
+		for _, o := range it.Options {
+			p := ir.ParamDef{Name: o.Name, Default: o.Value, Loc: o.Loc}
+			if o.Flag {
+				continue
+			}
+			if it.Spectre && p.Name != "scale" {
+				continue // Spectre options: only scale is applied
+			}
 			switch strings.ToLower(p.Name) {
 			case "scale":
 				a.setOption("scale", p.Default)
@@ -992,9 +1028,14 @@ func (a *assembler) include(it *item.Item, f *frame) {
 	}
 	a.seen[key] = true
 	mode := f.mode
+	lib, libSection := f.lib, f.libSection
 	if it.Section != "" || matchGlobs(a.o.ModelLibraryGlobs, res.Path) {
 		if mode == ir.ReadFull {
 			mode = a.o.ModelLibraries
+		}
+		lib = true
+		if it.Section != "" {
+			libSection = it.Section
 		}
 	}
 	r := a.files.get(fileKey{path: res.Path, dialect: includeDialect(it, f)})
@@ -1017,7 +1058,8 @@ func (a *assembler) include(it *item.Item, f *frame) {
 		done(ir.IncSkipped)
 		return
 	}
-	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1, prot: -1}
+	sub := &frame{id: id, path: res.Path, dialect: r.dialect, mode: mode, section: it.Section, depth: f.depth + 1, dspfNet: -1, prot: -1,
+		lib: lib, libSection: libSection}
 	a.assemble(r, sub)
 	if it.Section != "" && sub.found {
 		a.register(r, &it.Loc, res.Rule, mode, it.Section)

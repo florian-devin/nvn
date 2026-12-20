@@ -61,6 +61,48 @@
       "num": 0.000001
     }
   },
+  "option_defs": [
+    {
+      "name": "reltol",
+      "value": {
+        "raw": "1e-4",
+        "num": 0.0001
+      },
+      "dialect": "spectre",
+      "statement": "opts",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "scale",
+      "value": {
+        "raw": "1e-6",
+        "num": 0.000001
+      },
+      "dialect": "spectre",
+      "statement": "opts",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "temp",
+      "value": {
+        "raw": "27",
+        "num": 27
+      },
+      "dialect": "spectre",
+      "statement": "opts",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "gmin",
+      "value": {
+        "raw": "1e-12",
+        "num": 1e-12
+      },
+      "dialect": "spectre",
+      "statement": "simulatorOptions",
+      "loc": "0:4:1"
+    }
+  ],
   "stats": {
     "statements": 10,
     "ignored": {

@@ -53,5 +53,5 @@ MN3 tail en vss vss nch_svt w=1.6u l=40n m=2
 ## Fixtures
 
 `testdata/parse/hspice/`: `dollar-comments`, `lib-sections`, `option-search`,
-`option-scale`, `prot-block`, `alter`, `if-blocks`, `binned-models`,
+`option-scale`, `options-all`, `prot-block`, `alter`, `if-blocks`, `binned-models`,
 `macro-model-m`, `multiplier-propagation`.
