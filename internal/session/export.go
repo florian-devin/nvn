@@ -128,6 +128,8 @@ func (s *Session) Export(id string, req ExportRequest, start ExportStart, w io.W
 			err = export.WriteCapacitance(bw, &res, nil)
 		case "nets":
 			err = export.WriteNets(bw, &res, nil)
+		case "settings":
+			err = export.WriteSettings(bw, &res)
 		default:
 			err = export.WriteSubcircuits(bw, &res)
 		}

@@ -178,7 +178,7 @@ func (p *Presets) BaseOf(name string) string {
 }
 
 // builtinKeys are the options a built-in preset sets.
-var builtinKeys = []string{"net_names", "ignore_instance_names", "parasitic_resistors", "merge_caps", "merge_parallel_mos", "min_cap", "tolerance", "cap_tolerance", "ignore_params"}
+var builtinKeys = []string{"net_names", "ignore_instance_names", "parasitic_resistors", "merge_caps", "merge_parallel_mos", "min_cap", "tolerance", "cap_tolerance", "ignore_params", "ignore_options"}
 
 // Save writes a user preset to dir/<file stem>.toml: its options are
 // those of o that differ from the built-in preset base (default: the

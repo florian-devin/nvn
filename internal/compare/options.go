@@ -86,6 +86,14 @@ type Options struct {
 	// ModelCards compares the model cards of paired devices in netlist
 	// mode (REQ-CMP-090): ignore, flag or mismatch.
 	ModelCards string `json:"model_cards"`
+
+	// Simulator options and global parameters
+	// (specs/comparison/options-and-parameters.md, netlist mode).
+	CompareSettings      bool              `json:"compare_settings"`
+	CompareLibraryParams bool              `json:"compare_library_params"`
+	OptionMap            map[string]string `json:"option_map"`
+	IgnoreOptions        []string          `json:"ignore_options"`
+	IgnoreGlobalParams   []string          `json:"ignore_global_params"`
 }
 
 // DefaultPreset is the preset applied when none is chosen
@@ -143,10 +151,19 @@ func Defaults() Options {
 		CompareSectionParams:  true,
 		ModelParamDefaults:    []library.ModelDefaults{},
 		ModelCards:            "flag",
+		CompareSettings:       true,
+		OptionMap:             map[string]string{},
+		IgnoreOptions:         []string{},
+		IgnoreGlobalParams:    []string{},
 	}
 }
 
 var layoutIgnores = []string{"ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd"}
+
+// layoutIgnoredOptions are the output and include options that differ
+// between a test bench and an extraction (preset Schematic vs
+// post-layout).
+var layoutIgnoredOptions = []string{"post", "probe", "list", "node", "ingold", "numdgt", "measform", "search"}
 
 // ApplyPreset applies a built-in preset (names compare without case).
 func (o *Options) ApplyPreset(name string) error {
@@ -157,24 +174,28 @@ func (o *Options) ApplyPreset(name string) error {
 		o.MergeCaps, o.MergeParallelMOS = true, true
 		o.MinCap, o.Tolerance, o.CapTolerance = 0.01e-15, 0.005, 0.005
 		o.IgnoreParams = append([]string{}, layoutIgnores...)
+		o.IgnoreOptions = append([]string{}, layoutIgnoredOptions...)
 	case "schematic vs schematic":
 		o.Preset = Presets[1]
 		o.NetNames, o.IgnoreInstanceNames = "exact", false
 		o.MergeCaps, o.MergeParallelMOS = false, false
 		o.MinCap, o.Tolerance, o.CapTolerance = 0, 0, -1
 		o.IgnoreParams = []string{}
+		o.IgnoreOptions = []string{}
 	case "post-layout vs post-layout":
 		o.Preset = Presets[2]
 		o.NetNames, o.IgnoreInstanceNames = "ports", true
 		o.MergeCaps, o.MergeParallelMOS = true, true
 		o.MinCap, o.Tolerance, o.CapTolerance = 0.01e-15, 0.01, 0.02
 		o.IgnoreParams = append([]string{}, layoutIgnores...)
+		o.IgnoreOptions = []string{}
 	case "cross-simulator":
 		o.Preset = Presets[3]
 		o.NetNames, o.IgnoreInstanceNames = "exact", false
 		o.MergeCaps, o.MergeParallelMOS = false, false
 		o.MinCap, o.Tolerance, o.CapTolerance = 0, 0.0001, -1
 		o.IgnoreParams = []string{}
+		o.IgnoreOptions = []string{}
 	default:
 		return fmt.Errorf("unknown preset %q (built-in presets: %s)", name, strings.Join(Presets, ", "))
 	}
@@ -484,6 +505,11 @@ var setters = map[string]func(o *Options, v string) error{
 		o.ModelCards = v
 		return nil
 	},
+	"compare_settings":       func(o *Options, v string) (err error) { o.CompareSettings, err = parseBool(v); return },
+	"compare_library_params": func(o *Options, v string) (err error) { o.CompareLibraryParams, err = parseBool(v); return },
+	"option_map":             func(o *Options, v string) (err error) { o.OptionMap, err = parseMap(v); return },
+	"ignore_options":         func(o *Options, v string) error { o.IgnoreOptions = parseList(v); return nil },
+	"ignore_global_params":   func(o *Options, v string) error { o.IgnoreGlobalParams = parseList(v); return nil },
 	"top_contributors": func(o *Options, v string) error {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {

@@ -1,0 +1,12 @@
+version = 1
+
+[[waiver]]
+id = "w-runlvl"
+target = { kind = "option", a = "runlvl" }
+reason = "Accuracy presets are chosen per simulator"
+
+[[waiver]]
+id = "w-extra"
+target = { kind = "param", a = "extra" }
+expect = { a = "1", b = "" }
+reason = "Only used by the HSPICE measurements"

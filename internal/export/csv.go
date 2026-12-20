@@ -24,6 +24,7 @@ var Views = map[string]string{
 	"capacitance": "capacitance.csv",
 	"nets":        "nets.csv",
 	"subcircuits": "subcircuits.csv",
+	"settings":    "settings.csv",
 }
 
 func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
@@ -223,7 +224,51 @@ func WriteSubcircuits(w io.Writer, r *compare.Result) error {
 	return cw.Error()
 }
 
-// WriteCSVDir writes the four CSV files into dir (created if needed);
+// WriteSettings writes settings.csv: the settings rows
+// (specs/reports/exports.md#settings).
+func WriteSettings(w io.Writer, r *compare.Result) error {
+	cw := csv.NewWriter(w)
+	if err := cw.Write([]string{"kind", "name_a", "name_b", "status", "underlying_status", "value_a", "value_b", "flag_a", "flag_b",
+		"delta", "ignored", "waived", "source_a", "source_b", "overridden_a", "overridden_b"}); err != nil {
+		return err
+	}
+	val := func(v *compare.SettingValue) string {
+		switch {
+		case v == nil:
+			return ""
+		case v.Num != nil:
+			return num(*v.Num)
+		}
+		return v.Raw
+	}
+	src := func(side, loc, origin string) string {
+		switch {
+		case origin == "define":
+			return "-D"
+		case origin == "config":
+			return "--set"
+		case loc == "":
+			return ""
+		}
+		return sourceText(r, side, []string{loc})
+	}
+	for i := range r.Settings {
+		s := &r.Settings[i]
+		delta := ""
+		if s.Delta != nil {
+			delta = num(*s.Delta)
+		}
+		if err := cw.Write([]string{s.Kind, s.NameA, s.NameB, s.Status, s.UnderlyingStatus, val(s.ValueA), val(s.ValueB),
+			boolText(s.FlagA), boolText(s.FlagB), delta, boolText(s.Ignored), boolText(s.Waived),
+			src("a", s.LocA, s.OriginA), src("b", s.LocB, s.OriginB), strconv.Itoa(s.OverriddenA), strconv.Itoa(s.OverriddenB)}); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
+}
+
+// WriteCSVDir writes the five CSV files into dir (created if needed);
 // for a library comparison sections.csv, models.csv and
 // model-params.csv. keep filters the device rows, or the library rows
 // (nil = all).
@@ -264,6 +309,7 @@ func WriteCSVDir(dir string, r *compare.Result, keep func(int) bool, params []st
 		{"capacitance.csv", func(w io.Writer) error { return WriteCapacitance(w, r, nil) }},
 		{"nets.csv", func(w io.Writer) error { return WriteNets(w, r, nil) }},
 		{"subcircuits.csv", func(w io.Writer) error { return WriteSubcircuits(w, r) }},
+		{"settings.csv", func(w io.Writer) error { return WriteSettings(w, r) }},
 	} {
 		if err := write(x.name, x.f); err != nil {
 			return err

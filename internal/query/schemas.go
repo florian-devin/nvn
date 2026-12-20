@@ -186,3 +186,33 @@ func ModelSchema(params map[string]bool) *Schema {
 	}
 	return &Schema{Name: "models", Fields: fields, Params: params, ParamSided: true}
 }
+
+// SettingStatuses are the statuses of settings rows.
+var SettingStatuses = []string{"identical", "mismatch", "a-only", "b-only", "waived"}
+
+// SettingDialects are the dialects of the effective definition of a
+// setting.
+var SettingDialects = []string{"spice", "hspice", "eldo", "cdl", "spectre", "dspf"}
+
+// SettingsSchema is the schema of the Settings view
+// (specs/filtering/query-language.md#fields--settings-view).
+func SettingsSchema() *Schema {
+	return &Schema{Name: "settings", Fields: []*Field{
+		{Name: "status", Type: Enum, Values: SettingStatuses, Aliases: map[string]string{
+			"same": "identical", "changed": "mismatch", "missing": "a-only", "extra": "b-only", "new": "b-only",
+		}, Doc: "identical, mismatch, a-only, b-only, waived"},
+		{Name: "kind", Type: Enum, Values: []string{"option", "param"}, Aliases: map[string]string{"parameter": "param"},
+			Doc: "option or param (global parameter)"},
+		{Name: "name", Type: Text, Sided: true, Doc: "setting name"},
+		{Name: "value", Type: Text, Sided: true, Doc: "effective value as written (flag for a flag)"},
+		{Name: "delta", Type: Number, Doc: "relative difference of numeric values"},
+		{Name: "flag", Type: Bool, Doc: "the setting is a flag on a side"},
+		{Name: "overridden", Type: Bool, Doc: "a side has more than one definition"},
+		{Name: "ignored", Type: Bool, Doc: "removed by ignore_options or ignore_global_params"},
+		{Name: "library", Type: Bool, Doc: "a global parameter defined in a model library file"},
+		{Name: "waived", Type: Bool, Doc: "covered by a waiver"},
+		{Name: "dialect", Type: Enum, Values: SettingDialects, Sided: true, Doc: "dialect of the effective definition"},
+		{Name: "file", Type: Text, Sided: true, Doc: "file of the effective definition"},
+		{Name: "line", Type: Number, Sided: true, Doc: "line of the effective definition"},
+	}}
+}

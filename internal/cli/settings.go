@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
 )
 
@@ -223,4 +224,86 @@ func printBrief(t term, nl *ir.Netlist, maxDiags int) {
 		shown++
 	}
 	t.line("Settings: nvn parse --settings")
+}
+
+// printSettingsSummary prints the settings line of the nvn compare
+// summary and the first differing settings
+// (specs/comparison/options-and-parameters.md#outputs).
+func printSettingsSummary(t term, c *compare.Compare, r *compare.Result, lim summaryLimits) {
+	s := r.Summary.Settings
+	switch {
+	case s == nil:
+		return
+	case !s.Compared:
+		t.line("Settings     not compared: " + s.Reason)
+		return
+	case s.Differences == 0:
+		extra := ""
+		if s.Waived > 0 {
+			extra += fmt.Sprintf(", %d waived", s.Waived)
+		}
+		if s.Ignored > 0 {
+			extra += fmt.Sprintf(", %d ignored", s.Ignored)
+		}
+		t.line(fmt.Sprintf("Settings     identical (%d compared%s)", s.Rows-s.Ignored, extra))
+		return
+	}
+	t.line(fmt.Sprintf("Settings     %d differ (options: %d, parameters: %d)", s.Differences, s.Options, s.Params))
+	var nls [2]*ir.Netlist
+	if c.A.Design != nil {
+		nls[0] = c.A.Design.Netlist
+	}
+	if c.B.Design != nil {
+		nls[1] = c.B.Design.Netlist
+	}
+	shown := 0
+	for i := range r.Settings {
+		row := &r.Settings[i]
+		if !row.Differs() {
+			continue
+		}
+		if reached(shown, lim.differences) {
+			t.line(fmt.Sprintf("  … %d more (--max-differences 0 lists them all; see also --json)", s.Differences-shown))
+			break
+		}
+		shown++
+		name := row.NameA
+		if name == "" {
+			name = row.NameB
+		} else if row.NameB != "" && !strings.EqualFold(row.NameA, row.NameB) {
+			name += "/" + row.NameB
+		}
+		t.line(fmt.Sprintf("  %s %s: %s → %s (%s / %s)", row.Kind, name,
+			rowValue(row.ValueA, row.FlagA, row.NameA), rowValue(row.ValueB, row.FlagB, row.NameB),
+			rowWhere(nls[0], row.LocA, row.OriginA, row.NameA), rowWhere(nls[1], row.LocB, row.OriginB, row.NameB)))
+	}
+}
+
+func rowValue(v *compare.SettingValue, flag bool, name string) string {
+	switch {
+	case name == "":
+		return "—"
+	case flag || v == nil:
+		return "flag"
+	}
+	return v.Raw
+}
+
+// rowWhere writes the effective definition of one side of a settings
+// row as file:line (file name only), its origin, or "—" when the side
+// does not define the setting.
+func rowWhere(nl *ir.Netlist, loc, origin, name string) string {
+	switch {
+	case name == "":
+		return "—"
+	case origin == "define":
+		return "-D"
+	case origin == "config":
+		return "--set netlist." + strings.ToLower(name)
+	}
+	var f, l, col int
+	if _, err := fmt.Sscanf(loc, "%d:%d:%d", &f, &l, &col); err != nil || nl == nil {
+		return "-"
+	}
+	return fmt.Sprintf("%s:%d", filepath.Base(nl.FilePath(ir.FileID(f))), l)
 }

@@ -34,6 +34,7 @@ type Omitted struct {
 	Capacitance int `json:"capacitance,omitempty"`
 	Subcircuits int `json:"subcircuits,omitempty"`
 	Cells       int `json:"cells,omitempty"`
+	Settings    int `json:"settings,omitempty"`
 	LibraryRows int `json:"library_rows,omitempty"`
 	Diagnostics int `json:"diagnostics,omitempty"`
 	// Files counts the input files other than the entry files, left out
@@ -52,7 +53,8 @@ type Omitted struct {
 //     unpaired nets and nets whose resistance is outside tolerance or
 //     waived, capacitance pairs that are outside tolerance, new, removed,
 //     unmatched or waived, subcircuits with differences and cells that
-//     are not identical.
+//     are not identical, settings rows that are not identical (waived
+//     and ignored rows included).
 //   - summary: no rows, no options and run record, at most maxDiags
 //     entry files per side (no other input file) and at most maxDiags
 //     diagnostics, their messages cut to MaxSummaryMessage bytes.
@@ -86,6 +88,11 @@ func (r *Result) Reduce(detail string, keep func(int) bool, maxDiags int) *Resul
 	out.Subcircuits = filterRows(r.Subcircuits, &om.Subcircuits, func(_ int, s *SubcktRow) bool {
 		return !none && (!diffs || s.Differences > 0 || s.DevicesA != s.DevicesB)
 	})
+	if r.Settings != nil {
+		out.Settings = filterRows(r.Settings, &om.Settings, func(_ int, s *SettingRow) bool {
+			return !none && (!diffs || s.Status != diff.Identical)
+		})
+	}
 	if r.Cells != nil {
 		out.Cells = filterRows(r.Cells, &om.Cells, func(_ int, c *CellRow) bool {
 			return !none && (!diffs || c.Status != diff.Identical)

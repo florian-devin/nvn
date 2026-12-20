@@ -24,12 +24,13 @@ type Saved struct {
 	pool *parallel.Pool
 	fold bool
 
-	once struct{ st, caps, nets, subs, lib sync.Once }
+	once struct{ st, caps, nets, subs, lib, set sync.Once }
 	st   *store
 	caps *capView
 	nets *netView
 	subs *table
 	lib  *libView
+	set  *table
 }
 
 // OpenSaved prepares the queries on a result.
@@ -213,6 +214,8 @@ func (s *Saved) QueryError(view, q string) (msg, suggestion string) {
 		sc = query.NetSchema()
 	case "subckts":
 		sc = query.SubcktSchema()
+	case "settings":
+		sc = query.SettingsSchema()
 	case "library":
 		s.once.lib.Do(func() { s.lib = newLibView(s.Res, s.pool) })
 		sc = s.lib.flat.schema

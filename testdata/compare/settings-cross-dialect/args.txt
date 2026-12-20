@@ -1,0 +1,3 @@
+--set option_map=runlvl=errpreset
+--set ignore_options=prob*
+--waivers ../../testdata/compare/settings-cross-dialect/waivers.toml

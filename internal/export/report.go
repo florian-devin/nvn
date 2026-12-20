@@ -189,6 +189,9 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 		{"Net-pair caps differing", groupDigits(int64(sum.Capacitance.Outside)) + " / " + groupDigits(int64(sum.Capacitance.Pairs)), "outside ±" + pct(r.Options.CapTolerance), "mismatch"},
 		{"Unmatched nets", groupDigits(int64(sum.Nets.UnpairedA)) + " / " + groupDigits(int64(sum.Nets.UnpairedB)), "in A / in B", "warn"},
 	}
+	if ss := sum.Settings; ss != nil && ss.Compared {
+		d.Cards = append(d.Cards, reportCard{"Settings differing", groupDigits(int64(ss.Differences)) + " / " + groupDigits(int64(ss.Rows-ss.Ignored)), "options and global parameters", "mismatch"})
+	}
 	if rs := sum.Resistance; rs.Compared {
 		d.Cards = append(d.Cards, reportCard{"Net resistance differing", groupDigits(int64(rs.Outside)) + " / " + groupDigits(int64(rs.Nets)), "outside ±" + pct(r.Options.ResTolerance), "mismatch"})
 	}
@@ -222,7 +225,7 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 	if r.Library != nil {
 		libraryReport(&d, r, o)
 	} else {
-		d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), resTable(r), subcktTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
+		d.Tables = []reportTable{deviceTable(r, o.Keep), capTable(r), netTable(r), resTable(r), subcktTable(r), settingsTable(r), waiverTable(r), scopeTable(r), inputTable(r), optionTable(r)}
 	}
 	return tmpl.Execute(w, d)
 }
@@ -447,6 +450,75 @@ func subcktTable(r *compare.Result) reportTable {
 			}
 			row(s.Cell, "", s.Path, status, s.DevicesA, s.DevicesB, s.Differences)
 		}
+	}
+	return t
+}
+
+// settingsTable lists the simulator options and global parameters: the
+// differences, then ignored and identical rows behind a checkbox
+// (specs/reports/exports.md#settings).
+func settingsTable(r *compare.Result) reportTable {
+	t := reportTable{ID: "settings", Title: "Settings", Empty: "No option or global parameter.",
+		Toggle: "identical", ToggleLabel: "Include identical and ignored settings",
+		Head: []reportCol{{"Status", false}, {"Kind", false}, {"Name A", false}, {"Name B", false}, {"Value A", false}, {"Value B", false},
+			{"Δ", true}, {"Source A", false}, {"Source B", false}, {"Waived by", false}}}
+	ss := r.Summary.Settings
+	switch {
+	case ss == nil:
+		return t
+	case !ss.Compared:
+		t.Note = "Not compared: " + ss.Reason + "."
+		return t
+	}
+	t.Open = ss.Differences > 0
+	val := func(v *compare.SettingValue, flag bool, name string) string {
+		switch {
+		case name == "":
+			return "—"
+		case flag || v == nil:
+			return "flag"
+		}
+		return v.Raw
+	}
+	src := func(side, loc, origin string) string {
+		switch {
+		case origin == "define":
+			return "-D"
+		case origin == "config":
+			return "--set"
+		}
+		return sourceText(r, side, []string{loc})
+	}
+	for i := range r.Settings {
+		x := &r.Settings[i]
+		if len(t.Rows) >= maxRows {
+			t.Hidden++
+			continue
+		}
+		label := statusLabel[x.Status]
+		if x.Status == diff.Mismatch {
+			label = "≠ Value"
+		}
+		if x.Status == diff.Waived {
+			label += " (" + x.UnderlyingStatus + ")"
+		}
+		class := ""
+		if x.Status == diff.Identical || x.Ignored {
+			class = "identical"
+			if x.Ignored {
+				label += " (ignored)"
+			}
+		}
+		delta := ""
+		var dv float64
+		if x.Delta != nil {
+			delta, dv = signedPct(*x.Delta), math.Abs(*x.Delta)
+		}
+		t.Rows = append(t.Rows, reportRow{Class: class, Cells: []reportCell{
+			{Text: label, Class: "st-" + x.Status}, text(x.Kind), {Text: orDash(x.NameA), Class: "mono a"}, {Text: orDash(x.NameB), Class: "mono b"},
+			{Text: val(x.ValueA, x.FlagA, x.NameA), Class: "mono a"}, {Text: val(x.ValueB, x.FlagB, x.NameB), Class: "mono b"},
+			numCell(dv, delta), {Text: src("a", x.LocA, x.OriginA), Class: "mono"}, {Text: src("b", x.LocB, x.OriginB), Class: "mono"},
+			{Text: strings.Join(x.WaivedBy, ", "), Class: "mono"}}})
 	}
 	return t
 }
