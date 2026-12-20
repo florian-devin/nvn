@@ -1,6 +1,6 @@
 # Embedded window
 
-> Status: Implemented (1.4, not yet released)
+> Status: Implemented (released in v1.4.0, 2026-12-17)
 > Related: [the nvn command](nvn-command.md#browser-launch), [ADR-0009](../adr/0009-embedded-chromium-window.md),
 > [offline and packaging](../architecture/offline-and-packaging.md), [security](../architecture/security.md),
 > [testing](../quality/testing.md#embedded-window-tests)
