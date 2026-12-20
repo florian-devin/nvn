@@ -183,14 +183,16 @@ sections, coupling capacitors counted once, black-box instances built from
 Back-annotation of a SPEF file onto the netlist of the same cell stays a
 candidate.
 
-## 1.4 — Embedded window (implemented, not yet released)
+## 1.4 — Embedded window (v1.4.0, 2026-12-17)
 
 Open the UI in nvn's own window, drawn by a Chromium engine (CEF) shipped
 with nvn, on hosts with no browser installed; Firefox stays the fallback
 ([embedded window](cli/embedded-window.md),
 [ADR-0009](adr/0009-embedded-chromium-window.md), REQ-CLI-010…023,
 REQ-UI-021…023, REQ-API-002). Questions OQ-20…23 answered by the
-product owner on 2026-12-15.
+product owner on 2026-12-15. Released as v1.4.0 on 2026-12-17; v1.4.1
+(the same day) makes the window resizable, gives it the nvn icon and a
+dark title bar.
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
@@ -201,24 +203,26 @@ product owner on 2026-12-15.
 | 5 | `feat/window-launch` (done) | Runtime lookup, selection order and modes, options, config keys, private environment, lifecycle, terminal output, user guide and man page (REQ-CLI-010…012, 015, 020, 021, 023). | Go tests with a fake helper; window smoke tests green on both architectures. |
 | 6 | `feat/window-release` (done) | Full and `nvn-cli` archives; end-to-end suite in the real window (Playwright over the `window_test` helper's debugging port); smoke tests for closing the window, other origins and a packet capture. | End-to-end suite in the real window green on both architectures; release archives checked. |
 
-## 1.5 — AI agents
+## 1.5 — AI agents (v1.5.0)
 
 Make nvn efficient to drive from an AI agent: bounded machine-readable
 output, targeted queries on a result, machine-readable errors and help,
 job sizing, an agent skill shipped with nvn and an MCP server. Every
 output is short by default and detailed on request, because an agent
 pays for every byte it reads. Requested by the product owner on
-2026-12-18.
+2026-12-18. All seven steps are done (#41 to #47); #48 calibrated
+`nvn estimate` on measurements, and #49 and #50 made partial pairing of
+symmetric slices prefer equal names and defer ambiguous pairs.
 
 | Step | Content | Exit criteria |
 | --- | --- | --- |
-| 1 | `--json-detail summary\|differences\|all` for `nvn compare` and `nvn parse`; `--view` also filters the JSON (REQ-CLI-024; release note: behaviour change of `--view`). | Reduced documents follow the schema; summary of a few kilobytes. |
-| 2 | `nvn query`: paged rows and row details of a saved result, without comparing again. | Query tests on the golden results. |
-| 3 | Machine-readable errors and help: usage error codes, suggestions, `--error-format json`, help examples, `nvn help query`, `nvn help codes`, `nvn schema`, JSON for `version` and `presets`. | Tests of every new output. |
-| 4 | Agent ergonomics: no UI without a terminal, `--progress json`, banner on standard error, hints on frequent diagnostics. | Tests without a TTY. |
-| 5 | `nvn estimate`: memory, cores and an LSF line from the input sizes, without parsing (REQ-CLI-028). | Estimate checked against the scaling tests: the estimated peak stays above the measured peak. |
-| 6 | Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`, REQ-CLI-029). | Skill test (size, valid commands and topics); `tools/gendocs` writes it. |
-| 7 | `nvn mcp`: MCP server on standard input and output, tools running the commands in child processes, concurrent and cancellable (REQ-CLI-030). | End-to-end tests with a JSON-RPC test client. |
+| 1 | (done) `--json-detail summary\|differences\|all` for `nvn compare` and `nvn parse`; `--view` also filters the JSON (REQ-CLI-024; release note: behaviour change of `--view`). | Reduced documents follow the schema; summary of a few kilobytes. |
+| 2 | (done) `nvn query`: paged rows and row details of a saved result, without comparing again. | Query tests on the golden results. |
+| 3 | (done) Machine-readable errors and help: usage error codes, suggestions, `--error-format json`, help examples, `nvn help query`, `nvn help codes`, `nvn schema`, JSON for `version` and `presets`. | Tests of every new output. |
+| 4 | (done) Agent ergonomics: no UI without a terminal, `--progress json`, banner on standard error, hints on frequent diagnostics. | Tests without a TTY. |
+| 5 | (done) `nvn estimate`: memory, cores and an LSF line from the input sizes, without parsing (REQ-CLI-028). | Estimate checked against the scaling tests: the estimated peak stays above the measured peak. |
+| 6 | (done) Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`, REQ-CLI-029). | Skill test (size, valid commands and topics); `tools/gendocs` writes it. |
+| 7 | (done) `nvn mcp`: MCP server on standard input and output, tools running the commands in child processes, concurrent and cancellable (REQ-CLI-030). | End-to-end tests with a JSON-RPC test client. |
 
 ## After 1.0 (candidates)
 

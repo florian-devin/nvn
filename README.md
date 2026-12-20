@@ -18,13 +18,13 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-The latest release is **v1.3.0**. Milestones M1 to M8 of the
-[roadmap](specs/roadmap.md) and releases 1.1, 1.2 and 1.3 are delivered.
+The latest release is **v1.5.0**. Milestones M1 to M8 of the
+[roadmap](specs/roadmap.md) and releases 1.1 to 1.5 are delivered.
 The full specification lives in [`specs/`](specs/README.md).
 
 ### Implemented features
 
-Available in the latest release (v1.3.0):
+Available in the latest release (v1.5.0):
 
 - **Inputs**: one or more files, or a folder, per side; gzipped files;
   entry files of a folder discovered automatically.
@@ -47,7 +47,7 @@ Available in the latest release (v1.3.0):
 - **Model library comparison**: two SPICE model libraries compared
   section by section, model by model and bin by bin
   (`nvn compare --libraries`).
-- **User interface** (opened in Firefox): Load & configure screen,
+- **User interface** (in nvn's own window, or in Firefox): Load & configure screen,
   Devices, Capacitance, Net mapping, Subcircuits and Side-by-side source
   tabs, Models and Sections tabs in library mode, detail panel,
   reclassification, cross-links and URL state.
@@ -61,6 +61,14 @@ Available in the latest release (v1.3.0):
 - **Multi-core and memory aware**: uses every CPU core allocated to the
   job (LSF slots, cgroup quota, affinity) and never more, and checks the
   job's memory limit before loading.
+- **Embedded window (1.4)**: nvn opens its UI in a window of its own,
+  drawn by a Chromium engine shipped in the full release archive, on
+  hosts with no browser installed; Firefox stays the fallback
+  ([spec](specs/cli/embedded-window.md)).
+- **AI agents (1.5)**: bounded JSON output (`--json-detail`), queries on
+  a saved result (`nvn query`), machine-readable errors and help, job
+  sizing (`nvn estimate`), an agent skill (`nvn help agents`) and an MCP
+  server (`nvn mcp`) ([roadmap](specs/roadmap.md#15--ai-agents-v150)).
 - **Offline**: the UI, fonts and icons are embedded in the binary; nvn
   never uses the network. Embedded user guide (`/docs`), man page, and
   bash, zsh and tcsh completions.
@@ -74,18 +82,6 @@ nvn compare schematic.cdl layout.dspf --json result.json --report report.html
 nvn compare a.sp b.scs --preset "Schematic vs schematic" --set tolerance=1%
 go run ./tools/gennetlist -format dspf -cells 1000 -size 100MB -o chain.dspf
 ```
-
-### In progress
-
-- **Embedded window (1.4)**: nvn opens its UI in a window of its own,
-  drawn by a Chromium engine shipped in the release archive, on hosts with
-  no browser installed; Firefox stays the fallback
-  ([spec](specs/cli/embedded-window.md)). Implemented on `main`, not yet
-  released.
-- **AI agents (1.5)**: bounded JSON output (`--json-detail`), queries on
-  a saved result, machine-readable errors, job sizing, an agent skill and
-  an MCP server ([roadmap](specs/roadmap.md#15--ai-agents)). All seven
-  steps are on `main`.
 
 ### Known limitations
 
