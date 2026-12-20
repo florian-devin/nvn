@@ -51,7 +51,7 @@ The Capacitance tab replaces these with its own summary cards
 | Capacitance | pairs outside tolerance |
 | Net mapping | nets (A side) |
 | Subcircuits | cells or instance groups |
-| Options | settings that differ (unwaived), neutral tone ([Options](options.md)) |
+| Options | settings that differ (unwaived), warning tone ([Options](options.md)) |
 | Side-by-side source | — |
 
 In library mode the tabs and stat cards are those of the
@@ -75,7 +75,8 @@ only, and the capacitance card opens the Capacitance tab. The fragment
 state (REQ-FLT-004): changing tab and following a cross-link add a
 history entry, editing the query, sort or selection replaces it, and
 reloading the page restores it once the latest run is loaded. The Load
-screen is `#/load`. Keys `1`–`5` switch tabs. The Subcircuits tab shows no
+screen is `#/load`. Keys `1`–`5` switch tabs (`1`–`6` since 1.6, with
+the [Options](options.md) tab). The Subcircuits tab shows no
 count.
 
 ## Implementation notes (1.2 step 5)

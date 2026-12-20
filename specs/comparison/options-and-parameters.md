@@ -70,14 +70,31 @@ reads.
 - A `-D NAME=VALUE` (or a Load screen parameter) overrides the parameter
   of that name: it is the effective definition, with `origin = "define"`,
   and the file definitions are overridden.
+- A definition read from a **model library file** (a file matched by
+  `model_library_globs`, reached through `.lib path section` or a
+  Spectre `include … section=`, and the files they include:
+  [REQ-INC-007](../input/includes-and-libraries.md#model-libraries)) is
+  marked `library = true`, with its section. A PDK corner section often
+  defines hundreds of parameters: they are kept (expressions of the
+  netlist use them) but are not settings by default. `nvn parse
+  --settings` counts them and lists them only with `--library`, and the
+  comparison pairs them only with `compare_library_params = true`
+  (default `false`). A parameter defined both in a library file and in
+  a netlist file is a setting when its effective definition is in a
+  netlist file. Options are never library definitions: an option
+  statement in a library file applies to the simulation and is a setting.
 
 ### Effective definition
 
 - **REQ-PAR-062** The effective definition of a setting MUST be its last
   definition in reading order, as the simulators nvn reads apply it; the
-  others are overridden. Names follow the name-case rule of their
-  dialect: case-insensitive in the SPICE family; a Spectre option or
-  parameter name is case-sensitive (`Temp` is not `temp`). A setting
+  others are overridden. Setting names are compared **without case** in
+  every dialect, Spectre included, as nvn already does for parameter
+  names (the expression scope and `ir.Key` fold case; see the
+  [Spectre implementation notes](../parsing/dialects/spectre.md#implementation-notes-m3)):
+  `Temp` and `temp` in one Spectre side are one setting, the later one
+  effective. The spelling of the effective definition is kept for
+  display. A setting
   defined more than once with different values raises `PAR-I-OVERRIDDEN`
   at the effective definition, with the overridden locations as related
   locations (one diagnostic per setting).
@@ -100,7 +117,11 @@ per-device memory.
   options, then the global parameters, each sorted by name, with the
   effective value, `flag` for a flag, the location of the effective
   definition (`file:line`, or its origin), and the overridden
-  definitions indented under it. `all` is the default.
+  definitions indented under it. `all` is the default. Each list shows
+  at most `--max-settings N` settings (default 50, `0` lists them all)
+  and ends with `… K more (--max-settings 0 lists them all)`; library
+  parameters are counted on one line (`+ 412 library parameters
+  (--library lists them)`) unless `--library` is given.
 
 ```
 Options (4)
@@ -120,14 +141,28 @@ Parameters (2)
   flag, dialect, statement, subckt, loc, origin, overridden}`, where
   `value` is a [value](../parsing/intermediate-representation.md#implementation-notes-m2)
   and `overridden` lists the earlier definitions in the same shape.
-  Spectre settings carry their name as written; the list is sorted by
-  key. The document has no limit: its size follows the statements, not
-  the devices.
+  Each entry also has `library` (and `section`). Names are written as
+  in the effective definition; the lists are sorted by lower-case name.
+  `--max-settings` and `--library` bound the lists as in text, and the
+  document counts what it leaves out (`omitted`: `options`, `params`,
+  `library_params`).
 - `--settings` cannot be combined with `--tree` or `--sections`
   (usage error); it ignores `--json-detail`.
 - The default parse report and `--json-detail summary` count the
-  settings (`options`, `params`); the IR (`--json`) holds every
-  definition ([IR](../parsing/intermediate-representation.md#simulator-options)).
+  settings (`options`, `params`, `library_params`); the IR (`--json`)
+  holds every definition ([IR](../parsing/intermediate-representation.md#simulator-options)).
+
+### Brief report: `nvn parse --brief`
+
+- `--brief` prints, instead of the report, a text whose size does not
+  grow with the inputs: entry files (at most `--max-diagnostics`) with
+  dialects, the number of files read and of unresolved includes, top
+  cell candidates (at most 5), counts of subcircuits, elements per kind,
+  nets, models, options, global parameters and library parameters,
+  diagnostic counts per severity and the first `--max-diagnostics`
+  diagnostics, then the hint `Settings: nvn parse --settings`. It is the
+  text form of `--json-detail summary` and is what the MCP `parse` tool
+  returns by default ([MCP server](../cli/nvn-command.md#mcp-server-nvn-mcp)).
 
 ## Comparing two netlists
 
@@ -135,15 +170,19 @@ Parameters (2)
 
 - **REQ-CMP-100** In netlist mode, with `compare_settings = true`
   (default), the effective settings of the two sides MUST be paired by
-  kind (option or parameter) and name, the name compared without case
-  when either side is of the SPICE family and with case between two
-  Spectre sides, after `option_map` (`{ "a name" = "b name" }`, applied
+  kind (option or parameter) and name, compared without case on every
+  side ([REQ-PAR-062](#effective-definition)), after `option_map` (`{ "a name" = "b name" }`, applied
   to options only). Each pair, and each setting found on one side only,
   gives a **settings row**.
 - Option names are never translated between simulators: HSPICE `runlvl`
   and Spectre `errpreset` are different options unless `option_map`
   pairs them. A side read from a SPEF file has no settings: when either
   side is SPEF, settings are not compared and the summary says why.
+- Library parameters ([global parameters](#global-parameters)) are
+  paired only with `compare_library_params = true`. A PDK change is
+  usually seen elsewhere: in the include tree (another section or file)
+  and through the devices whose models change
+  ([REQ-CMP-090](model-libraries.md#model-cards-in-netlist-comparisons)).
 - Library mode has its own [section parameters](model-libraries.md#section-parameters);
   settings rows are netlist mode only.
 
@@ -179,17 +218,20 @@ Parameters (2)
   *Schematic vs post-layout* sets `ignore_options = ["post", "probe",
   "list", "node", "ingold", "numdgt", "measform", "search"]`, output and
   include options that differ between a test bench and an extraction.
-- **REQ-CMP-102** Settings rows MUST NOT change the topology verdict,
-  the device statuses or the `differences` count. They count for the
-  exit code only when `fail_on_settings = true` (default `false`): then
-  an unwaived settings row that is not `identical` makes `nvn compare
-  --fail-on any` exit with 1. The summary reports them on their own
-  (`settings`: compared, identical, mismatch, a-only, b-only, waived,
-  ignored).
-- Changing `tolerance`, `ignore_options`, `ignore_global_params`,
-  `fail_on_settings` or waivers re-classifies settings rows without
+- **REQ-CMP-102** An unwaived settings row that is not `identical` (and
+  not ignored) MUST make `nvn compare --fail-on any` (the default) exit
+  with 1, like a parameter mismatch; `--fail-on topology` and `never`
+  ignore it. Settings rows MUST NOT change the topology verdict, the
+  device statuses or the device `differences` count: the summary
+  reports them on their own (`settings`: compared, identical, mismatch,
+  a-only, b-only, waived, ignored). To accept a known difference, waive
+  the row, ignore the setting (`ignore_options`, `ignore_global_params`)
+  or turn the comparison off (`compare_settings = false`).
+- Changing `tolerance`, `ignore_options`, `ignore_global_params` or
+  waivers re-classifies settings rows without
   re-matching ([pipeline](pipeline.md#re-evaluation-without-re-matching));
-  `option_map` and `compare_settings` invalidate the result.
+  `option_map`, `compare_settings` and `compare_library_params`
+  invalidate the result.
 
 ### Settings row
 
@@ -204,6 +246,7 @@ Parameters (2)
 | `loc_a`, `loc_b`, `origin_a`, `origin_b` | Effective definition of each side. |
 | `overridden_a`, `overridden_b` | Number of overridden definitions per side (the definitions themselves are in the detail). |
 | `dialect_a`, `dialect_b`, `statement_a`, `statement_b` | Dialect and Spectre statement name of the effective definitions. |
+| `library` | A global parameter whose effective definition is in a model library file on a side (only with `compare_library_params`). |
 
 Rows are ordered by kind (options first), then by key of the A name, then
 B-only rows by key of the B name.
@@ -242,6 +285,24 @@ reason = "Extraction deck uses the signoff accuracy"
 - `nvn mcp`: the `parse` tool lists the settings of one netlist; the
   `compare` and `query` tools reach the rows above
   ([MCP server](../cli/nvn-command.md#mcp-server-nvn-mcp)).
+
+## Changes to existing outputs
+
+Implementing this spec changes outputs that exist today; each step
+updates its golden files and the release note lists the changes:
+
+- Step 2 (parser): the IR JSON (`nvn parse --json`) gains `option_defs`;
+  `.temp` is no longer counted among the ignored statements of
+  `stats` (it is the option `temp`); `PAR-I-OVERRIDDEN` appears on
+  netlists that define an option or a global parameter twice with
+  different values. `scale`, `scalm` and `search` keep their effect.
+- Step 3 (`nvn parse`): the report and the parse summary gain the
+  settings counts.
+- Step 4 (comparison): the result JSON gains `settings` and the
+  summary `settings`, the text summary the settings line, and
+  **`nvn compare` exits with 1 when options or global parameters
+  differ** (unwaived, not ignored), where 1.5 exited with 0
+  (REQ-CMP-102).
 
 ## Not in this version
 

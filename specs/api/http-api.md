@@ -85,7 +85,7 @@ with heartbeats, and `POST /quit`.
 | --- | --- |
 | `POST /runs` | Start a comparison with `{options}` → `{job, run}`; the summary says which `mode` ran (`netlists` or `libraries`). |
 | `GET /runs/{run}` | Summary ([pipeline](../comparison/pipeline.md#result-summary)). |
-| `PATCH /runs/{run}/classification` | Change `tolerance`, `ignore_params`, `compare_params`, `ignore_params_for`, `model_cards`, `ignore_options`, `ignore_global_params`, `fail_on_settings`; synchronous re-evaluation; returns the new summary. |
+| `PATCH /runs/{run}/classification` | Change `tolerance`, `ignore_params`, `compare_params`, `ignore_params_for`, `model_cards`, `ignore_options`, `ignore_global_params`; synchronous re-evaluation; returns the new summary. |
 | `GET /runs/{run}/devices` | Paged device pairs with facets. |
 | `GET /runs/{run}/devices/{pair}` | Full detail: terminals, parameters, origins, source references, explanation, closest candidate. |
 | `GET /runs/{run}/caps` | Paged net pairs; view parameters `unit`, `ground_merge`, `outside_only`. |

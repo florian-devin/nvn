@@ -43,5 +43,7 @@ they differ ([options and parameters](../../comparison/options-and-parameters.md
 
 The tab is the fifth result tab, before *Side-by-side source*; its count
 is the number of unwaived settings rows that are not `identical`, shown
-in the neutral tone (settings never change the topology verdict). Keys
+in the warning tone: they fail `nvn compare --fail-on any` but never
+change the topology verdict. The run line meta text adds
+"· N settings differ" when the count is not zero. Keys
 `1`–`6` follow the tabs shown. In library mode the tab is hidden.

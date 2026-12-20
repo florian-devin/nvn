@@ -131,7 +131,7 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
 | `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
 | `--no-diagnostics` | Replace the *Diagnostics* list of the text summary with one line that counts them. The diagnostics still count for `--strict` and are in the JSON result. |
-| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches, capacitance and resistance differences. Settings rows count only with `fail_on_settings = true` (REQ-CMP-102), and never with `topology`. |
+| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches, capacitance and resistance differences. With `any`, a simulator option or global parameter that differs also counts (REQ-CMP-102); `topology` ignores it. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
 | `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
@@ -170,9 +170,13 @@ and `--tree` cannot be combined. A duplicate section
 global parameters of the side instead of the report, and with `--json
 FILE` writes them as a `nvn.parse-settings/1` document
 ([REQ-CLI-031](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings)).
-It cannot be combined with `--tree` or `--sections`. The default report
-ends with the counts of options and global parameters and the line
-`Settings: nvn parse --settings`.
+`--max-settings N` (default 50, `0` all) bounds each list and
+`--library` adds the parameters of model library files. It cannot be
+combined with `--tree` or `--sections`. `--brief` prints a short report
+whose size does not grow with the inputs
+([brief report](../comparison/options-and-parameters.md#brief-report-nvn-parse---brief)).
+The default report ends with the counts of options, global parameters
+and library parameters and the line `Settings: nvn parse --settings`.
 
 ## Query mode: `nvn query`
 
@@ -360,11 +364,14 @@ tools, without a shell:
   - `query` {`result`, `view`, `query`, `sort`, `limit`, `offset`,
     `id`}: `nvn query`.
   - `estimate` {`a`, `b`, `args`}: `nvn estimate`.
-  - `parse` {`a`, `settings`, `args`}: `nvn parse` on one side. By
-    default it returns the parse summary (`--json - --json-detail
-    summary`); `settings` (`options`, `params` or `all`) returns
-    `nvn parse --settings` instead. `--json` and `--tree` in `args` are
-    refused (REQ-CLI-032).
+  - `parse` {`a`, `settings`, `args`}: `nvn parse` on one side, as
+    short text like `compare`. By default it returns `nvn parse
+    --brief` with 5 diagnostics; `settings` (`options`, `params` or
+    `all`) returns `nvn parse --settings` with at most 20 settings per
+    list instead. `args` asks for more (`--max-settings`,
+    `--max-diagnostics`, `--library`); `--json`, `--tree` and
+    `--sections` there are refused. `structuredContent` gives
+    `exit_code` (REQ-CLI-032).
   - `help` {`topic`, `arg`}: `agents`, `fields`, `codes`, a command,
     `results` and `jobs` (the reference pages of the skill),
     `resources`.

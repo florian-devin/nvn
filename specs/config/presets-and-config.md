@@ -125,8 +125,8 @@
 | `model_cards` | `ignore` \| `flag` \| `mismatch` | `flag` | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) (netlist mode) |
 | `compare_settings` | bool | `true` | [options and parameters](../comparison/options-and-parameters.md#pairing) (netlist mode) |
 | `option_map` | table | `{}` | [options and parameters](../comparison/options-and-parameters.md#pairing) |
+| `compare_library_params` | bool | `false` | [options and parameters](../comparison/options-and-parameters.md#pairing) |
 | `ignore_options`, `ignore_global_params` | list of globs | `[]` | [options and parameters](../comparison/options-and-parameters.md#statuses) |
-| `fail_on_settings` | bool | `false` | [options and parameters](../comparison/options-and-parameters.md#statuses) |
 
 ## Netlist reading options
 

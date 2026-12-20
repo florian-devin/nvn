@@ -102,6 +102,10 @@ type OptionDef struct {
 }
 ```
 
+`ParamDef` of a top-level parameter also records `Library` (read from a
+model library file) and its `Section`, and `Origin = "define"` for a
+`-D` override.
+
 `OptionDefs` keeps every option definition of the side, the ones nvn
 applies included (REQ-PAR-060); `Params` keeps every top-level parameter
 definition (REQ-PAR-061). The effective definition of a name is the last

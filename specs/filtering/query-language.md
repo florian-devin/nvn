@@ -168,6 +168,7 @@ Unqualified fields match either side; `a.` / `b.` target one side.
 | `flag` | boolean | The setting is a flag on a side. |
 | `overridden` | boolean | A side has more than one definition. |
 | `ignored` | boolean | Removed by `ignore_options` or `ignore_global_params`. |
+| `library` | boolean | A global parameter defined in a model library file (rows exist only with `compare_library_params`). |
 | `waived` | boolean | Covered by a waiver. |
 | `dialect` | enum | Dialect of the effective definition. |
 | `file`, `line` | text, number | Location of the effective definition. |
