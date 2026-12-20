@@ -115,9 +115,6 @@
     },
     {
       "name": "probe",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "hspice",
       "loc": "0:2:1"
@@ -161,9 +158,6 @@
     },
     {
       "name": "list",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "hspice",
       "loc": "0:5:1"

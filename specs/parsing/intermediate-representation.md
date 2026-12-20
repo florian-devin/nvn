@@ -235,6 +235,7 @@ additions:
   from model library files. `Netlist.OptionSettings` and
   `ParamSettings` give the effective and overridden definitions by
   lower-case name; `PAR-I-OVERRIDDEN` is raised once the side is read.
+- A flag is written without `value` in `option_defs`.
 - Only the last definition of a global parameter takes the evaluated
   value of an expression; an overridden one keeps its own expression.
 - In a Spectre file, the options of a `simulator lang=spice` part have

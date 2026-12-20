@@ -123,9 +123,6 @@
     },
     {
       "name": "post",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "spice",
       "loc": "0:8:1"

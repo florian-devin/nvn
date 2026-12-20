@@ -22,12 +22,16 @@ func parseUsage() string {
 Parse the netlist of one side (the PATHs are its entry files, read in
 order) and print its files, include tree, subcircuits, device counts and
 diagnostics. With --sections, list the library sections of the entry
-files instead, each read as in a library comparison.
+files instead, each read as in a library comparison. With --settings,
+list the simulator options and global parameters (effective value,
+location, overridden definitions). --brief prints a short report.
 
 Examples:
   nvn parse top.sp -I models/ --tree
   nvn parse pex/ --json - --json-detail summary
   nvn parse --sections models.lib
+  nvn parse top.cir --settings options
+  nvn parse top.scs --brief
 
 Options:
 `)
@@ -162,6 +166,12 @@ func runParse(env Env, o options) (code int) {
 	if o.jsonDetail != "" && o.jsonOut == "" {
 		return usageFail(env, usagef("--json-detail needs --json FILE"))
 	}
+	if o.settings != "" && (o.tree || o.sections || o.brief) {
+		return usageFail(env, usagef("--settings cannot be used with --tree, --sections or --brief"))
+	}
+	if o.brief && (o.tree || o.sections) {
+		return usageFail(env, usagef("--brief cannot be used with --tree or --sections"))
+	}
 	l, err := loadLayers(env, o)
 	if err != nil {
 		return usageFail(env, err)
@@ -217,9 +227,12 @@ func runParse(env Env, o options) (code int) {
 			}
 			w = f
 		}
-		if o.jsonDetail == compare.DetailSummary {
+		switch {
+		case o.settings != "":
+			err = writeSettings(w, nl.Settings(o.settingsQuery()))
+		case o.jsonDetail == compare.DetailSummary:
 			err = writeParseSummary(w, nl, o.maxDiagnostics)
-		} else {
+		default:
 			err = ir.WriteJSON(w, nl)
 		}
 		if f != nil {
@@ -236,9 +249,15 @@ func runParse(env Env, o options) (code int) {
 	if toStdout {
 		t.w = env.Stderr
 	}
-	if o.tree {
+	switch {
+	case toStdout:
+	case o.settings != "":
+		printSettings(t, nl, nl.Settings(o.settingsQuery()), o.settings, env.Cwd)
+	case o.tree:
 		printTree(t, nl)
-	} else if !toStdout {
+	case o.brief:
+		printBrief(t, nl, o.maxDiagnostics)
+	default:
 		printReport(t, env.Version, alloc, nl)
 	}
 	counts := nl.Counts()
@@ -455,7 +474,9 @@ func printReport(t term, version string, a resources.Allocation, nl *ir.Netlist)
 		t.line(fmt.Sprintf("  %-10s %d", k, kinds[ir.DeviceKind(k)]))
 	}
 	t.line(fmt.Sprintf("  nets: %d (distinct node names per subcircuit, summed)", nets))
-	t.line(fmt.Sprintf("  models: %d, parameters: %d, statements: %d", len(nl.Models), len(nl.Params), nl.Stats.Statements))
+	sc := nl.CountSettings()
+	t.line(fmt.Sprintf("  models: %d, statements: %d", len(nl.Models), nl.Stats.Statements))
+	t.line(fmt.Sprintf("  options: %d, global parameters: %d, library parameters: %d (Settings: nvn parse --settings)", sc.Options, sc.Params, sc.LibraryParams))
 	if len(nl.Stats.Ignored) > 0 {
 		var ig []string
 		for _, k := range sortedKeys(nl.Stats.Ignored) {

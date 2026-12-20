@@ -33,8 +33,13 @@ type parseSummary struct {
 	TopElements int                   `json:"top_elements"`
 	Nets        int                   `json:"nets"`
 	Models      int                   `json:"models"`
-	Params      int                   `json:"params"`
-	Stats       ir.Stats              `json:"stats"`
+	// Params counts the global parameters, LibraryParams those whose
+	// effective definition is in a model library file, Options the
+	// options (REQ-CLI-031).
+	Params        int      `json:"params"`
+	LibraryParams int      `json:"library_params"`
+	Options       int      `json:"options"`
+	Stats         ir.Stats `json:"stats"`
 	// DiagnosticCounts counts the diagnostics by severity; Diagnostics
 	// lists the first ones (--max-diagnostics) and OmittedDiagnostics
 	// counts the others.
@@ -52,9 +57,11 @@ func writeParseSummary(w io.Writer, nl *ir.Netlist, maxDiags int) error {
 	s := parseSummary{
 		Schema: ParseSummarySchema, Side: nl.Side, Files: []*ir.File{},
 		Includes: map[ir.IncludeStatus]int{}, Subckts: len(subs), Elements: kinds, Nets: nets,
-		Models: len(nl.Models), Params: len(nl.Params), Stats: nl.Stats,
+		Models: len(nl.Models), Stats: nl.Stats,
 		DiagnosticCounts: nl.Counts(), Diagnostics: nl.Diags, DiagOverflow: nl.DiagOverflow,
 	}
+	sc := nl.CountSettings()
+	s.Params, s.LibraryParams, s.Options = sc.Params, sc.LibraryParams, sc.Options
 	for _, f := range nl.Files {
 		if f.IncludedAt == nil && (maxDiags <= 0 || len(s.Files) < maxDiags) {
 			s.Files = append(s.Files, f)

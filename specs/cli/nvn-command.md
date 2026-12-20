@@ -175,8 +175,10 @@ FILE` writes them as a `nvn.parse-settings/1` document
 combined with `--tree` or `--sections`. `--brief` prints a short report
 whose size does not grow with the inputs
 ([brief report](../comparison/options-and-parameters.md#brief-report-nvn-parse---brief)).
-The default report ends with the counts of options, global parameters
-and library parameters and the line `Settings: nvn parse --settings`.
+The default report counts options, global parameters and library
+parameters with the hint `Settings: nvn parse --settings`, and the
+parse summary (`--json-detail summary`) has `options`, `params` (global
+parameters, one per name) and `library_params`.
 
 ## Query mode: `nvn query`
 
@@ -347,8 +349,8 @@ tools, without a shell:
   returns what it prints: the answers are those of the command line,
   bounded the same way, and each process has its own memory limit and
   cores. Tool calls run concurrently and the server keeps answering
-  (`ping`, `tools/list`) meanwhile; one `compare` or `estimate` runs at
-  a time, since each uses every core of the job. `notifications/cancelled`
+  (`ping`, `tools/list`) meanwhile; one `compare`, `parse` or `estimate`
+  runs at a time, since each uses every core of the job. `notifications/cancelled`
   kills the process of the call, which then gets no answer; so does the
   end of standard input, for every call still running, and the death of
   the server (`Pdeathsig` on Linux). A command killed by a signal (most

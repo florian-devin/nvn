@@ -79,9 +79,6 @@
     },
     {
       "name": "post",
-      "value": {
-        "raw": ""
-      },
       "flag": true,
       "dialect": "hspice",
       "loc": "0:2:1"

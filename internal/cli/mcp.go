@@ -31,7 +31,7 @@ const mcpUsage = `Usage: nvn mcp
 
 Serve nvn to an AI agent: a Model Context Protocol server reading
 JSON-RPC messages on standard input and writing answers on standard
-output, one per line. Tools: compare, query, estimate, help. Logs go to
+output, one per line. Tools: compare, query, parse, estimate, help. Logs go to
 standard error. Register it in an agent, for example:
 
   {"mcpServers": {"nvn": {"command": "nvn", "args": ["mcp"]}}}
@@ -43,7 +43,7 @@ standard error. Register it in an agent, for example:
 var mcpVersions = []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 // mcpInstructions are given to the agent with the server identity.
-const mcpInstructions = `nvn compares two netlists (SPICE, CDL, Spectre, DSPF, SPEF). Call compare once: it writes a result file and returns a short summary. Then call query on that result for rows (devices, nets, caps, subckts, diagnostics), 20 at a time; never compare again to see other rows. For inputs over about 1 GB call estimate first. help topic=agents gives the workflow, help topic=fields the query language.`
+const mcpInstructions = `nvn compares two netlists (SPICE, CDL, Spectre, DSPF, SPEF). Call compare once: it writes a result file and returns a short summary. Then call query on that result for rows (devices, nets, caps, subckts, diagnostics), 20 at a time; never compare again to see other rows. To look at one netlist (files, cells, counts, simulator options and parameters) call parse. For inputs over about 1 GB call estimate first. help topic=agents gives the workflow, help topic=fields the query language.`
 
 type mcpRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -308,6 +308,13 @@ var mcpTools = []mcpTool{
 			"id":     str("Print this row in full (device id, or index of the row)."),
 		}),
 		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
+	{Name: "parse", Description: "Describe one netlist without comparing: a short report (entry files, top cell candidates, counts, diagnostics), or with settings its simulator options and global parameters (effective value, file:line, overridden definitions).",
+		InputSchema: schemaOf([]string{"a"}, map[string]any{
+			"a":        str("Path of the netlist (a file or a folder)."),
+			"settings": map[string]any{"type": "string", "enum": []string{"options", "params", "all"}, "description": "List the settings instead of the report: options, params or all (20 per list unless args give --max-settings)."},
+			"args":     extraArgs,
+		}),
+		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
 	{Name: "estimate", Description: "Estimate the cores, memory and reading time of a comparison of A and B (or of reading A) from the file sizes, without parsing, with an LSF job line.",
 		InputSchema: schemaOf([]string{"a"}, map[string]any{
 			"a":    str("Path of side A."),
@@ -317,7 +324,7 @@ var mcpTools = []mcpTool{
 		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
 	{Name: "help", Description: "Short help: agents (workflow), fields [VIEW] (query language), codes [CODE or prefix] (error codes and fixes), compare (every option), results, jobs.",
 		InputSchema: schemaOf([]string{"topic"}, map[string]any{
-			"topic": map[string]any{"type": "string", "enum": []string{"agents", "fields", "codes", "compare", "query", "estimate", "results", "jobs", "resources"}},
+			"topic": map[string]any{"type": "string", "enum": []string{"agents", "fields", "codes", "compare", "query", "parse", "estimate", "results", "jobs", "resources"}},
 			"arg":   str("A view for fields, a code or prefix for codes."),
 		}),
 		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false}},
@@ -325,19 +332,20 @@ var mcpTools = []mcpTool{
 
 // mcpArgs are the arguments of every tool.
 type mcpArgs struct {
-	A      string   `json:"a"`
-	B      string   `json:"b"`
-	Result string   `json:"result"`
-	Detail string   `json:"detail"`
-	Args   []string `json:"args"`
-	View   string   `json:"view"`
-	Query  string   `json:"query"`
-	Sort   string   `json:"sort"`
-	Limit  *int     `json:"limit"`
-	Offset *int     `json:"offset"`
-	ID     string   `json:"id"`
-	Topic  string   `json:"topic"`
-	Arg    string   `json:"arg"`
+	A        string   `json:"a"`
+	B        string   `json:"b"`
+	Result   string   `json:"result"`
+	Detail   string   `json:"detail"`
+	Args     []string `json:"args"`
+	View     string   `json:"view"`
+	Query    string   `json:"query"`
+	Sort     string   `json:"sort"`
+	Limit    *int     `json:"limit"`
+	Offset   *int     `json:"offset"`
+	ID       string   `json:"id"`
+	Topic    string   `json:"topic"`
+	Settings string   `json:"settings"`
+	Arg      string   `json:"arg"`
 }
 
 // call runs a tool. Errors the agent can fix (a usage or input error of
@@ -380,6 +388,10 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 	for _, x := range a.Args {
 		if x == "--json" || strings.HasPrefix(x, "--json=") || x == "--json-detail" || strings.HasPrefix(x, "--json-detail=") {
 			s.toolResult(id, "nvn: give the result path and detail as the result and detail arguments, not in args", true, nil)
+			return
+		}
+		if name == "parse" && (x == "--tree" || x == "--sections" || x == "--settings" || strings.HasPrefix(x, "--settings=")) {
+			s.toolResult(id, "nvn: give the settings as the settings argument; --tree and --sections are not available in the parse tool", true, nil)
 			return
 		}
 	}
@@ -437,6 +449,19 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 				argv = append(argv, a.Query)
 			}
 		}
+	case "parse":
+		if a.A == "" {
+			s.fail(id, rpcInvalidParams, "parse needs a", nil)
+			return
+		}
+		// Short text by default, as compare: the brief report with five
+		// diagnostics, or 20 settings per list (REQ-CLI-032).
+		if a.Settings != "" {
+			argv = []string{"parse", "--settings", a.Settings, "--max-settings", "20"}
+		} else {
+			argv = []string{"parse", "--brief", "--max-diagnostics", "5"}
+		}
+		argv = append(append(argv, a.Args...), "--", a.A)
 	case "estimate":
 		if a.A == "" {
 			s.fail(id, rpcInvalidParams, "estimate needs a", nil)
@@ -460,7 +485,7 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 			}
 		}
 	}
-	if name == "compare" || name == "estimate" {
+	if name == "compare" || name == "estimate" || name == "parse" {
 		select {
 		case s.heavy <- struct{}{}:
 			defer func() { <-s.heavy }()
@@ -487,6 +512,9 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 		text = strings.Join(keep, "") + out
 	}
 	var structured map[string]any
+	if name == "parse" && code <= ExitDifferences {
+		structured = map[string]any{"exit_code": code}
+	}
 	if name == "compare" {
 		meaning := map[int]string{ExitOK: "no difference", ExitDifferences: "differences found"}[code]
 		if code <= ExitDifferences {

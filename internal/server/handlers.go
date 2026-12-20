@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/server/api"
 	"github.com/florian-devin/nvn/internal/session"
 )
@@ -626,6 +627,22 @@ func (s *Server) handleSideSub(w http.ResponseWriter, r *http.Request, a *sessio
 			return err
 		}
 		writeJSON(w, http.StatusOK, secs)
+	case "settings":
+		if r.Method != http.MethodGet {
+			return methodErr(r, "GET")
+		}
+		sq := ir.SettingsQuery{Kind: q.Get("kind"), Library: q.Get("library") == "true"}
+		switch sq.Kind {
+		case "", "all", "options", "params":
+		default:
+			return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "kind must be options, params or all"}
+		}
+		sq.Max, _ = strconv.Atoi(q.Get("max"))
+		doc, err := a.SideSettings(side, sq)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, doc)
 	case "includes":
 		if r.Method != http.MethodGet {
 			return methodErr(r, "GET")

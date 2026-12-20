@@ -1484,3 +1484,22 @@ func containsFold(list []string, s string) bool {
 	}
 	return false
 }
+
+// SideSettings lists the simulator options and global parameters of a loaded
+// side (GET /sides/{a|b}/settings), as nvn parse --settings --json does
+// (REQ-CLI-031).
+func (s *Session) SideSettings(letter string, q ir.SettingsQuery) (*ir.SettingsDoc, error) {
+	i, err := sideIndex(letter)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	sd := s.sides[i]
+	nl := sd.nl
+	loaded := sd.st.State == api.SideLoaded && nl != nil
+	s.mu.Unlock()
+	if !loaded {
+		return nil, errorf(409, "API-E-CONFLICT", "side %s is not loaded", strings.ToUpper(letter))
+	}
+	return nl.Settings(q), nil
+}
