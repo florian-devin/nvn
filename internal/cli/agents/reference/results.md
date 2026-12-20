@@ -13,7 +13,8 @@
 - `caps`: capacitance pairs (net to net, net to ground).
 - `subckts`: one row per subcircuit instance with its differences.
 - `settings`: simulator options and global parameters of both sides
-  (name, value A → B, delta); `kind:option` or `kind:param`.
+  (name, value A → B; `--id N` adds the delta); `kind:option` or
+  `kind:param`.
 - `library`: model library rows (with --libraries).
 - `diagnostics`: errors and warnings whose code or message contains the
   query (e.g. `INC-E`).
