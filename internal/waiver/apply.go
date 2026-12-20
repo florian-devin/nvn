@@ -54,6 +54,7 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 	params := map[int]map[string][]string{} // row → parameter → waivers
 	capBy := map[int][]string{}
 	resBy := map[int][]string{}
+	setBy := map[int][]string{}
 	ix := &index{fold: fold, pool: pool, r: r}
 
 	for i := range f.Waivers {
@@ -103,6 +104,8 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 			}
 		case w.Target.Kind == KindRes:
 			st = applyRes(r, w, same, ix.nets(w.Target), resBy)
+		case w.Target.IsSettings():
+			st = applySetting(r, w, setBy)
 		case IsLibraryKind(w.Target.Kind):
 			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets apply to library comparisons only"
 		default:
@@ -143,7 +146,74 @@ func Apply(r *compare.Result, f *File, match Matcher, pool *parallel.Pool) {
 		n := &r.Nets[k]
 		n.ROutside, n.RWaived, n.RWaivedBy = false, true, unique(ids)
 	}
+	for k, ids := range setBy {
+		row := &r.Settings[k]
+		row.Status, row.Waived, row.WaivedBy = diff.Waived, true, unique(ids)
+	}
 	r.Recount()
+}
+
+// applySetting applies an option or global parameter waiver: the
+// settings row whose A name (or, for a B-only row, B name) it names,
+// compared without case (specs/comparison/waivers.md#settings-targets).
+func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.WaiverState {
+	st := compare.WaiverState{ID: w.ID, Line: w.Line}
+	t := w.Target
+	kind := compare.SettingOption
+	if t.Kind == "param" {
+		kind = compare.SettingParam
+	}
+	found, stale := false, ""
+	for k := range r.Settings {
+		row := &r.Settings[k]
+		if row.Kind != kind {
+			continue
+		}
+		if len(t.A) > 0 && !strings.EqualFold(row.NameA, t.A[0]) || len(t.B) > 0 && !strings.EqualFold(row.NameB, t.B[0]) {
+			continue
+		}
+		found = true
+		if w.Expect != nil {
+			rel, abs := tolerance(&r.Options, strings.ToLower(row.NameA))
+			a, b := settingValue(row.ValueA, row.FlagA, row.NameA), settingValue(row.ValueB, row.FlagB, row.NameB)
+			if !expected(w.Expect.A, a, rel, abs) || !expected(w.Expect.B, b, rel, abs) {
+				stale = fmt.Sprintf("%s changed: now %s → %s (expected %s → %s)", t.Kind, show(a), show(b), orDash(w.Expect.A), orDash(w.Expect.B))
+				continue
+			}
+		}
+		if row.Status != diff.Identical && !row.Ignored {
+			setBy[k] = append(setBy[k], w.ID)
+			st.Rows++
+		}
+	}
+	switch {
+	case !found:
+		st.Status, st.Message = compare.WaiverStale, t.Kind+" "+targetText(t)+" not found"
+	case stale != "":
+		st.Status, st.Message = compare.WaiverStale, stale
+	case st.Rows == 0:
+		st.Status, st.Message = compare.WaiverUnused, "the "+t.Kind+" does not differ or is ignored"
+	default:
+		st.Status = compare.WaiverApplied
+	}
+	return st
+}
+
+// settingValue is the value of one side of a settings row as expect
+// compares it: a number, the text as written, "flag" for a flag, or nil
+// when the side does not define the setting.
+func settingValue(v *compare.SettingValue, flag bool, name string) any {
+	switch {
+	case name == "":
+		return nil
+	case flag:
+		return "flag"
+	case v == nil:
+		return nil
+	case v.Num != nil:
+		return *v.Num
+	}
+	return v.Raw
 }
 
 // applyRes applies a res waiver: the net rows it names whose total

@@ -59,7 +59,7 @@ func TestDecodeErrors(t *testing.T) {
 		{"version = 1\n[[waiver]]\nid = \"x\"\nquery = \"(model:x\"", "w.toml:2: waiver x: query:"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"device\", a = \"M1\" }\nexpect = { a = \"1\", b = \"2\" }", "w.toml:2: waiver x: expect needs param"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"cap\", a = \"N1\" }", "w.toml:4: target: a cap target names the two nets"},
-		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap, res, net or a library row kind"},
+		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"wire\", a = \"N1\" }", "w.toml:4: target.kind: expected device, cap, res, net, option, param or a library row kind"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"model\", a = \"nch\" }", "w.toml:4: target: a model target takes name and section"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"family\", name = \"nch\", range = { lmin = \"1u\" } }", "w.toml:4: target: range and ordinal apply to model targets only"},
 		{"version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"param\", name = \"dvth\" }\nparam = \"x\"", "w.toml:2: waiver x: a param target takes expect but not param"},
@@ -330,5 +330,59 @@ lines"""
 func TestReservedWaiverID(t *testing.T) {
 	if _, err := Decode("w.toml", []byte("version = 1\n[[waiver]]\nid = \"file\"\nquery = \"a\"\n")); err == nil {
 		t.Error("waiver id file accepted")
+	}
+}
+
+// Covers: REQ-CMP-102
+//
+// Settings targets: an option waived by its A name, a B-only parameter
+// by its B name, and an option whose expected values changed (stale).
+func TestApplySettings(t *testing.T) {
+	num := func(raw string, n float64) *compare.SettingValue { return &compare.SettingValue{Raw: raw, Num: &n} }
+	r := &compare.Result{Summary: compare.Summary{Topology: "matches", Settings: &compare.SettingsSummary{Compared: true}},
+		Settings: []compare.SettingRow{
+			{ID: 0, Kind: "option", NameA: "reltol", NameB: "RELTOL", ValueA: num("1e-3", 1e-3), ValueB: num("1e-4", 1e-4), Status: diff.Mismatch, UnderlyingStatus: diff.Mismatch},
+			{ID: 1, Kind: "option", NameA: "abstol", NameB: "abstol", ValueA: num("1e-12", 1e-12), ValueB: num("1e-13", 1e-13), Status: diff.Mismatch, UnderlyingStatus: diff.Mismatch},
+			{ID: 2, Kind: "param", NameB: "vdd", ValueB: num("0.8", 0.8), Status: diff.BOnly, UnderlyingStatus: diff.BOnly},
+		}}
+	f, err := Decode("w.toml", []byte(`version = 1
+[[waiver]]
+id = "w1"
+target = { kind = "option", a = "RelTol" }
+reason = "signoff accuracy"
+[[waiver]]
+id = "w2"
+target = { kind = "param", b = "vdd" }
+reason = "B only"
+[[waiver]]
+id = "w3"
+target = { kind = "option", a = "abstol" }
+expect = { a = "1e-12", b = "1e-14" }
+reason = "stale"
+[[waiver]]
+id = "w4"
+target = { kind = "option", a = "gmin" }
+reason = "not found"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	Apply(r, f, nil, nil)
+	got := []string{r.Settings[0].Status, r.Settings[1].Status, r.Settings[2].Status}
+	if got[0] != diff.Waived || got[1] != diff.Mismatch || got[2] != diff.Waived {
+		t.Errorf("statuses %v", got)
+	}
+	states := map[string]string{}
+	for _, w := range r.Waivers {
+		states[w.ID] = w.Status
+	}
+	if states["w1"] != compare.WaiverApplied || states["w2"] != compare.WaiverApplied || states["w3"] != compare.WaiverStale || states["w4"] != compare.WaiverStale {
+		t.Errorf("waiver states %v", states)
+	}
+	if s := r.Summary.Settings; s.Waived != 2 || s.Differences != 1 {
+		t.Errorf("summary %+v", s)
+	}
+	if _, err := Decode("w.toml", []byte("version = 1\n[[waiver]]\nid = \"x\"\ntarget = { kind = \"option\", name = \"reltol\" }\nreason = \"r\"\n")); err == nil {
+		t.Error("an option target with name must be refused")
 	}
 }

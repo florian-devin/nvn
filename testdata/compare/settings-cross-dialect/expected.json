@@ -1,0 +1,664 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/top.sp",
+          "dialect": "hspice",
+          "size": 274,
+          "entry": true,
+          "mode": "full",
+          "sha256": "f82332d4d74abf1e135f439b08b26cf403e4d59d442349584b5ffe8ef735cc56"
+        },
+        {
+          "path": "./a/models.lib",
+          "dialect": "spice",
+          "size": 88,
+          "mode": "declarations",
+          "sha256": "11d34cdfe9f63edb9534fafbb69ece9de24ba38361184d2489147625e73ff119"
+        }
+      ],
+      "top": "",
+      "top_reason": "implicit"
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/top.scs",
+          "dialect": "spectre",
+          "size": 274,
+          "entry": true,
+          "mode": "full",
+          "sha256": "09aab5f66616811c70618e70f784a8c2ebcd6414c8e2c2529a6f2c132e778dbc"
+        }
+      ],
+      "top": "",
+      "top_reason": "implicit"
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": true,
+    "net_names": "ports",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "merge_series_mos": false,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": [],
+    "model_cards": "flag",
+    "compare_settings": true,
+    "compare_library_params": false,
+    "option_map": {
+      "runlvl": "errpreset"
+    },
+    "ignore_options": [
+      "prob*"
+    ],
+    "ignore_global_params": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_options": "command line",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "option_map": "command line",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "matches",
+    "differences": 0,
+    "devices": {
+      "total": 2,
+      "matched": 2,
+      "by_status": {
+        "identical": 2
+      },
+      "devices_a": 2,
+      "devices_b": 2,
+      "by_method": {
+        "topology": 2
+      }
+    },
+    "nets": {
+      "nets_a": 3,
+      "nets_b": 3,
+      "paired": 3,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {
+        "anchor-port": 1,
+        "topology": 2
+      }
+    },
+    "capacitance": {
+      "pairs": 0,
+      "outside": 0,
+      "caps_a": 0,
+      "caps_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 4,
+      "tie_breaks": 0,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 0,
+      "edge_visits": 34
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 1,
+        "devices": 2
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 1,
+        "devices": 2
+      },
+      "normalization": {
+        "ground_aliases": [
+          "0"
+        ]
+      },
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "settings": {
+      "compared": true,
+      "rows": 11,
+      "identical": 5,
+      "mismatch": 2,
+      "a_only": 1,
+      "b_only": 0,
+      "waived": 2,
+      "ignored": 1,
+      "differences": 3,
+      "options": 1,
+      "params": 2
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-I-OVERRIDDEN",
+      "severity": "info",
+      "side": "A",
+      "message": "option abstol is defined 2 times with different values; the last one (1e-13) is used",
+      "loc": "0:4:1",
+      "related": [
+        "0:3:1"
+      ]
+    },
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "netlists: A has 1 element outside subcircuit definitions"
+    }
+  ],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "X1.R1",
+        "kind": "res",
+        "nets": {
+          "n": "b",
+          "p": "a"
+        },
+        "source": [
+          "0:10:1"
+        ]
+      },
+      "b": {
+        "path": "X1.R1",
+        "kind": "res",
+        "nets": {
+          "n": "b",
+          "p": "a"
+        },
+        "source": [
+          "0:6:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 1000,
+          "b": 1000,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "X1.R2",
+        "kind": "res",
+        "nets": {
+          "n": "0",
+          "p": "b"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "b": {
+        "path": "X1.R2",
+        "kind": "res",
+        "nets": {
+          "n": "0",
+          "p": "b"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 2000,
+          "b": 2000,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "net_a": "a",
+      "net_b": "a",
+      "method": "topology",
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "b",
+      "net_b": "b",
+      "method": "topology",
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "0",
+      "net_b": "0",
+      "method": "anchor-port",
+      "global": true,
+      "ground": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    }
+  ],
+  "capacitance": [],
+  "subcircuits": [
+    {
+      "path": "X1",
+      "cell": "div",
+      "devices_a": 2,
+      "devices_b": 2,
+      "differences": 0
+    }
+  ],
+  "settings": [
+    {
+      "id": 0,
+      "kind": "option",
+      "name_a": "abstol",
+      "name_b": "abstol",
+      "value_a": {
+        "raw": "1e-13",
+        "num": 1e-13
+      },
+      "value_b": {
+        "raw": "1e-13",
+        "num": 1e-13
+      },
+      "delta": 0,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:4:1",
+      "loc_b": "0:3:1",
+      "overridden_a": 1,
+      "dialect_a": "hspice",
+      "dialect_b": "spectre",
+      "statement_b": "opts"
+    },
+    {
+      "id": 1,
+      "kind": "option",
+      "name_a": "method",
+      "name_b": "method",
+      "value_a": {
+        "raw": "gear"
+      },
+      "value_b": {
+        "raw": "GEAR"
+      },
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:2:1",
+      "loc_b": "0:3:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre",
+      "statement_b": "opts"
+    },
+    {
+      "id": 2,
+      "kind": "option",
+      "name_a": "post",
+      "name_b": "",
+      "flag_a": true,
+      "status": "a-only",
+      "underlying_status": "a-only",
+      "loc_a": "0:2:1",
+      "dialect_a": "hspice"
+    },
+    {
+      "id": 3,
+      "kind": "option",
+      "name_a": "probe",
+      "name_b": "",
+      "flag_a": true,
+      "status": "a-only",
+      "underlying_status": "a-only",
+      "ignored": true,
+      "loc_a": "0:2:1",
+      "dialect_a": "hspice"
+    },
+    {
+      "id": 4,
+      "kind": "option",
+      "name_a": "reltol",
+      "name_b": "reltol",
+      "value_a": {
+        "raw": "1e-3",
+        "num": 0.001
+      },
+      "value_b": {
+        "raw": "1e-3",
+        "num": 0.001
+      },
+      "delta": 0,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:2:1",
+      "loc_b": "0:3:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre",
+      "statement_b": "opts"
+    },
+    {
+      "id": 5,
+      "kind": "option",
+      "name_a": "runlvl",
+      "name_b": "errpreset",
+      "value_a": {
+        "raw": "5",
+        "num": 5
+      },
+      "value_b": {
+        "raw": "moderate"
+      },
+      "status": "waived",
+      "underlying_status": "mismatch",
+      "waived": true,
+      "waived_by": [
+        "w-runlvl"
+      ],
+      "loc_a": "0:2:1",
+      "loc_b": "0:3:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre",
+      "statement_b": "opts"
+    },
+    {
+      "id": 6,
+      "kind": "option",
+      "name_a": "temp",
+      "name_b": "temp",
+      "value_a": {
+        "raw": "27",
+        "num": 27
+      },
+      "value_b": {
+        "raw": "27",
+        "num": 27
+      },
+      "delta": 0,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:5:1",
+      "loc_b": "0:3:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre",
+      "statement_b": "opts"
+    },
+    {
+      "id": 7,
+      "kind": "param",
+      "name_a": "dvt",
+      "name_b": "dvt",
+      "value_a": {
+        "raw": "0",
+        "num": 0
+      },
+      "value_b": {
+        "raw": "0.01",
+        "num": 0.01
+      },
+      "delta": 0.01,
+      "status": "mismatch",
+      "underlying_status": "mismatch",
+      "loc_a": "1:3:1",
+      "loc_b": "0:4:1",
+      "dialect_a": "spice",
+      "dialect_b": "spectre",
+      "library": true
+    },
+    {
+      "id": 8,
+      "kind": "param",
+      "name_a": "extra",
+      "name_b": "",
+      "value_a": {
+        "raw": "1",
+        "num": 1
+      },
+      "status": "waived",
+      "underlying_status": "a-only",
+      "waived": true,
+      "waived_by": [
+        "w-extra"
+      ],
+      "loc_a": "0:8:1",
+      "dialect_a": "hspice"
+    },
+    {
+      "id": 9,
+      "kind": "param",
+      "name_a": "r1",
+      "name_b": "r1",
+      "value_a": {
+        "raw": "1k",
+        "num": 1000
+      },
+      "value_b": {
+        "raw": "1k",
+        "num": 1000
+      },
+      "delta": 0,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:7:1",
+      "loc_b": "0:4:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre"
+    },
+    {
+      "id": 10,
+      "kind": "param",
+      "name_a": "vdd",
+      "name_b": "vdd",
+      "value_a": {
+        "raw": "0.8",
+        "num": 0.8
+      },
+      "value_b": {
+        "raw": "0.9",
+        "num": 0.9
+      },
+      "delta": 0.12499999999999997,
+      "status": "mismatch",
+      "underlying_status": "mismatch",
+      "loc_a": "0:7:1",
+      "loc_b": "0:4:1",
+      "dialect_a": "hspice",
+      "dialect_b": "spectre"
+    }
+  ],
+  "waivers_file": "../../testdata/compare/settings-cross-dialect/waivers.toml",
+  "waivers": [
+    {
+      "id": "w-runlvl",
+      "status": "applied",
+      "rows": 1,
+      "line": 3
+    },
+    {
+      "id": "w-extra",
+      "status": "applied",
+      "rows": 1,
+      "line": 8
+    }
+  ]
+}

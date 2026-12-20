@@ -38,6 +38,8 @@ func ApplyLibrary(r *compare.Result, f *File) {
 		switch {
 		case w.Query != "":
 			st.Status, st.Message = compare.WaiverInvalid, "queries on library rows are not supported yet"
+		case w.Target.IsSettings():
+			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets with a or b apply to netlist comparisons only"
 		case !IsLibraryKind(w.Target.Kind):
 			st.Status, st.Message = compare.WaiverInvalid, w.Target.Kind+" targets do not apply to a library comparison"
 		default:

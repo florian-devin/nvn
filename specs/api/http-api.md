@@ -94,7 +94,7 @@ with heartbeats, and `POST /quit`.
 | `GET /runs/{run}/subckts` | Subcircuit rows (tree in flatten mode via `parent=`). |
 | `GET /runs/{run}/settings` | Settings rows ([options and parameters](../comparison/options-and-parameters.md#settings-row)), with `q` and `identical=true\|false` (default `false`). |
 | `GET /runs/{run}/settings/{row}` | Detail: every definition of each side in reading order (value, location, statement, dialect), the effective one marked. |
-| `GET /sides/{a\|b}/settings` | The settings of one loaded side, as `nvn parse --settings --json` (`nvn.parse-settings/1`). |
+| `GET /sides/{a\|b}/settings` | The settings of one loaded side, as `nvn parse --settings --json` (`nvn.parse-settings/1`), with `kind` (`options`, `params`, `all`), `library=true` and `max` (default 50 per list as `--max-settings`, `0` lists them all). |
 | `GET /runs/{run}/library/rows` | Library mode: paged library rows with facets; `group=item` (default) or `group=none`; `parent=` lists the per-section rows of a grouped item ([model libraries](../comparison/model-libraries.md#rows-statuses-and-summary)). |
 | `GET /runs/{run}/library/rows/{row}` | Detail: structural fields, parameters (expression and value per side, Δ, `expr_changed`), bin ranges and paired bins, family coverage, moved model parameters of a section parameter, source references. |
 | `GET /runs/{run}/library/matrix` | Items × section pairs status matrix, paged by item; same `q` as the rows. |

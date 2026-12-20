@@ -1,0 +1,5 @@
+* a: corner parameters of a model library
+.lib tt
+.param dvt=0
+.param tox=1.8n
+.endl tt

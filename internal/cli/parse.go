@@ -229,7 +229,14 @@ func runParse(env Env, o options) (code int) {
 		}
 		switch {
 		case o.settings != "":
-			err = writeSettings(w, nl.Settings(o.settingsQuery()))
+			doc := nl.Settings(o.settingsQuery())
+			cwd := workDir(env.Cwd)
+			for i, f := range doc.Files {
+				if f != "" {
+					doc.Files[i] = shortPath(f, cwd)
+				}
+			}
+			err = writeSettings(w, doc)
 		case o.jsonDetail == compare.DetailSummary:
 			err = writeParseSummary(w, nl, o.maxDiagnostics)
 		default:
@@ -256,7 +263,7 @@ func runParse(env Env, o options) (code int) {
 	case o.tree:
 		printTree(t, nl)
 	case o.brief:
-		printBrief(t, nl, o.maxDiagnostics)
+		printBrief(t, nl, o.maxDiagnostics, workDir(env.Cwd))
 	default:
 		printReport(t, env.Version, alloc, nl)
 	}

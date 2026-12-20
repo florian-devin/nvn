@@ -273,7 +273,7 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.preset = v; return nil }},
 	{long: "report", arg: "FILE", command: "compare", help: "Write a self-contained HTML report to FILE.",
 		set: func(o *options, v string) error { o.report = v; return nil }},
-	{long: "csv", arg: "DIR", command: "compare", help: "Write devices.csv, capacitance.csv, nets.csv and subcircuits.csv into DIR.",
+	{long: "csv", arg: "DIR", command: "compare", help: "Write devices.csv, capacitance.csv, nets.csv, subcircuits.csv and settings.csv into DIR.",
 		set: func(o *options, v string) error { o.csvDir = v; return nil }},
 	{long: "csv-params", arg: "LIST", command: "compare", help: "Add <param>_a and <param>_b columns to devices.csv, e.g. w,l,nf.",
 		set: func(o *options, v string) error {

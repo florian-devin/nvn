@@ -635,6 +635,9 @@
         "nets": {
           "type": "integer"
         },
+        "settings": {
+          "type": "integer"
+        },
         "subcircuits": {
           "type": "integer"
         }
@@ -693,6 +696,9 @@
             "null"
           ]
         },
+        "compare_library_params": {
+          "type": "boolean"
+        },
         "compare_mode": {
           "type": "string"
         },
@@ -706,6 +712,9 @@
           ]
         },
         "compare_section_params": {
+          "type": "boolean"
+        },
+        "compare_settings": {
           "type": "boolean"
         },
         "device_map": {
@@ -749,8 +758,26 @@
         "hierarchy": {
           "type": "string"
         },
+        "ignore_global_params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "ignore_instance_names": {
           "type": "boolean"
+        },
+        "ignore_options": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "ignore_params": {
           "items": {
@@ -835,6 +862,15 @@
         },
         "normalize_busbits": {
           "type": "boolean"
+        },
+        "option_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
         },
         "param_aliases": {
           "additionalProperties": {
@@ -958,15 +994,19 @@
         "cap_ground_names",
         "cap_tolerance",
         "cell_map",
+        "compare_library_params",
         "compare_mode",
         "compare_params",
         "compare_section_params",
+        "compare_settings",
         "drop_shorted_devices",
         "exclude",
         "exclude_sources",
         "ground_aliases",
         "hierarchy",
+        "ignore_global_params",
         "ignore_instance_names",
+        "ignore_options",
         "ignore_params",
         "ignore_params_for",
         "match_model",
@@ -985,6 +1025,7 @@
         "net_map",
         "net_names",
         "normalize_busbits",
+        "option_map",
         "param_aliases",
         "param_defaults",
         "parasitic_resistors",
@@ -1125,6 +1166,191 @@
       ],
       "type": "object"
     },
+    "compare.SettingRow": {
+      "additionalProperties": false,
+      "properties": {
+        "delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dialect_a": {
+          "type": "string"
+        },
+        "dialect_b": {
+          "type": "string"
+        },
+        "flag_a": {
+          "type": "boolean"
+        },
+        "flag_b": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "ignored": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "library": {
+          "type": "boolean"
+        },
+        "loc_a": {
+          "type": "string"
+        },
+        "loc_b": {
+          "type": "string"
+        },
+        "name_a": {
+          "type": "string"
+        },
+        "name_b": {
+          "type": "string"
+        },
+        "origin_a": {
+          "type": "string"
+        },
+        "origin_b": {
+          "type": "string"
+        },
+        "overridden_a": {
+          "type": "integer"
+        },
+        "overridden_b": {
+          "type": "integer"
+        },
+        "statement_a": {
+          "type": "string"
+        },
+        "statement_b": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "underlying_status": {
+          "type": "string"
+        },
+        "value_a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.SettingValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value_b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.SettingValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "waived": {
+          "type": "boolean"
+        },
+        "waived_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name_a",
+        "name_b",
+        "status",
+        "underlying_status"
+      ],
+      "type": "object"
+    },
+    "compare.SettingValue": {
+      "additionalProperties": false,
+      "properties": {
+        "num": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "raw": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "type": "object"
+    },
+    "compare.SettingsSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "a_only": {
+          "type": "integer"
+        },
+        "b_only": {
+          "type": "integer"
+        },
+        "compared": {
+          "type": "boolean"
+        },
+        "differences": {
+          "type": "integer"
+        },
+        "identical": {
+          "type": "integer"
+        },
+        "ignored": {
+          "type": "integer"
+        },
+        "mismatch": {
+          "type": "integer"
+        },
+        "options": {
+          "type": "integer"
+        },
+        "params": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "waived": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "a_only",
+        "b_only",
+        "compared",
+        "differences",
+        "identical",
+        "ignored",
+        "mismatch",
+        "options",
+        "params",
+        "rows",
+        "waived"
+      ],
+      "type": "object"
+    },
     "compare.SideInfo": {
       "additionalProperties": false,
       "properties": {
@@ -1245,6 +1471,16 @@
           "type": [
             "array",
             "null"
+          ]
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/compare.SettingsSummary"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "topology": {
@@ -2140,6 +2376,15 @@
     },
     "schema": {
       "const": "nvn.result/1"
+    },
+    "settings": {
+      "items": {
+        "$ref": "#/$defs/compare.SettingRow"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
     },
     "subcircuits": {
       "items": {

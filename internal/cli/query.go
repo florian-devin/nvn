@@ -20,7 +20,7 @@ import (
 )
 
 // queryViews are the views of nvn query (specs/cli/nvn-command.md#query-mode-nvn-query).
-var queryViews = []string{"devices", "nets", "caps", "subckts", "library", "diagnostics"}
+var queryViews = []string{"devices", "nets", "caps", "subckts", "settings", "library", "diagnostics"}
 
 // defaultQueryLimit is the number of rows nvn query prints by default:
 // enough to act on, little for an agent to read (REQ-CLI-025).
@@ -32,7 +32,7 @@ func queryUsage() string {
 
 Read rows of a result written by 'nvn compare --json', without comparing
 again. VIEW is devices (default; library for a library comparison),
-nets, caps, subckts, library or diagnostics. QUERY uses the query
+nets, caps, subckts, settings, library or diagnostics. QUERY uses the query
 language of the view ('nvn help fields'); without a status clause, only
 differences are listed. Rows are paged: 20 by default.
 
@@ -41,6 +41,7 @@ Examples:
   nvn query result.json devices 'type:nmos delta>5%' --sort delta:desc
   nvn query result.json devices --id 123
   nvn query result.json nets 'net:BL*' --limit 50 --offset 50
+  nvn query result.json settings 'kind:option'
   nvn query result.json diagnostics INC-E
 
 Options:
@@ -176,7 +177,7 @@ func runQuery(env Env, o options) int {
 		alloc.Apply()
 	}
 	s := session.OpenSaved(res, parallel.New(alloc.CPU.Workers))
-	if (view == "library") != s.Library() && view != "nets" && view != "caps" && view != "subckts" && view != "diagnostics" {
+	if (view == "library") != s.Library() && view != "nets" && view != "caps" && view != "subckts" && view != "diagnostics" && view != "settings" {
 		if s.Library() {
 			return queryFail(env, usagef("this result is a library comparison: use the library view"))
 		}
@@ -262,6 +263,24 @@ func runQuery(env Env, o options) int {
 		for k, r := range p.Rows {
 			lines = append(lines, fmt.Sprintf("%d\t%s\t%s\t%d differences\tdevices %d/%d", p.IDs[k], orDash(r.Path), r.Cell, r.Differences, r.DevicesA, r.DevicesB))
 		}
+	case "settings":
+		p, err := s.Settings(session.SettingsQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
+		if err != nil {
+			return queryFail(env, usageError{msg: apiMessage(err)})
+		}
+		page, total, offset = p.Rows, p.Total, p.Offset
+		for _, r := range p.Rows {
+			name := r.NameA
+			if name == "" {
+				name = r.NameB
+			}
+			l := fmt.Sprintf("%d\t%s\t%s\t%s\t%s → %s", r.ID, r.Status, r.Kind, name,
+				rowValue(r.ValueA, r.FlagA, r.NameA), rowValue(r.ValueB, r.FlagB, r.NameB))
+			if r.Ignored {
+				l += "\tignored"
+			}
+			lines = append(lines, l)
+		}
 	case "library":
 		p, err := s.LibraryRows(session.LibraryQuery{Q: q, Group: "none", Parent: -1, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})
 		if err != nil {
@@ -320,6 +339,10 @@ func queryOne(env Env, s *session.Saved, view, id string, out *queryOut) int {
 		if i, ok := index(len(res.Subcircuits)); ok {
 			row = &res.Subcircuits[i]
 		}
+	case "settings":
+		if i, ok := index(len(res.Settings)); ok {
+			row = &res.Settings[i]
+		}
 	case "library":
 		if res.Library != nil {
 			for i := range res.Library.Rows {
@@ -370,6 +393,7 @@ var queryColumns = map[string]string{
 	"nets":        "index\tA\tB\tmethod\tpins A/B\tC A/B\t[R A/B]",
 	"caps":        "index\tnets A\tnets B\tC A → B\tdelta\t[outside]",
 	"subckts":     "index\tpath\tcell\tdifferences\tdevices A/B",
+	"settings":    "id\tstatus\tkind\tname\tvalue A → B\t[ignored]",
 	"library":     "id\tstatus\tkind\tname\tsummary",
 	"diagnostics": "index\tlocation: severity: message [code]",
 }
@@ -395,6 +419,10 @@ func omittedRows(res *compare.Result, view, q string) int {
 	case "library":
 		if statusClause {
 			return o.LibraryRows
+		}
+	case "settings":
+		if statusClause {
+			return o.Settings
 		}
 	case "nets":
 		return o.Nets

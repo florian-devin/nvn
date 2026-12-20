@@ -39,6 +39,16 @@ var libraryKinds = map[string]bool{"section": true, "param": true, "model": true
 // IsLibraryKind reports whether a target kind names library rows.
 func IsLibraryKind(kind string) bool { return libraryKinds[kind] }
 
+// KindOption names a simulator option of a netlist comparison; a param
+// target with a or b (instead of name) names a global parameter
+// (specs/comparison/waivers.md#settings-targets).
+const KindOption = "option"
+
+// IsSettings reports whether a target names a settings row.
+func (t *Target) IsSettings() bool {
+	return t != nil && (t.Kind == KindOption || t.Kind == "param" && (len(t.A) > 0 || len(t.B) > 0))
+}
+
 // Target identifies one device pair (by A and/or B path), one
 // capacitance pair (by the names of its two nets on A and/or B) or one
 // net pair, or the total resistance of one net (res); in a library
@@ -316,9 +326,9 @@ func decodeWaiver(f *File, e *toml.Value, errf func(int, string, ...any) error) 
 		return w, errf(w.Line, "waiver: id %q is reserved: choose another one", w.ID)
 	case (w.Target == nil) == (w.Query == ""):
 		return w, errf(w.Line, "waiver %s: give either target or query", w.ID)
-	case w.Target != nil && w.Target.Kind == "param":
+	case w.Target != nil && (w.Target.Kind == "param" || w.Target.Kind == KindOption):
 		if w.Param != "" {
-			return w, errf(w.Line, "waiver %s: a param target takes expect but not param", w.ID)
+			return w, errf(w.Line, "waiver %s: a %s target takes expect but not param", w.ID, w.Target.Kind)
 		}
 	case w.Expect != nil && w.Param == "":
 		return w, errf(w.Line, "waiver %s: expect needs param", w.ID)
@@ -410,6 +420,17 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 			return nil, err
 		}
 	}
+	if t.IsSettings() {
+		switch {
+		case t.Section != "" || t.Name != "" || len(t.Range) > 0 || t.Ordinal > 0:
+			return nil, errf(line, "target: a %s target of a netlist comparison takes a or b only", t.Kind)
+		case len(t.A) == 0 && len(t.B) == 0:
+			return nil, errf(line, "target: give a or b")
+		case len(t.A) > 1 || len(t.B) > 1:
+			return nil, errf(line, "target: a %s target takes one name per side", t.Kind)
+		}
+		return t, nil
+	}
 	if libraryKinds[t.Kind] {
 		switch {
 		case len(t.A) > 0 || len(t.B) > 0:
@@ -430,7 +451,7 @@ func decodeTarget(v *toml.Value, line int, errf func(int, string, ...any) error)
 	case KindCap, KindNet:
 		max = 2
 	default:
-		return nil, errf(line, "target.kind: expected device, cap, res, net or a library row kind (section, param, model, family, subckt, encrypted, ahdl)")
+		return nil, errf(line, "target.kind: expected device, cap, res, net, option, param or a library row kind (section, model, family, subckt, encrypted, ahdl)")
 	}
 	if len(t.A) == 0 && len(t.B) == 0 {
 		return nil, errf(line, "target: give a, b or both")

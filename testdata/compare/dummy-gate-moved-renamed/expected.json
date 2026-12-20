@@ -120,12 +120,27 @@
     ],
     "compare_section_params": true,
     "model_param_defaults": [],
-    "model_cards": "flag"
+    "model_cards": "flag",
+    "compare_settings": true,
+    "compare_library_params": false,
+    "option_map": {},
+    "ignore_options": [
+      "post",
+      "probe",
+      "list",
+      "node",
+      "ingold",
+      "numdgt",
+      "measform",
+      "search"
+    ],
+    "ignore_global_params": []
   },
   "run": {
     "option_origins": {
       "cap_tolerance": "preset \"Schematic vs post-layout\"",
       "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_options": "preset \"Schematic vs post-layout\"",
       "ignore_params": "preset \"Schematic vs post-layout\"",
       "merge_caps": "preset \"Schematic vs post-layout\"",
       "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
@@ -242,6 +257,19 @@
       },
       "parasitic_resistors": 0,
       "caps_below_min_cap": 0
+    },
+    "settings": {
+      "compared": true,
+      "rows": 0,
+      "identical": 0,
+      "mismatch": 0,
+      "a_only": 0,
+      "b_only": 0,
+      "waived": 0,
+      "ignored": 0,
+      "differences": 0,
+      "options": 0,
+      "params": 0
     }
   },
   "diagnostics": [

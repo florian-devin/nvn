@@ -120,12 +120,27 @@
     ],
     "compare_section_params": true,
     "model_param_defaults": [],
-    "model_cards": "flag"
+    "model_cards": "flag",
+    "compare_settings": true,
+    "compare_library_params": false,
+    "option_map": {},
+    "ignore_options": [
+      "post",
+      "probe",
+      "list",
+      "node",
+      "ingold",
+      "numdgt",
+      "measform",
+      "search"
+    ],
+    "ignore_global_params": []
   },
   "run": {
     "option_origins": {
       "cap_tolerance": "preset \"Schematic vs post-layout\"",
       "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_options": "preset \"Schematic vs post-layout\"",
       "ignore_params": "preset \"Schematic vs post-layout\"",
       "merge_caps": "preset \"Schematic vs post-layout\"",
       "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
@@ -230,6 +245,19 @@
       },
       "parasitic_resistors": 0,
       "caps_below_min_cap": 0
+    },
+    "settings": {
+      "compared": true,
+      "rows": 1,
+      "identical": 1,
+      "mismatch": 0,
+      "a_only": 0,
+      "b_only": 0,
+      "waived": 0,
+      "ignored": 0,
+      "differences": 0,
+      "options": 0,
+      "params": 0
     }
   },
   "diagnostics": [
@@ -585,5 +613,28 @@
     }
   ],
   "capacitance": [],
-  "subcircuits": []
+  "subcircuits": [],
+  "settings": [
+    {
+      "id": 0,
+      "kind": "param",
+      "name_a": "dvt",
+      "name_b": "dvt",
+      "value_a": {
+        "raw": "0",
+        "num": 0
+      },
+      "value_b": {
+        "raw": "0",
+        "num": 0
+      },
+      "delta": 0,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:2:1",
+      "loc_b": "0:2:1",
+      "dialect_a": "spice",
+      "dialect_b": "spice"
+    }
+  ]
 }

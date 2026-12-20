@@ -1,0 +1,9 @@
+// b: the same divider as a Spectre deck
+simulator lang=spectre
+opts options reltol=1e-3 method=GEAR errpreset=moderate temp=27 abstol=1e-13
+parameters vdd=0.9 r1=1k dvt=0.01
+subckt div in out vss
+R1 (in out) resistor r=r1
+R2 (out vss) resistor r=2k
+ends div
+X1 (a b 0) div

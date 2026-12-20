@@ -24,6 +24,7 @@ var queryHelpSchemas = []struct {
 	{"nets", query.NetSchema, "net pairs"},
 	{"caps", query.CapacitanceSchema, "capacitance between net pairs"},
 	{"subckts", query.SubcktSchema, "subcircuits"},
+	{"settings", query.SettingsSchema, "simulator options and global parameters (netlist comparisons)"},
 	{"library", func() *query.Schema { return query.ModelSchema(nil) }, "library rows (model library comparison); parameters are fields too"},
 }
 

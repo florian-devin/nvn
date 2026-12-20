@@ -18,6 +18,11 @@ type rosettaResult struct {
 			Pairs  int     `json:"pairs"`
 			TotalB float64 `json:"total_b"`
 		} `json:"capacitance"`
+		Settings *struct {
+			Identical   int `json:"identical"`
+			Ignored     int `json:"ignored"`
+			Differences int `json:"differences"`
+		} `json:"settings"`
 	} `json:"summary"`
 	Devices []struct {
 		Status  string `json:"status"`
@@ -44,19 +49,26 @@ func compareFiles(t *testing.T, a, b string, extra ...string) (rosettaResult, in
 	return r, code
 }
 
-// Covers: REQ-CMP-041, REQ-PAR-020
+// Covers: REQ-CMP-041, REQ-PAR-020, REQ-CMP-100
 //
 // Every pair of schematic dialects of a Rosetta circuit compares as
 // identical, and the extracted variants give the differences documented
 // in testdata/rosetta/README.md (specs/quality/testing.md#fixtures).
+// Settings compare as identical too: the rc-ladder options (reltol, temp)
+// are written in every dialect; the HSPICE inv-chain output options
+// (.option post probe) exist in that dialect only and are ignored.
 func TestRosettaCompare(t *testing.T) {
 	dialects := []string{"spice.cir", "hspice.sp", "eldo.cir", "cdl.cdl", "spectre.scs"}
 	for _, c := range []string{"inv-chain", "sense-amp", "bitcell-array", "rc-ladder"} {
 		for i, x := range dialects {
 			for _, y := range dialects[i+1:] {
-				r, code := compareFiles(t, filepath.Join(rosettaDir, c, x), filepath.Join(rosettaDir, c, y), "--preset", "Schematic vs schematic")
+				r, code := compareFiles(t, filepath.Join(rosettaDir, c, x), filepath.Join(rosettaDir, c, y), "--preset", "Schematic vs schematic",
+					"--set", "ignore_options=post,probe")
 				if code != ExitOK || r.Summary.Differences != 0 || r.Summary.Topology != "matches" {
 					t.Errorf("%s: %s vs %s: exit %d, %d differences, topology %s", c, x, y, code, r.Summary.Differences, r.Summary.Topology)
+				}
+				if s := r.Summary.Settings; s == nil || s.Differences != 0 || c == "rc-ladder" && s.Identical < 2 {
+					t.Errorf("%s: %s vs %s: settings %+v", c, x, y, s)
 				}
 				for _, d := range r.Diagnostics {
 					if d.Severity != "info" {

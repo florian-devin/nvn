@@ -126,6 +126,9 @@ type Compare struct {
 	// manualEntry is the device_map entry (as written) that made the
 	// manual pair of each A device.
 	manualEntry map[int32][2]string
+	// sides are the simulator options and global parameters of each
+	// side (REQ-CMP-100).
+	sides [2]sideSettings
 }
 
 // rowShard is the number of rows per classification task, fixed so that
@@ -152,7 +155,7 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 	if noTop[0] != nil || noTop[1] != nil {
 		o.Hierarchy, o.AllCells = "per_subckt", true
 	}
-	c := &Compare{Options: o, pool: env.Pool}
+	c := &Compare{Options: o, pool: env.Pool, sides: [2]sideSettings{gatherSettings(a), gatherSettings(b)}}
 	c.Diags.Append(&agreed)
 	for i, roots := range noTop {
 		if roots != nil {
@@ -433,6 +436,8 @@ type Summary struct {
 	Scope       []ScopeRule  `json:"scope"`
 	SidesA      SideSummary  `json:"a"`
 	SidesB      SideSummary  `json:"b"`
+	// Settings counts the settings rows (netlist mode).
+	Settings *SettingsSummary `json:"settings,omitempty"`
 }
 
 // DeviceCounts counts device rows by status.
@@ -488,6 +493,9 @@ type Result struct {
 	Subcircuits []SubcktRow     `json:"subcircuits"`
 	// Cells are the cell pairs of the per-subcircuit mode.
 	Cells []CellRow `json:"cells,omitempty"`
+	// Settings are the simulator options and global parameters compared
+	// (netlist mode, REQ-EXP-002).
+	Settings []SettingRow `json:"settings,omitempty"`
 	// WaiversFile and Waivers are the waiver file and the state of each
 	// of its waivers (stage 9); empty without a waiver file.
 	WaiversFile string        `json:"waivers_file,omitempty"`
@@ -581,6 +589,7 @@ func (r *Result) Recount() {
 		}
 	}
 	r.Summary.Resistance.Outside = out
+	r.recountSettings()
 }
 
 func sideInfo(d *elab.Design) SideInfo {
@@ -730,6 +739,7 @@ func (c *Compare) Classify(version string) *Result {
 	}
 	r.Summary.SidesA = sideSummary(&c.A)
 	r.Summary.SidesB = sideSummary(&c.B)
+	c.settings(r)
 	return r
 }
 
