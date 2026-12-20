@@ -28,7 +28,7 @@ test("the Options tab lists differing settings and opens their definitions", asy
     await expect(rows).toHaveCount(7);
     await expect(rows.filter({ hasText: "dvt" })).toContainText("library");
 
-    // Show identical adds the identical and ignored rows.
+    // Show identical adds the identical rows (ignored rows are always listed).
     await page.getByRole("checkbox", { name: "Show identical" }).check();
     await expect(rows).toHaveCount(12);
     await page.getByRole("checkbox", { name: "Show identical" }).uncheck();

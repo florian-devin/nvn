@@ -510,6 +510,11 @@ func TestRunSettingsOverHTTP(t *testing.T) {
 	if !dvt.Library || dvt.SourceA.Location != "models.lib:3" || dvt.SourceB.Line != 4 {
 		t.Errorf("dvt row %+v", dvt)
 	}
+	var probe api.SettingsPage
+	call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings?q=name:probe", "", &probe)
+	if len(probe.Items) != 1 || probe.Items[0].IgnoredBy != "ignore_options" {
+		t.Errorf("probe row: %+v", probe.Items)
+	}
 	var d api.SettingDetail
 	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings/0", "", &d); code != 200 || d.Row.NameA != "abstol" ||
 		len(d.DefsA) != 2 || !d.DefsA[1].Effective || len(d.DefsB) != 1 {

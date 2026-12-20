@@ -19,20 +19,24 @@ default: ask for details only when you need them.
 ## Workflow
 1. `nvn compare A B --json result.json --json-detail differences`
    prints a bounded summary (20 differences, 20 diagnostics at most).
-   Exit code: 0 same, 1 differences, 2 usage error, 3 input error,
+   Exit code: 0 same, 1 differences (devices, nets or simulator
+   options and parameters), 2 usage error, 3 input error,
    4 internal error.
 2. `nvn query result.json` lists 20 device differences;
-   then `nets`, `caps`, `subckts` or `diagnostics` as the view:
+   then `nets`, `caps`, `subckts`, `settings` (simulator options and
+   global parameters) or `diagnostics` as the view:
    `nvn query result.json nets`.
 3. Narrow down: `nvn query result.json devices 'type:nmos delta>5%'
    --sort delta:desc`; page with `--offset`; one row in full:
    `--id N`.
-4. On an error, the code is in brackets: `nvn help codes CODE` gives its
+4. One netlist only: `nvn parse A --brief` (files, top cells, counts);
+   `nvn parse A --settings` lists its options and parameters.
+5. On an error, the code is in brackets: `nvn help codes CODE` gives its
    meaning, and often a fix.
 
 Add `--error-format json` to read errors as JSON lines, and
 `--format json` to `nvn query` for JSON rows. With MCP, `nvn mcp` serves
-the same steps as tools (compare, query, estimate, help).
+the same steps as tools (compare, query, parse, estimate, help).
 
 ## Frequent options of nvn compare
 - `-p "Schematic vs schematic"` (default: Schematic vs post-layout; also
@@ -40,6 +44,8 @@ the same steps as tools (compare, query, estimate, help).
 - `--set tolerance=1%`, `--set KEY=VALUE` (keys: `nvn help compare`).
 - `--top-a CELL`, `--top-b CELL`; `-I DIR` include path; `-r` folders.
 - `--waivers FILE` expected differences; `--scope QUERY` excludes rows.
+- Settings that may differ: `--set ignore_options=post,probe`,
+  `--set ignore_global_params=GLOB`; `--fail-on topology` skips them.
 
 ## On demand
 - `nvn help fields [VIEW]`: query language and fields.
