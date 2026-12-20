@@ -24,7 +24,9 @@ buttons) and from batch mode.
 - Sections: run header and summary pill; stat cards; diagnostics summary;
   Devices (differences only by default; *include identical* option);
   Capacitance (pairs outside tolerance); Net mapping (unmatched and
-  auto-mapped counts, unmatched list); Subcircuits; waivers (applied, stale);
+  auto-mapped counts, unmatched list); Subcircuits; Settings (simulator
+  options and global parameters that differ, *include identical* option);
+  waivers (applied, stale);
   scope exclusions.
 - Light interactivity: sortable tables, a text filter per table, collapsible
   sections. No server needed.
@@ -34,7 +36,7 @@ buttons) and from batch mode.
 ## CSV
 
 - One file per view (`devices.csv`, `capacitance.csv`, `nets.csv`,
-  `subcircuits.csv`); RFC 4180, UTF-8, header row, `.` decimal separator,
+  `subcircuits.csv`, `settings.csv`); RFC 4180, UTF-8, header row, `.` decimal separator,
   numbers in SI units without suffix.
 
 | File | Columns |
@@ -43,6 +45,7 @@ buttons) and from batch mode.
 | `capacitance.csv` | `net_a1, net_a2, net_b1, net_b2, c_a, c_b, count_a, count_b, delta, outside, unmatched, waived` |
 | `nets.csv` | `net_a, net_b, method, port, global, ground, pins_a, pins_b, ctotal_a, ctotal_b, aliases_a, rtotal_a, rtotal_b, rcount_a, rcount_b, r_outside, r_waived` |
 | `subcircuits.csv` | `cell_a, cell_b, path, status, devices_a, devices_b, differences` |
+| `settings.csv` | `kind, name_a, name_b, status, underlying_status, value_a, value_b, flag_a, flag_b, delta, ignored, waived, source_a, source_b, overridden_a, overridden_b` |
 
 ## Library mode
 
@@ -84,7 +87,8 @@ A [library comparison](../comparison/model-libraries.md) exports:
 
 - One document with `"schema": "nvn.result/1"`: inputs, options, summary,
   diagnostics, all device pairs (identical included), net pairs, capacitance
-  pairs (with contributing element references), subcircuits, waivers.
+  pairs (with contributing element references), subcircuits, settings,
+  waivers.
 - A JSON Schema is shipped in `docs/schema/nvn.result-1.json`; `mode` and
   `library` are optional members added for library comparisons.
 - Ordering is deterministic ([REQ-CLI-006](../cli/nvn-command.md#batch-mode-nvn-compare)).
@@ -98,12 +102,13 @@ export of the UI is always the full document.
 | Level | Rows written | Also left out |
 | --- | --- | --- |
 | `all` (default) | Every row; with `--view`, only the device rows (library mode: the library rows) the query matches. | — |
-| `differences` | Device and library rows whose `status` is not `identical` (waived rows included); nets unpaired on a side or whose resistance is outside tolerance or waived; capacitance pairs outside tolerance, new, removed, unmatched or waived; subcircuits with differences or different device counts; cells that are not `identical`. `--view` also applies. | — |
+| `differences` | Device and library rows whose `status` is not `identical` (waived rows included); nets unpaired on a side or whose resistance is outside tolerance or waived; capacitance pairs outside tolerance, new, removed, unmatched or waived; subcircuits with differences or different device counts; cells that are not `identical`; settings rows that are not `identical` (waived and ignored rows included). `--view` also applies. | — |
 | `summary` | None: every row list is empty. | `options` and `run`; the input files other than the first `--max-diagnostics` entry files of each side; the diagnostics after the first `--max-diagnostics` (default 20, `0` keeps all); diagnostic messages are cut to 200 bytes, ending with `…`. |
 
 - A reduced document (a level other than `all`, or `--view`) has
   `omitted`, with the number of rows left out per list (`devices`,
-  `nets`, `capacitance`, `subcircuits`, `cells`, `library_rows`), of
+  `nets`, `capacitance`, `subcircuits`, `cells`, `library_rows`,
+  `settings`), of
   `diagnostics` and of input `files`; zero counts are not written. A level other than `all`
   is written as `detail`.
 - Rows keep their `id`, so that a reduced document addresses the same
@@ -116,6 +121,19 @@ export of the UI is always the full document.
   are optional members. With `--json -` and
   `--json-detail summary` the standard output is one line whose size
   does not grow with the inputs.
+
+### Settings
+
+- **REQ-EXP-002** In netlist mode the JSON document MUST hold the
+  `settings` list of [settings rows](../comparison/options-and-parameters.md#settings-row)
+  and the `settings` member of `summary`; the CSV export
+  `settings.csv` and the HTML report's *Settings* section MUST give the
+  same rows. Locations are `file:line:col` indexing the side's `inputs`
+  files, as for devices.
+- `settings` is an optional member of `nvn.result/1`: a document written
+  before 1.6 stays valid, and the shipped JSON Schema describes it.
+- `--view QUERY` filters device rows only (and library rows); it never
+  filters settings rows, whose number is small.
 
 ## Implementation notes (M4)
 

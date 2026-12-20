@@ -49,6 +49,26 @@ reason = "Power grid re-routed on M5"
 - `expect` makes the waiver **value-locked**: if the values change, the waiver
   no longer applies.
 
+### Settings targets
+
+A [settings row](options-and-parameters.md#settings-row) is waived by a
+target of kind `option` or `param` (netlist mode: a global parameter)
+that names the setting on side A (`a`) or, for a B-only row, on side B
+(`b`), names compared without case:
+
+```toml
+[[waiver]]
+id = "w-0006"
+target = { kind = "option", a = "reltol" }
+expect = { a = "1e-3", b = "1e-4" }
+reason = "Extraction deck uses the signoff accuracy"
+```
+
+- `expect` is optional: when given, the waiver stays valid only while
+  both effective values are the ones written (compared as in
+  [REQ-CMP-101](options-and-parameters.md#comparing-values)); otherwise
+  it covers any value of the setting.
+
 ### Library targets
 
 In a [library comparison](model-libraries.md), `target` names a library

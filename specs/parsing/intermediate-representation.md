@@ -27,8 +27,9 @@ type Netlist struct {
     Models   map[Key]*Model
     Globals  []string              // .global / global / *.GLOBAL
     Shorts   [][2]string           // .connect / *.CONNECT pairs
-    Options  map[string]Value      // options that matter: scale, search, …
-    Params   []ParamDef            // top-level .param / parameters
+    Options  map[string]Value      // effective options nvn applies: scale, scalm, define.*, cdl.*
+    OptionDefs []OptionDef         // every option definition, in reading order
+    Params   []ParamDef            // top-level .param / parameters, in reading order
     DSPF     *DSPFInfo             // nil unless a DSPF file was read
     Diags    []Diagnostic
 }
@@ -85,6 +86,32 @@ type Model struct {
 
 `Value` is defined in [values, units and expressions](values-units-expressions.md).
 `DSPFInfo` is defined in the [DSPF dialect](dialects/dspf.md).
+
+## Simulator options
+
+```go
+type OptionDef struct {
+    Name      string               // as written: "reltol", "post", "temp"
+    Value     Value                // raw text; Num when a literal; empty for a flag
+    Flag      bool                 // written without a value (.option post)
+    Dialect   Dialect              // dialect of the statement
+    Statement string               // Spectre statement name ("opts" in "opts options …")
+    Subckt    string               // enclosing subcircuit, "" at top level
+    Origin    string               // "" (from a file) or "config" (--set netlist.scale)
+    Loc       Loc
+}
+```
+
+`ParamDef` of a top-level parameter also records `Library` (read from a
+model library file) and its `Section`, and `Origin = "define"` for a
+`-D` override.
+
+`OptionDefs` keeps every option definition of the side, the ones nvn
+applies included (REQ-PAR-060); `Params` keeps every top-level parameter
+definition (REQ-PAR-061). The effective definition of a name is the last
+one (REQ-PAR-062). `Options` stays the small map of what reading and
+elaboration apply. JSON: `option_defs`, in reading order. Rules:
+[options and parameters](../comparison/options-and-parameters.md#reading).
 
 ## Elaborated design
 

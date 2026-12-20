@@ -123,6 +123,10 @@
 | `compare_section_params` | bool | `true` | [model libraries](../comparison/model-libraries.md#section-parameters) |
 | `model_param_defaults` | list of `{model, params}` | `[]` | [model libraries](../comparison/model-libraries.md#pairing-and-diffing-models) |
 | `model_cards` | `ignore` \| `flag` \| `mismatch` | `flag` | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) (netlist mode) |
+| `compare_settings` | bool | `true` | [options and parameters](../comparison/options-and-parameters.md#pairing) (netlist mode) |
+| `option_map` | table | `{}` | [options and parameters](../comparison/options-and-parameters.md#pairing) |
+| `compare_library_params` | bool | `false` | [options and parameters](../comparison/options-and-parameters.md#pairing) |
+| `ignore_options`, `ignore_global_params` | list of globs | `[]` | [options and parameters](../comparison/options-and-parameters.md#statuses) |
 
 ## Netlist reading options
 
@@ -163,6 +167,7 @@ Under `[netlist]`, with optional per-side overrides in `[netlist.a]` and
 | `tolerance` | `0.5%` | `0` | `1%` | `0.01%` |
 | `cap_tolerance` | `0.5%` | — | `2%` | — |
 | `ignore_params` | `ad as pd ps nrd nrs sa sb sd` | `[]` | `ad as pd ps nrd nrs sa sb sd` | `[]` |
+| `ignore_options` | `post probe list node ingold numdgt measform search` | `[]` | `[]` | `[]` |
 
 Built-in presets cannot be modified; *Save as preset* creates a user preset.
 

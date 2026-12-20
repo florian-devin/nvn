@@ -23,7 +23,7 @@ Differences from [generic SPICE](spice-generic.md).
 | `.include "file"` | Include. |
 | `.addlib [n] dir` | `PAR-W-UNSUPPORTED` in v1 (automatic subckt lookup by directory). |
 | `.global` | Global nets. |
-| `.option scale=s` | Geometry scaling. |
+| `.option scale=s` | Geometry scaling. Every option, flags included (`.option aex`), is kept as a [setting](../../comparison/options-and-parameters.md#reading). |
 | `Y` elements (special/FAS models) | Kind `other`, nodes after `PIN:` when present. |
 | Eldo-only analysis and extraction commands (`.extract`, `.defmac`, `.setbus`, `.sigbus`, `.chrent`, `.plot`, `.probe`) | Ignored. |
 

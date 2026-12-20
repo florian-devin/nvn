@@ -152,6 +152,30 @@ Unqualified fields match either side; `a.` / `b.` target one side.
 | `waived` | boolean | Covered by a waiver. |
 | `file`, `line` | text, number | Source location. |
 
+## Fields — Settings view
+
+Simulator options and global parameters
+([options and parameters](../comparison/options-and-parameters.md)).
+Unqualified fields match either side; `a.` / `b.` target one side.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `status` | enum | `identical`, `mismatch`, `a-only`, `b-only`, `waived` (aliases as in the Devices view). |
+| `kind` | enum | `option`, `param`. |
+| `name` | text | Setting name. |
+| `value` | text | Effective value as written (`flag` for a flag). |
+| `delta` | number | Relative difference of numeric values. |
+| `flag` | boolean | The setting is a flag on a side. |
+| `overridden` | boolean | A side has more than one definition. |
+| `ignored` | boolean | Removed by `ignore_options` or `ignore_global_params`. |
+| `library` | boolean | A global parameter defined in a model library file (rows exist only with `compare_library_params`). |
+| `waived` | boolean | Covered by a waiver. |
+| `dialect` | enum | Dialect of the effective definition. |
+| `file`, `line` | text, number | Location of the effective definition. |
+
+As in the Devices view, a query without a `status` clause selects the
+rows that are not `identical`.
+
 ## Fields — scope filters
 
 Only pre-comparison fields: `name`, `path`, `cell`, `type`, `model`, `net`,

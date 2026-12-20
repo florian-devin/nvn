@@ -108,6 +108,8 @@ The initial request, and where each point is addressed:
 | REQ-CLI-028 | `nvn estimate A [B]`: devices, nets, advised cores, expected peak and requested memory, expected time (calibrated on measurements) and an LSF line from file sizes and heads, without parsing; text or JSON. | [CLI](../cli/nvn-command.md#estimate-mode-nvn-estimate) | 1.5 | Implemented |
 | REQ-CLI-029 | Skill for AI agents (short `SKILL.md` and reference pages) embedded, printed by `nvn help agents [TOPIC]`, shipped in `share/nvn/agents/`, one line in `nvn --help`. | [CLI](../cli/nvn-command.md#skill-for-ai-agents) | 1.5 | Implemented |
 | REQ-CLI-030 | `nvn mcp`: MCP server on stdio (versions 2026-07-28 and 2024-11-05 to 2025-11-25) with the tools compare, query, estimate and help, answering as the command line. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.5 | Implemented |
+| REQ-CLI-031 | `nvn parse --settings`: options and global parameters of one side, effective and overridden, text and JSON, bounded by `--max-settings`; library parameters on request. | [options and parameters](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings) | 1.6 | Draft |
+| REQ-CLI-032 | `nvn mcp` tool `parse`: one netlist's brief report or settings, short text by default. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.6 | Draft |
 
 ### Inputs and includes
 
@@ -158,6 +160,9 @@ The initial request, and where each point is addressed:
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-053 | Sparse line checkpoints every 64 KiB. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
+| REQ-PAR-060 | Every option definition kept (flags, Spectre options, statement name, location), in reading order. | [options and parameters](../comparison/options-and-parameters.md#option-statements-per-dialect) | 1.6 | Draft |
+| REQ-PAR-061 | Every top-level parameter definition kept with its location; `-D` is the effective one. | [options and parameters](../comparison/options-and-parameters.md#global-parameters) | 1.6 | Draft |
+| REQ-PAR-062 | Effective definition = last in reading order; names without case in every dialect; `PAR-I-OVERRIDDEN`. | [options and parameters](../comparison/options-and-parameters.md#effective-definition) | 1.6 | Draft |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented |
 | REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapped to `.` by name normalisation since M4) |
 | REQ-DIA-010 | SPEF header read from the head; units applied, typical value of triplets. | [SPEF](../parsing/dialects/spef.md#header) | 1.3 | Implemented |
@@ -212,6 +217,10 @@ The initial request, and where each point is addressed:
 | REQ-CMP-088 | Encrypted blocks and Verilog-A files compared by SHA-256. | [model libraries](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) | 1.2 | Implemented (`encrypted` and `ahdl` rows; Spectre `pragma protect` blocks included) |
 | REQ-CMP-089 | Deterministic, parallel library comparison; shared section-independent values. | [model libraries](../comparison/model-libraries.md#determinism-parallelism-and-memory) | 1.2 | Implemented (card values that depend on no parameter are evaluated once per side; the memory pre-check does not count library values yet) |
 | REQ-CMP-090 | Netlist mode: `model_changed` flag when the cards of a paired device differ. | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) | 1.2 | Implemented (global cards only, local cards get a reason; merged devices whose cards differ are not compared, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-6)) |
+| REQ-CMP-100 | Settings paired by kind and name (without case, `option_map`); library parameters only on request; netlist mode, not with SPEF. | [options and parameters](../comparison/options-and-parameters.md#pairing) | 1.6 | Draft |
+| REQ-CMP-101 | Setting values compared: numbers with tolerance, parameter expressions by value, flags by presence, text otherwise. | [options and parameters](../comparison/options-and-parameters.md#comparing-values) | 1.6 | Draft |
+| REQ-CMP-102 | Differing settings fail `--fail-on any` (default); never change topology or device `differences`. | [options and parameters](../comparison/options-and-parameters.md#statuses) | 1.6 | Draft |
+| REQ-CMP-103 | Settings rows deterministic whatever the number of workers. | [options and parameters](../comparison/options-and-parameters.md#determinism-and-parallelism) | 1.6 | Draft |
 
 ### Filtering
 
@@ -239,8 +248,10 @@ The initial request, and where each point is addressed:
 | REQ-UI-021 | UI works in the runtime's Chromium and Firefox ESR 115+. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
+| REQ-UI-024 | *Options* tab: settings rows of the run, with source links. | [Options screen](../ui/screens/options.md) | 1.6 | Draft |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Implemented |
+| REQ-EXP-002 | Settings rows in JSON (`settings`), `settings.csv` and the HTML report. | [exports](../reports/exports.md#settings) | 1.6 | Draft |

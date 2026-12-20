@@ -17,7 +17,7 @@ Stages run in this order:
 | 5 | Reduction: folding, drops, merges | yes | [reduction](reduction.md) |
 | 6 | Matching: pair nets and devices | joint | [matching](matching.md) |
 | 7 | Diff: parameters, connections, statuses | joint | [parameter diff](parameter-diff.md) |
-| 8 | Capacitance per net pair, resistance per net | joint | [capacitance](capacitance.md), [resistance](resistance.md) |
+| 8 | Capacitance per net pair, resistance per net; simulator options and global parameters | joint | [capacitance](capacitance.md), [resistance](resistance.md), [options and parameters](options-and-parameters.md) |
 | 9 | Waivers | joint | [waivers](waivers.md) |
 | 10 | Result store: indexes, facets, summary | joint | [filtering](../filtering/overview.md), [HTTP API](../api/http-api.md) |
 
@@ -52,6 +52,7 @@ re-runs stages 7–10 on the stored matching (fast), not the full pipeline:
 | `tolerance`, per-parameter tolerances | 7–10 |
 | `cap_tolerance`, `cap_abs_tolerance`, `res_tolerance`, `res_abs_tolerance` | 7–10 |
 | `ignore_params`, `compare_params`, per-model ignores | 7–10 |
+| `ignore_options`, `ignore_global_params` | 7–10 |
 | waivers | 9–10 |
 | capacitance view settings (unit, ground merge, only-outside-tolerance) | view only |
 
@@ -77,6 +78,7 @@ Cancelling leaves the previous result untouched.
 | `capacitance` | Net pairs compared, outside tolerance, capacitor counts per side, total C per side. |
 | `resistance` | Whether compared (and why not), nets compared, outside tolerance, resistor counts per side, total R per side ([resistance](resistance.md#reporting)). |
 | `nets`, `subcircuits` | Counts per pairing method / status. |
+| `settings` | Whether compared (and why not), and counts of settings rows per status, ignored included ([options and parameters](options-and-parameters.md#statuses)); never part of `topology` or `differences`, but counted by the exit code with `--fail-on any`. |
 | `elapsed`, `options`, `inputs` | For the run header and exports. |
 
 ## Implementation notes (M4)

@@ -224,6 +224,24 @@ symmetric slices prefer equal names and defer ambiguous pairs.
 | 6 | (done) Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`, REQ-CLI-029). | Skill test (size, valid commands and topics); `tools/gendocs` writes it. |
 | 7 | (done) `nvn mcp`: MCP server on standard input and output, tools running the commands in child processes, concurrent and cancellable (REQ-CLI-030). | End-to-end tests with a JSON-RPC test client. |
 
+## 1.6 — Simulator options and global parameters
+
+Read every simulator option and global parameter of a netlist, in every
+dialect nvn reads (SPICE family and Spectre), list them for one netlist
+and compare them between two netlists
+([options and parameters](comparison/options-and-parameters.md)).
+Requested by the product owner on 2026-12-20: "compare the options that
+differ between two .cir as a native nvn feature".
+
+| Step | Branch | Content | Exit criteria |
+| --- | --- | --- | --- |
+| 1 | `claude/project-thread-k2a5ti` | This specification. | Reviewed and merged. |
+| 2 | `feat/parse-options` | `OptionDefs` in the IR for SPICE (flags, `.temp`) and Spectre option statements, library marks, effective definition, `PAR-I-OVERRIDDEN`; `scale`/`scalm`/`search` behaviour unchanged (REQ-PAR-060…062). | Parser golden tests per dialect, also with 64-byte chunks; Rosetta pair SPICE/Spectre with the same options; existing goldens change only as listed in [changes to existing outputs](comparison/options-and-parameters.md#changes-to-existing-outputs); nightly memory unchanged. |
+| 3 | `feat/parse-settings` | `nvn parse --settings` (text, `nvn.parse-settings/1`, `--max-settings`, `--library`), `nvn parse --brief`, counts in the report and the summary, `GET /sides/{a\|b}/settings`, `nvn mcp` tool `parse` (REQ-CLI-031, REQ-CLI-032). | CLI and MCP end-to-end tests. |
+| 4 | `feat/compare-settings` | Settings rows, options `compare_settings`, `option_map`, `ignore_options`, `ignore_global_params`, exit code, preset value, waiver targets, JSON/CSV/text summary, `nvn query … settings` (REQ-CMP-100…103, REQ-EXP-002). | Comparison tests SPICE vs SPICE, Spectre vs Spectre and SPICE vs Spectre; schema regenerated; determinism across worker counts. |
+| 5 | `feat/ui-options` | *Options* tab, detail panel, *Mark as expected*, HTML report section, user guide (REQ-UI-024). | End-to-end tests in Firefox and the window. |
+| 6 | `docs/agents-settings` | Agent skill (`share/nvn/agents/`, `nvn help agents`): the `settings` view, `nvn help fields settings`, `nvn parse --brief` and `--settings`, the MCP `parse` tool and its instructions, the exit code on differing settings. | Skill test green (size, valid commands and topics); `tools/gendocs` output updated. |
+
 ## After 1.0 (candidates)
 
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:
