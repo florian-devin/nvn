@@ -248,7 +248,7 @@ The initial request, and where each point is addressed:
 | REQ-UI-021 | UI works in the runtime's Chromium and Firefox ESR 115+. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
-| REQ-UI-024 | *Options* tab: settings rows of the run, with source links. | [Options screen](../ui/screens/options.md) | 1.6 | Draft |
+| REQ-UI-024 | *Options* tab: settings rows of the run, with source links. | [Options screen](../ui/screens/options.md) | 1.6 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |

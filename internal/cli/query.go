@@ -270,12 +270,11 @@ func runQuery(env Env, o options) int {
 		}
 		page, total, offset = p.Rows, p.Total, p.Offset
 		for _, r := range p.Rows {
-			name := r.NameA
-			if name == "" {
-				name = r.NameB
-			}
-			l := fmt.Sprintf("%d\t%s\t%s\t%s\t%s → %s", r.ID, r.Status, r.Kind, name,
+			l := fmt.Sprintf("%d\t%s\t%s\t%s\t%s → %s", r.ID, r.Status, r.Kind, rowName(&r),
 				rowValue(r.ValueA, r.FlagA, r.NameA), rowValue(r.ValueB, r.FlagB, r.NameB))
+			if r.Library {
+				l += "\tlibrary"
+			}
 			if r.Ignored {
 				l += "\tignored"
 			}
@@ -393,7 +392,7 @@ var queryColumns = map[string]string{
 	"nets":        "index\tA\tB\tmethod\tpins A/B\tC A/B\t[R A/B]",
 	"caps":        "index\tnets A\tnets B\tC A → B\tdelta\t[outside]",
 	"subckts":     "index\tpath\tcell\tdifferences\tdevices A/B",
-	"settings":    "id\tstatus\tkind\tname\tvalue A → B\t[ignored]",
+	"settings":    "id\tstatus\tkind\tname\tvalue A → B\t[library]\t[ignored]",
 	"library":     "id\tstatus\tkind\tname\tsummary",
 	"diagnostics": "index\tlocation: severity: message [code]",
 }

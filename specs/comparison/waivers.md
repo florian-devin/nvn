@@ -53,8 +53,11 @@ reason = "Power grid re-routed on M5"
 
 A [settings row](options-and-parameters.md#settings-row) is waived by a
 target of kind `option` or `param` (netlist mode: a global parameter)
-that names the setting on side A (`a`) or, for a B-only row, on side B
-(`b`), names compared without case:
+that names the setting on side A (`a`) or on side B (`b`), names
+compared without case: `a` matches the A name of a row, `b` its B name
+(the name of a B-only row, or the B name of a pair made by
+`option_map`), and both together must both match. *Mark as expected*
+writes `a`, or `b` for a B-only row:
 
 ```toml
 [[waiver]]

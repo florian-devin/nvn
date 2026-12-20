@@ -67,6 +67,8 @@ type MarkExpectedRequest struct {
 	// waiver to one card or section parameter.
 	Library bool   `json:"library,omitempty"`
 	Param   string `json:"param,omitempty"`
+	// Setting marks a settings row of a netlist run (Row is its id).
+	Setting bool `json:"setting,omitempty"`
 }
 
 // WaiverPatch is the body of PATCH /waivers/{id}.

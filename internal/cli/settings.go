@@ -284,16 +284,26 @@ func printSettingsSummary(t term, c *compare.Compare, r *compare.Result, lim sum
 			break
 		}
 		shown++
-		name := row.NameA
-		if name == "" {
-			name = row.NameB
-		} else if row.NameB != "" && !strings.EqualFold(row.NameA, row.NameB) {
-			name += "/" + row.NameB
+		name := rowName(row)
+		if row.Library {
+			name += " (library)"
 		}
 		t.line(fmt.Sprintf("  %s %s: %s → %s (%s / %s)", row.Kind, name,
 			rowValue(row.ValueA, row.FlagA, row.NameA), rowValue(row.ValueB, row.FlagB, row.NameB),
 			rowWhere(nls[0], row.LocA, row.OriginA, row.NameA), rowWhere(nls[1], row.LocB, row.OriginB, row.NameB)))
 	}
+}
+
+// rowName is the name of a settings row: "A/B" when option_map paired
+// different names.
+func rowName(row *compare.SettingRow) string {
+	switch {
+	case row.NameA == "":
+		return row.NameB
+	case row.NameB != "" && !strings.EqualFold(row.NameA, row.NameB):
+		return row.NameA + "/" + row.NameB
+	}
+	return row.NameA
 }
 
 func rowValue(v *compare.SettingValue, flag bool, name string) string {

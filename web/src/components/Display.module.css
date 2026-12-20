@@ -244,6 +244,11 @@
   font-weight: 600;
 }
 
+.tabCountWarning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
 .drawerBackdrop {
   position: fixed;
   inset: 0;

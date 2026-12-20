@@ -24,6 +24,7 @@ import { ModelsView } from "./ModelsView";
 import { SectionsView } from "./SectionsView";
 import { NetsView } from "./NetsView";
 import { SourceView } from "./SourceView";
+import { SettingsView } from "./SettingsView";
 import { SubcktsView } from "./SubcktsView";
 import { WaiversDrawer } from "./Waivers";
 import styles from "./ResultsScreen.module.css";
@@ -53,6 +54,7 @@ const emptyViews = (): Views => ({
   capacitance: {},
   nets: {},
   subckts: {},
+  settings: {},
   source: {},
   models: {},
   sections: {},
@@ -136,7 +138,7 @@ export function ResultsScreen({
       }
       const el = e.target as HTMLElement | null;
       const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
-      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key >= "1" && e.key <= "5") {
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key >= "1" && e.key <= "6") {
         const next = tabsRef.current[Number(e.key) - 1];
         if (next) {
           e.preventDefault();
@@ -189,7 +191,14 @@ export function ResultsScreen({
             <SummaryPill topology={done.topology} differences={done.differences} total={done.total} />
           )}
           <span className={styles.meta} title={reductionText(done)}>
-            {t.meta(duration(done.elapsed_ms), done.workers, tol, done.options.preset, modified)}
+            {t.meta(
+              duration(done.elapsed_ms),
+              done.workers,
+              tol,
+              done.options.preset,
+              modified,
+              done.settings_differ,
+            )}
           </span>
           <LinkButton onClick={() => setWaiversOpen(true)}>
             {Object.keys(done.waivers).length > 0
@@ -315,7 +324,10 @@ export function ResultsScreen({
                     ? count(done.cap_outside)
                     : id === "nets"
                       ? count(done.nets_paired + done.nets_unpaired_a)
-                      : undefined,
+                      : id === "settings" && done.settings_compared
+                        ? count(done.settings_differ)
+                        : undefined,
+              tone: !lib && id === "settings" && done.settings_differ > 0 ? ("warning" as const) : undefined,
             }))}
           />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
@@ -392,6 +404,16 @@ export function ResultsScreen({
                 key={done.id}
                 run={done}
                 view={views.subckts}
+                onView={setView}
+                go={go}
+                onError={onError}
+              />
+            )}
+            {tab === "settings" && !lib && (
+              <SettingsView
+                key={done.id}
+                run={done}
+                view={views.settings}
                 onView={setView}
                 go={go}
                 onError={onError}

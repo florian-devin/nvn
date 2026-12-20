@@ -289,15 +289,23 @@ func compareSetting(a, b *settingDef, do *diff.Options) (bool, *float64) {
 		vb = one
 	}
 	p := diff.Param{Name: a.key}
+	// A delta from a zero value is absolute (Param.New): left out, as it
+	// is not a relative difference.
+	delta := func() *float64 {
+		if p.New {
+			return nil
+		}
+		return p.Delta
+	}
 	if a.kind == SettingParam {
 		do.CompareValues(&p, va, vb, true, true)
-		return p.Equal, p.Delta
+		return p.Equal, delta()
 	}
 	// Options are not evaluated: literal numbers compare as numbers,
 	// anything else as text.
 	if va.IsNum && vb.IsNum && va.Expr == nil && vb.Expr == nil {
 		do.CompareValues(&p, va, vb, true, true)
-		return p.Equal, p.Delta
+		return p.Equal, delta()
 	}
 	fold := a.dialect.SpiceFamily() || b.dialect.SpiceFamily()
 	return settingText(va.Raw, fold) == settingText(vb.Raw, fold), nil

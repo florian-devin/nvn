@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -468,5 +469,73 @@ func TestSideSettingsOverHTTP(t *testing.T) {
 	}
 	if code := call(t, s, "GET", "/api/v1/sides/b/settings", "", nil); code != 409 {
 		t.Errorf("empty side: %d", code)
+	}
+}
+
+// Covers: REQ-UI-024, the settings routes of specs/api/http-api.md
+func TestRunSettingsOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	fx, _ := filepath.Abs("../../testdata/compare/settings-cross-dialect")
+	for side, f := range map[string]string{"a": "a/top.sp", "b": "b/top.scs"} {
+		var js api.JobStarted
+		call(t, s, "PUT", "/api/v1/sides/"+side, `{"paths":["`+filepath.Join(fx, f)+`"]}`, &js)
+		app.Wait(js.Job)
+	}
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	o := presets[0].Options
+	o.Extra = append(o.Extra, "ignore_options=prob*")
+	opts, _ := json.Marshal(api.RunRequest{Options: o})
+	var rs api.RunStarted
+	call(t, s, "POST", "/api/v1/runs", string(opts), &rs)
+	app.Wait(rs.Job)
+	var sum api.RunSummary
+	if call(t, s, "GET", "/api/v1/runs/"+rs.Run, "", &sum); !sum.SettingsCompared || sum.SettingsDiffer != 6 {
+		t.Fatalf("summary: compared %v, %d differ", sum.SettingsCompared, sum.SettingsDiffer)
+	}
+	var page api.SettingsPage
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings", "", &page); code != 200 || page.Total != 7 || page.Rows != 12 {
+		t.Fatalf("settings: %d %+v", code, page)
+	}
+	call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings?identical=true&q=kind:param", "", &page)
+	if page.Total != 4 || page.Items[0].Kind != "param" {
+		t.Errorf("identical params: %+v", page)
+	}
+	var dvt api.SettingRow
+	for _, r := range page.Items {
+		if r.NameA == "dvt" {
+			dvt = r
+		}
+	}
+	if !dvt.Library || dvt.SourceA.Location != "models.lib:3" || dvt.SourceB.Line != 4 {
+		t.Errorf("dvt row %+v", dvt)
+	}
+	var d api.SettingDetail
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings/0", "", &d); code != 200 || d.Row.NameA != "abstol" ||
+		len(d.DefsA) != 2 || !d.DefsA[1].Effective || len(d.DefsB) != 1 {
+		t.Errorf("detail: %d %+v", code, d)
+	}
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings/99", "", nil); code != 404 {
+		t.Errorf("missing row: %d", code)
+	}
+	// Mark as expected on the vdd row, then re-classify with ignore_global_params.
+	path := filepath.Join(t.TempDir(), "w.toml")
+	var list api.WaiverList
+	call(t, s, "PUT", "/api/v1/waivers/file", `{"path":"`+path+`"}`, &list)
+	vdd := -1
+	for _, r := range page.Items {
+		if r.NameA == "vdd" {
+			vdd = r.ID
+		}
+	}
+	if code := call(t, s, "POST", "/api/v1/waivers", fmt.Sprintf(`{"run":%q,"row":%d,"setting":true}`, rs.Run, vdd), &list); code != 200 ||
+		len(list.Waivers) != 1 || list.Waivers[0].Target.Kind != "param" || list.Waivers[0].Expect.B != "900m" {
+		t.Fatalf("mark: %d %+v", code, list)
+	}
+	if call(t, s, "GET", "/api/v1/runs/"+rs.Run, "", &sum); sum.SettingsDiffer != 5 {
+		t.Errorf("after the waiver: %d differ", sum.SettingsDiffer)
+	}
+	if code := call(t, s, "PATCH", "/api/v1/runs/"+rs.Run+"/classification", `{"ignore_global_params":["*"]}`, &sum); code != 200 || sum.SettingsDiffer != 3 {
+		t.Errorf("ignore_global_params: %d, %d differ", code, sum.SettingsDiffer)
 	}
 }

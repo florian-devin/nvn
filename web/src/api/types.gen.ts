@@ -932,6 +932,10 @@ export interface MarkExpectedRequest {
    */
   library?: boolean;
   param?: string;
+  /**
+   * Setting marks a settings row of a netlist run (Row is its id).
+   */
+  setting?: boolean;
 }
 
 /**
@@ -1037,6 +1041,13 @@ export interface RunSummary {
   nets_paired: number;
   nets_unpaired_a: number;
   nets_unpaired_b: number;
+  /**
+   * SettingsCompared is set when simulator options and global
+   * parameters were compared; SettingsDiffer counts the settings rows
+   * that fail --fail-on any.
+   */
+  settings_compared: boolean;
+  settings_differ: number;
   /**
    * Params are the parameter names present in the device rows.
    */
@@ -1218,6 +1229,11 @@ export interface ClassificationPatch {
    * ModelCards is ignore, flag or mismatch (REQ-CMP-090).
    */
   model_cards: string | null;
+  /**
+   * IgnoreOptions and IgnoreGlobalParams re-classify settings rows.
+   */
+  ignore_options: string[] | null;
+  ignore_global_params: string[] | null;
 }
 
 /**
@@ -2082,4 +2098,113 @@ export interface LibraryParamChange {
   a: string;
   b: string;
   status: string;
+}
+
+/**
+ * SettingsPage is the answer of GET /runs/{run}/settings.
+ */
+export interface SettingsPage {
+  version: number;
+  /**
+   * Compared is false when settings were not compared; Reason says
+   * why.
+   */
+  compared: boolean;
+  reason: string;
+  /**
+   * Rows counts every settings row; Differences those that fail
+   * --fail-on any, split into Options and Params.
+   */
+  rows: number;
+  differences: number;
+  options: number;
+  params: number;
+  total: number;
+  offset: number;
+  items: SettingRow[];
+  error: QueryError | null;
+}
+
+/**
+ * SettingRow is one row of the Options view (GET /runs/{run}/settings,
+ * specs/ui/screens/options.md).
+ */
+export interface SettingRow {
+  id: number;
+  /**
+   * Kind is option or param.
+   */
+  kind: string;
+  name_a: string;
+  name_b: string;
+  /**
+   * ValueA and ValueB are nil for a flag and on the side that does not
+   * define the setting.
+   */
+  value_a: SettingValue | null;
+  value_b: SettingValue | null;
+  flag_a: boolean;
+  flag_b: boolean;
+  delta: number | null;
+  status: string;
+  underlying_status: string;
+  waived: boolean;
+  waived_by: string[];
+  /**
+   * Ignored is set when IgnoredBy (ignore_options or
+   * ignore_global_params) removes the setting from the comparison.
+   */
+  ignored: boolean;
+  ignored_by: string;
+  /**
+   * SourceA and SourceB are the effective definitions: the file (full
+   * path) and line, Location ("name:line", "-D" or "--set …").
+   */
+  source_a: Origin;
+  source_b: Origin;
+  overridden_a: number;
+  overridden_b: number;
+  dialect_a: string;
+  dialect_b: string;
+  statement_a: string;
+  statement_b: string;
+  library: boolean;
+}
+
+/**
+ * SettingValue is an effective value of a setting: the text as written
+ * and its number when known.
+ */
+export interface SettingValue {
+  raw: string;
+  num: number | null;
+}
+
+/**
+ * SettingDetail is the answer of GET /runs/{run}/settings/{row}: the
+ * row and every definition of each side.
+ */
+export interface SettingDetail {
+  row: SettingRow;
+  defs_a: SettingDef[];
+  defs_b: SettingDef[];
+}
+
+/**
+ * SettingDef is one definition of a setting on one side, in reading
+ * order.
+ */
+export interface SettingDef {
+  value: SettingValue | null;
+  flag: boolean;
+  source: Origin;
+  statement: string;
+  dialect: string;
+  subckt: string;
+  library: boolean;
+  section: string;
+  /**
+   * Effective marks the definition in effect (the last one).
+   */
+  effective: boolean;
 }

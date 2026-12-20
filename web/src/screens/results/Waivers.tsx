@@ -233,6 +233,7 @@ export function MarkLibraryDialog({
   row,
   param,
   hint,
+  setting,
   onClose,
   onDone,
 }: {
@@ -240,6 +241,8 @@ export function MarkLibraryDialog({
   row: number;
   param?: string;
   hint: string;
+  /** Marks a settings row of a netlist run instead of a library row. */
+  setting?: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -250,7 +253,11 @@ export function MarkLibraryDialog({
   const submit = async () => {
     setBusy(true);
     try {
-      await api.markExpected({ run, row, reason: reason.trim(), library: true, param });
+      await api.markExpected(
+        setting
+          ? { run, row, reason: reason.trim(), setting: true }
+          : { run, row, reason: reason.trim(), library: true, param },
+      );
       onDone();
     } catch (e) {
       setError(errorMessage(e));

@@ -368,6 +368,29 @@ func (s *Server) appRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, d)
 		return nil
 	})))
+	mux.HandleFunc(p+"/runs/{run}/settings", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		q := r.URL.Query()
+		lq := listQuery(q)
+		page, err := a.RunSettings(r.PathValue("run"), session.SettingsQuery{Q: lq.q, Sort: lq.sort, Desc: lq.desc, Offset: lq.offset,
+			Limit: lq.limit, ShowAll: flag(q.Get("identical"))})
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, page)
+		return nil
+	})))
+	mux.HandleFunc(p+"/runs/{run}/settings/{row}", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
+		row, err := strconv.Atoi(r.PathValue("row"))
+		if err != nil {
+			return &session.Error{Status: 404, Code: "API-E-NOT-FOUND", Message: "no settings row " + r.PathValue("row")}
+		}
+		d, err := a.SettingDetail(r.PathValue("run"), row)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, d)
+		return nil
+	})))
 	mux.HandleFunc(p+"/runs/{run}/subckts", method(http.MethodGet, s.app(func(w http.ResponseWriter, r *http.Request, a *session.Session) error {
 		q := r.URL.Query()
 		lq := listQuery(q)

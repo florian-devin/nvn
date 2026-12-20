@@ -260,6 +260,9 @@ func (s *Session) MarkExpected(req api.MarkExpectedRequest) (api.WaiverList, err
 	if req.Library {
 		return s.markLibrary(r, req)
 	}
+	if req.Setting {
+		return s.markSetting(r, req)
+	}
 	r.mu.RLock()
 	if req.Row < 0 || req.Row >= len(r.res.Devices) {
 		r.mu.RUnlock()
@@ -312,6 +315,65 @@ func (s *Session) MarkExpected(req api.MarkExpectedRequest) (api.WaiverList, err
 		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "every differing parameter already has a waiver; see the waivers panel")
 	}
 	if _, err := f.Add(ws...); err != nil {
+		return api.WaiverList{}, errorf(500, "CMP-E-WAIVER-FILE", "cannot write %s: %v", path, err)
+	}
+	s.rewaive(path)
+	return s.Waivers(r.id)
+}
+
+// markSetting writes a waiver for a settings row: an option or param
+// target by its A name (B name for a B-only row), locked to the values
+// of the run (specs/comparison/waivers.md#settings-targets).
+func (s *Session) markSetting(r *run, req api.MarkExpectedRequest) (api.WaiverList, error) {
+	r.mu.RLock()
+	if r.lib != nil || req.Row < 0 || req.Row >= len(r.res.Settings) {
+		r.mu.RUnlock()
+		return api.WaiverList{}, errorf(404, "API-E-NOT-FOUND", "no settings row %d", req.Row)
+	}
+	row := r.res.Settings[req.Row]
+	path := r.waivers.path
+	r.mu.RUnlock()
+	switch {
+	case path == "":
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVER-FILE", "no waiver file: choose one in the waivers panel")
+	case row.Waived:
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "this setting is already marked as expected")
+	case row.UnderlyingStatus == diff.Identical:
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "this setting is identical: there is nothing to mark")
+	case row.Ignored:
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVED", "this setting is ignored: there is nothing to mark")
+	}
+	s.waiverMu.Lock()
+	defer s.waiverMu.Unlock()
+	f, err := waiver.Load(path)
+	if err != nil {
+		return api.WaiverList{}, errorf(409, "CMP-E-WAIVER-FILE", "%v", err)
+	}
+	t := &waiver.Target{Kind: waiver.KindOption}
+	if row.Kind == compare.SettingParam {
+		t.Kind = "param"
+	}
+	if row.NameA != "" {
+		t.A = []string{row.NameA}
+	} else {
+		t.B = []string{row.NameB}
+	}
+	text := func(v *compare.SettingValue, flag bool, name string) string {
+		switch {
+		case name == "":
+			return ""
+		case flag:
+			return "flag"
+		case v == nil:
+			return ""
+		case v.Num != nil:
+			return waiver.ExpectText(*v.Num)
+		}
+		return v.Raw
+	}
+	w := waiver.Waiver{Target: t, Expect: &waiver.Expect{A: text(row.ValueA, row.FlagA, row.NameA), B: text(row.ValueB, row.FlagB, row.NameB)},
+		Reason: strings.TrimSpace(req.Reason), Created: s.cfg.Now().Format("2006-01-02")}
+	if _, err := f.Add(w); err != nil {
 		return api.WaiverList{}, errorf(500, "CMP-E-WAIVER-FILE", "cannot write %s: %v", path, err)
 	}
 	s.rewaive(path)
