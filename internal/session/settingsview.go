@@ -21,10 +21,10 @@ type SettingsQuery struct {
 	// ShowAll lists identical rows too when the query has no status
 	// clause.
 	ShowAll bool
-	Sort   string
-	Desc   bool
-	Offset int
-	Limit  int
+	Sort    string
+	Desc    bool
+	Offset  int
+	Limit   int
 }
 
 // SettingsPage is a page of settings rows.
