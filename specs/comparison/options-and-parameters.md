@@ -97,7 +97,9 @@ reads.
   display. A setting
   defined more than once with different values raises `PAR-I-OVERRIDDEN`
   at the effective definition, with the overridden locations as related
-  locations (one diagnostic per setting).
+  locations (one diagnostic per setting). A parameter whose
+  definitions are all library definitions (below) raises nothing: PDK
+  corner sections redefine parameters by design.
 - Reading order is the order of statements in the include tree (an
   include is read where it stands), independent of chunks and workers
   ([REQ-PAR-052](../parsing/chunked-parsing.md)).
@@ -179,7 +181,12 @@ Parameters (2)
   pairs them. A side read from a SPEF file has no settings: when either
   side is SPEF, settings are not compared and the summary says why.
 - Library parameters ([global parameters](#global-parameters)) are
-  paired only with `compare_library_params = true`. A PDK change is
+  paired only with `compare_library_params = true`. One exception: a
+  global parameter that is a setting on one side and only a library
+  parameter on the other is paired with that library definition (the
+  row has `library` set), so that moving a parameter between the
+  netlist and the PDK is compared by value, not reported as `a-only` or
+  `b-only`. A PDK change is
   usually seen elsewhere: in the include tree (another section or file)
   and through the devices whose models change
   ([REQ-CMP-090](model-libraries.md#model-cards-in-netlist-comparisons)).

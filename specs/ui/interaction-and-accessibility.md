@@ -20,7 +20,7 @@
 | `↑` / `↓` | Move the selected row (detail panel follows) |
 | `Enter` | Expand the row (capacitance) or move focus into the detail panel |
 | `Esc` | Close the detail panel / dialog / drawer, or clear the query box when focused |
-| `1`–`5` | Switch results tab (when focus is not in a text field) |
+| `1`–`6` | Switch results tab (when focus is not in a text field; `1`–`5` before 1.6) |
 | `n` / `p` | Next / previous difference (Devices and Source views) |
 | `Ctrl+Enter` | *Compare netlists* (Load screen) / *Re-run* (Results) |
 | `?` | Show the shortcut list |
