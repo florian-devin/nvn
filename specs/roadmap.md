@@ -235,7 +235,7 @@ differ between two .cir as a native nvn feature".
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
-| 1 | `spec/netlist-options-params` | This specification. | Reviewed and merged. |
+| 1 | `claude/project-thread-k2a5ti` | This specification. | Reviewed and merged. |
 | 2 | `feat/parse-options` | `OptionDefs` in the IR for SPICE (flags, `.temp`) and Spectre option statements, effective definition, `PAR-I-OVERRIDDEN`; `scale`/`scalm`/`search` behaviour unchanged (REQ-PAR-060…062). | Parser golden tests per dialect, also with 64-byte chunks; Rosetta pair SPICE/Spectre with the same options; existing goldens unchanged but for `option_defs`; nightly memory unchanged. |
 | 3 | `feat/parse-settings` | `nvn parse --settings` (text, `nvn.parse-settings/1`), counts in the report and the summary, `GET /sides/{a\|b}/settings`, `nvn mcp` tool `parse` (REQ-CLI-031, REQ-CLI-032). | CLI and MCP end-to-end tests. |
 | 4 | `feat/compare-settings` | Settings rows, options `compare_settings`, `option_map`, `ignore_options`, `ignore_global_params`, `fail_on_settings`, preset value, waiver targets, JSON/CSV/text summary, `nvn query … settings` (REQ-CMP-100…103, REQ-EXP-002). | Comparison tests SPICE vs SPICE, Spectre vs Spectre and SPICE vs Spectre; schema regenerated; determinism across worker counts. |
