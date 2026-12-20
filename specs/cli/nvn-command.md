@@ -125,13 +125,13 @@ nvn compare sch.cdl pex.dspf --preset "Schematic vs post-layout" \
 | `--report FILE` | Self-contained HTML report ([exports](../reports/exports.md)). |
 | `--json FILE` | Full machine-readable result. |
 | `--json-detail summary\|differences\|all` | How much `--json` writes (default `all`): see [JSON detail](../reports/exports.md#json-detail). |
-| `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
+| `--csv DIR` | One CSV per result table (`devices.csv`, `capacitance.csv`, `nets.csv`, `subcircuits.csv`, `settings.csv`; in library mode `sections.csv`, `models.csv`, `model-params.csv`, and `subcircuits.csv`/`devices.csv` when macro-models are compared). |
 | `--view QUERY` | Apply a view filter to the exported rows, JSON included ([query language](../filtering/query-language.md)). |
 | `--summary` / `--no-summary` | Print a text summary to stdout (default on). |
 | `--max-differences N` | List at most N differences in the text summary (default 20; `0` lists them all). In library mode it limits the *Differences (by item)* list. |
 | `--max-diagnostics N` | List at most N errors and warnings in the text summary (default 20; `0` lists them all). |
 | `--no-diagnostics` | Replace the *Diagnostics* list of the text summary with one line that counts them. The diagnostics still count for `--strict` and are in the JSON result. |
-| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches, capacitance and resistance differences. |
+| `--fail-on any\|topology\|never` | Which unwaived differences make the exit code 1 (default `any`). `topology` ignores parameter mismatches, capacitance and resistance differences. Settings rows count only with `fail_on_settings = true` (REQ-CMP-102), and never with `topology`. |
 | `--strict` | Treat warnings (unresolved include, unknown statement…) as input errors. |
 | `--libraries` / `--netlists` | Force the comparison mode (`compare_mode`); by default it is chosen automatically ([model libraries](../comparison/model-libraries.md#choosing-the-mode)). Also accepted in interactive mode, with `--section` and `--section-map` (since 1.2 step 5). In library mode `--report` writes the [library report](../reports/exports.md#library-mode) and `--view` filters the library rows of the CSV files and the report. |
 | `--section NAME` | Library mode: compare only this A section (and its counterpart); repeatable (`sections`). |
@@ -166,6 +166,14 @@ section), and says whether the side is a library and why
 and `--tree` cannot be combined. A duplicate section
 (`LIB-E-DUPLICATE-SECTION`) makes the exit code 3 only with `--strict`.
 
+`--settings [options|params|all]` prints the simulator options and
+global parameters of the side instead of the report, and with `--json
+FILE` writes them as a `nvn.parse-settings/1` document
+([REQ-CLI-031](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings)).
+It cannot be combined with `--tree` or `--sections`. The default report
+ends with the counts of options and global parameters and the line
+`Settings: nvn parse --settings`.
+
 ## Query mode: `nvn query`
 
 Reads rows of a result document written by `nvn compare --json` (any
@@ -187,7 +195,7 @@ nvn query result.json diagnostics INC-E
   default), and print one row in full with `--id`, with the views and
   the query language of the UI.
 - VIEW is `devices` (default; `library` for a library comparison),
-  `nets`, `caps`, `subckts`, `library` or `diagnostics`. QUERY is a query
+  `nets`, `caps`, `subckts`, `settings`, `library` or `diagnostics`. QUERY is a query
   of the view ([query language](../filtering/query-language.md)); as in
   the UI, without a `status` clause the devices and library views list
   only unwaived differences, and the subcircuits view only subcircuits
@@ -316,7 +324,7 @@ each time, so they are short and the rest is read on demand.
 
 ## MCP server: `nvn mcp`
 
-Agents that use the Model Context Protocol get nvn as a server with four
+Agents that use the Model Context Protocol get nvn as a server with five
 tools, without a shell:
 
 ```json
@@ -352,11 +360,20 @@ tools, without a shell:
   - `query` {`result`, `view`, `query`, `sort`, `limit`, `offset`,
     `id`}: `nvn query`.
   - `estimate` {`a`, `b`, `args`}: `nvn estimate`.
+  - `parse` {`a`, `settings`, `args`}: `nvn parse` on one side. By
+    default it returns the parse summary (`--json - --json-detail
+    summary`); `settings` (`options`, `params` or `all`) returns
+    `nvn parse --settings` instead. `--json` and `--tree` in `args` are
+    refused (REQ-CLI-032).
   - `help` {`topic`, `arg`}: `agents`, `fields`, `codes`, a command,
     `results` and `jobs` (the reference pages of the skill),
     `resources`.
+- **REQ-CLI-032** `nvn mcp` MUST also serve the tool `parse`, which
+  describes one netlist without comparing (summary, or its settings),
+  answering as `nvn parse`. The tools are listed in the order `compare`,
+  `query`, `parse`, `estimate`, `help`.
 - The server gives short instructions (compare once, then query;
-  estimate large inputs), the tools in a fixed order, and results with
+  estimate large inputs; parse to look at one netlist), the tools in a fixed order, and results with
   `resultType: "complete"` (`ttlMs` and `cacheScope` on `tools/list` and
   `server/discover`). A usage, input or internal error of a command is a
   tool result with `isError: true` and the message (without the `Run
@@ -542,7 +559,9 @@ FILE` uses that file in the UI (it is created by the first *Mark as
 expected*); without it, the default file of REQ-CMP-071 is used. The summary lists the
 sides (entry file, dialects, top cell, device and net counts), the
 topology verdict, device, net and capacitance counts, the first 20
-differences and the first 20 warnings and errors. `--max-differences N`
+differences, the settings line ([options and parameters](../comparison/options-and-parameters.md#outputs))
+with the first 20 differing settings, and the first 20 warnings and
+errors. `--max-differences N`
 and `--max-diagnostics N` change these limits (`0`: no limit, a negative
 or non-numeric value is a usage error), and `--no-diagnostics` replaces the
 list of warnings and errors with one line that counts them

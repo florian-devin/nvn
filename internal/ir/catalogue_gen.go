@@ -41,6 +41,7 @@ var Catalogue = []CodeDoc{
 	{"VAL-I-SCALM", "scalm option ignored."},
 	{"VAL-W-SUSPICIOUS-GEOMETRY", "MOS geometry implausible after scaling; a scale option is probably missing."},
 	{"PAR-I-EMPTY-SUBCKT", "Empty subcircuit definition treated as a black box."},
+	{"PAR-I-OVERRIDDEN", "An option or global parameter is defined more than once with different values; the last definition is effective (REQ-PAR-062). Once per setting, related locations on the overridden definitions."},
 	{"EXPR-W-UNDEFINED", "Expression uses an undefined name or function (raised by parsing, and per instance by elaboration): the value is kept as written and compared as text. A warning, not an error: netlists are often given without the parameter values of their test bench (m=number). Before 1.1 the code was EXPR-E-UNDEFINED, an error. With --strict it is an input error like any warning. A parasitic capacitor whose value cannot be evaluated is ignored with this warning."},
 	{"EXPR-E-DEFINE", "A -D NAME=VALUE value is not a number or an expression (before 1.1: EXPR-E-UNDEFINED)."},
 	{"EXPR-E-CYCLE", "Parameters reference each other in a cycle."},

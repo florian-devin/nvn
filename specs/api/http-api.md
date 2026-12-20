@@ -85,13 +85,16 @@ with heartbeats, and `POST /quit`.
 | --- | --- |
 | `POST /runs` | Start a comparison with `{options}` → `{job, run}`; the summary says which `mode` ran (`netlists` or `libraries`). |
 | `GET /runs/{run}` | Summary ([pipeline](../comparison/pipeline.md#result-summary)). |
-| `PATCH /runs/{run}/classification` | Change `tolerance`, `ignore_params`, `compare_params`, `ignore_params_for`, `model_cards`; synchronous re-evaluation; returns the new summary. |
+| `PATCH /runs/{run}/classification` | Change `tolerance`, `ignore_params`, `compare_params`, `ignore_params_for`, `model_cards`, `ignore_options`, `ignore_global_params`, `fail_on_settings`; synchronous re-evaluation; returns the new summary. |
 | `GET /runs/{run}/devices` | Paged device pairs with facets. |
 | `GET /runs/{run}/devices/{pair}` | Full detail: terminals, parameters, origins, source references, explanation, closest candidate. |
 | `GET /runs/{run}/caps` | Paged net pairs; view parameters `unit`, `ground_merge`, `outside_only`. |
 | `GET /runs/{run}/caps/{pair}/elements?side=` | Kept contributors, with `complete: false` and a re-scan job ID when the pair has more ([REQ-CMP-061](../comparison/capacitance.md#aggregation-per-side)). |
 | `GET /runs/{run}/nets` / `GET /runs/{run}/nets/{pair}` | Net pairs and detail. |
 | `GET /runs/{run}/subckts` | Subcircuit rows (tree in flatten mode via `parent=`). |
+| `GET /runs/{run}/settings` | Settings rows ([options and parameters](../comparison/options-and-parameters.md#settings-row)), with `q` and `identical=true\|false` (default `false`). |
+| `GET /runs/{run}/settings/{row}` | Detail: every definition of each side in reading order (value, location, statement, dialect), the effective one marked. |
+| `GET /sides/{a\|b}/settings` | The settings of one loaded side, as `nvn parse --settings --json` (`nvn.parse-settings/1`). |
 | `GET /runs/{run}/library/rows` | Library mode: paged library rows with facets; `group=item` (default) or `group=none`; `parent=` lists the per-section rows of a grouped item ([model libraries](../comparison/model-libraries.md#rows-statuses-and-summary)). |
 | `GET /runs/{run}/library/rows/{row}` | Detail: structural fields, parameters (expression and value per side, Δ, `expr_changed`), bin ranges and paired bins, family coverage, moved model parameters of a section parameter, source references. |
 | `GET /runs/{run}/library/matrix` | Items × section pairs status matrix, paged by item; same `q` as the rows. |

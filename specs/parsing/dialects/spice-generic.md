@@ -27,8 +27,9 @@ from this file.
 | `.func name(args) = expr` / `.func name(args) {expr}` | User function for expressions. |
 | `.global nets…` | Global nets. |
 | `.include` / `.inc` / `.lib` / `.endl` | See [includes](../../input/includes-and-libraries.md). |
-| `.option` / `.options` | Only `scale`, `scalm` and `search` are used; others ignored. Options are flags or `name=value` pairs whose value is one token (or quoted), so `.option scale=1e-6 post` is read correctly. |
-| `.title`, `.temp`, analysis statements | Ignored and counted. |
+| `.option` / `.options` / `.opt` / `.opts` | Every option is kept as a [setting](../../comparison/options-and-parameters.md#reading) (REQ-PAR-060); `scale`, `scalm` and `search` are also applied. Options are flags or `name=value` pairs whose value is one token (or quoted), so `.option scale=1e-6 post` gives `scale` and the flag `post`. |
+| `.temp t…` | Kept as the option `temp` (raw value list). |
+| `.title`, analysis statements | Ignored and counted. |
 | `.end`, `.control`/`.endc`, `.if`… | See [lexical rules](../lexical-rules.md#control-statements). |
 | Analysis/output statements | Ignored. |
 | Anything else starting with `.` | `PAR-W-UNSUPPORTED`, ignored. |

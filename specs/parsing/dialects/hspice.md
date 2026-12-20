@@ -21,6 +21,7 @@ Differences from [generic SPICE](spice-generic.md).
 | `.inc 'file'` / `.include 'file'` | Include. |
 | `.option search='dir'` | Adds an include search directory. |
 | `.option scale=s` | Geometry scaling ([values](../values-units-expressions.md#geometry-scaling)). |
+| `.option …` (any other) | Kept as a [setting](../../comparison/options-and-parameters.md#reading), as in generic SPICE. |
 | `.prot` / `.unprot`, `.protect` / `.unprotect` | Skipped as encrypted. |
 | `.alter` | Stops reading (`LEX-I-ALTER`). |
 | `.hdl 'file'` | Recorded like `ahdl_include`; not parsed. |

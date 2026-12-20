@@ -51,6 +51,7 @@ The Capacitance tab replaces these with its own summary cards
 | Capacitance | pairs outside tolerance |
 | Net mapping | nets (A side) |
 | Subcircuits | cells or instance groups |
+| Options | settings that differ (unwaived), neutral tone ([Options](options.md)) |
 | Side-by-side source | — |
 
 In library mode the tabs and stat cards are those of the

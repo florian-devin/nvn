@@ -14,7 +14,7 @@ comments, `\` continuation, parenthesised node lists and no leading dots.
 | `simulator lang=spectre\|spice [insensitive=yes]` | Switch language for the following lines. |
 | `subckt name (ports) …` / `subckt name ports …` | Definition; parentheses optional. `inline subckt` is a normal definition whose single inner device takes the instance name when flattening. |
 | `ends [name]` | End of definition. |
-| `parameters a=1 b=a*2` | Parameters of the current scope (global or subckt defaults). |
+| `parameters a=1 b=a*2` | Parameters of the current scope (global or subckt defaults); global ones are [settings](../../comparison/options-and-parameters.md#global-parameters). |
 | `name (nodes) master p=v…` | Element; parentheses optional (`name n1 n2 master …` is also valid). |
 | `model name type p=v…` | Model; `type` gives the kind ([device classification](../device-classification.md#model-kinds)). |
 | `include "file" [section=name]` | Include. |
@@ -22,7 +22,7 @@ comments, `\` continuation, parenthesised node lists and no leading dots.
 | `pragma protect begin_protected` … `pragma protect end_protected` | Encrypted block: skipped (`INC-W-ENCRYPTED`), hashed in a library comparison. |
 | `library name` / `section name` / `endsection` / `endlibrary` | Library sections. |
 | `global nets…` | Global nets; `global 0` declares the ground. |
-| `name options scale=s …` / `simulatorOptions options …` | Only `scale` is used. |
+| `name options p=v …` / `simulatorOptions options …` | Every option is kept as a [setting](../../comparison/options-and-parameters.md#reading) with the statement name (REQ-PAR-060); `scale` is also applied. |
 | `statistics { … }` | Skipped. |
 | `real`/function definitions | Supported in expressions when simple; otherwise `PAR-W-UNSUPPORTED`. |
 | Analyses (`tran`, `ac`, `dc`, `noise`, `info`, `save`, `ic`, `nodeset`, …) | Ignored. |
