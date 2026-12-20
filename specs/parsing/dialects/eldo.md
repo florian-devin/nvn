@@ -43,4 +43,4 @@ MP3 bl  pre blb vdd pch_svt w=wp l=40n   ! equaliser
 ## Fixtures
 
 `testdata/parse/eldo/`: `bang-comments-vs-names`, `param-keyword`, `connect`,
-`lib-without-section`, `y-elements`.
+`lib-without-section`, `y-elements`, `option-flags`.

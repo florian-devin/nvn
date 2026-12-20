@@ -39,6 +39,13 @@ func (a *assembler) resolve() {
 	}
 	// Global parameters, sequentially: evaluation memoises, after which the
 	// global scope is only read.
+	// The scope holds the last definition of each name: only that one
+	// takes its value, so that an overridden definition keeps its own
+	// (REQ-PAR-062).
+	last := make(map[string]int, len(a.nl.Params))
+	for i, p := range a.nl.Params {
+		last[ir.Key(p.Name)] = i
+	}
 	for i := range a.nl.Params {
 		p := &a.nl.Params[i]
 		v, err := a.global.Param(p.Name)
@@ -46,7 +53,7 @@ func (a *assembler) resolve() {
 			continue
 		}
 		if err == nil {
-			if p.Default.Expr != nil {
+			if p.Default.Expr != nil && last[ir.Key(p.Name)] == i {
 				p.Default.Num, p.Default.IsNum = v, true
 			}
 			continue

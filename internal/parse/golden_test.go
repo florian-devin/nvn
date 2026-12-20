@@ -121,7 +121,7 @@ func render(t *testing.T, o Options) []byte {
 	return bytes.ReplaceAll(b.Bytes(), []byte(o.Cwd), []byte("."))
 }
 
-// Covers: REQ-PAR-002, REQ-PAR-051, REQ-PAR-052, REQ-GEN-038
+// Covers: REQ-PAR-002, REQ-PAR-051, REQ-PAR-052, REQ-GEN-038, REQ-PAR-060, REQ-PAR-061
 //
 // Every case is parsed with the normal chunk size and one worker, then
 // with 64-byte chunks on 4 workers: both must give expected.json.

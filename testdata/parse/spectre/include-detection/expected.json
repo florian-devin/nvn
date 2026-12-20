@@ -107,6 +107,26 @@
     }
   },
   "models": {},
+  "option_defs": [
+    {
+      "name": "post",
+      "value": {
+        "raw": ""
+      },
+      "flag": true,
+      "dialect": "hspice",
+      "loc": "1:2:1"
+    },
+    {
+      "name": "probe",
+      "value": {
+        "raw": ""
+      },
+      "flag": true,
+      "dialect": "hspice",
+      "loc": "1:2:1"
+    }
+  ],
   "params": [
     {
       "name": "rv",

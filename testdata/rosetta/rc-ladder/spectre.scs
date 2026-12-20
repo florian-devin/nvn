@@ -1,5 +1,6 @@
 // RC ladder (Spectre)
 simulator lang=spectre
+opts options reltol=1e-4 temp=27
 subckt ladder (in out gnd)
     R1 (in n1) resistor r=1k
     C1 (n1 gnd) capacitor c=1p

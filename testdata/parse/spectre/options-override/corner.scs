@@ -1,0 +1,6 @@
+simulator lang=spectre
+library corners
+section tt
+parameters dvth=0.01 vdd=0.85
+endsection tt
+endlibrary corners

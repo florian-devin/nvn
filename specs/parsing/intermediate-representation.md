@@ -225,6 +225,22 @@ additions:
 - Definitions and models written in Spectre are keyed by their name as
   written; SPICE family ones by their lower-case name.
 
+## Implementation notes (1.6 step 2)
+
+- `Netlist.OptionDefs` (`option_defs`) and `Netlist.Defines` (`defines`,
+  the `-D` overrides with `origin = "define"`) are filled by the
+  assembler; a `--set netlist.scale` is the first option definition,
+  with `origin = "config"` and no location, so a file's `scale` still
+  wins as before. `ParamDef.Library` and `Section` mark parameters read
+  from model library files. `Netlist.OptionSettings` and
+  `ParamSettings` give the effective and overridden definitions by
+  lower-case name; `PAR-I-OVERRIDDEN` is raised once the side is read.
+- Only the last definition of a global parameter takes the evaluated
+  value of an expression; an overridden one keeps its own expression.
+- In a Spectre file, the options of a `simulator lang=spice` part have
+  dialect `spice`. Spectre options other than `scale` are kept, never
+  applied (`search`, `scalm`).
+
 ## Implementation notes (M4)
 
 The elaborated design is `elab.Design`: `Nets` (display name, identity

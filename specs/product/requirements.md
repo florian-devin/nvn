@@ -160,9 +160,9 @@ The initial request, and where each point is addressed:
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-053 | Sparse line checkpoints every 64 KiB. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
-| REQ-PAR-060 | Every option definition kept (flags, Spectre options, statement name, location), in reading order. | [options and parameters](../comparison/options-and-parameters.md#option-statements-per-dialect) | 1.6 | Draft |
-| REQ-PAR-061 | Every top-level parameter definition kept with its location; `-D` is the effective one. | [options and parameters](../comparison/options-and-parameters.md#global-parameters) | 1.6 | Draft |
-| REQ-PAR-062 | Effective definition = last in reading order; names without case in every dialect; `PAR-I-OVERRIDDEN`. | [options and parameters](../comparison/options-and-parameters.md#effective-definition) | 1.6 | Draft |
+| REQ-PAR-060 | Every option definition kept (flags, Spectre options, statement name, location), in reading order. | [options and parameters](../comparison/options-and-parameters.md#option-statements-per-dialect) | 1.6 | Implemented |
+| REQ-PAR-061 | Every top-level parameter definition kept with its location; `-D` is the effective one. | [options and parameters](../comparison/options-and-parameters.md#global-parameters) | 1.6 | Implemented |
+| REQ-PAR-062 | Effective definition = last in reading order; names without case in every dialect; `PAR-I-OVERRIDDEN`. | [options and parameters](../comparison/options-and-parameters.md#effective-definition) | 1.6 | Implemented |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented |
 | REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapped to `.` by name normalisation since M4) |
 | REQ-DIA-010 | SPEF header read from the head; units applied, typical value of triplets. | [SPEF](../parsing/dialects/spef.md#header) | 1.3 | Implemented |

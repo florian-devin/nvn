@@ -215,6 +215,32 @@ type ParamDef struct {
 	Name    string `json:"name"`
 	Default Value  `json:"default"`
 	Loc     Loc    `json:"loc"`
+	// Library marks a top-level definition read from a model library
+	// file, with the library section that reached it
+	// (specs/comparison/options-and-parameters.md#global-parameters).
+	Library bool   `json:"library,omitempty"`
+	Section string `json:"section,omitempty"`
+	// Origin is "define" for a -D override, "" for a definition read
+	// from a file.
+	Origin string `json:"origin,omitempty"`
+}
+
+// OptionDef is one option set by an option statement (.option, Spectre
+// options, .temp), or by nvn itself (REQ-PAR-060).
+type OptionDef struct {
+	Name  string `json:"name"`
+	Value Value  `json:"value"`
+	// Flag is set for an option written without a value (.option post).
+	Flag    bool    `json:"flag,omitempty"`
+	Dialect Dialect `json:"dialect,omitempty"`
+	// Statement is the Spectre statement name ("opts" in "opts options").
+	Statement string `json:"statement,omitempty"`
+	// Subckt is the enclosing subcircuit, "" at top level.
+	Subckt string `json:"subckt,omitempty"`
+	// Origin is "config" for a definition nvn adds (--set netlist.scale),
+	// "" for one read from a file.
+	Origin string `json:"origin,omitempty"`
+	Loc    Loc    `json:"loc"`
 }
 
 // FuncDef is a user function (.func).
@@ -446,7 +472,13 @@ type Netlist struct {
 	Globals     []string         `json:"globals,omitempty"`
 	Shorts      [][2]string      `json:"shorts,omitempty"`
 	Options     map[string]Value `json:"options,omitempty"`
-	Params      []ParamDef       `json:"params,omitempty"`
+	// OptionDefs are every option definition of the side, in reading
+	// order (REQ-PAR-060); Options holds what reading applies.
+	OptionDefs []OptionDef `json:"option_defs,omitempty"`
+	Params     []ParamDef  `json:"params,omitempty"`
+	// Defines are the -D overrides of the side, which override the
+	// parameters of the same name (REQ-PAR-061).
+	Defines []ParamDef `json:"defines,omitempty"`
 	// Encrypted are the encrypted blocks reached, in reading order
 	// (library mode only).
 	Encrypted []Encrypted `json:"-"`

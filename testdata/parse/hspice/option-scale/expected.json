@@ -58,6 +58,35 @@
       "num": 0.000001
     }
   },
+  "option_defs": [
+    {
+      "name": "scale",
+      "value": {
+        "raw": "1e-6",
+        "num": 0.000001
+      },
+      "dialect": "hspice",
+      "loc": "0:2:1"
+    },
+    {
+      "name": "scalm",
+      "value": {
+        "raw": "1e-6",
+        "num": 0.000001
+      },
+      "dialect": "hspice",
+      "loc": "0:2:1"
+    },
+    {
+      "name": "post",
+      "value": {
+        "raw": ""
+      },
+      "flag": true,
+      "dialect": "hspice",
+      "loc": "0:2:1"
+    }
+  ],
   "stats": {
     "statements": 2
   },

@@ -1,0 +1,6 @@
+Temperature and parameter overrides
+.temp 85
+.param w1=1u w2='w1*2'
+.param w2='w1*3'
+M1 d g 0 0 nch w=w2 l=0.1u
+.end

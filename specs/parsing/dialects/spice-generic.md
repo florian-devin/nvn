@@ -50,4 +50,5 @@ X1 in out vdd 0 inv PARAMS: w={wn}
 ## Fixtures
 
 `testdata/parse/spice/`: `title-auto`, `continuation-comments`, `params-braces`,
-`nested-subckt`, `func`, `control-block`, `rc-value-vs-model`.
+`nested-subckt`, `func`, `control-block`, `rc-value-vs-model`,
+`temp-param-override`.

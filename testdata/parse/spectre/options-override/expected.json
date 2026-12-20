@@ -1,0 +1,204 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 248,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 10
+    },
+    {
+      "id": 1,
+      "path": "./corner.scs",
+      "dialect": "spectre",
+      "confidence": "detected",
+      "size": 113,
+      "included_at": "0:5:1",
+      "resolution": "including file directory",
+      "mode": "declarations",
+      "sections": [
+        "tt"
+      ],
+      "lines": 6
+    }
+  ],
+  "includes": [
+    {
+      "at": "0:5:1",
+      "path": "corner.scs",
+      "section": "tt",
+      "file": 1,
+      "status": "ok"
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "M1",
+        "nodes": [
+          "d",
+          "g",
+          "0",
+          "0"
+        ],
+        "master": "nch",
+        "params": [
+          {
+            "name": "w",
+            "value": {
+              "raw": "wn",
+              "num": 0.000001,
+              "expr": "wn",
+              "str": "wn"
+            },
+            "loc": "0:10:1"
+          },
+          {
+            "name": "l",
+            "value": {
+              "raw": "0.1",
+              "num": 0.1
+            },
+            "loc": "0:10:1"
+          }
+        ],
+        "kind": "nmos",
+        "loc": "0:10:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "globals": [
+    "0"
+  ],
+  "option_defs": [
+    {
+      "name": "reltol",
+      "value": {
+        "raw": "1e-3",
+        "num": 0.001
+      },
+      "dialect": "spectre",
+      "statement": "opts1",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "temp",
+      "value": {
+        "raw": "27",
+        "num": 27
+      },
+      "dialect": "spectre",
+      "statement": "opts1",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "reltol",
+      "value": {
+        "raw": "1e-4",
+        "num": 0.0001
+      },
+      "dialect": "spectre",
+      "statement": "opts2",
+      "loc": "0:6:1"
+    },
+    {
+      "name": "search",
+      "value": {
+        "raw": "\"libs\"",
+        "str": "libs"
+      },
+      "dialect": "spectre",
+      "statement": "opts2",
+      "loc": "0:6:1"
+    },
+    {
+      "name": "post",
+      "value": {
+        "raw": ""
+      },
+      "flag": true,
+      "dialect": "spice",
+      "loc": "0:8:1"
+    }
+  ],
+  "params": [
+    {
+      "name": "vdd",
+      "default": {
+        "raw": "0.8",
+        "num": 0.8
+      },
+      "loc": "0:4:1"
+    },
+    {
+      "name": "wn",
+      "default": {
+        "raw": "1u",
+        "num": 0.000001
+      },
+      "loc": "0:4:1"
+    },
+    {
+      "name": "dvth",
+      "default": {
+        "raw": "0.01",
+        "num": 0.01
+      },
+      "loc": "1:4:1",
+      "library": true,
+      "section": "tt"
+    },
+    {
+      "name": "vdd",
+      "default": {
+        "raw": "0.85",
+        "num": 0.85
+      },
+      "loc": "1:4:1",
+      "library": true,
+      "section": "tt"
+    }
+  ],
+  "stats": {
+    "statements": 8
+  },
+  "diagnostics": [
+    {
+      "code": "VAL-W-SUSPICIOUS-GEOMETRY",
+      "severity": "warning",
+      "side": "A",
+      "message": "M1: l=0.1 is 0.1 m after scaling; a scale option is probably missing (set netlist.scale)",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "PAR-I-OVERRIDDEN",
+      "severity": "info",
+      "side": "A",
+      "message": "option reltol is defined 2 times with different values; the last one (1e-4) is used",
+      "loc": "0:6:1",
+      "related": [
+        "0:3:1"
+      ]
+    },
+    {
+      "code": "PAR-I-OVERRIDDEN",
+      "severity": "info",
+      "side": "A",
+      "message": "parameter vdd is defined 2 times with different values; the last one (0.85) is used",
+      "loc": "1:4:1",
+      "related": [
+        "0:4:1"
+      ]
+    }
+  ]
+}

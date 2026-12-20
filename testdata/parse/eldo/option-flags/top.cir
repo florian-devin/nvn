@@ -1,0 +1,7 @@
+* eldo flags and comments
+.option aex nomod ! output options
+.option eps=1e-6
+.temp 27
+.option EPS=1e-7
+M1 d g 0 0 nch w=1u l=0.1u
+.end

@@ -70,6 +70,18 @@ func canonical(nl *ir.Netlist) string {
 	}
 	sort.Strings(ms)
 	b.WriteString("models " + strings.Join(ms, " ") + "\n")
+	// Effective options with a value (flags are output switches of one
+	// simulator) and global parameters (REQ-PAR-060, REQ-PAR-062).
+	var ss []string
+	for _, s := range nl.OptionSettings() {
+		if !s.Def.Flag && s.Def.Origin == "" {
+			ss = append(ss, s.Key+"="+num(s.Def.Value))
+		}
+	}
+	for _, s := range nl.ParamSettings() {
+		ss = append(ss, "param "+s.Key+"="+num(s.Def.Default))
+	}
+	b.WriteString("settings " + strings.Join(ss, " ") + "\n")
 	return b.String()
 }
 
@@ -90,7 +102,7 @@ func loadRosetta(t *testing.T, path string, d ir.Dialect, cs int64, workers int)
 
 // Every schematic dialect of a Rosetta circuit parses to the same IR.
 //
-// Covers: REQ-PAR-020, REQ-PAR-030, REQ-PAR-031, REQ-IN-010
+// Covers: REQ-PAR-020, REQ-PAR-030, REQ-PAR-031, REQ-IN-010, REQ-PAR-060, REQ-PAR-062
 func TestRosettaSchematics(t *testing.T) {
 	circuits, _ := filepath.Glob(filepath.Join(rosettaDir, "*"))
 	n := 0

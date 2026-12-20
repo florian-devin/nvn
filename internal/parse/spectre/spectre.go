@@ -373,12 +373,10 @@ func (p *Parser) instance(text string, toks []lex.Token, loc ir.Loc) {
 	}
 	switch {
 	case master == "options":
-		it := p.add(item.Item{Kind: item.Option, Loc: loc, Name: name})
+		it := p.add(item.Item{Kind: item.Option, Loc: loc, Name: name, Spectre: true})
 		it.Diags.Append(&d)
 		for _, pr := range ps {
-			if pr.Name == "scale" {
-				it.Params = append(it.Params, ir.ParamDef{Name: pr.Name, Default: pr.Value, Loc: pr.Loc})
-			}
+			it.Options = append(it.Options, ir.OptionDef{Name: pr.Name, Value: pr.Value, Statement: name, Loc: pr.Loc})
 		}
 		return
 	case analyses[master]:

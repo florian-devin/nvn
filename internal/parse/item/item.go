@@ -25,7 +25,7 @@ const (
 	Include                     // .include, .inc, .lib path [section], .hdl: Path, Section
 	LibDef                      // .lib name (section definition): Name
 	Endl                        // .endl [Name]
-	Option                      // .option: Params
+	Option                      // .option, .temp, Spectre options: Options
 	If                          // .if: Text (condition)
 	ElseIf                      // .elseif: Text
 	Else                        // .else
@@ -62,9 +62,12 @@ type Item struct {
 	// Elements (REQ-CMP-033).
 	Para *para.Run
 	// Directives
-	Name    string
-	Names   []string
-	Params  []ir.ParamDef
+	Name   string
+	Names  []string
+	Params []ir.ParamDef
+	// Options are the options of an Option item, flags included
+	// (REQ-PAR-060).
+	Options []ir.OptionDef
 	Model   *ir.Model
 	Func    *ir.FuncDef
 	Path    string

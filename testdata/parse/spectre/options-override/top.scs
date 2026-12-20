@@ -1,0 +1,10 @@
+simulator lang=spectre
+global 0
+opts1 options reltol=1e-3 temp=27
+parameters vdd=0.8 wn=1u
+include "corner.scs" section=tt
+opts2 options reltol=1e-4 search="libs"
+simulator lang=spice
+.option post
+simulator lang=spectre
+M1 (d g 0 0) nch w=wn l=0.1
