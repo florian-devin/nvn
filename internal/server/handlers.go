@@ -637,7 +637,16 @@ func (s *Server) handleSideSub(w http.ResponseWriter, r *http.Request, a *sessio
 		default:
 			return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "kind must be options, params or all"}
 		}
-		sq.Max, _ = strconv.Atoi(q.Get("max"))
+		// At most 50 settings per list by default, as nvn parse
+		// --settings; max=0 lists them all.
+		sq.Max = 50
+		if v := q.Get("max"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return &session.Error{Status: 400, Code: "API-E-BAD-REQUEST", Message: "max must be a number, 0 or more"}
+			}
+			sq.Max = n
+		}
 		doc, err := a.SideSettings(side, sq)
 		if err != nil {
 			return err

@@ -217,10 +217,10 @@ The initial request, and where each point is addressed:
 | REQ-CMP-088 | Encrypted blocks and Verilog-A files compared by SHA-256. | [model libraries](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) | 1.2 | Implemented (`encrypted` and `ahdl` rows; Spectre `pragma protect` blocks included) |
 | REQ-CMP-089 | Deterministic, parallel library comparison; shared section-independent values. | [model libraries](../comparison/model-libraries.md#determinism-parallelism-and-memory) | 1.2 | Implemented (card values that depend on no parameter are evaluated once per side; the memory pre-check does not count library values yet) |
 | REQ-CMP-090 | Netlist mode: `model_changed` flag when the cards of a paired device differ. | [model libraries](../comparison/model-libraries.md#model-cards-in-netlist-comparisons) | 1.2 | Implemented (global cards only, local cards get a reason; merged devices whose cards differ are not compared, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-6)) |
-| REQ-CMP-100 | Settings paired by kind and name (without case, `option_map`); library parameters only on request; netlist mode, not with SPEF. | [options and parameters](../comparison/options-and-parameters.md#pairing) | 1.6 | Draft |
-| REQ-CMP-101 | Setting values compared: numbers with tolerance, parameter expressions by value, flags by presence, text otherwise. | [options and parameters](../comparison/options-and-parameters.md#comparing-values) | 1.6 | Draft |
-| REQ-CMP-102 | Differing settings fail `--fail-on any` (default); never change topology or device `differences`. | [options and parameters](../comparison/options-and-parameters.md#statuses) | 1.6 | Draft |
-| REQ-CMP-103 | Settings rows deterministic whatever the number of workers. | [options and parameters](../comparison/options-and-parameters.md#determinism-and-parallelism) | 1.6 | Draft |
+| REQ-CMP-100 | Settings paired by kind and name (without case, `option_map`); library parameters only on request; netlist mode, not with SPEF. | [options and parameters](../comparison/options-and-parameters.md#pairing) | 1.6 | Implemented |
+| REQ-CMP-101 | Setting values compared: numbers with tolerance, parameter expressions by value, flags by presence, text otherwise. | [options and parameters](../comparison/options-and-parameters.md#comparing-values) | 1.6 | Implemented |
+| REQ-CMP-102 | Differing settings fail `--fail-on any` (default); never change topology or device `differences`. | [options and parameters](../comparison/options-and-parameters.md#statuses) | 1.6 | Implemented |
+| REQ-CMP-103 | Settings rows deterministic whatever the number of workers. | [options and parameters](../comparison/options-and-parameters.md#determinism-and-parallelism) | 1.6 | Implemented |
 
 ### Filtering
 
@@ -254,4 +254,4 @@ The initial request, and where each point is addressed:
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-CFG-002 | Unknown keys warn, invalid values fail with location. | [config](../config/presets-and-config.md) | M7 | Implemented |
 | REQ-EXP-001 | Self-contained, offline exports. | [exports](../reports/exports.md) | M7 | Implemented |
-| REQ-EXP-002 | Settings rows in JSON (`settings`), `settings.csv` and the HTML report. | [exports](../reports/exports.md#settings) | 1.6 | Draft |
+| REQ-EXP-002 | Settings rows in JSON (`settings`), `settings.csv` and the HTML report. | [exports](../reports/exports.md#settings) | 1.6 | Implemented |

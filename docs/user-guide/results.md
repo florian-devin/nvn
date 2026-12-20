@@ -69,6 +69,27 @@ card lists those nets (`routside:true`); other fields are `rtotal`
 (`rtotal.b>1k`) and `rdelta`. When one side has no parasitic resistors (a
 schematic), resistance is not compared.
 
+## Simulator options and global parameters
+
+nvn also compares the **settings** of the two netlists: the simulator
+options (`.option reltol=1e-4 post`, `.temp`, Spectre `opts options …`)
+and the top-level parameters (`.param`, Spectre `parameters`). Settings
+are paired by name, without case, and compared with the parameter
+tolerance; a flag (`post`) equals `post=1`. Option names are never
+translated between simulators: `option_map = { runlvl = "errpreset" }`
+pairs two names. A setting defined on one side only is a difference: nvn
+does not know simulator defaults.
+
+Settings never change the topology verdict or the device differences,
+but a differing setting makes `nvn compare` exit with 1. To accept it,
+waive the row, list it in `ignore_options` or `ignore_global_params`
+(globs; the *Schematic vs post-layout* preset ignores output options such
+as `post` and `probe`), or set `compare_settings = false`. Parameters of
+model library files (PDK corner sections) are compared only with
+`compare_library_params = true`. In batch mode the summary prints a
+`Settings` line, and `nvn query result.json settings` lists the rows
+(fields: `nvn help fields settings`).
+
 ## Mark as expected (waivers)
 
 *Mark as expected* on a difference writes a **waiver**: the row becomes
@@ -99,7 +120,10 @@ reason = "Power grid re-routed on M5"
 ```
 
 A `res` target covers the total resistance of one net (by its A and/or B
-name); a `cap` target covers one net pair (`a = ["BL", "BLB"]`).
+name); a `cap` target covers one net pair (`a = ["BL", "BLB"]`). An
+`option` or `param` target covers one simulator option or global
+parameter by its A name (B name for a setting only in B), with an
+optional `expect`: `target = { kind = "option", a = "reltol" }`.
 
 ## Pairing devices by hand
 
@@ -132,7 +156,7 @@ earlier entry is skipped with the warning `CMP-W-DEVICE-MAP`.
 
 - an **HTML report** that opens offline in any browser, with the summary,
   the differences and the options used;
-- **CSV** tables of the current view;
+- **CSV** tables of the current view (`settings.csv` for the settings);
 - **JSON**, the full machine-readable result (its JSON Schema is
   `schema/nvn.result-1.json` in the release archive).
 

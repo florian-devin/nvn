@@ -26,8 +26,8 @@ type SettingRow struct {
 	// the side that does not define the setting.
 	ValueA *SettingValue `json:"value_a,omitempty"`
 	ValueB *SettingValue `json:"value_b,omitempty"`
-	FlagA  bool      `json:"flag_a,omitempty"`
-	FlagB  bool      `json:"flag_b,omitempty"`
+	FlagA  bool          `json:"flag_a,omitempty"`
+	FlagB  bool          `json:"flag_b,omitempty"`
 	// Delta is (b − a) / |a| when both values are numeric.
 	Delta            *float64   `json:"delta,omitempty"`
 	Status           string     `json:"status"`

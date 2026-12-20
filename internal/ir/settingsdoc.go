@@ -20,6 +20,9 @@ type SettingEntry struct {
 	Loc        Loc            `json:"loc"`
 	Origin     string         `json:"origin,omitempty"`
 	Overridden []SettingEntry `json:"overridden,omitempty"`
+	// OverriddenMore counts the earlier definitions left out of
+	// Overridden by SettingsQuery.Max (the most recent ones are kept).
+	OverriddenMore int `json:"overridden_more,omitempty"`
 }
 
 // SettingsOmitted counts what a settings document leaves out.
@@ -43,7 +46,8 @@ type SettingsDoc struct {
 type SettingsQuery struct {
 	// Kind is "options", "params" or "all" ("" is all).
 	Kind string
-	// Max bounds each list (0: no limit).
+	// Max bounds each list (0: no limit); it also bounds the overridden
+	// definitions of each setting to MaxOverridden.
 	Max int
 	// Library adds the parameters whose effective definition is in a
 	// model library file.
@@ -85,13 +89,41 @@ func paramEntry(d ParamDef) SettingEntry {
 	return SettingEntry{Name: d.Name, Value: &v, Library: d.Library, Section: d.Section, Loc: d.Loc, Origin: d.Origin}
 }
 
-// Settings builds the settings document of a side.
+// MaxOverridden is the number of overridden definitions listed per
+// setting by a bounded settings document: the last ones before the
+// effective definition.
+const MaxOverridden = 3
+
+// bound keeps the last MaxOverridden overridden definitions of e when
+// the document is bounded.
+func (q SettingsQuery) bound(e *SettingEntry) {
+	if q.Max > 0 && len(e.Overridden) > MaxOverridden {
+		e.OverriddenMore = len(e.Overridden) - MaxOverridden
+		e.Overridden = e.Overridden[e.OverriddenMore:]
+	}
+}
+
+// Settings builds the settings document of a side. Files holds the path
+// of each file that a listed location cites, "" for the others, so that
+// locations keep their file indexes.
 func (nl *Netlist) Settings(q SettingsQuery) *SettingsDoc {
 	doc := &SettingsDoc{Schema: ParseSettingsSchema, Side: nl.Side, Files: make([]string, len(nl.Files)),
 		Options: []SettingEntry{}, Params: []SettingEntry{}}
-	for i, f := range nl.Files {
-		doc.Files[i] = f.Path
-	}
+	defer func() {
+		cite := func(l Loc) {
+			if l.Valid() && int(l.File) < len(nl.Files) {
+				doc.Files[l.File] = nl.Files[l.File].Path
+			}
+		}
+		for _, list := range [][]SettingEntry{doc.Options, doc.Params} {
+			for _, e := range list {
+				cite(e.Loc)
+				for _, o := range e.Overridden {
+					cite(o.Loc)
+				}
+			}
+		}
+	}()
 	var om SettingsOmitted
 	full := func(n int) bool { return q.Max > 0 && n >= q.Max }
 	if q.Kind != "params" {
@@ -104,6 +136,7 @@ func (nl *Netlist) Settings(q SettingsQuery) *SettingsDoc {
 			for _, o := range s.Overridden {
 				e.Overridden = append(e.Overridden, optionEntry(o))
 			}
+			q.bound(&e)
 			doc.Options = append(doc.Options, e)
 		}
 	}
@@ -121,6 +154,7 @@ func (nl *Netlist) Settings(q SettingsQuery) *SettingsDoc {
 			for _, o := range s.Overridden {
 				e.Overridden = append(e.Overridden, paramEntry(o))
 			}
+			q.bound(&e)
 			doc.Params = append(doc.Params, e)
 		}
 	}

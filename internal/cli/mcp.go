@@ -43,7 +43,7 @@ standard error. Register it in an agent, for example:
 var mcpVersions = []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 // mcpInstructions are given to the agent with the server identity.
-const mcpInstructions = `nvn compares two netlists (SPICE, CDL, Spectre, DSPF, SPEF). Call compare once: it writes a result file and returns a short summary. Then call query on that result for rows (devices, nets, caps, subckts, diagnostics), 20 at a time; never compare again to see other rows. To look at one netlist (files, cells, counts, simulator options and parameters) call parse. For inputs over about 1 GB call estimate first. help topic=agents gives the workflow, help topic=fields the query language.`
+const mcpInstructions = `nvn compares two netlists (SPICE, CDL, Spectre, DSPF, SPEF). Call compare once: it writes a result file and returns a short summary. Then call query on that result for rows (devices, nets, caps, subckts, settings, diagnostics), 20 at a time; never compare again to see other rows. To look at one netlist (files, cells, counts, simulator options and parameters) call parse. For inputs over about 1 GB call estimate first. help topic=agents gives the workflow, help topic=fields the query language.`
 
 type mcpRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -297,7 +297,7 @@ var mcpTools = []mcpTool{
 			"args":   extraArgs,
 		}),
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}},
-	{Name: "query", Description: "Read rows of a result written by compare, 20 at a time: devices (default), nets, caps, subckts, library or diagnostics, filtered by a query ('help topic=fields'). Without a status clause only differences are listed.",
+	{Name: "query", Description: "Read rows of a result written by compare, 20 at a time: devices (default), nets, caps, subckts, settings (simulator options and global parameters), library or diagnostics, filtered by a query ('help topic=fields'). Without a status clause only differences are listed.",
 		InputSchema: schemaOf([]string{"result"}, map[string]any{
 			"result": str("Path of the result file returned by compare."),
 			"view":   map[string]any{"type": "string", "enum": queryViews},
@@ -387,7 +387,11 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 	var argv []string
 	for _, x := range a.Args {
 		if x == "--json" || strings.HasPrefix(x, "--json=") || x == "--json-detail" || strings.HasPrefix(x, "--json-detail=") {
-			s.toolResult(id, "nvn: give the result path and detail as the result and detail arguments, not in args", true, nil)
+			msg := "nvn: give the result path and detail as the result and detail arguments, not in args"
+			if name == "parse" {
+				msg = "nvn: the parse tool returns text: --json and --json-detail are not available (use the settings argument for the settings)"
+			}
+			s.toolResult(id, msg, true, nil)
 			return
 		}
 		if name == "parse" && (x == "--tree" || x == "--sections" || x == "--settings" || strings.HasPrefix(x, "--settings=")) {

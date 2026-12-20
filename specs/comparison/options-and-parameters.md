@@ -140,7 +140,9 @@ Parameters (2)
 ```
 
 - With `--json FILE` it writes a `nvn.parse-settings/1` document
-  instead of the IR: `side`, `files` (the indexes used by locations),
+  instead of the IR: `side`, `files` (the indexes used by locations:
+  the path of each file a listed location cites, relative to the
+  working directory when below it, and `""` for the other files),
   `options` and `params`, each a list sorted by name of `{name, value,
   flag, dialect, statement, subckt, loc, origin, overridden}`, where
   `value` is a [value](../parsing/intermediate-representation.md#implementation-notes-m2)
@@ -149,7 +151,10 @@ Parameters (2)
   in the effective definition; the lists are sorted by lower-case name.
   `--max-settings` and `--library` bound the lists as in text, and the
   document counts what it leaves out (`omitted`: `options`, `params`,
-  `library_params`).
+  `library_params`). A bounded list (`--max-settings` other than `0`)
+  also keeps only the last 3 overridden definitions of each setting and
+  counts the others in `overridden_more` (text: `… K earlier
+  definitions`).
 - `--settings` cannot be combined with `--tree` or `--sections`
   (usage error); it ignores `--json-detail`.
 - The default parse report and `--json-detail summary` count the
@@ -232,8 +237,10 @@ Parameters (2)
   with 1, like a parameter mismatch; `--fail-on topology` and `never`
   ignore it. Settings rows MUST NOT change the topology verdict, the
   device statuses or the device `differences` count: the summary
-  reports them on their own (`settings`: compared, identical, mismatch,
-  a-only, b-only, waived, ignored). To accept a known difference, waive
+  reports them on their own (`settings`: `compared` and `reason`,
+  `rows`, then `identical`, `mismatch`, `a_only`, `b_only`, `waived`
+  counted without ignored rows, `ignored`, and `differences` (the rows
+  that fail `--fail-on any`) split into `options` and `params`). To accept a known difference, waive
   the row, ignore the setting (`ignore_options`, `ignore_global_params`)
   or turn the comparison off (`compare_settings = false`).
 - Changing `tolerance`, `ignore_options`, `ignore_global_params` or
@@ -249,7 +256,8 @@ Parameters (2)
 | `id` | Row index, stable for identical inputs and options. |
 | `kind` | `option` or `param`. |
 | `name_a`, `name_b` | Name as written on each side (empty on the missing side). |
-| `value_a`, `value_b` | Effective values ([value](../parsing/intermediate-representation.md#implementation-notes-m2)); `flag` set for a flag. |
+| `value_a`, `value_b` | Effective values: `raw` (as written) and `num` when numeric, the members of a [value](../parsing/intermediate-representation.md#implementation-notes-m2); left out for a flag. |
+| `flag_a`, `flag_b` | The setting is a flag on that side. |
 | `delta` | Relative difference when both are numeric, as for device parameters. |
 | `status`, `underlying_status`, `waived`, `waived_by`, `ignored` | As above. |
 | `loc_a`, `loc_b`, `origin_a`, `origin_b` | Effective definition of each side. |

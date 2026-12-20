@@ -24,6 +24,14 @@ func writeSettings(w io.Writer, doc *ir.SettingsDoc) error {
 	return enc.Encode(doc)
 }
 
+// workDir is cwd, or the working directory of the process when empty.
+func workDir(cwd string) string {
+	if cwd == "" {
+		cwd, _ = filepath.Abs(".")
+	}
+	return cwd
+}
+
 // shortPath writes a path relative to dir when it is below it.
 func shortPath(p, dir string) string {
 	if dir == "" {
@@ -58,9 +66,7 @@ func settingValue(e ir.SettingEntry) string {
 
 // printSettings prints the settings document of nvn parse --settings.
 func printSettings(t term, nl *ir.Netlist, doc *ir.SettingsDoc, kind, cwd string) {
-	if cwd == "" {
-		cwd, _ = filepath.Abs(".")
-	}
+	cwd = workDir(cwd)
 	om := doc.Omitted
 	if om == nil {
 		om = &ir.SettingsOmitted{}
@@ -89,6 +95,9 @@ func printSettings(t term, nl *ir.Netlist, doc *ir.SettingsDoc, kind, cwd string
 				extra += ")"
 			}
 			t.line(fmt.Sprintf("  %-*s  %-*s  %s%s", nw, e.Name, vw, settingValue(e), settingWhere(nl, e, cwd), extra))
+			if e.OverriddenMore > 0 {
+				t.line(fmt.Sprintf("  %-*s  … %d earlier definitions (--max-settings 0 lists them all)", nw, "", e.OverriddenMore))
+			}
 			for _, o := range e.Overridden {
 				t.line(fmt.Sprintf("  %-*s  overridden: %s at %s", nw, "", settingValue(o), settingWhere(nl, o, cwd)))
 			}
@@ -149,7 +158,7 @@ func topCandidates(nl *ir.Netlist) []string {
 // printBrief prints the short report of nvn parse --brief, whose size
 // does not grow with the inputs: at most maxDiags entry files and
 // diagnostics (0: all), at most 5 top cell candidates.
-func printBrief(t term, nl *ir.Netlist, maxDiags int) {
+func printBrief(t term, nl *ir.Netlist, maxDiags int, cwd string) {
 	dialects := map[ir.Dialect]bool{}
 	var entries []string
 	omitted := 0
@@ -162,7 +171,7 @@ func printBrief(t term, nl *ir.Netlist, maxDiags int) {
 			omitted++
 			continue
 		}
-		entries = append(entries, fmt.Sprintf("%s (%s)", f.Path, f.Dialect))
+		entries = append(entries, fmt.Sprintf("%s (%s)", shortPath(f.Path, cwd), f.Dialect))
 	}
 	var ds []string
 	for d := range dialects {
@@ -206,15 +215,20 @@ func printBrief(t term, nl *ir.Netlist, maxDiags int) {
 	t.line(fmt.Sprintf("Options: %d, global parameters: %d, library parameters: %d", sc.Options, sc.Params, sc.LibraryParams))
 	c := nl.Counts()
 	t.line(fmt.Sprintf("Diagnostics: %d errors, %d warnings, %d info", c[ir.SevError], c[ir.SevWarning], c[ir.SevInfo]))
+	notStored := 0
+	for _, n := range nl.DiagOverflow {
+		notStored += n
+	}
 	shown := 0
 	for _, d := range nl.Diags {
 		if maxDiags > 0 && shown == maxDiags {
-			t.line(fmt.Sprintf("  … %d more (--max-diagnostics 0 lists them all)", len(nl.Diags)-shown))
+			t.line(fmt.Sprintf("  … %d more (--max-diagnostics 0 lists them all)", len(nl.Diags)-shown+notStored))
+			notStored = 0
 			break
 		}
 		where := "-"
 		if d.Loc != nil {
-			where = fmt.Sprintf("%s:%d:%d", nl.FilePath(d.Loc.File), d.Loc.Line, d.Loc.Col)
+			where = fmt.Sprintf("%s:%d:%d", shortPath(nl.FilePath(d.Loc.File), cwd), d.Loc.Line, d.Loc.Col)
 		}
 		msg := d.Message
 		if len(msg) > 200 {
@@ -222,6 +236,9 @@ func printBrief(t term, nl *ir.Netlist, maxDiags int) {
 		}
 		t.line(fmt.Sprintf("  %s: %s: %s [%s]", where, d.Severity, msg, d.Code))
 		shown++
+	}
+	if notStored > 0 {
+		t.line(fmt.Sprintf("  … %d more not stored (repeated codes)", notStored))
 	}
 	t.line("Settings: nvn parse --settings")
 }
