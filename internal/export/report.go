@@ -481,10 +481,10 @@ func settingsTable(r *compare.Result) reportTable {
 		return v.Raw
 	}
 	src := func(side, loc, origin string) string {
-		switch {
-		case origin == "define":
+		switch origin {
+		case "define":
 			return "-D"
-		case origin == "config":
+		case "config":
 			return "--set"
 		}
 		return sourceText(r, side, []string{loc})
