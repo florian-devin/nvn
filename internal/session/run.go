@@ -714,6 +714,9 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	}
 	out.CapsA, out.CapsB = int(sum.Capacitance.CapsA), int(sum.Capacitance.CapsB)
 	out.NetsPaired, out.NetsUnpairedA, out.NetsUnpairedB = sum.Nets.Paired, sum.Nets.UnpairedA, sum.Nets.UnpairedB
+	if ss := sum.Settings; ss != nil {
+		out.SettingsCompared, out.SettingsDiffer = ss.Compared, ss.Differences
+	}
 	out.Params = append(out.Params, r.st.params...)
 	for _, sr := range sum.Scope {
 		ex := append([]string{}, sr.Examples...)
@@ -870,6 +873,33 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 		}
 		r.opts.Extra = append(extra, "model_cards="+o.ModelCards)
 		r.cmpOptions.ModelCards = o.ModelCards
+	}
+	setExtra := func(key string, list []string) error {
+		if err := o.Set(key, strings.Join(list, ",")); err != nil {
+			return err
+		}
+		extra := []string{}
+		for _, x := range r.opts.Extra {
+			if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != key {
+				extra = append(extra, x)
+			}
+		}
+		r.opts.Extra = append(extra, key+"="+strings.Join(list, ","))
+		return nil
+	}
+	if p.IgnoreOptions != nil {
+		if err := setExtra("ignore_options", *p.IgnoreOptions); err != nil {
+			r.mu.Unlock()
+			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+		r.cmpOptions.IgnoreOptions = o.IgnoreOptions
+	}
+	if p.IgnoreGlobalParams != nil {
+		if err := setExtra("ignore_global_params", *p.IgnoreGlobalParams); err != nil {
+			r.mu.Unlock()
+			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+		r.cmpOptions.IgnoreGlobalParams = o.IgnoreGlobalParams
 	}
 	if r.lib != nil {
 		r.lib.Options = o
@@ -1169,6 +1199,8 @@ func (s *Session) schema(view, runID string) *query.Schema {
 		return query.NetSchema()
 	case "subckts":
 		return query.SubcktSchema()
+	case "settings":
+		return query.SettingsSchema()
 	}
 	if st != nil {
 		return st.schema

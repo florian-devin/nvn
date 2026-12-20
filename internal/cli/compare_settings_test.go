@@ -30,7 +30,7 @@ func TestCompareSettingsOutputs(t *testing.T) {
 		}
 		text := stdout.String()
 		for _, want := range []string{"Settings     3 differ (options: 1, parameters: 2)", "option post: flag → — (top.sp:2 / —)",
-			"param dvt: 0 → 0.01 (models.lib:3 / top.scs:4)"} {
+			"param dvt (library): 0 → 0.01 (models.lib:3 / top.scs:4)"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("summary lacks %q:\n%s", want, text)
 			}

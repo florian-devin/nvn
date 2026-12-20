@@ -471,3 +471,26 @@
   background: var(--bg-raised);
   text-decoration: none;
 }
+
+/* Options tab (specs/ui/screens/options.md). */
+
+.struck {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.groupRow th {
+  text-align: left;
+  font: var(--type-small);
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 var(--space-4, 4px);
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--type-small);
+}

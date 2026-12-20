@@ -163,4 +163,5 @@ var All = []any{
 	DevicePage{}, DeviceDetail{}, QueryRequest{}, QueryValidation{}, QueryCompletion{},
 	SourceLines{}, SourceFind{}, CapPage{}, CapElements{}, NetPage{}, NetDetail{}, SubcktPage{},
 	SideSections{}, LibraryPage{}, LibraryDetail{}, LibraryMatrix{},
+	SettingsPage{}, SettingDetail{},
 }

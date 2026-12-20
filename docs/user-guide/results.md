@@ -90,6 +90,14 @@ model library files (PDK corner sections) are compared only with
 `Settings` line, and `nvn query result.json settings` lists the rows
 (fields: `nvn help fields settings`).
 
+In the UI, the **Options** tab (key `5`) lists the settings rows in two
+groups, simulator options then global parameters, each with its count of
+differences; the tab count is the number of differing settings. Ignored
+settings are struck through; *Show identical* lists every row. Selecting
+a row shows every definition of each side, the effective one marked, with
+links to the source view, and *Mark as expected* writes an `option` or
+`param` waiver. The CSV export of this tab is `settings.csv`.
+
 ## Mark as expected (waivers)
 
 *Mark as expected* on a difference writes a **waiver**: the row becomes

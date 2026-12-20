@@ -37,7 +37,8 @@ they differ ([options and parameters](../../comparison/options-and-parameters.md
   in reading order (value, location, statement, dialect), the effective
   one marked, and *Mark as expected* ([waivers](../../comparison/waivers.md#settings-targets)).
   A location opens the side-by-side source view at that line.
-- *Export CSV* on this tab gives `settings.csv` for the rows shown.
+- *Export report → CSV (current view)* on this tab gives `settings.csv`:
+  every settings row of the run, identical and ignored rows included.
 
 ## Tab and count
 

@@ -26,6 +26,7 @@ type views struct {
 	subckt *subcktView
 	cells  *table
 	lib    *libView
+	set    *table
 }
 
 // GroundNet is the name of the merged ground net of the Capacitance view.

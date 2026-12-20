@@ -196,6 +196,11 @@ type RunSummary struct {
 	NetsPaired    int `json:"nets_paired"`
 	NetsUnpairedA int `json:"nets_unpaired_a"`
 	NetsUnpairedB int `json:"nets_unpaired_b"`
+	// SettingsCompared is set when simulator options and global
+	// parameters were compared; SettingsDiffer counts the settings rows
+	// that fail --fail-on any.
+	SettingsCompared bool `json:"settings_compared"`
+	SettingsDiffer   int  `json:"settings_differ"`
 	// Params are the parameter names present in the device rows.
 	Params      []string    `json:"params"`
 	Scope       []ScopeRule `json:"scope"`
@@ -220,6 +225,9 @@ type ClassificationPatch struct {
 	IgnoreParamsFor *[]ModelIgnore `json:"ignore_params_for"`
 	// ModelCards is ignore, flag or mismatch (REQ-CMP-090).
 	ModelCards *string `json:"model_cards"`
+	// IgnoreOptions and IgnoreGlobalParams re-classify settings rows.
+	IgnoreOptions      *[]string `json:"ignore_options"`
+	IgnoreGlobalParams *[]string `json:"ignore_global_params"`
 }
 
 // DeviceEnd is one side of a device row.

@@ -162,14 +162,15 @@ built-in name, `409 CFG-E-PRESET-EXISTS` when the preset exists and
 `overwrite` is false, `409 CFG-E-PRESET-SAVE` when the session has no
 config directory); runs with
 `classification`, `devices` (`facets=status,type,model,hierarchy,method`)
-and `devices/{id}`; `export?format=json|html|csv` (M7: `view=devices|capacitance|nets|subcircuits`
+and `devices/{id}`; `export?format=json|html|csv` (M7: `view=devices|capacitance|nets|subcircuits|settings`
 for CSV, `q` the Devices query; errors are JSON, never downloads); query
 validation and completion; `GET /source/{a|b}/{file}` where `{file}` is a
 file path of the side as listed in its summary (other paths answer 404).
 Waivers (M7): `GET /waivers?run=ID` (the waiver file of the run, else
 of the latest run, else the file in use: `file`, `default`, `exists`,
 `error`, `warnings`, and every waiver with `status`, `message` and
-`rows`); `POST /waivers` (*Mark as expected*: `run`, `row`, `reason`;
+`rows`); `POST /waivers` (*Mark as expected*: `run`, `row`, `reason`, and
+`setting: true` when `row` is a settings row id;
 `409 CMP-E-WAIVED` for an identical or already waived row,
 `409 CMP-E-WAIVER-FILE` without a usable file); `PATCH /waivers/{id}`
 (`reason`) and `DELETE /waivers/{id}` on the file in use; `PUT

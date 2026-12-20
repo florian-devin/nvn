@@ -41,6 +41,8 @@ import type {
   SourceFind,
   SourceLines,
   SubcktPage,
+  SettingsPage,
+  SettingDetail,
   WaiverList,
   WrittenFile,
 } from "./types.gen";
@@ -233,6 +235,9 @@ export const api = {
   net: (run: string, id: number) => request<NetDetail>("GET", `/runs/${enc(run)}/nets/${id}`),
   subckts: (run: string, l: Listing, signal?: AbortSignal) =>
     request<SubcktPage>("GET", `/runs/${enc(run)}/subckts?${listingQuery(l)}`, undefined, signal),
+  settings: (run: string, l: Listing, signal?: AbortSignal) =>
+    request<SettingsPage>("GET", `/runs/${enc(run)}/settings?${listingQuery(l)}`, undefined, signal),
+  setting: (run: string, row: number) => request<SettingDetail>("GET", `/runs/${enc(run)}/settings/${row}`),
   libraryRows: (
     run: string,
     l: Listing & { group?: "item" | "none"; parent?: number },

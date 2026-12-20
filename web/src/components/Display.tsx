@@ -10,8 +10,8 @@ import styles from "./Display.module.css";
 const statusText: Record<string, string> = strings.status.badge;
 
 /** Status text badge: ≠ Param, ≠ Nets, A only, B only, Waived (REQ-UI-003). */
-export function StatusBadge({ status }: { status: string }) {
-  const text = statusText[status];
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  const text = label ?? statusText[status];
   if (!text) return <span className="visually-hidden">{strings.status.names.identical}</span>;
   return <span className={`${styles.statusBadge} ${styles[cssKey("st-" + status)]}`}>{text}</span>;
 }
@@ -154,6 +154,8 @@ export interface TabItem {
   id: string;
   label: string;
   count?: string;
+  /** "warning" shows the count in the warning tone. */
+  tone?: "warning";
   disabled?: boolean;
   reason?: string;
 }
@@ -201,7 +203,11 @@ export function Tabs({
           onKeyDown={(e) => onKey(e, i)}
         >
           {t.label}
-          {t.count !== undefined && <span className={styles.tabCount}>{t.count}</span>}
+          {t.count !== undefined && (
+            <span className={`${styles.tabCount} ${t.tone === "warning" ? styles.tabCountWarning : ""}`}>
+              {t.count}
+            </span>
+          )}
         </button>
       ))}
     </div>

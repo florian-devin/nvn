@@ -20,6 +20,7 @@ const csvViews: Record<string, { view: string; label: string }> = {
   capacitance: { view: "capacitance", label: "Capacitance" },
   nets: { view: "nets", label: "Net mapping" },
   subckts: { view: "subcircuits", label: "Subcircuits" },
+  settings: { view: "settings", label: "Options" },
   source: { view: "devices", label: "Devices" },
   models: { view: "models", label: "Models" },
   sections: { view: "sections", label: "Sections" },
