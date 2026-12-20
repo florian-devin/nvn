@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -323,10 +324,7 @@ func apiSettingRow(r *run, x *compare.SettingRow) api.SettingRow {
 		WaivedBy: append([]string{}, x.WaivedBy...), Ignored: x.Ignored, OverriddenA: x.OverriddenA, OverriddenB: x.OverriddenB,
 		DialectA: string(x.DialectA), DialectB: string(x.DialectB), StatementA: x.StatementA, StatementB: x.StatementB, Library: x.Library}
 	if x.Ignored {
-		out.IgnoredBy = "ignore_options"
-		if x.Kind == compare.SettingParam {
-			out.IgnoredBy = "ignore_global_params"
-		}
+		out.IgnoredBy = ignoredBy(r.cmpOptions, x.Kind)
 	}
 	if x.NameA != "" {
 		out.SourceA = rowSource(r.nls[0], x.LocA, x.OriginA, x.NameA)
@@ -335,4 +333,18 @@ func apiSettingRow(r *run, x *compare.SettingRow) api.SettingRow {
 		out.SourceB = rowSource(r.nls[1], x.LocB, x.OriginB, x.NameB)
 	}
 	return out
+}
+
+// ignoredBy names what ignores a setting row: the preset when the
+// ignored options are still those of the run's preset, else the option.
+func ignoredBy(o compare.Options, kind string) string {
+	if kind == compare.SettingParam {
+		return "ignore_global_params"
+	}
+	p := compare.Defaults()
+	if o.Preset != "" && p.ApplyPreset(o.Preset) == nil && len(o.IgnoreOptions) > 0 &&
+		slices.Equal(p.IgnoreOptions, o.IgnoreOptions) {
+		return "the preset " + o.Preset
+	}
+	return "ignore_options"
 }

@@ -240,7 +240,7 @@ differ between two .cir as a native nvn feature".
 | 3 | `feat/parse-settings` (done) | `nvn parse --settings` (text, `nvn.parse-settings/1`, `--max-settings`, `--library`), `nvn parse --brief`, counts in the report and the summary, `GET /sides/{a\|b}/settings`, `nvn mcp` tool `parse` (REQ-CLI-031, REQ-CLI-032). | CLI and MCP end-to-end tests. |
 | 4 | `feat/compare-settings` (done) | Settings rows, options `compare_settings`, `compare_library_params`, `option_map`, `ignore_options`, `ignore_global_params`, exit code, preset value, waiver targets, JSON/CSV/HTML/text summary, `nvn query … settings` (REQ-CMP-100…103, REQ-EXP-002). | Comparison tests SPICE vs SPICE, Spectre vs Spectre and SPICE vs Spectre; schema regenerated; determinism across worker counts. |
 | 5 | `feat/ui-options` (done) | *Options* tab, `GET /runs/{run}/settings`, detail panel, *Mark as expected*, user guide (REQ-UI-024). | End-to-end tests in Firefox and the window. |
-| 6 | `docs/agents-settings` | Agent skill (`share/nvn/agents/`, `nvn help agents`): the `settings` view, `nvn help fields settings`, `nvn parse --brief` and `--settings`, the MCP `parse` tool and its instructions, the exit code on differing settings. | Skill test green (size, valid commands and topics); `tools/gendocs` output updated. |
+| 6 | `docs/agents-settings` (done) | Agent skill (`share/nvn/agents/`, `nvn help agents`): the `settings` view, `nvn help fields settings`, `nvn parse --brief` and `--settings`, the MCP `parse` tool and its instructions, the exit code on differing settings. | Skill test green (size, valid commands and topics); `tools/gendocs` output updated. |
 
 ## After 1.0 (candidates)
 

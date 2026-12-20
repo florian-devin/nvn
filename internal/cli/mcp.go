@@ -288,7 +288,7 @@ var extraArgs = map[string]any{"type": "array", "items": map[string]any{"type": 
 
 // mcpTools are the tools of nvn mcp, in a fixed order.
 var mcpTools = []mcpTool{
-	{Name: "compare", Description: "Compare netlist A with netlist B (a file or a folder each). Writes a result file with the differing rows and returns a short summary and its path; read rows with query. Exit status: 0 same, 1 differences.",
+	{Name: "compare", Description: "Compare netlist A with netlist B (a file or a folder each). Writes a result file with the differing rows and returns a short summary and its path; read rows with query. Exit status: 0 same, 1 differences (simulator options and parameters included).",
 		InputSchema: schemaOf([]string{"a", "b"}, map[string]any{
 			"a":      str("Path of side A (often the schematic)."),
 			"b":      str("Path of side B (often the extracted layout)."),

@@ -12,6 +12,9 @@
 - `nets`: nets, ports, capacitance and resistance totals.
 - `caps`: capacitance pairs (net to net, net to ground).
 - `subckts`: one row per subcircuit instance with its differences.
+- `settings`: simulator options and global parameters of both sides
+  (name, value A → B; `--id N` adds the delta); `kind:option` or
+  `kind:param`.
 - `library`: model library rows (with --libraries).
 - `diagnostics`: errors and warnings whose code or message contains the
   query (e.g. `INC-E`).
@@ -21,9 +24,10 @@ line how to get the next page.
 
 ## Statuses
 identical, mismatch (values differ), conn (connections differ),
-a-only, b-only (unmatched device), waived.
+a-only, b-only (unmatched device or setting), waived.
 
 ## Exit codes
-0 no difference (or none selected by --fail-on), 1 differences,
+0 no difference (or none selected by --fail-on), 1 differences
+(a differing option or parameter too; `--fail-on topology` ignores it),
 2 usage error (CLI-E-…, FLT-E-QUERY), 3 input error (IN-E-…),
 4 internal error, 130 interrupted.

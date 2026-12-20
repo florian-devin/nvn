@@ -306,7 +306,7 @@ var parseOptions = []option{
 		}},
 	{long: "no-diagnostics", command: "compare", help: "Do not list the errors and warnings in the text summary (one line counts them).",
 		set: func(o *options, _ string) error { o.noDiagnostics = true; return nil }},
-	{long: "fail-on", arg: "WHAT", command: "compare", help: "Differences that give exit code 1: any (default), topology or never.",
+	{long: "fail-on", arg: "WHAT", command: "compare", help: "Differences that give exit code 1: any (default; settings included), topology or never.",
 		set: func(o *options, v string) error {
 			if v != "any" && v != "topology" && v != "never" {
 				return fmt.Errorf("invalid --fail-on %q (expected any, topology or never)", v)
