@@ -69,10 +69,14 @@ give a warning; invalid values give an error with the file and line.
 
 ## Comparison options
 
+In the interface, every option below has a control: the usual ones in the
+*Comparison options* card, the others by domain in its *Advanced* section,
+which also takes `KEY = VALUE` lines.
+
 | Key | Default |
 | --- | --- |
-| `net_names` | `ports` (`exact`, `auto`) |
-| `ignore_instance_names` | `true` |
+| `net_names` | `exact` (`ports`, `auto`) |
+| `ignore_instance_names` | `false` |
 | `hierarchy` | `flatten` (`per_subckt`) |
 | `match_model` | `true` |
 | `net_map`, `model_map`, `cell_map` | `{}` |
@@ -89,8 +93,8 @@ give a warning; invalid values give an error with the file and line.
 | `tolerance` | `0.5%` |
 | `tolerance_per_param`, `abs_tolerance_per_param` | `{}` |
 | `ignore_params`, `compare_params` | `[]` |
-| `cap_tolerance`, `cap_abs_tolerance` | `tolerance`, `0.01f` |
-| `res_tolerance`, `res_abs_tolerance` | `tolerance`, `1` |
+| `cap_tolerance`, `cap_abs_tolerance` | `same` (follows `tolerance`), `0.01f` |
+| `res_tolerance`, `res_abs_tolerance` | `same` (follows `tolerance`), `1` |
 | `top_contributors` | `16` |
 | `exclude` | `[]` |
 

@@ -79,8 +79,8 @@
 
 | Key | Type | Default | Spec |
 | --- | --- | --- | --- |
-| `ignore_instance_names` | bool | `true` | [matching](../comparison/matching.md#anchors) |
-| `net_names` | `exact` \| `ports` \| `auto` | `ports` | [matching](../comparison/matching.md#anchors) |
+| `ignore_instance_names` | bool | `false` | [matching](../comparison/matching.md#anchors) |
+| `net_names` | `exact` \| `ports` \| `auto` | `exact` | [matching](../comparison/matching.md#anchors) |
 | `hierarchy` | `flatten` \| `per_subckt` | `flatten` | [hierarchy](../comparison/hierarchy.md) |
 | `match_model` | bool | `true` | [matching](../comparison/matching.md#graph-model) |
 | `net_map`, `model_map`, `cell_map` | table | `{}` | [matching](../comparison/matching.md), [normalisation](../comparison/normalization.md#models), [hierarchy](../comparison/hierarchy.md) |
@@ -109,9 +109,9 @@
 | `ignore_params` | list | `[]` | parameter diff |
 | `compare_params` | list (empty = all) | `[]` | parameter diff |
 | `ignore_params_for` | list of `{model, params}` | `[]` | parameter diff |
-| `cap_tolerance` | percentage | = `tolerance` | [capacitance](../comparison/capacitance.md) |
+| `cap_tolerance` | percentage, or `same` (follows `tolerance`) | `same` | [capacitance](../comparison/capacitance.md) |
 | `cap_abs_tolerance` | value | `0.01f` | capacitance |
-| `res_tolerance` | percentage | = `tolerance` | [resistance](../comparison/resistance.md#comparison) |
+| `res_tolerance` | percentage, or `same` (follows `tolerance`) | `same` | [resistance](../comparison/resistance.md#comparison) |
 | `res_abs_tolerance` | value | `1` | resistance |
 | `cap_ground_names` | list | `["0", "gnd", "gnd!", "vss", "vss!"]` | capacitance |
 | `top_contributors` | integer | `16` | [capacitance](../comparison/capacitance.md#aggregation-per-side) |
@@ -158,14 +158,14 @@ Under `[netlist]`, with optional per-side overrides in `[netlist.a]` and
 
 | Option | Schematic vs post-layout *(default)* | Schematic vs schematic | Post-layout vs post-layout | Cross-simulator |
 | --- | --- | --- | --- | --- |
-| `net_names` | `ports` | `exact` | `ports` | `exact` |
-| `ignore_instance_names` | `true` | `false` | `true` | `false` |
+| `net_names` | `exact` | `exact` | `exact` | `exact` |
+| `ignore_instance_names` | `false` | `false` | `false` | `false` |
 | `parasitic_resistors` | `fold` | `fold` | `fold` | `fold` |
 | `merge_caps` | `true` | `false` | `true` | `false` |
 | `merge_parallel_mos` | `true` | `false` | `true` | `false` |
 | `min_cap` | `0.01f` | `0` | `0.01f` | `0` |
 | `tolerance` | `0.5%` | `0` | `1%` | `0.01%` |
-| `cap_tolerance` | `0.5%` | — | `2%` | — |
+| `cap_tolerance` | `0.5%` | `same` | `2%` | `same` |
 | `ignore_params` | `ad as pd ps nrd nrs sa sb sd` | `[]` | `ad as pd ps nrd nrs sa sb sd` | `[]` |
 | `ignore_options` | `post probe list node ingold numdgt measform search` | `[]` | `[]` | `[]` |
 
@@ -228,7 +228,7 @@ query = "changed:w delta.w>10%"
   options file with `file:line`, command line or built-in default) while
   the value is unchanged, the selected preset when the value is the
   preset's, else "Changed in the UI" (`GET /session` gives
-  `option_origins`). Options of the *Advanced* section have no tooltip.
+  `option_origins`). This includes the controls of the *Advanced* section.
 - The Settings dialog edits `default_preset`, `page_size`,
   `idle_timeout`, saved filters and user presets
   ([settings](../ui/screens/settings.md#implementation-notes-m7)).

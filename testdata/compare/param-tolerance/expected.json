@@ -33,8 +33,8 @@
   },
   "options": {
     "preset": "Schematic vs post-layout",
-    "ignore_instance_names": true,
-    "net_names": "ports",
+    "ignore_instance_names": false,
+    "net_names": "exact",
     "hierarchy": "flatten",
     "match_model": true,
     "net_map": {},
@@ -159,7 +159,7 @@
       "devices_a": 4,
       "devices_b": 4,
       "by_method": {
-        "topology": 4
+        "anchor-name": 4
       }
     },
     "nets": {
@@ -191,12 +191,12 @@
       "total_b": 0
     },
     "matching": {
-      "rounds": 3,
+      "rounds": 1,
       "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
       "heuristic_pairs": 0,
-      "edge_visits": 72
+      "edge_visits": 48
     },
     "scope": [],
     "a": {
@@ -306,7 +306,7 @@
           "0:4:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "mismatch",
       "changed": [
@@ -314,7 +314,7 @@
       ],
       "delta_max": 0.07142857142857137,
       "summary": "w 420n → 450n",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "ad",
@@ -416,12 +416,12 @@
           "0:5:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0.004999999999999952,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -479,12 +479,12 @@
           "0:6:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0.08333333333333333,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "r",
@@ -521,7 +521,7 @@
           "0:7:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "mismatch",
       "changed": [
@@ -529,7 +529,7 @@
       ],
       "delta_max": 0.19999999999999993,
       "summary": "c 10f → 12f F",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "c",

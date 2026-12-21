@@ -107,6 +107,7 @@ export function StatCard({
   progress,
   onClick,
   active,
+  compact,
 }: {
   label: string;
   marker?: ReactNode;
@@ -116,7 +117,10 @@ export function StatCard({
   progress?: number;
   onClick?: () => void;
   active?: boolean;
+  /** Label and value on one line, for views that leave the height to a table. */
+  compact?: boolean;
 }) {
+  const cls = compact ? `${styles.stat} ${styles.statCompact}` : styles.stat;
   const body = (
     <>
       <span className={styles.statLabel}>
@@ -137,17 +141,12 @@ export function StatCard({
   );
   if (onClick) {
     return (
-      <button
-        type="button"
-        className={`${styles.stat} ${styles.statButton}`}
-        onClick={onClick}
-        aria-pressed={active}
-      >
+      <button type="button" className={`${cls} ${styles.statButton}`} onClick={onClick} aria-pressed={active}>
         {body}
       </button>
     );
   }
-  return <div className={styles.stat}>{body}</div>;
+  return <div className={cls}>{body}</div>;
 }
 
 export interface TabItem {

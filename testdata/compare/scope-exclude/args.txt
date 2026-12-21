@@ -1,3 +1,6 @@
 --scope name:*dummy*
 --scope cell:decap*
 --scope type:res r<0.1
+# Matching by connectivity, not by name.
+--set net_names=ports
+--set ignore_instance_names=true

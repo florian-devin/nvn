@@ -82,9 +82,8 @@ Capacitance and Net mapping:
 
 ## Load screen in library mode
 
-- When `compare_mode = auto` detects two libraries, or the user sets the
-  *Compare as model libraries* switch *(added; in the Advanced section in
-  netlist mode)*, the title reads "Compare two model libraries" and the
+- When `compare_mode = auto` detects two libraries, or the user sets
+  *Comparison mode* to *Libraries* *(added; in the Advanced section)*, the title reads "Compare two model libraries" and the
   primary action *Compare libraries →*.
 - Side cards show *sections / models / subcircuits* instead of *devices /
   nets / subcircuits*, and a *Sections* list (name, models, parameters).
@@ -100,9 +99,8 @@ Capacitance and Net mapping:
 - **Detection on the Load screen.** The screen reads
   `GET /sides/{a|b}/sections` for each loaded side; library mode applies
   when `compare_mode` is `libraries`, or is `auto` and both sides are
-  libraries. The *Compare as model libraries* switch is in the Advanced
-  section in both modes and sets `compare_mode` to `libraries` or
-  `netlists`. In library mode the side card hides the top cell selector
+  libraries. *Comparison mode* (Automatic, Netlists, Libraries) is in the
+  Advanced section in both modes and sets `compare_mode`. In library mode the side card hides the top cell selector
   and *Browse devices*; its Sections list shows each section's models and
   parameters.
 - **Section mapping.** Each A section row has a *Compare* checkbox

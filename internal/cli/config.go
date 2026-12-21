@@ -365,8 +365,6 @@ func presetTOML(c *config.Chain, co compare.Options, netlist []config.Setting) s
 	for _, k := range compare.Keys() {
 		if v, ok := values[k]; ok {
 			fmt.Fprintf(&b, "%s = %s\n", k, v)
-		} else if k == "cap_tolerance" || k == "res_tolerance" {
-			fmt.Fprintf(&b, "# %s: same as tolerance\n", k)
 		}
 	}
 	if len(netlist) > 0 {

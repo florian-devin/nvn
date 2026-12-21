@@ -87,6 +87,65 @@
   }
 }
 
+/* A tab whose table takes the height of the screen (Capacitance): a
+   one-line toolbar, one-line rows, and the column titles and footer stay
+   in view while the page scrolls. */
+.dense {
+  gap: var(--space-10);
+}
+
+.dense .head {
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+
+.dense .toolbar {
+  flex: 1 1 640px;
+  justify-content: flex-end;
+}
+
+.dense .toolbarQuery {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-width: 480px;
+}
+
+.dense .toolbarQuery > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.denseTable th {
+  padding-block: var(--space-6);
+}
+
+.denseTable th:first-child {
+  width: 48px;
+}
+
+.denseTable td {
+  padding-block: var(--space-4);
+  vertical-align: middle;
+}
+
+@media (min-width: 1024px) {
+  .dense > section,
+  .dense > section > div {
+    overflow: clip;
+  }
+
+  .denseTable th {
+    z-index: 1;
+  }
+
+  .dense > section > footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-surface);
+  }
+}
+
 .mono {
   font: var(--mono-sm);
   overflow-wrap: anywhere;

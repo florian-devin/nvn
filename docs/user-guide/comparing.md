@@ -6,7 +6,7 @@ A preset sets the options for a kind of comparison. The built-in presets:
 
 | Preset | Use |
 | --- | --- |
-| Schematic vs post-layout *(default)* | A schematic against its extraction: names ignored, parallel devices merged, small capacitors dropped, 0.5 % tolerance. |
+| Schematic vs post-layout *(default)* | A schematic against its extraction: parallel devices merged, small capacitors dropped, 0.5 % tolerance. |
 | Schematic vs schematic | Two revisions of a schematic: names used, nothing merged, exact values. |
 | Post-layout vs post-layout | Two extractions: like the default, 1 % tolerance, 2 % on capacitance. |
 | Cross-simulator | The same circuit in two dialects: names used, 0.01 % tolerance. |
@@ -19,13 +19,16 @@ interface writes your current options as a preset of your own.
 
 Devices and nets are paired by connectivity, starting from **anchors**:
 
-- `net_names = "ports"` (default): ports of the top cell and global nets with
+- `net_names = "ports"`: ports of the top cell and global nets with
   equal names are anchors; everything else is matched by topology.
-- `net_names = "exact"`: every net whose name exists on both sides is an
+- `net_names = "exact"` (default): every net whose name exists on both sides is an
   anchor (fast, for schematic-to-schematic).
 - `net_names = "auto"`: no name anchors at all.
 - `net_map = { VDDA = "VDD" }` pairs nets whose names differ.
-- `ignore_instance_names = false` also anchors devices by name.
+- `ignore_instance_names = false` (default) also anchors devices of equal
+  names; `true` pairs devices by connectivity only. Use `true` with
+  `net_names = "ports"` when the names of one side mean nothing, such as a
+  renumbered extraction.
 - `device_map = [["MN12", "XI3.M0"]]` pairs two devices by hand (see
   [Pairing devices by hand](results.md#pairing-devices-by-hand)).
 

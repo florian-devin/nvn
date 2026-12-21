@@ -93,6 +93,8 @@ export function UnitInput({
   onChange,
   min = 0,
   max,
+  integer,
+  disabled,
 }: {
   label: string;
   value: number;
@@ -101,19 +103,21 @@ export function UnitInput({
   onChange: (v: number) => void;
   min?: number;
   max?: number;
+  integer?: boolean;
+  disabled?: boolean;
 }) {
   const shown = () => String(Number((value / scale).toPrecision(6)));
   const [text, setText] = useState(shown);
   const [error, setError] = useState(false);
   const [prev, setPrev] = useState(value);
-  if (prev !== value) {
+  if (!Object.is(prev, value)) {
     setPrev(value);
     setText(shown());
   }
   const commit = () => {
     const p = parseValue(text);
     const v = p === null ? NaN : p.suffixed && unit !== "%" ? p.value : p.value * scale;
-    if (!Number.isFinite(v) || v < min || (max !== undefined && v > max)) {
+    if (!(v >= min && v <= (max ?? Number.MAX_VALUE)) || (integer && !Number.isInteger(v))) {
       setError(true);
       return;
     }
@@ -128,6 +132,7 @@ export function UnitInput({
         <input
           value={text}
           inputMode="decimal"
+          disabled={disabled}
           aria-invalid={error}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}

@@ -119,7 +119,7 @@ func TestCompareExitCodes(t *testing.T) {
 		{[]string{"--set", "hierarchy=per_subckt", a, b}, ExitUsage},
 		{[]string{"--set", "hierarchy=per_subckt", filepath.Join(compareCases, "per-subckt/a"), filepath.Join(compareCases, "per-subckt/b")}, ExitDifferences},
 		{[]string{"--set", "netlist.b.scale=x", a, b}, ExitUsage},
-		{[]string{"--strict", filepath.Join(compareCases, "conn-difference/a"), filepath.Join(compareCases, "conn-difference/b")}, ExitInput},
+		{[]string{"--strict", "--set", "ignore_instance_names=true", filepath.Join(compareCases, "conn-difference/a"), filepath.Join(compareCases, "conn-difference/b")}, ExitInput},
 	}
 	for _, c := range cases {
 		e, _, errb := env(append([]string{"compare", "--no-summary"}, c.args...), nil)

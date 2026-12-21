@@ -30,11 +30,11 @@ the Load screen:
 
 | Option | Values | Anchors |
 | --- | --- | --- |
-| Net names (`net_names`) | `exact` | Every net whose normalised name exists on both sides, plus ports and globals. |
-| | `ports` (default) | Top-cell ports and global nets with equal names. |
+| Net names (`net_names`) | `exact` (default) | Every net whose normalised name exists on both sides, plus ports and globals. |
+| | `ports` | Top-cell ports and global nets with equal names. |
 | | `auto` | None from names; only ground (if merged) and `net_map`. |
-| Ignore instance names (`ignore_instance_names`) | `true` (default) | No device anchors; names only break ties. |
-| | `false` | Devices with equal normalised paths and compatible labels are anchored. |
+| Ignore instance names (`ignore_instance_names`) | `true` | No device anchors; names only break ties. |
+| | `false` (default) | Devices with equal normalised paths and compatible labels are anchored. |
 | `net_map` | user pairs | Always anchors (e.g. `{ "VDDA" = "VDD" }`). |
 | `device_map` | user pairs | Always anchors ([manual device pairs](#manual-device-pairs)). |
 
