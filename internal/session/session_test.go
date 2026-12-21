@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/config"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -638,8 +640,8 @@ func TestReclassifyModelCards(t *testing.T) {
 	id := runCompare(t, s, s.InitialOptions())
 	mode := "mismatch"
 	sum, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &mode})
-	if err != nil || sum.Options.Extra[len(sum.Options.Extra)-1] != "model_cards=mismatch" {
-		t.Fatalf("reclassify: %+v %v", sum.Options.Extra, err)
+	if err != nil || sum.Options.Values["model_cards"] != "mismatch" {
+		t.Fatalf("reclassify: %+v %v", sum.Options.Values, err)
 	}
 	page, _ := s.Devices(id, DeviceQuery{})
 	if page.Total != 1 || page.Rows[0].Status != "mismatch" || !page.Rows[0].ModelChanged {
@@ -648,5 +650,51 @@ func TestReclassifyModelCards(t *testing.T) {
 	bad := "sometimes"
 	if _, err := s.Reclassify(id, api.ClassificationPatch{ModelCards: &bad}); err == nil {
 		t.Error("invalid model_cards accepted")
+	}
+}
+
+// Every comparison option reaches the UI, in a field or in Values, and
+// comes back unchanged.
+func TestOptionValues(t *testing.T) {
+	co := compare.Defaults()
+	for k, v := range map[string]string{
+		"net_map": "VDDA=VDD", "shorts": "a=b,c=d", "param_aliases": "mos.wid=w", "param_defaults": "mos.nf=2",
+		"tolerance_per_param": "w=1%", "abs_tolerance_per_param": "l=1n", "model_param_defaults": "nch*=k2:0|vth0:0.4",
+		"cap_tolerance": "0", "cap_abs_tolerance": "0.02f", "res_tolerance": "same", "ignore_options": "post,probe",
+		"partial_match_threshold": "0.25", "top_contributors": "4", "compare_settings": "false",
+	} {
+		if err := co.Set(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := APIOptions(co)
+	for _, k := range compare.Keys() {
+		if _, ok := a.Values[k]; ok == slices.Contains(fieldKeys, k) {
+			t.Errorf("%s: in Values: %v", k, ok)
+		}
+	}
+	if a.Values["cap_tolerance"] != "0%" || a.Values["res_tolerance"] != "same" || a.Values["tolerance_per_param"] != "w=1%" {
+		t.Errorf("values = %v", a.Values)
+	}
+	got, err := CompareOptions(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g, w := config.TextOptions(got), config.TextOptions(co); !maps.Equal(g, w) {
+		t.Errorf("got  %v\nwant %v", g, w)
+	}
+
+	// Without values the preset's stay; a removed default is removed.
+	a.Values = nil
+	if got, _ := CompareOptions(a); got.TopContributors != 16 {
+		t.Errorf("top_contributors = %d", got.TopContributors)
+	}
+	a.Values = map[string]string{"param_defaults": "mos.m=1"}
+	if got, _ := CompareOptions(a); len(got.ParamDefaults) != 1 || len(got.ParamDefaults["mos"]) != 1 {
+		t.Errorf("param_defaults = %v", got.ParamDefaults)
+	}
+	a.Values = map[string]string{"cap_tolerance": "-1"}
+	if _, err := CompareOptions(a); err == nil {
+		t.Error("invalid value accepted")
 	}
 }

@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { api } from "../../api/client";
+import { useState } from "react";
 import type { CompareOptions, Preset, Side } from "../../api/types.gen";
 import { optionsDiffer } from "../../app/App";
 import {
@@ -11,8 +10,9 @@ import {
   UnitInput,
 } from "../../components/Controls";
 import { Button } from "../../components/Button";
-import { Icon } from "../../components/Icon";
-import { optionOrigin } from "../../lib/origins";
+import { optionOrigin, valueOrigin } from "../../lib/origins";
+import { parseList } from "../../lib/optionValues";
+import { AdvancedOptions } from "./AdvancedOptions";
 import { withoutPair } from "../../lib/deviceMap";
 import { pairedSection, type Libraries } from "./library";
 import { strings } from "../../strings";
@@ -20,68 +20,9 @@ import styles from "./LoadScreen.module.css";
 
 type NetNames = "exact" | "ports" | "auto";
 
-/** Option keys of the boolean switches, so that Other options lines move into them. */
-const switchKeys = [
-  "ignore_instance_names",
-  "match_model",
-  "merge_caps",
-  "merge_parallel_mos",
-  "merge_series_r",
-  "merge_series_mos",
-] as const;
-
-// The values Go's strconv.ParseBool accepts (the --set syntax).
-const boolValues: Record<string, boolean> = {
-  "1": true,
-  t: true,
-  T: true,
-  true: true,
-  TRUE: true,
-  True: true,
-  "0": false,
-  f: false,
-  F: false,
-  false: false,
-  FALSE: false,
-  False: false,
-};
-
 /** The separators offered when adding one (specs/comparison/normalization.md#names). */
 const separatorSuggestions = [".", "/", "_", ":", "|", "$"];
 
-/** Reads a separator list as the --set syntax does (commas or spaces). */
-function parseList(v: string): string[] {
-  const out: string[] = [];
-  for (const x of v.split(/[, ]+/)) if (x && !out.includes(x)) out.push(x);
-  return out;
-}
-
-/**
- * Applies the Other options lines that set an option with its own control
- * (a switch, or the hierarchy separators) to that control and drops them,
- * so that a line never overrides a control without the control showing
- * it. It returns the options and the keys moved.
- */
-export function absorbExtra(options: CompareOptions, lines: string[]): [CompareOptions, string[]] {
-  const out: CompareOptions = { ...options };
-  const moved: string[] = [];
-  const extra = lines.filter((line) => {
-    const i = line.indexOf("=");
-    if (i < 0) return true;
-    const key = line.slice(0, i).trim() as (typeof switchKeys)[number];
-    if ((key as string) === "path_separators") {
-      out.path_separators = parseList(line.slice(i + 1));
-      if (!moved.includes(key)) moved.push(key);
-      return false;
-    }
-    const value = boolValues[line.slice(i + 1).trim()];
-    if (!switchKeys.includes(key) || value === undefined) return true;
-    out[key] = value;
-    if (!moved.includes(key)) moved.push(key);
-    return false;
-  });
-  return [{ ...out, extra }, moved];
-}
 type Hierarchy = "flatten" | "per_subckt";
 
 /** Comparison options card (specs/ui/screens/load-and-configure.md#comparison-options). */
@@ -387,100 +328,13 @@ export function OptionsCard({
           <p className={styles.note}>{t.note}</p>
         </div>
       </div>
-      <Advanced options={options} library={!!library} onChange={onChange} />
+      <AdvancedOptions
+        options={options}
+        library={!!library}
+        origin={(k) => valueOrigin(k, options, initial, origins, presets)}
+        onChange={onChange}
+      />
     </section>
-  );
-}
-
-/** Advanced options: scope filters (validated as you type) and KEY = VALUE lines. */
-function Advanced({
-  options,
-  library,
-  onChange,
-}: {
-  options: CompareOptions;
-  library: boolean;
-  onChange: (o: CompareOptions) => void;
-}) {
-  const tl = strings.library.load;
-  const t = strings.load.options;
-  const [open, setOpen] = useState(options.exclude.length > 0 || options.extra.length > 0);
-  const [exclude, setExclude] = useState(options.exclude.join("\n"));
-  const [extra, setExtra] = useState(options.extra.join("\n"));
-  const [errors, setErrors] = useState<string[]>([]);
-  const [moved, setMoved] = useState<string[]>([]);
-  const [prev, setPrev] = useState(options);
-  if (prev.exclude !== options.exclude || prev.extra !== options.extra) {
-    setPrev(options);
-    setExclude(options.exclude.join("\n"));
-    setExtra(options.extra.join("\n"));
-  }
-  useEffect(() => {
-    const lines = exclude.split("\n").filter((l) => l.trim());
-    const timer = setTimeout(() => {
-      Promise.all(lines.map((q) => api.validate("scope", q, ""))).then(
-        (rs) =>
-          setErrors(
-            rs.flatMap((r, i) => (r.ok ? [] : r.errors.map((e) => `${lines[i] ?? ""}: ${e.message}`))),
-          ),
-        () => setErrors([]),
-      );
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [exclude]);
-  return (
-    <details className={styles.advanced} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />
-        {t.advanced}
-      </summary>
-      <div className={styles.advancedBody}>
-        <Switch
-          label={tl.switch}
-          hint={tl.switchHint}
-          checked={library}
-          onChange={(v) => onChange({ ...options, compare_mode: v ? "libraries" : "netlists" })}
-        />
-        <label className={styles.selectField}>
-          <span>{t.exclude}</span>
-          <span className={styles.hint}>{t.excludeHint}</span>
-          <textarea
-            className={styles.textarea}
-            rows={3}
-            spellCheck={false}
-            value={exclude}
-            aria-invalid={errors.length > 0}
-            onChange={(e) => setExclude(e.target.value)}
-            onBlur={() => onChange({ ...options, exclude: exclude.split("\n").filter((l) => l.trim()) })}
-          />
-        </label>
-        {errors.map((e) => (
-          <p key={e} className={styles.fieldError} role="alert">
-            {e}
-          </p>
-        ))}
-        <label className={styles.selectField}>
-          <span>{t.extra}</span>
-          <span className={styles.hint}>{t.extraHint}</span>
-          <textarea
-            className={styles.textarea}
-            rows={3}
-            spellCheck={false}
-            value={extra}
-            onChange={(e) => setExtra(e.target.value)}
-            onBlur={() => {
-              const [next, keys] = absorbExtra(
-                options,
-                extra.split("\n").filter((l) => l.trim()),
-              );
-              setMoved(keys);
-              onChange(next);
-            }}
-          />
-        </label>
-        {moved.length > 0 && <p className={styles.hint}>{t.extraMoved(moved.join(", "))}</p>}
-      </div>
-    </details>
   );
 }
 

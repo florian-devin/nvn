@@ -63,6 +63,7 @@ function options(): CompareOptions {
     ignore_params: ["ad", "as"],
     ignore_params_for: [],
     exclude: [],
+    values: {},
     extra: [],
     sections: [],
     section_map: {},
@@ -121,7 +122,7 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: /Compare netlists/ })).toBeDisabled();
     // REQ-CFG-001: each option says which layer set it.
     expect(
-      screen.getByRole("textbox", { name: /Relative tolerance/ }).closest("[data-origin]"),
+      screen.getByRole("textbox", { name: "Relative tolerance" }).closest("[data-origin]"),
     ).toHaveAttribute("title", "Set by command line");
     expect(FakeEventSource.last?.url).toBe("/api/v1/events");
   });

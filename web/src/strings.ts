@@ -1,3 +1,5 @@
+import type { OptionKey } from "./lib/optionValues";
+
 /**
  * Every text shown by the UI (REQ-UI-001). Keep wording here so that it stays
  * consistent and can be translated later.
@@ -282,8 +284,195 @@ export const strings = {
       exclude: "Exclude from comparison",
       excludeHint: "One query per line, evaluated on each side before matching (e.g. cell:decap*).",
       extra: "Other options",
-      extraHint: "KEY = VALUE lines, as with --set (e.g. ground_aliases = 0,gnd,vss).",
-      extraMoved: (keys: string) => `Set with its control above: ${keys}`,
+      extraHint:
+        "KEY = VALUE lines, as with --set (e.g. cap_tolerance = 0). Each line moves to the control of its option.",
+      extraMoved: (keys: string) => `Moved to its control: ${keys}`,
+      sameTolerance: "Same as Relative tolerance",
+      pairsError: (example: string) => `Write one per line, such as ${example}`,
+      groups: {
+        scope: "What is compared",
+        matching: "Matching",
+        names: "Names and ground",
+        reduction: "Reduction",
+        mos: "MOS geometry",
+        params: "Parameters",
+        caps: "Capacitance",
+        res: "Resistance",
+        settings: "Simulator options and global parameters",
+        models: "Models and libraries",
+      },
+      choices: {
+        auto: "Automatic",
+        netlists: "Netlists",
+        libraries: "Libraries",
+        exact: "Exact",
+        ports: "Ports only",
+        sensitive: "Sensitive",
+        insensitive: "Insensitive",
+        fold: "Fold",
+        keep: "Keep",
+        total: "Total",
+        per_finger: "Per finger",
+        ignore: "Ignore",
+        flag: "Flag",
+        mismatch: "Mismatch",
+      } as Record<string, string>,
+      controls: {
+        compare_mode: {
+          label: "Comparison mode",
+          hint: "Automatic compares two model libraries when both sides are libraries, else two circuits",
+        },
+        exclude: { label: "Exclude from comparison" },
+        exclude_sources: {
+          label: "Exclude voltage and current sources",
+          hint: "Test bench sources are not compared",
+        },
+        ignore_instance_names: {
+          label: "Ignore instance names",
+          hint: "Pair devices by type, model, nets and parameters",
+        },
+        match_model: {
+          label: "Match model names",
+          hint: "Off: devices of different models (nch → nch_lvt) pair and the model shows as changed",
+        },
+        net_names: { label: "Net names", hint: "Names that pair nets before matching" },
+        hierarchy: { label: "Hierarchy" },
+        net_map: { label: "Net pairs (A = B)", hint: "Nets with different names that are the same net" },
+        model_map: {
+          label: "Model pairs (A = B)",
+          hint: "Models with different names that are the same model",
+        },
+        cell_map: {
+          label: "Subcircuit pairs (A = B)",
+          hint: "Subcircuits with different names that are the same cell",
+        },
+        device_map: {
+          label: "Manual device pairs (A = B)",
+          hint: "Device paths paired whatever their connections",
+        },
+        partial_match_threshold: {
+          label: "Partial match threshold",
+          hint: "Lowest similarity at which two devices left over still pair",
+        },
+        name_case: { label: "Letter case of names", hint: "Automatic follows the dialects of both sides" },
+        path_separators: {
+          label: "Hierarchy separators",
+          hint: "Each one reads as “.” in device and net names",
+        },
+        normalize_busbits: { label: "Normalise bus bits", hint: "Read a<3>, a[3] and a_3_ as the same name" },
+        strip_bang: { label: "Ignore a final !", hint: "Read vdd! as vdd" },
+        merge_ground_aliases: {
+          label: "Merge ground aliases",
+          hint: "Read every ground alias as one ground net",
+        },
+        ground_aliases: { label: "Ground aliases" },
+        shorts: { label: "Shorted nets", hint: "Nets merged into one on both sides" },
+        parasitic_resistors: {
+          label: "Parasitic resistors",
+          hint: "Fold shorts parasitic R networks into their nets",
+        },
+        merge_caps: {
+          label: "Merge capacitors per net pair",
+          hint: "Parallel caps between the same two nets are summed",
+        },
+        merge_parallel_mos: {
+          label: "Merge parallel MOS",
+          hint: "Same nets and L → one device, W·m·nf summed",
+        },
+        merge_series_mos: {
+          label: "Merge series MOS stacks",
+          hint: "Same gate and W in series → one device, L summed",
+        },
+        merge_series_r: {
+          label: "Merge series resistors",
+          hint: "Collapse R chains through 2-pin internal nets",
+        },
+        merge_parallel_r: {
+          label: "Merge parallel resistors",
+          hint: "Resistors between the same two nets become one",
+        },
+        drop_shorted_devices: {
+          label: "Drop shorted devices",
+          hint: "Leave out devices with every pin on the same net",
+        },
+        min_cap: { label: "Drop caps below" },
+        mos_width_convention: {
+          label: "MOS width W is",
+          hint: "How W is read when a device has several fingers",
+        },
+        per_finger_models: { label: "Models with W per finger", hint: "Model name patterns, e.g. nch*" },
+        apply_scale: {
+          label: "Apply geometry scale",
+          hint: "Multiply W, L and areas by the scale option of the netlist",
+        },
+        tolerance: { label: "Relative tolerance" },
+        tolerance_per_param: {
+          label: "Relative tolerance per parameter",
+          hint: "Replaces Relative tolerance for these parameters",
+        },
+        abs_tolerance_per_param: {
+          label: "Absolute tolerance per parameter",
+          hint: "Smaller differences are ignored",
+        },
+        ignore_params: { label: "Ignored parameters" },
+        compare_params: { label: "Compare only these parameters", hint: "Empty: every parameter" },
+        ignore_params_for: {
+          label: "Ignored parameters per model",
+          hint: "Model pattern = parameters separated by |",
+        },
+        param_aliases: {
+          label: "Parameter aliases",
+          hint: "Device kind.alias = name (without a kind: every device)",
+        },
+        param_defaults: {
+          label: "Parameter defaults",
+          hint: "Device kind.parameter = value used when it is not written",
+        },
+        cap_tolerance: {
+          label: "Capacitance tolerance",
+          hint: "Net pairs outside it are listed in the Capacitance tab",
+        },
+        cap_abs_tolerance: {
+          label: "Absolute capacitance tolerance",
+          hint: "Smaller differences are ignored; 0 reports all of them",
+        },
+        cap_ground_names: {
+          label: "Ground names for capacitance",
+          hint: "Summed into one ground by the Capacitance tab",
+        },
+        top_contributors: { label: "Capacitors kept per net pair", hint: "Listed when a net pair is opened" },
+        res_tolerance: { label: "Resistance tolerance", hint: "Nets outside it are reported" },
+        res_abs_tolerance: {
+          label: "Absolute resistance tolerance",
+          hint: "Smaller differences are ignored; 0 reports all of them",
+        },
+        compare_settings: { label: "Compare options and global parameters", hint: "Fills the Options tab" },
+        compare_library_params: {
+          label: "Include model library parameters",
+          hint: "Compare the global parameters read from model library files too",
+        },
+        option_map: {
+          label: "Option pairs (A = B)",
+          hint: "Options with different names in the two simulators",
+        },
+        ignore_options: { label: "Ignored options", hint: "Names or patterns, e.g. prob*" },
+        ignore_global_params: { label: "Ignored global parameters", hint: "Names or patterns, e.g. mc_*" },
+        model_cards: {
+          label: "Model card differences",
+          hint: "Flag marks the devices; Mismatch counts them as differences",
+        },
+        sections: { label: "Library sections compared", hint: "Empty: every section" },
+        section_map: {
+          label: "Section pairs (A = B)",
+          hint: "Sections with different names that are the same corner",
+        },
+        bin_range_params: { label: "Bin range parameters", hint: "Parameters that bound a model bin" },
+        compare_section_params: { label: "Compare section parameters" },
+        model_param_defaults: {
+          label: "Model parameter defaults",
+          hint: "Model pattern = parameter:value, separated by |",
+        },
+      } as Record<OptionKey, { label: string; hint?: string }>,
     },
     footer: {
       missing: (side: string) => `Load netlist ${side} to compare`,
@@ -841,8 +1030,6 @@ export const strings = {
         "Models, bins, section parameters and macro-model cells are paired by section and name. " +
         "Load the library entry file of each side; its sections are detected automatically.",
       compare: "Compare libraries",
-      switch: "Compare as model libraries",
-      switchHint: "Compare the sections, models and bins of two model libraries instead of two circuits",
       stats: { sections: "sections", models: "models", subckts: "subcircuits" },
       sectionsTitle: "Sections",
       sectionCols: { name: "Section", models: "Models", params: "Parameters" },

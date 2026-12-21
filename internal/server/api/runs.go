@@ -2,7 +2,7 @@ package api
 
 // CompareOptions are the comparison options edited on the Load screen
 // (specs/ui/screens/load-and-configure.md#comparison-options). Options
-// without a control are set through Extra.
+// without a field of their own are in Values.
 type CompareOptions struct {
 	Preset              string `json:"preset"`
 	IgnoreInstanceNames bool   `json:"ignore_instance_names"`
@@ -36,7 +36,12 @@ type CompareOptions struct {
 	IgnoreParamsFor []ModelIgnore `json:"ignore_params_for"`
 	// Exclude are the scope filter queries.
 	Exclude []string `json:"exclude"`
-	// Extra are other options as KEY=VALUE lines (the --set syntax).
+	// Values are the comparison options without a field in this type, by
+	// key, in the --set text form (controls of the Advanced section). An
+	// absent key keeps the preset's value.
+	Values map[string]string `json:"values"`
+	// Extra are other options as KEY=VALUE lines (the --set syntax),
+	// applied last.
 	Extra []string `json:"extra"`
 	// CompareMode is auto, netlists or libraries (REQ-CMP-080); "" is
 	// the preset's value.

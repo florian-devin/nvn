@@ -250,7 +250,7 @@ export interface ErrorDetail {
 /**
  * CompareOptions are the comparison options edited on the Load screen
  * (specs/ui/screens/load-and-configure.md#comparison-options). Options
- * without a control are set through Extra.
+ * without a field of their own are in Values.
  */
 export interface CompareOptions {
   preset: string;
@@ -302,7 +302,14 @@ export interface CompareOptions {
    */
   exclude: string[];
   /**
-   * Extra are other options as KEY=VALUE lines (the --set syntax).
+   * Values are the comparison options without a field in this type, by
+   * key, in the --set text form (controls of the Advanced section). An
+   * absent key keeps the preset's value.
+   */
+  values: Record<string, string>;
+  /**
+   * Extra are other options as KEY=VALUE lines (the --set syntax),
+   * applied last.
    */
   extra: string[];
   /**

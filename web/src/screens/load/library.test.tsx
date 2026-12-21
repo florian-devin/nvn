@@ -22,6 +22,7 @@ const options = {
   ignore_params: [],
   ignore_params_for: [],
   exclude: [],
+  values: {},
   extra: [],
   sections: [],
   section_map: {},
@@ -95,7 +96,8 @@ describe("library mode", () => {
     expect(last.section_map).toEqual({ tt: "typical" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Compare ff" }));
     expect(last.sections).toEqual(["tt"]);
-    // The netlist columns are replaced.
-    expect(screen.queryByText("Net names")).toBeNull();
+    // The netlist columns are replaced; their options are in the Advanced section.
+    expect(screen.queryByText(/Ports and globals anchor the match/)).toBeNull();
+    expect(screen.getByText("Net names").closest("details")).toBeTruthy();
   });
 });

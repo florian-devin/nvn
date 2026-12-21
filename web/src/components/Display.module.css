@@ -185,6 +185,19 @@
   color: var(--text-secondary);
 }
 
+.statCompact {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-12);
+  padding: var(--space-6) var(--space-12);
+}
+
+.statCompact .statValue {
+  font: var(--type-stat-sm);
+}
+
 .statSub {
   font: var(--type-small);
   color: var(--text-secondary);

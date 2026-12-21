@@ -252,6 +252,22 @@ func parsePercent(v string) (float64, error) {
 	return f, nil
 }
 
+// SameTolerance is the text value of cap_tolerance and res_tolerance
+// that makes them follow tolerance.
+const SameTolerance = "same"
+
+// parseOwnTolerance reads a percentage, or "same" (follow tolerance).
+func parseOwnTolerance(v string) (float64, error) {
+	if v == SameTolerance {
+		return -1, nil
+	}
+	f, err := parsePercent(v)
+	if err != nil {
+		return 0, fmt.Errorf("expected a percentage such as 0.5%%, or same")
+	}
+	return f, nil
+}
+
 func parseValue(v string) (float64, error) {
 	f, ok := units.Parse(strings.TrimSpace(v), units.SPICE)
 	if !ok || f < 0 {
@@ -444,10 +460,10 @@ var setters = map[string]func(o *Options, v string) error{
 		}
 		return nil
 	},
-	"cap_tolerance":     func(o *Options, v string) (err error) { o.CapTolerance, err = parsePercent(v); return },
+	"cap_tolerance":     func(o *Options, v string) (err error) { o.CapTolerance, err = parseOwnTolerance(v); return },
 	"cap_abs_tolerance": func(o *Options, v string) (err error) { o.CapAbsTolerance, err = parseValue(v); return },
 	"cap_ground_names":  func(o *Options, v string) error { o.CapGroundNames = parseList(v); return nil },
-	"res_tolerance":     func(o *Options, v string) (err error) { o.ResTolerance, err = parsePercent(v); return },
+	"res_tolerance":     func(o *Options, v string) (err error) { o.ResTolerance, err = parseOwnTolerance(v); return },
 	"res_abs_tolerance": func(o *Options, v string) (err error) { o.ResAbsTolerance, err = parseValue(v); return },
 	// exclude takes queries separated by ";" (queries contain commas).
 	"exclude": func(o *Options, v string) error {

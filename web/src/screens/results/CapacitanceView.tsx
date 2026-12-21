@@ -144,12 +144,11 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
   };
 
   return (
-    <div className={styles.view}>
+    <div className={`${styles.view} ${styles.dense}`}>
       <div className={styles.head}>
-        <div className={styles.titleBlock}>
-          <h2 className={styles.title}>{t.title}</h2>
-          <p className={styles.lead}>{t.lead}</p>
-        </div>
+        <h2 className={styles.title} title={t.lead}>
+          {t.title}
+        </h2>
         <div className={styles.toolbar}>
           <div className={styles.toolbarQuery}>
             <QueryBox
@@ -197,15 +196,17 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
 
       {sum && (
         <div className={styles.cards}>
-          <StatCard label={t.cards.pairs} value={count(sum.pairs)} />
-          <StatCard label={t.cards.merged} value={`${count(sum.caps_a)} / ${count(sum.caps_b)}`} />
+          <StatCard compact label={t.cards.pairs} value={count(sum.pairs)} />
+          <StatCard compact label={t.cards.merged} value={`${count(sum.caps_a)} / ${count(sum.caps_b)}`} />
           <StatCard
+            compact
             label={t.cards.outside(tol)}
             value={count(sum.outside)}
             onClick={() => set({ outside: "" })}
             active={outsideOnly}
           />
           <StatCard
+            compact
             label={t.cards.total}
             value={`${capText(sum.total_a, unit)} → ${capText(sum.total_b, unit)}`}
           />
@@ -214,7 +215,7 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
 
       <section className={devStyles.tableCard} aria-label={t.title}>
         <div className={devStyles.tableScroll}>
-          <table className={devStyles.table}>
+          <table className={`${devStyles.table} ${styles.denseTable}`}>
             <thead>
               <tr>
                 <th scope="col">
@@ -261,12 +262,12 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
                         )}
                       </td>
                       <td>
-                        <div className={styles.mono}>{capText(r.c_a, unit)}</div>
-                        <div className={styles.sub}>{t.caps(count(r.count_a))}</div>
+                        <span className={styles.mono}>{capText(r.c_a, unit)}</span>{" "}
+                        <span className={styles.sub}>· {t.caps(count(r.count_a))}</span>
                       </td>
                       <td>
-                        <div className={styles.mono}>{capText(r.c_b, unit)}</div>
-                        <div className={styles.sub}>{t.caps(count(r.count_b))}</div>
+                        <span className={styles.mono}>{capText(r.c_b, unit)}</span>{" "}
+                        <span className={styles.sub}>· {t.caps(count(r.count_b))}</span>
                       </td>
                       <td>
                         {r.new ? (
