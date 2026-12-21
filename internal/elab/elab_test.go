@@ -341,3 +341,23 @@ X9 a b u w='g*2' g='g*2'
 		}
 	}
 }
+
+// Covers: REQ-PAR-022
+func TestInstanceExpressionsSiblingsAndSpectre(t *testing.T) {
+	for _, c := range []struct {
+		name, file, text, param string
+		want                    float64
+	}{
+		{"xschem", "a.sp", "* t\n.subckt top a b\nM1 a b a b nch W=2 L=1 ad='W*0.29'\n.ends\n", "ad", 0.58},
+		{"xschem, global W", "b.sp", "* t\n.param W=5\n.subckt top a b\nM1 a b a b nch W=2 L=1 ad='W*0.29'\n.ends\n", "ad", 1.45},
+		{"spectre", "c.scs", "simulator lang=spectre\nparameters k=3\nsubckt u (p n)\nparameters k=1\nC1 (p n) capacitor c=k\nends u\nsubckt top (a b)\nX1 (a b) u k=k*2\nends top\n", "", 6},
+	} {
+		d := design(t, c.file, c.text, elab.Options{Top: "top"})
+		if len(d.Devices) != 1 {
+			t.Fatalf("%s: %d devices", c.name, len(d.Devices))
+		}
+		if v, ok := param(&d.Devices[0], c.param); !ok || math.Abs(v.Num-c.want) > 1e-9 {
+			t.Errorf("%s: %s = %+v, want %g", c.name, c.param, v, c.want)
+		}
+	}
+}
