@@ -101,7 +101,7 @@ export const strings = {
   load: {
     title: "Compare two SPICE netlists",
     lead:
-      "Devices are matched by connectivity and parameters, not by instance name. " +
+      "Devices are matched by connectivity and parameters, starting from the names both sides share. " +
       "Load two files or folders in any supported dialect — the format is detected automatically.",
     dialectsLabel: "Supported dialects",
     dialects: [

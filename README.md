@@ -6,7 +6,7 @@ It compares two netlists — for example a schematic netlist and its post-layout
 (PEX) extraction — and reports which devices match, which parameters differ,
 which devices exist on one side only, and how the capacitance between each pair
 of nets has changed. Devices are matched by **connectivity and parameters**,
-not by instance name.
+starting from the names both sides share.
 
 ```bash
 nvn schematic.cir layout_pex.scs

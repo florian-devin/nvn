@@ -101,6 +101,47 @@ describe("OptionsCard", () => {
   });
 
   // REQ-UI-020
+  // REQ-UI-025
+  it("keeps the Advanced values set by hand on a preset change", () => {
+    let got: CompareOptions | undefined;
+    const layout = { cap_tolerance: "2%", cap_abs_tolerance: "1e-17", net_map: "", top_contributors: "8" };
+    const preset = {
+      ...options,
+      preset: "Default",
+      values: { ...layout, cap_tolerance: "0.5%", top_contributors: "16" },
+    };
+    const presets: Preset[] = [
+      { name: "Default", user: false, options: preset },
+      {
+        name: "Layout",
+        user: false,
+        options: { ...options, preset: "Layout", tolerance: 0.01, values: layout },
+      },
+    ];
+    const typed = { ...preset, tolerance: 0, model_map: { nch: "nch_mac" } };
+    const [mine] = absorbExtra(typed, ["cap_tolerance = 0", "cap_abs_tolerance = 0", "net_map = VDDA=VDD"]);
+    render(
+      <OptionsCard
+        options={mine}
+        initial={preset}
+        origins={{}}
+        presets={presets}
+        sides={{ a: side({}), b: side({}) }}
+        onChange={(o) => (got = o)}
+      />,
+    );
+    fireEvent.change(screen.getAllByRole("combobox")[0]!, { target: { value: "Layout" } });
+    expect(got?.values).toEqual({
+      cap_tolerance: "0%",
+      cap_abs_tolerance: "0",
+      net_map: "VDDA=VDD",
+      // Not set by hand: the preset's.
+      top_contributors: "8",
+    });
+    expect(got?.model_map).toEqual({ nch: "nch_mac" });
+    expect(got?.tolerance).toBe(0.01);
+  });
+
   it("keeps the manual pairs on a preset change, unless the preset has some", () => {
     const changes: CompareOptions[] = [];
     const mine = [{ a: "MN12", b: "XI3.M0" }];

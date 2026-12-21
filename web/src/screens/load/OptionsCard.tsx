@@ -11,7 +11,7 @@ import {
 } from "../../components/Controls";
 import { Button } from "../../components/Button";
 import { optionOrigin, valueOrigin } from "../../lib/origins";
-import { parseList } from "../../lib/optionValues";
+import { parseList, withPreset } from "../../lib/optionValues";
 import { AdvancedOptions } from "./AdvancedOptions";
 import { withoutPair } from "../../lib/deviceMap";
 import { pairedSection, type Libraries } from "./library";
@@ -89,7 +89,7 @@ export function OptionsCard({
   ];
 
   return (
-    <section className={styles.options} aria-labelledby="options-title">
+    <section className={styles.options} data-options-card aria-labelledby="options-title">
       <header className={styles.optionsHead}>
         <h2 id="options-title" className={styles.cardTitle}>
           {t.title}
@@ -100,15 +100,8 @@ export function OptionsCard({
             value={options.preset}
             onChange={(e) => {
               const p = presets.find((x) => x.name === e.target.value);
-              if (p)
-                onChange({
-                  ...p.options,
-                  exclude: options.exclude,
-                  extra: options.extra,
-                  // A preset with manual pairs brings them; otherwise the
-                  // pairs made for these netlists stay.
-                  device_map: p.options.device_map?.length ? p.options.device_map : options.device_map,
-                });
+              const base = options.preset === initial.preset ? initial : preset?.options;
+              if (p) onChange(withPreset(options, base, p.options, library ? "libraries" : "netlists"));
             }}
           >
             {[

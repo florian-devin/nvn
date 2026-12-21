@@ -41,7 +41,7 @@ Firefox, or writes them to report files in batch mode.
 1. **Any-to-any dialects.** Compare HSPICE, Eldo, Spectre, CDL/SPI, DSPF and
    generic SPICE netlists against each other, with all includes resolved.
 2. **Topology-aware.** Pair devices by connectivity, type, model and
-   parameters — not by instance name.
+   parameters; equal names help but are never required.
 3. **Parasitic-aware.** Fold parasitic sub-nodes, merge parallel devices and
    compare capacitance per net pair.
 4. **Powerful filtering.** Find any subset of devices, nets or differences by

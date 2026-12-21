@@ -352,6 +352,30 @@ export function setOption(o: CompareOptions, key: OptionKey, text: string): Comp
 }
 
 /**
+ * The options after a change of preset: those of the preset, with what was
+ * set by hand in the Advanced section (a value other than base's, the
+ * options that the previous preset gave) and the Other options lines.
+ */
+export function withPreset(
+  options: CompareOptions,
+  base: CompareOptions | undefined,
+  preset: CompareOptions,
+  mode: "netlists" | "libraries",
+): CompareOptions {
+  let out: CompareOptions = { ...preset, exclude: options.exclude, extra: options.extra };
+  for (const { keys } of groups)
+    for (const k of keys) {
+      if (k === "exclude" || columnKeys[mode].includes(k)) continue;
+      const v = getOption(options, k);
+      // A preset with manual pairs brings them; otherwise the pairs made
+      // for these netlists stay.
+      const keep = k === "device_map" ? !preset.device_map?.length : base && v !== getOption(base, k);
+      if (keep) out = setOption(out, k, v);
+    }
+  return out;
+}
+
+/**
  * Moves the KEY = VALUE lines of Other options into the controls of their
  * options, so that a line never overrides a control without the control
  * showing it. It returns the options and the keys moved; comments and

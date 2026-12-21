@@ -134,16 +134,18 @@ test("Advanced sets the capacitance tolerance to 0; the Capacitance table fills 
     const field = page.getByRole("textbox", { name: "Capacitance tolerance", exact: true });
     await field.fill("0");
     await field.blur();
+    // Another preset (2 % on capacitance) keeps it.
+    await page.getByRole("combobox", { name: "Preset" }).selectOption("Post-layout vs post-layout");
+    await expect(field).toHaveValue("0");
+    // Ctrl+Enter applies the line being typed.
     await page.getByRole("textbox", { name: /Other options/ }).fill("cap_abs_tolerance = 0");
-    await page.getByRole("textbox", { name: /Other options/ }).blur();
-    await expect(page.getByText("Moved to its control: cap_abs_tolerance")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Absolute capacitance tolerance" })).toHaveValue("0");
     await page.keyboard.press("Control+Enter");
     await page.getByRole("tab", { name: /Capacitance/ }).click({ timeout: 15_000 });
     await expect(page.getByText("Showing 1–60 of 60 pairs outside tolerance")).toBeInViewport();
     // The list starts in the top 40 % of the screen, and its header stays in view.
     const top = (await page.locator("tbody tr").first().boundingBox())!.y;
     expect(top).toBeLessThan(900 * 0.4);
+    await expect(page.getByText("Outside ±0 %")).toBeVisible();
     await page.mouse.move(700, 600);
     await page.mouse.wheel(0, 800);
     await expect(page.locator("tbody tr").first()).not.toBeInViewport();

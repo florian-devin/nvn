@@ -14,7 +14,8 @@ options and starts the comparison.
    exists, disabled otherwise. Right: *Docs* (opens the embedded user guide at
    `/docs` in a new tab) and a *Settings* icon button.
 2. **Title block** — H1 "Compare two SPICE netlists"; lead text "Devices are
-   matched by connectivity and parameters, not by instance name. Load two
+   matched by connectivity and parameters, starting from the names both
+   sides share. Load two
    files or folders in any supported dialect — the format is detected
    automatically." Right: dialect chips **HSPICE**, **Eldo**, **Spectre**,
    **CDL / SPI**, **DSPF**, **SPICE**. (The design showed *Calibre PEX* and
@@ -96,6 +97,10 @@ every other [comparison option](../../config/presets-and-config.md#comparison-op
   and keeps the previous value.
 - *Capacitance tolerance* and *Resistance tolerance* have a checkbox *Same as
   Relative tolerance* (`same`).
+- Choosing another preset keeps what was set by hand in the Advanced section
+  (values other than those the previous preset gave), the exclude queries and
+  the *Other options* lines; the controls in the columns take the preset's
+  values. Manual device pairs stay unless the new preset has some.
 - *Exclude from comparison* takes one query per line, validated as you type.
 
 The netlist reading options (`[netlist]`: black-box cells, pin swaps, device
@@ -124,7 +129,8 @@ as described in the [Models screen](models.md#load-screen-in-library-mode).
   differ from the built-in preset the current one is based on
   ([presets](../../config/presets-and-config.md#implementation-notes-m7)).
   The *Preset* select groups *Built-in* and *User presets*.
-- `Ctrl+Enter` triggers the primary action.
+- `Ctrl+Enter` triggers the primary action; an option being typed is applied
+  first.
 
 ## Implementation notes (M5)
 
