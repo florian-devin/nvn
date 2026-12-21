@@ -1527,6 +1527,12 @@ export interface CapRow {
   outside: boolean;
   unmatched: boolean;
   ground: boolean;
+  /**
+   * Factor is the factor common to the values of the pair when they
+   * cannot be evaluated: the capacitances are then multiples of it, not
+   * farads (REQ-CMP-066).
+   */
+  factor: string;
 }
 
 /**
@@ -1738,6 +1744,12 @@ export interface NetCap {
   c_a: number;
   c_b: number;
   delta: number;
+  /**
+   * Factor is the factor common to the values of the pair when they
+   * cannot be evaluated: the capacitances are then multiples of it, not
+   * farads (REQ-CMP-066).
+   */
+  factor: string;
 }
 
 /**

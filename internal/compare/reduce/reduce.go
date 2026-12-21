@@ -14,8 +14,10 @@ import (
 	"github.com/florian-devin/nvn/internal/classify"
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/units"
 )
 
 // Options select the reductions.
@@ -52,13 +54,19 @@ func Run(d *elab.Design, o Options) Stats {
 		st.Shorted = dropShorted(d)
 	}
 	if o.MergeCaps {
-		st.MergedCaps = mergeParallel(d, o, func(dev *elab.Device) bool { return dev.Kind == ir.KindCap && !dev.Parasitic }, mergeCaps)
+		st.MergedCaps = mergeParallel(d, func(dev *elab.Device) (string, bool) {
+			if dev.Kind != ir.KindCap || dev.Parasitic {
+				return "", false
+			}
+			_, factor, ok := CapTerm(dev)
+			return factor, ok
+		}, mergeCaps)
 	}
 	if o.MergeSeriesR {
 		st.MergedSeriesR = mergeSeries(d)
 	}
 	if o.MergeParallelR {
-		st.MergedParallel = mergeParallel(d, o, func(dev *elab.Device) bool { return dev.Kind == ir.KindRes && !dev.Parasitic }, mergeRes)
+		st.MergedParallel = mergeParallel(d, func(dev *elab.Device) (string, bool) { return "", dev.Kind == ir.KindRes && !dev.Parasitic }, mergeRes)
 	}
 	if o.MergeParallelMOS {
 		st.MergedMOS = mergeMOS(d, o)
@@ -123,16 +131,24 @@ func mult(dev *elab.Device) (float64, bool) {
 }
 
 // mergeParallel merges two-terminal devices selected by sel that share
-// their model and unordered net pair, with merge computing the result.
-func mergeParallel(d *elab.Design, o Options, sel func(*elab.Device) bool, merge func([]*elab.Device) bool) int {
+// their model, unordered net pair and the group sel returns, with merge
+// computing the result.
+func mergeParallel(d *elab.Design, sel func(*elab.Device) (string, bool), merge func([]*elab.Device) bool) int {
 	groups := map[string][]int{}
 	var order []string
 	for i := range d.Devices {
 		dev := &d.Devices[i]
-		if !sel(dev) || len(dev.Pins) != 2 {
+		if len(dev.Pins) != 2 {
+			continue
+		}
+		group, ok := sel(dev)
+		if !ok {
 			continue
 		}
 		k := pairKey(dev)
+		if group != "" {
+			k += "\x00" + group
+		}
 		if _, ok := groups[k]; !ok {
 			order = append(order, k)
 		}
@@ -174,20 +190,71 @@ func compact(d *elab.Design, drop []bool) {
 	d.Devices = kept
 }
 
-// mergeCaps: c = Σ c × m, m = 1.
+// mergeCaps: c = Σ c × m, m = 1. The values of devs are numbers, or
+// multiples of the same factor: 3*number and 2*number give 5*number.
 func mergeCaps(devs []*elab.Device) bool {
-	sum := 0.0
+	sum, factor := 0.0, ""
 	for _, dev := range devs {
-		c, ok := value(dev, "c")
-		m, okm := mult(dev)
-		if !ok || !okm {
+		c, f, ok := CapTerm(dev)
+		if !ok {
 			return false
 		}
-		sum += c * m
+		sum += c
+		if f != "" {
+			factor = f
+		}
 	}
-	normalize.Set(devs[0], "c", sum)
+	if factor == "" || sum == 0 {
+		normalize.Set(devs[0], "c", sum)
+	} else {
+		x, err := expr.Parse(factor, units.SPICE)
+		if err != nil {
+			return false
+		}
+		x = &expr.Node{Op: expr.OpMul, Args: []*expr.Node{{Op: expr.OpNum, Num: sum}, x}}
+		normalize.SetValue(devs[0], "c", ir.Value{Raw: x.Short(), Expr: x})
+	}
 	normalize.Set(devs[0], "m", 1)
 	return true
+}
+
+// Term splits a value into a number and the factor that could not be
+// evaluated ("" for a number): 3*number is 3 × number (REQ-CMP-066).
+func Term(v ir.Value) (coef float64, factor string, ok bool) {
+	switch {
+	case v.IsNum:
+		return v.Num, "", true
+	case v.Expr != nil:
+		return expr.Factor(v.Expr)
+	}
+	return 0, "", false
+}
+
+// CapTerm is c × m of a capacitor as a number and a factor. ok is false
+// without a usable value.
+func CapTerm(dev *elab.Device) (coef float64, factor string, ok bool) {
+	c, ok := normalize.Get(dev, "c")
+	if !ok {
+		return 0, "", false
+	}
+	m, okm := normalize.Get(dev, "m")
+	switch {
+	case !okm:
+		return Term(c)
+	case c.IsNum && m.IsNum:
+		return c.Num * m.Num, "", true
+	}
+	node := func(v ir.Value) *expr.Node {
+		if v.IsNum {
+			return &expr.Node{Op: expr.OpNum, Num: v.Num}
+		}
+		return v.Expr
+	}
+	x, y := node(c), node(m)
+	if x == nil || y == nil {
+		return 0, "", false
+	}
+	return expr.Factor(&expr.Node{Op: expr.OpMul, Args: []*expr.Node{x, y}})
 }
 
 // mergeRes: r = 1 / Σ(m / rᵢ), m = 1.

@@ -122,6 +122,11 @@ Evaluation rules:
   unsupported function) MUST NOT stop loading: the value keeps its raw text,
   warning `EXPR-W-UNDEFINED` is raised (not an error), and comparison falls back to
   comparing the normalised expression text.
+- **REQ-PAR-025** When only some names of an expression are undefined, the
+  others MUST be replaced by their values during elaboration: `k*number` in
+  an instance with `k=3` is kept as `3*number`, so that an instance with
+  `k=5` on the other side differs. A name whose own definition uses an
+  undefined name is kept as it is.
 - Limits: expression length 64 KiB, nesting depth 256, parameter reference
   chain depth 1,000.
 

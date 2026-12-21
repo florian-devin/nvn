@@ -1,0 +1,15 @@
+* A
+.subckt unit p n k=1
+C0 p n 'k*number'
+.ends
+.subckt top a b c d e
+C1 a b '3*number'
+C2 a c '3*number'
+C3 a c '1*number'
+C4 a d 1p m='2*number'
+C5 b c '2p*other'
+C6 b c 1p
+C7 c d '3*number'
+C8 c d '2*other'
+X1 d e unit k=3
+.ends

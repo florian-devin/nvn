@@ -365,7 +365,7 @@ func TestCompareCSVAndView(t *testing.T) {
 		}
 	}
 	caps := read("capacitance.csv")
-	if !strings.HasPrefix(caps, "net_a1,net_a2,net_b1,net_b2,c_a,c_b,count_a,count_b,delta,outside,unmatched,waived\n") || !strings.Contains(caps, ",1e-14,1.2e-14,1,1,") {
+	if !strings.HasPrefix(caps, "net_a1,net_a2,net_b1,net_b2,c_a,c_b,count_a,count_b,delta,outside,unmatched,waived,factor\n") || !strings.Contains(caps, ",1e-14,1.2e-14,1,1,") {
 		t.Errorf("capacitance.csv:\n%s", caps)
 	}
 	if lines := strings.Count(read("nets.csv"), "\n"); lines != 5 {

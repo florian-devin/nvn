@@ -428,6 +428,10 @@ type CapRow struct {
 	Outside   bool    `json:"outside"`
 	Unmatched bool    `json:"unmatched"`
 	Ground    bool    `json:"ground"`
+	// Factor is the factor common to the values of the pair when they
+	// cannot be evaluated: the capacitances are then multiples of it, not
+	// farads (REQ-CMP-066).
+	Factor string `json:"factor"`
 }
 
 // CapSummary are the summary cards of the Capacitance view, for the
@@ -586,6 +590,10 @@ type NetCap struct {
 	CA    float64 `json:"c_a"`
 	CB    float64 `json:"c_b"`
 	Delta float64 `json:"delta"`
+	// Factor is the factor common to the values of the pair when they
+	// cannot be evaluated: the capacitances are then multiples of it, not
+	// farads (REQ-CMP-066).
+	Factor string `json:"factor"`
 }
 
 // NetDetail is the answer of GET /runs/{run}/nets/{id}.

@@ -54,7 +54,8 @@ are still shown, struck through, in the detail panel.
   way (`2p` against `1p*number` depends on `number`: no percentage).
 - Defining the names on the Load screen (*Parameters*, see
   [sources](../input/sources.md#parameters)) or with `-D` evaluates the
-  values instead; capacitance pairs only add values that can be evaluated.
+  values instead. Capacitance pairs compare such values factor by factor
+  ([REQ-CMP-066](capacitance.md#values-that-cannot-be-evaluated)).
 
 ## Statuses
 

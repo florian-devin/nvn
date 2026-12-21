@@ -778,6 +778,11 @@ func (sh *shard) eval(v ir.Value, env expr.Env, l ir.Loc, what string) ir.Value 
 		return v // a bare name: a string value
 	}
 	sh.diags.Addf("EXPR-W-UNDEFINED", &l, "%s: %v", what, err)
+	// The names that are known are replaced by their values, so that
+	// k*number compares as 3*number where k is 3 (REQ-PAR-025).
+	if x, named := expr.Fold(v.Expr, env); named {
+		v.Expr, v.Raw = x, x.Short()
+	}
 	return v
 }
 

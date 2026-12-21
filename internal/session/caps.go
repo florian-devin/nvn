@@ -121,6 +121,10 @@ func mergeGround(rows []compare.CapRow, o compare.Options, pool *parallel.Pool) 
 			if row.A == nil {
 				k = "b:" + nb
 			}
+			// Multiples of a factor are not added to farads (REQ-CMP-066).
+			if row.Factor != "" {
+				k += "\x00" + row.Factor
+			}
 			keys[ri] = rowKey{k, na, nb}
 		}
 	})
@@ -180,7 +184,11 @@ func mergeGround(rows []compare.CapRow, o compare.Options, pool *parallel.Pool) 
 				s.Top = s.Top[:top]
 			}
 		}
-		out[i] = compare.CapRowOf(a, b, unmatched, true, rel, abs)
+		factor, abs := rows[parts[i][0]].Factor, abs
+		if factor != "" {
+			abs = 0
+		}
+		out[i] = compare.CapRowOf(a, b, unmatched, true, factor, rel, abs)
 	})
 	return out, parts
 }
@@ -229,6 +237,7 @@ func newCapView(pool *parallel.Pool, rows []compare.CapRow, o compare.Options) *
 			}, func(n [2]string) bool { return y(n[0]) || y(n[1]) })
 		},
 	}
+	t.text["factor"] = func(i int, _ query.Side, y func(string) bool) bool { return y(rows[i].Factor) }
 	t.num = map[string]func(int, query.Side, func(float64) bool) bool{
 		"c": func(i int, sd query.Side, y func(float64) bool) bool {
 			return eachSide(sd, func(k int) (float64, bool) {
@@ -313,11 +322,15 @@ func newCapView(pool *parallel.Pool, rows []compare.CapRow, o compare.Options) *
 			}
 			if x.A != nil {
 				ps.capsA += x.A.Count
-				ps.ta.AddSum(x.A.Sum)
+				if x.Factor == "" {
+					ps.ta.AddSum(x.A.Sum)
+				}
 			}
 			if x.B != nil {
 				ps.capsB += x.B.Count
-				ps.tb.AddSum(x.B.Sum)
+				if x.Factor == "" {
+					ps.tb.AddSum(x.B.Sum)
+				}
 			}
 		}
 	})
@@ -403,7 +416,7 @@ func capPage(cv *capView, version int, cq CapQuery) (api.CapPage, error) {
 
 func apiCapRow(i int, x *compare.CapRow) api.CapRow {
 	out := api.CapRow{ID: i, CA: x.CA, CB: x.CB, Delta: x.Delta, AbsDelta: math.Abs(x.CB - x.CA), New: x.New,
-		Removed: x.Removed, Outside: x.Outside, Unmatched: x.Unmatched, Ground: x.Ground}
+		Removed: x.Removed, Outside: x.Outside, Unmatched: x.Unmatched, Ground: x.Ground, Factor: x.Factor}
 	if x.A != nil {
 		out.NetsA, out.CountA = x.A.Nets, x.A.Count
 	}

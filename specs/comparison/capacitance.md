@@ -33,6 +33,26 @@ net pairs gained or lost capacitance?".
   whatever the chunking, the merge order or the number of workers. Sums are
   converted to floating point only for comparison and display.
 
+### Values that cannot be evaluated
+
+- **REQ-CMP-066** A capacitor whose `c × m` depends on an undefined name
+  MUST NOT be left out. Its value is split into a number and a **factor**,
+  the part that cannot be evaluated: `3*number` is 3 × `number`. The
+  capacitors of a net pair are summed per factor, and the sums with the
+  same factor on both sides are compared by their numbers only:
+  `3*number` against `5*number` is 3 → 5, +66.7 %, whatever `number` is.
+  - The factor is a canonical text: names without case, products and sums
+    in a fixed order, numbers taken out (`number*3p`, `3p*number` and
+    `1p*number + 2p*number` are all 3p × `number`; `2*n+4` is 2 × `(2+n)`).
+  - Each factor of a net pair is a row of its own, after the rows in
+    farads. Numbers and different factors are never added together: a pair
+    with `1p` on A and `5*number` on B has a removed row and a new row.
+  - `cap_tolerance` applies; `cap_abs_tolerance`, in farads, does not.
+  - The totals (total C, total per net) hold only values in farads; the
+    counts of capacitors and pairs include every row.
+  - A capacitor with a numeric `c` and an `m` that cannot be evaluated is a
+    multiple of `m`.
+
 ## Cross-side pairing
 
 - An A pair `{a1, a2}` corresponds to the B pair `{pair(a1), pair(a2)}` using

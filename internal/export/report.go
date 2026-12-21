@@ -340,6 +340,10 @@ func capTable(r *compare.Result) reportTable {
 	}
 	for i := range r.Capacitance {
 		c := &r.Capacitance[i]
+		unit := "F"
+		if c.Factor != "" {
+			unit = " × " + c.Factor
+		}
 		if !c.Outside && !c.Waived {
 			continue
 		}
@@ -348,7 +352,7 @@ func capTable(r *compare.Result) reportTable {
 			continue
 		}
 		t.Rows = append(t.Rows, reportRow{Cells: []reportCell{{Text: nets(c.A), Class: "mono a"}, {Text: nets(c.B), Class: "mono b"},
-			numCell(c.CA, units.Format(c.CA)+"F"), numCell(c.CB, units.Format(c.CB)+"F"), numCell(math.Abs(c.Delta), signedPct(c.Delta)),
+			numCell(c.CA, units.Format(c.CA)+unit), numCell(c.CB, units.Format(c.CB)+unit), numCell(math.Abs(c.Delta), signedPct(c.Delta)),
 			{Text: strings.Join(c.WaivedBy, ", "), Class: "mono"}}})
 	}
 	return t

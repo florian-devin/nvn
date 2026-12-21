@@ -20,6 +20,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare/reduce"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 )
 
@@ -913,13 +914,29 @@ func Distance(a, b *elab.Device) float64 {
 					d += math.Abs(y.Num-x.Num) / den
 				}
 			} else if !reduce.Equal(x, y, 0) {
-				d++
+				d += termDistance(x, y)
 			}
 			i++
 			j++
 		}
 	}
 	return d
+}
+
+// termDistance is the distance of two values that are not both numbers:
+// the relative difference of their numbers when they have the same factor
+// (3*number and 5*number, REQ-CMP-066), else one.
+func termDistance(x, y ir.Value) float64 {
+	a, fa, oka := reduce.Term(x)
+	b, fb, okb := reduce.Term(y)
+	if !oka || !okb || fa != fb {
+		return 1
+	}
+	den := math.Max(math.Abs(a), math.Abs(b))
+	if den == 0 {
+		return 0
+	}
+	return math.Min(1, math.Abs(b-a)/den)
 }
 
 // netPartner returns the B net paired with an A net (or the A net paired

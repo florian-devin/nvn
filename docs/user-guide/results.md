@@ -52,6 +52,10 @@ Each row is a net pair with its total capacitance on A and B, the number
 of capacitors aggregated, and the difference. A pair is outside tolerance
 when the difference exceeds both `cap_tolerance` (relative) and
 `cap_abs_tolerance` (absolute, `0.01f` by default).
+Capacitors whose value uses an undefined parameter are compared by the
+number in front of it: `3*number` against `5*number` shows
+`3 × number`, `5 × number` and +67 %. They have rows of their own and are
+not part of the totals in farads; `factor:number` lists them.
 The detail panel lists the largest contributors (`top_contributors`, 16 by
 default); *Show all* reads the side again to list every capacitor of the
 pair. For a DSPF extraction, only the two nets' sections are read.

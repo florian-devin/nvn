@@ -116,7 +116,10 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 
 - `merge_caps` (default on): designed capacitors between the same two nets
   (orientation ignored) with the same model are merged into one device whose
-  `c` is the sum of `c × m`.
+  `c` is the sum of `c × m`. Values that cannot be evaluated merge when
+  they have the same [factor](capacitance.md#values-that-cannot-be-evaluated)
+  (REQ-CMP-066): `3*number` and `1*number` in parallel become `4*number`.
+  Capacitors with different factors stay separate devices.
 - Parasitic capacitors are always aggregated per net pair in the
   [capacitance analysis](capacitance.md), independently of this option.
 
@@ -230,7 +233,8 @@ header tooltip and in exports.
 
 `internal/compare/reduce` applies steps 3 to 7 per side. Merges keep the
 first device (in source order) and append the origins of the others.
-Capacitors and resistors merge only when their values are numeric.
+Resistors merge only when their values are numeric; capacitors also when
+their values are multiples of the same factor.
 Series resistors merge per connected chain whose two end nets are the
 nets used once in the chain; the internal nets are left without pins.
 Parallel MOS devices are grouped by kind, model, `g`, `b`, the unordered
