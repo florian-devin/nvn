@@ -130,13 +130,13 @@
   "run": {
     "option_origins": {
       "cap_tolerance": "preset \"Post-layout vs post-layout\"",
-      "ignore_instance_names": "preset \"Post-layout vs post-layout\"",
+      "ignore_instance_names": "command line",
       "ignore_options": "preset \"Post-layout vs post-layout\"",
       "ignore_params": "preset \"Post-layout vs post-layout\"",
       "merge_caps": "preset \"Post-layout vs post-layout\"",
       "merge_parallel_mos": "preset \"Post-layout vs post-layout\"",
       "min_cap": "preset \"Post-layout vs post-layout\"",
-      "net_names": "preset \"Post-layout vs post-layout\"",
+      "net_names": "command line",
       "parasitic_resistors": "preset \"Post-layout vs post-layout\"",
       "tolerance": "preset \"Post-layout vs post-layout\""
     }

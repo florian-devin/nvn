@@ -1,4 +1,6 @@
-import { dirname, resolve } from "node:path";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, startNvn, test } from "./nvn";
 
@@ -107,4 +109,49 @@ test("load through the path field and the file browser, swap, open the include t
   await expect(page.getByText("Both netlists parsed · ready to compare")).toBeVisible();
   await a.getByRole("button", { name: /all includes found/ }).click();
   await expect(page.getByRole("dialog", { name: "Includes of A" })).toContainText("entry");
+});
+
+// Covers: REQ-UI-025, REQ-UI-026
+test("Advanced sets the capacitance tolerance to 0; the Capacitance table fills the screen", async ({
+  page,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "nvn-e2e-"));
+  const caps = (k: number) =>
+    Array.from({ length: 60 }, (_, i) => `C${i} n${i} n${i + 1} ${((1 + i / 10) * k).toFixed(4)}f`).join(
+      "\n",
+    );
+  writeFileSync(join(dir, "a.cir"), `* a\n${caps(1)}\n`);
+  writeFileSync(join(dir, "b.cir"), `* b\n${caps(1.004)}\n`);
+  const nvn = await startNvn([join(dir, "a.cir"), join(dir, "b.cir")]);
+  try {
+    await page.goto(nvn.url);
+    await expect(page.getByText("Both netlists parsed · ready to compare")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Ignore instance names" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await page.getByText("Advanced", { exact: true }).click();
+    const field = page.getByRole("textbox", { name: "Capacitance tolerance", exact: true });
+    await field.fill("0");
+    await field.blur();
+    // Another preset (2 % on capacitance) keeps it.
+    await page.getByRole("combobox", { name: "Preset" }).selectOption("Post-layout vs post-layout");
+    await expect(field).toHaveValue("0");
+    // Ctrl+Enter applies the line being typed.
+    await page.getByRole("textbox", { name: /Other options/ }).fill("cap_abs_tolerance = 0");
+    await page.keyboard.press("Control+Enter");
+    await page.getByRole("tab", { name: /Capacitance/ }).click({ timeout: 15_000 });
+    await expect(page.getByText("Showing 1–60 of 60 pairs outside tolerance")).toBeInViewport();
+    // The list starts in the top 40 % of the screen, and its header stays in view.
+    const top = (await page.locator("tbody tr").first().boundingBox())!.y;
+    expect(top).toBeLessThan(900 * 0.4);
+    await expect(page.getByText("Outside ±0 %")).toBeVisible();
+    await page.mouse.move(700, 600);
+    await page.mouse.wheel(0, 800);
+    await expect(page.locator("tbody tr").first()).not.toBeInViewport();
+    await expect(page.getByRole("columnheader", { name: "Net pair" })).toBeInViewport();
+  } finally {
+    nvn.process.kill("SIGTERM");
+    await nvn.exited;
+  }
 });

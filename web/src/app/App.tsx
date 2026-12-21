@@ -60,6 +60,7 @@ function normalise(o: CompareOptions) {
     exclude: o.exclude.filter((x) => x.trim() !== ""),
     extra: o.extra.filter((x) => x.trim() !== "" && !x.trim().startsWith("#")),
     device_map: o.device_map ?? [],
+    values: Object.entries(o.values ?? {}).sort(([x], [y]) => (x < y ? -1 : 1)),
   };
 }
 

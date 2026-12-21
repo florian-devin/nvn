@@ -48,8 +48,8 @@
   },
   "options": {
     "preset": "Schematic vs post-layout",
-    "ignore_instance_names": true,
-    "net_names": "ports",
+    "ignore_instance_names": false,
+    "net_names": "exact",
     "hierarchy": "flatten",
     "match_model": true,
     "net_map": {},

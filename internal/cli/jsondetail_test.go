@@ -100,7 +100,7 @@ func TestCompareJSONSummaryDiagnostics(t *testing.T) {
 	for _, c := range []struct {
 		max            string
 		listed, hidden int
-	}{{"", 20, 5}, {"5", 5, 20}, {"0", 25, 0}} {
+	}{{"", 20, 4}, {"5", 5, 19}, {"0", 24, 0}} {
 		args := []string{"compare", "-j", "1", "--json", "-", "--json-detail", "summary", a, b}
 		if c.max != "" {
 			args = append(args, "--max-diagnostics", c.max)

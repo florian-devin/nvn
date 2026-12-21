@@ -139,13 +139,13 @@
   "run": {
     "option_origins": {
       "cap_tolerance": "preset \"Schematic vs post-layout\"",
-      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "command line",
       "ignore_options": "preset \"Schematic vs post-layout\"",
       "ignore_params": "preset \"Schematic vs post-layout\"",
       "merge_caps": "preset \"Schematic vs post-layout\"",
       "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
       "min_cap": "preset \"Schematic vs post-layout\"",
-      "net_names": "preset \"Schematic vs post-layout\"",
+      "net_names": "command line",
       "parasitic_resistors": "preset \"Schematic vs post-layout\"",
       "tolerance": "preset \"Schematic vs post-layout\""
     }

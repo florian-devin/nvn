@@ -251,6 +251,8 @@ The initial request, and where each point is addressed:
 | REQ-UI-022 | `beforeunload` confirmation while a job runs. | [embedded window](../cli/embedded-window.md) | 1.4 | Implemented |
 | REQ-UI-023 | In the window: server-side file browser and writes, no upload, download or external drop. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-UI-024 | *Options* tab: settings rows of the run, with source links. | [Options screen](../ui/screens/options.md) | 1.6 | Implemented |
+| REQ-UI-025 | A control for every comparison option on the Load screen. | [Load screen](../ui/screens/load-and-configure.md#advanced-section) | 1.6 | Implemented |
+| REQ-UI-026 | The Capacitance table takes the height of the screen. | [Capacitance tab](../ui/screens/capacitance.md) | 1.6 | Implemented |
 | REQ-API-001 | API types generated from Go. | [HTTP API](../api/http-api.md) | M1 | Implemented |
 | REQ-API-002 | Preset import and export by server-side path. | [embedded window](../cli/embedded-window.md#files-no-upload-or-download-in-the-window) | 1.4 | Implemented |
 | REQ-CFG-001 | Configuration layer order. | [config](../config/presets-and-config.md) | M7 | Implemented |

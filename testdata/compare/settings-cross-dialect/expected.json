@@ -40,8 +40,8 @@
   },
   "options": {
     "preset": "Schematic vs post-layout",
-    "ignore_instance_names": true,
-    "net_names": "ports",
+    "ignore_instance_names": false,
+    "net_names": "exact",
     "hierarchy": "flatten",
     "match_model": true,
     "net_map": {},
@@ -165,7 +165,7 @@
       "devices_a": 2,
       "devices_b": 2,
       "by_method": {
-        "topology": 2
+        "anchor-name": 2
       }
     },
     "nets": {
@@ -175,8 +175,8 @@
       "unpaired_a": 0,
       "unpaired_b": 0,
       "by_method": {
-        "anchor-port": 1,
-        "topology": 2
+        "anchor-name": 2,
+        "anchor-port": 1
       }
     },
     "capacitance": {
@@ -198,12 +198,12 @@
       "total_b": 0
     },
     "matching": {
-      "rounds": 4,
+      "rounds": 1,
       "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
       "heuristic_pairs": 0,
-      "edge_visits": 34
+      "edge_visits": 16
     },
     "scope": [],
     "a": {
@@ -317,12 +317,12 @@
           "0:6:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "r",
@@ -359,12 +359,12 @@
           "0:7:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "r",
@@ -380,7 +380,7 @@
     {
       "net_a": "a",
       "net_b": "a",
-      "method": "topology",
+      "method": "anchor-name",
       "pins_a": 1,
       "pins_b": 1,
       "ctotal_a": 0,
@@ -393,7 +393,7 @@
     {
       "net_a": "b",
       "net_b": "b",
-      "method": "topology",
+      "method": "anchor-name",
       "pins_a": 2,
       "pins_b": 2,
       "ctotal_a": 0,

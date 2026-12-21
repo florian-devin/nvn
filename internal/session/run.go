@@ -59,7 +59,66 @@ func APIOptions(o compare.Options) api.CompareOptions {
 	}
 	csp := o.CompareSectionParams
 	out.CompareSectionParams = &csp
+	out.Values = config.TextOptions(o)
+	for _, k := range fieldKeys {
+		delete(out.Values, k)
+	}
 	return out
+}
+
+// fieldKeys are the options with their own field in api.CompareOptions;
+// the others are in its Values.
+var fieldKeys = []string{"ignore_instance_names", "match_model", "path_separators", "net_names", "hierarchy",
+	"parasitic_resistors", "merge_caps", "merge_parallel_mos", "merge_series_r", "merge_series_mos", "min_cap",
+	"tolerance", "ignore_params", "ignore_params_for", "exclude", "compare_mode", "sections", "section_map",
+	"model_map", "bin_range_params", "compare_section_params", "device_map"}
+
+// applyValues sets the options of a request's Values. A value equal to
+// the one o already has is skipped, so that names the text form cannot
+// express (from a TOML file) are kept.
+func applyValues(o *compare.Options, values map[string]string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	have := config.TextOptions(*o)
+	keys := make([]string, 0, len(values))
+	for k := range values {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := values[k]
+		if h, ok := have[k]; ok && h == strings.TrimSpace(v) {
+			continue
+		}
+		if k == "param_defaults" {
+			// Set adds to the defaults; the control holds all of them.
+			o.ParamDefaults = map[string]map[string]float64{}
+		}
+		if err := o.Set(k, v); err != nil {
+			return errorf(400, "CFG-E-OPTION", "%v", err)
+		}
+	}
+	return nil
+}
+
+// setValue records an option changed on the results screen in the options
+// of a run, and drops the extra lines that would override it.
+func setValue(a *api.CompareOptions, key, value string) {
+	values := map[string]string{key: value}
+	for k, v := range a.Values {
+		if k != key {
+			values[k] = v
+		}
+	}
+	a.Values = values
+	extra := []string{}
+	for _, x := range a.Extra {
+		if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != key {
+			extra = append(extra, x)
+		}
+	}
+	a.Extra = extra
 }
 
 // Preset is a preset offered in the UI with the options it results in
@@ -224,7 +283,7 @@ func (s *Session) presetBase(name string) (compare.Options, bool) {
 }
 
 // compareOptions converts API options: the preset first, then every
-// field, then the extra KEY=VALUE lines. base returns the options of a
+// field, the values by key, then the extra KEY=VALUE lines. base returns the options of a
 // preset by name; nil or a miss falls back to the built-in presets.
 func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bool)) (compare.Options, error) {
 	o := compare.Defaults()
@@ -300,6 +359,9 @@ func compareOptions(a api.CompareOptions, base func(string) (compare.Options, bo
 			}
 			o.DeviceMap = append(o.DeviceMap, [2]string{pa, pb})
 		}
+	}
+	if err := applyValues(&o, a.Values); err != nil {
+		return o, err
 	}
 	for _, line := range a.Extra {
 		line = strings.TrimSpace(line)
@@ -863,39 +925,26 @@ func (s *Session) Reclassify(id string, p api.ClassificationPatch) (api.RunSumma
 			r.mu.Unlock()
 			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
 		}
-		// The option has no Load screen control: it travels as an extra
-		// KEY=VALUE line.
-		extra := []string{}
-		for _, x := range r.opts.Extra {
-			if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != "model_cards" {
-				extra = append(extra, x)
-			}
-		}
-		r.opts.Extra = append(extra, "model_cards="+o.ModelCards)
+		setValue(&r.opts, "model_cards", o.ModelCards)
 		r.cmpOptions.ModelCards = o.ModelCards
 	}
-	setExtra := func(key string, list []string) error {
-		if err := o.Set(key, strings.Join(list, ",")); err != nil {
+	setList := func(key string, list []string) error {
+		v := strings.Join(list, ",")
+		if err := o.Set(key, v); err != nil {
 			return err
 		}
-		extra := []string{}
-		for _, x := range r.opts.Extra {
-			if k, _, _ := strings.Cut(x, "="); strings.TrimSpace(k) != key {
-				extra = append(extra, x)
-			}
-		}
-		r.opts.Extra = append(extra, key+"="+strings.Join(list, ","))
+		setValue(&r.opts, key, v)
 		return nil
 	}
 	if p.IgnoreOptions != nil {
-		if err := setExtra("ignore_options", *p.IgnoreOptions); err != nil {
+		if err := setList("ignore_options", *p.IgnoreOptions); err != nil {
 			r.mu.Unlock()
 			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
 		}
 		r.cmpOptions.IgnoreOptions = o.IgnoreOptions
 	}
 	if p.IgnoreGlobalParams != nil {
-		if err := setExtra("ignore_global_params", *p.IgnoreGlobalParams); err != nil {
+		if err := setList("ignore_global_params", *p.IgnoreGlobalParams); err != nil {
 			r.mu.Unlock()
 			return api.RunSummary{}, errorf(400, "CFG-E-OPTION", "%v", err)
 		}

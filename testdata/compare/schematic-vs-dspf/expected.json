@@ -33,8 +33,8 @@
   },
   "options": {
     "preset": "Schematic vs post-layout",
-    "ignore_instance_names": true,
-    "net_names": "ports",
+    "ignore_instance_names": false,
+    "net_names": "exact",
     "hierarchy": "flatten",
     "match_model": true,
     "net_map": {},
@@ -162,7 +162,7 @@
       "devices_a": 5,
       "devices_b": 5,
       "by_method": {
-        "topology": 5
+        "anchor-name": 5
       }
     },
     "nets": {
@@ -172,8 +172,8 @@
       "unpaired_a": 0,
       "unpaired_b": 0,
       "by_method": {
-        "anchor-port": 4,
-        "topology": 1
+        "anchor-name": 1,
+        "anchor-port": 4
       }
     },
     "capacitance": {
@@ -195,12 +195,12 @@
       "total_b": 6.6
     },
     "matching": {
-      "rounds": 3,
+      "rounds": 1,
       "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
       "heuristic_pairs": 0,
-      "edge_visits": 116
+      "edge_visits": 72
     },
     "scope": [],
     "a": {
@@ -306,12 +306,12 @@
           "0:28:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -375,12 +375,12 @@
           "0:29:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -444,12 +444,12 @@
           "0:30:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -513,12 +513,12 @@
           "0:31:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -576,12 +576,12 @@
           "0:32:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "c",
@@ -653,7 +653,7 @@
     {
       "net_a": "mid",
       "net_b": "mid",
-      "method": "topology",
+      "method": "anchor-name",
       "pins_a": 4,
       "pins_b": 4,
       "ctotal_a": 0,

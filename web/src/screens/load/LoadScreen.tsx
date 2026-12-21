@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { flushSync } from "react-dom";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import type { CompareOptions, Preset } from "../../api/types.gen";
 import type { AppState } from "../../app/App";
@@ -111,16 +112,24 @@ export function LoadScreen({
     else onCompare();
   };
 
+  const latestPrimary = useRef(primary);
+  useEffect(() => {
+    latestPrimary.current = primary;
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        primary();
+        // An option being typed is applied first, as when its field loses focus.
+        const field = document.activeElement;
+        if (field instanceof HTMLElement && field.closest("[data-options-card]"))
+          flushSync(() => field.blur());
+        latestPrimary.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   return (
     <main

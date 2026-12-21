@@ -1,1 +1,4 @@
 --set merge_series_mos=true
+# Matching by connectivity, not by name.
+--set net_names=ports
+--set ignore_instance_names=true

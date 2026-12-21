@@ -154,10 +154,30 @@ func TestExpressionsCompareAsText(t *testing.T) {
 	}
 }
 
+// Names count by default, in every preset; a renamed device still pairs.
+func TestNamesByDefault(t *testing.T) {
+	for _, name := range append([]string{""}, compare.Presets...) {
+		o := compare.Defaults()
+		if name != "" {
+			if err := o.ApplyPreset(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if o.NetNames != "exact" || o.IgnoreInstanceNames {
+			t.Errorf("%q: net_names %s, ignore_instance_names %v", name, o.NetNames, o.IgnoreInstanceNames)
+		}
+	}
+	a := sub("M1 a b n1 0 nch w=1u l=1u\nM2 n1 c d 0 nch w=1u l=1u")
+	r := run(t, a, sub("M1 a b n1 0 nch w=1u l=1u\nM7 n1 c d 0 nch w=1u l=1u"), 1)
+	if statuses(r)[diff.Identical] != 2 || r.Summary.Devices.ByMethod[string(match.AnchorName)] != 1 {
+		t.Errorf("devices %+v", r.Summary.Devices)
+	}
+}
+
 func TestOneSidedAndConn(t *testing.T) {
 	a := sub("M1 a b c 0 nch w=1u l=1u\nM2 c b d 0 nch w=1u l=1u\nR1 a d 1k\nR9 b d 5k")
 	b := sub("M1 a b c 0 nch w=1u l=1u\nM2 c b d 0 nch w=1u l=1u\nR1 a c 1k")
-	r := run(t, a, b, 1)
+	r := run(t, a, b, 1, "ignore_instance_names=true")
 	st := statuses(r)
 	if st[diff.AOnly] != 1 || st[diff.Conn] != 1 || st[diff.Identical] != 2 {
 		t.Fatalf("statuses %v: %v", st, differences(r))
