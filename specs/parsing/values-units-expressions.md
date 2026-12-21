@@ -131,7 +131,8 @@ Evaluation rules:
   10,000 nodes. Arguments of functions nvn does not know, `v(vdd)`, are
   kept as written: they may name nets.
 - The parameters of the top cell (its header and its `.param` statements)
-  are in scope for its elements, with their default values.
+  are in scope for its elements, with their default values; `-D` replaces
+  them too, as no instance sets them.
 - Limits: expression length 64 KiB, nesting depth 256, parameter reference
   chain depth 1,000.
 

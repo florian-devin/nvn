@@ -379,7 +379,9 @@ func designedCaps(d *elab.Design, factor string, rel float64, pairs func(yield f
 	pairs(func(ids [2]int32) {
 		want[[2]int32{min(ids[0], ids[1]), max(ids[0], ids[1])}] = true
 	})
-	var out []ir.Contributor
+	// near are the capacitors whose factor is the row's within the
+	// tolerance: they count when the side does not have the factor itself.
+	var out, near []ir.Contributor
 	for di := range d.Devices {
 		dev := &d.Devices[di]
 		if dev.Kind != ir.KindCap || len(dev.Pins) != 2 {
@@ -393,7 +395,15 @@ func designedCaps(d *elab.Design, factor string, rel float64, pairs func(yield f
 		if !ok || !reduce.SameFactor(f, factor, rel) {
 			continue
 		}
-		out = append(out, ir.Contributor{Name: dev.Path, Value: v, Loc: dev.Origin[0].Loc})
+		c := ir.Contributor{Name: dev.Path, Value: v, Loc: dev.Origin[0].Loc}
+		if f == factor {
+			out = append(out, c)
+		} else {
+			near = append(near, c)
+		}
+	}
+	if len(out) == 0 {
+		return near
 	}
 	return out
 }

@@ -116,6 +116,19 @@ func TestFoldDefinitions(t *testing.T) {
 	}
 }
 
+// Covers: REQ-PAR-025
+func TestFoldHiddenCycle(t *testing.T) {
+	s := NewScope(nil, true)
+	for name, def := range map[string]string{"a": "n*b", "b": "a*1"} {
+		x, _ := Parse(def, units.SPICE)
+		s.Define(name, x)
+	}
+	n, _ := Parse("a", units.SPICE)
+	if got, _ := Fold(n, s); got.Text() != "(n*(a*1))" {
+		t.Errorf("a = %s", got.Text())
+	}
+}
+
 // Covers: REQ-CMP-066
 func TestClose(t *testing.T) {
 	for _, c := range []struct {

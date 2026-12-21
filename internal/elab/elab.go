@@ -581,6 +581,12 @@ func (e *elaborator) globalScope() *expr.Scope {
 		}
 	}
 	defineValue(g, e.nl.Params)
+	e.defineOverrides(g)
+	return g
+}
+
+// defineOverrides defines the -D parameters.
+func (e *elaborator) defineOverrides(g *expr.Scope) {
 	for k, v := range e.nl.Options {
 		if name, ok := strings.CutPrefix(k, "define."); ok {
 			switch {
@@ -591,7 +597,6 @@ func (e *elaborator) globalScope() *expr.Scope {
 			}
 		}
 	}
-	return g
 }
 
 func defineValue(s *expr.Scope, defs []ir.ParamDef) {
@@ -617,11 +622,13 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 	outs := make([]*shard, len(shards))
 	e.o.Pool.For(len(shards), func(i int) {
 		sh := newShard(e)
-		// The top cell has its own parameters, with their defaults.
+		// The top cell has its own parameters, with their defaults; -D
+		// replaces them, as nothing else can set them.
 		scope := sh.global
 		if len(top.Params) > 0 {
 			scope = expr.NewScope(sh.global, !top.Spectre)
 			defineValue(scope, top.Params)
+			e.defineOverrides(scope)
 		}
 		ctx := &frame{cell: top, scope: scope, mult: 1}
 		if i == 0 {

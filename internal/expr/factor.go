@@ -26,7 +26,7 @@ const maxFold = 10000
 // may name nets. n is not changed, and is returned as it is when the
 // result is too large.
 func Fold(n *Node, env Env) (*Node, bool) {
-	f := folder{left: maxFold}
+	f := folder{left: maxFold, active: map[*Node]bool{}}
 	x, named := f.fold(n, env, 0)
 	if f.left < 0 {
 		return n, false
@@ -34,7 +34,12 @@ func Fold(n *Node, env Env) (*Node, bool) {
 	return x, named
 }
 
-type folder struct{ left int }
+type folder struct {
+	left int
+	// active are the definitions being expanded: a cycle hidden behind an
+	// undefined name stops at the name.
+	active map[*Node]bool
+}
 
 func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 	f.left--
@@ -49,8 +54,10 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		}
 		var cyc *CycleError
 		if d, ok := env.(Definer); ok && err != nil && !errors.As(err, &cyc) {
-			if def, in, ok := d.Definition(n.Name); ok {
+			if def, in, ok := d.Definition(n.Name); ok && !f.active[def] {
+				f.active[def] = true
 				x, _ := f.fold(def, in, depth+1)
+				delete(f.active, def)
 				return x, true
 			}
 		}

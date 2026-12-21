@@ -2,6 +2,7 @@ package elab_test
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -269,5 +270,33 @@ func TestUnreached(t *testing.T) {
 	}
 	if got := elab.Unreached(design(t, "lib.sp", text, elab.Options{}).Netlist, "", "all-cells", nil); got != nil {
 		t.Errorf("all cells: %v", got)
+	}
+}
+
+// Covers: REQ-PAR-022, REQ-PAR-025
+func TestTopCellParameters(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "top.sp")
+	if err := os.WriteFile(p, []byte("* t\n.subckt top a b k=3\nC1 a b 'k*1p'\n.ends\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		defs []parse.Define
+		want float64
+	}{{nil, 3e-12}, {[]parse.Define{{Name: "k", Value: "7"}}, 7e-12}} {
+		po := parse.DefaultOptions()
+		po.Entries, po.Defines = []string{p}, c.defs
+		d := elab.Elaborate(parse.Load(po), elab.Options{Top: "top", Pool: parallel.New(1)})
+		if len(d.Devices) != 1 {
+			t.Fatalf("devices = %+v", d.Devices)
+		}
+		var got float64
+		for _, q := range d.Devices[0].Params {
+			if q.Value.IsNum && q.Name != "m" {
+				got = q.Value.Num
+			}
+		}
+		if math.Abs(got-c.want) > 1e-18 {
+			t.Errorf("-D %v: %g, want %g", c.defs, got, c.want)
+		}
 	}
 }
