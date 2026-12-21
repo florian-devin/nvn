@@ -361,3 +361,89 @@ func TestInstanceExpressionsSiblingsAndSpectre(t *testing.T) {
 		}
 	}
 }
+
+// Covers: REQ-PAR-022
+//
+// A cell defined inside another one sees the parameters of the instance of
+// the enclosing cell before the global ones.
+func TestNestedDefinitionsSeeEnclosingParameters(t *testing.T) {
+	check := func(name string, d *elab.Design, want map[string]float64) {
+		t.Helper()
+		if len(d.Devices) != len(want) {
+			t.Errorf("%s: %d devices, want %d", name, len(d.Devices), len(want))
+		}
+		for i := range d.Devices {
+			v, ok := param(&d.Devices[i], "w")
+			w, known := want[d.Devices[i].Path]
+			if !ok || !known || !v.IsNum || math.Abs(v.Num-w) > 1e-9 {
+				t.Errorf("%s: %s w = %+v, want %g", name, d.Devices[i].Path, v, w)
+			}
+		}
+	}
+	const spice = `* t
+.param w=7 g=100
+.subckt outer a w=5
+.param q='w*2'
+.subckt leaf p
+M1 p p 0 0 nch w='w+g'
+.ends leaf
+.subckt inner p r='q+1'
+M1 p p 0 0 nch w=r
+M2 p p 0 0 nch w=w
+X1 p leaf
+.ends inner
+.subckt mid p w=3
+X1 p leaf
+M1 p p 0 0 nch w=w
+.ends mid
+X1 a inner
+X2 a inner r='w*3'
+X3 a mid
+.ends outer
+.subckt other a w=1
+X1 a plain
+.ends other
+.subckt plain a
+M1 a a 0 0 nch w=w
+.ends plain
+.subckt top a
+X1 a outer
+X2 a outer w=2
+X3 a outer
+X4 a other
+.ends top
+`
+	want := map[string]float64{"X4.X1.M1": 7} // plain is not nested: global w
+	for x, w := range map[string]float64{"X1": 5, "X2": 2, "X3": 5} {
+		want[x+".X1.M1"] = 2*w + 1
+		want[x+".X1.M2"] = w
+		want[x+".X1.X1.M1"] = w + 100
+		want[x+".X2.M1"] = 3 * w
+		want[x+".X2.M2"] = w
+		want[x+".X2.X1.M1"] = w + 100
+		want[x+".X3.X1.M1"] = w + 100 // where leaf is defined, not its caller mid
+		want[x+".X3.M1"] = 3
+	}
+	check("spice", design(t, "t.sp", spice, elab.Options{Top: "top"}), want)
+
+	// The enclosing cell is the top cell.
+	check("top cell", design(t, "u.sp", "* t\n.param w=7\n.subckt top a w=5\n.subckt in p\nM1 p p 0 0 nch w=w\n.ends in\nX1 a in\n.ends top\n",
+		elab.Options{Top: "top"}), map[string]float64{"X1.M1": 5})
+
+	const spectre = `simulator lang=spectre
+parameters w=7
+subckt outer (a)
+parameters w=5
+subckt inner (p)
+M1 (p p 0 0) nch w=w*2
+ends inner
+X1 (a) inner
+ends outer
+subckt top (a)
+X1 (a) outer
+X2 (a) outer w=2
+ends top
+model nch bsim4 type=n
+`
+	check("spectre", design(t, "t.scs", spectre, elab.Options{Top: "top"}), map[string]float64{"X1.X1.M1": 10, "X2.X1.M1": 4})
+}

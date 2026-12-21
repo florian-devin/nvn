@@ -107,9 +107,11 @@ it, so users can locate where differences concentrate.
   are expanded in fixed shards of 1024 in parallel, each with its own
   parameter scopes and net table; shards are merged in order, so net and
   device order do not depend on the number of workers.
-- Subcircuit parameters are scopes chained to the global scope: instance
-  overrides are evaluated in the caller's scope, defaults in the cell's.
-  An instance without overrides reuses one scope per cell. `m` (also
+- Subcircuit parameters are scopes chained to the global scope, or, for a
+  nested definition, to the scope of the enclosing cell's instance:
+  instance overrides are evaluated in the caller's scope, defaults in the
+  cell's. An instance without overrides reuses one scope per cell (per
+  instance of the enclosing cell for a nested definition). `m` (also
   `mult`, `multi`) on an instance is a multiplier unless the cell declares
   it as a parameter.
 - Net names inside instances are the instance path and the local name
