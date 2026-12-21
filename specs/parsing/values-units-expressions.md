@@ -95,7 +95,11 @@ scale suffix and optional unit letters.
   This is the Spectre rule ("subcircuit definitions inherit parameters from
   their parent"). ngspice (checked with version 42) looks through the
   calling cells instead: the two agree when a nested cell is instantiated
-  directly in the cell that defines it.
+  directly in the cell that defines it and that cell defines the parameter.
+- The innermost definition of a name always wins, which is what HSPICE does
+  with `.option parhier=local`. The HSPICE manual (release 1998.2) gives
+  `parhier=global` as the default: a global `.param` then replaces the
+  subcircuit defaults of the same name. nvn does not apply `parhier`.
 - Instance override expressions are evaluated in the **caller's** scope, also for
   names the instance sets itself: `X1 a y inv w='w*2' l='w*3'` uses the
   caller's `w` in both. A
