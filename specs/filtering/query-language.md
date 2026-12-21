@@ -106,6 +106,7 @@ side (`a.name`, `b.model`, `b.w`).
 | `c` / `c.a` / `c.b` | number | Total capacitance (either side / A / B), in farads with suffixes (`c.b>5f`). |
 | `count` / `count.a` / `count.b` | number | Number of capacitors aggregated. |
 | `delta`, `absdelta` | number | Relative / absolute change. |
+| `factor` | text | Common factor of values that cannot be evaluated (`factor:number`); `c` and `absdelta` are then multiples of it. |
 | `outside` | boolean | Outside tolerance. |
 | `ground` | boolean | One net is a ground net. |
 | `unmatched` | boolean | A net of the pair is not paired. |

@@ -14,7 +14,7 @@ import {
 import { Icon } from "../../components/Icon";
 import { QueryBox } from "../../components/QueryBox";
 import { SavedFiltersMenu } from "../../components/SavedFiltersMenu";
-import { count, percent, signedPercent } from "../../lib/format";
+import { count, eng, percent, signedPercent } from "../../lib/format";
 import { formatSort, parseSort, quote } from "../../lib/nav";
 import { useInWindow } from "../../lib/client";
 import { useSettings } from "../../lib/settings";
@@ -35,6 +35,14 @@ export function capText(v: number, unit: Unit): string {
   const a = Math.abs(x);
   const digits = a >= 100 ? 1 : a >= 1 ? 2 : 3;
   return `${x.toFixed(digits)} ${unit}`;
+}
+
+/**
+ * A value of a row: a capacitance in the view unit, or a multiple of the
+ * factor that could not be evaluated: "3 × number" (REQ-CMP-066).
+ */
+export function capValue(v: number, unit: Unit, factor: string): string {
+  return factor === "" ? capText(v, unit) : `${eng(v)} × ${factor}`;
 }
 
 function pairOf(r: CapRow): [string, string] {
@@ -105,7 +113,9 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
   const set = useCallback((patch: Record<string, string>) => onView({ ...view, ...patch }), [view, onView]);
 
   const rows = page?.rows ?? [];
-  const max = Math.max(1e-30, ...rows.map((r) => Math.max(r.c_a, r.c_b)));
+  const max = Math.max(1e-30, ...rows.filter((r) => r.factor === "").map((r) => Math.max(r.c_a, r.c_b)));
+  // Multiples of a factor do not compare with farads: they have their own scale.
+  const scale = (r: CapRow) => (r.factor === "" ? max : Math.max(1e-30, Math.abs(r.c_a), Math.abs(r.c_b)));
   const sum = page?.summary;
   const tol = sum ? percent(sum.tolerance) : "";
 
@@ -261,16 +271,16 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
                         )}
                       </td>
                       <td>
-                        <div className={styles.mono}>{capText(r.c_a, unit)}</div>
+                        <div className={styles.mono}>{capValue(r.c_a, unit, r.factor)}</div>
                         <div className={styles.sub}>{t.caps(count(r.count_a))}</div>
                       </td>
                       <td>
-                        <div className={styles.mono}>{capText(r.c_b, unit)}</div>
+                        <div className={styles.mono}>{capValue(r.c_b, unit, r.factor)}</div>
                         <div className={styles.sub}>{t.caps(count(r.count_b))}</div>
                       </td>
                       <td>
                         {r.new ? (
-                          <DeltaBadge text={`+${capText(r.c_b, unit)} (${t.newPair})`} />
+                          <DeltaBadge text={`+${capValue(r.c_b, unit, r.factor)} (${t.newPair})`} />
                         ) : r.removed ? (
                           <DeltaBadge text={`${signedPercent(-1)} (${t.removed})`} />
                         ) : (
@@ -279,8 +289,14 @@ export function CapacitanceView({ run, view, onView, go, onError }: ViewProps) {
                       </td>
                       <td>
                         <div className={styles.dualBar} aria-hidden="true">
-                          <span className={styles.barA} style={{ width: `${(r.c_a / max) * 100}%` }} />
-                          <span className={styles.barB} style={{ width: `${(r.c_b / max) * 100}%` }} />
+                          <span
+                            className={styles.barA}
+                            style={{ width: `${(Math.abs(r.c_a) / scale(r)) * 100}%` }}
+                          />
+                          <span
+                            className={styles.barB}
+                            style={{ width: `${(Math.abs(r.c_b) / scale(r)) * 100}%` }}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -434,13 +450,19 @@ function Expansion({
           <div key={side} className={styles.expansionSide}>
             <span className={`${devStyles.overline} ${side === "a" ? devStyles.pathA : devStyles.pathB}`}>
               {x
-                ? t.sideHead(label, count(x.count), capText(x.sum, unit), shown.length, more <= 0)
+                ? t.sideHead(
+                    label,
+                    count(x.count),
+                    capValue(x.sum, unit, row.factor),
+                    shown.length,
+                    more <= 0,
+                  )
                 : strings.common.loading}
             </span>
             {x && x.count === 0 && <span className={styles.sub}>{t.noneOnSide}</span>}
             <ul className={styles.elements}>
               {shown.map((e, i) => (
-                <ElementItem key={i} e={e} side={side} unit={unit} onOpen={onOpen} />
+                <ElementItem key={i} e={e} side={side} unit={unit} factor={row.factor} onOpen={onOpen} />
               ))}
             </ul>
             {more > 0 && <LinkButton onClick={() => onShowAll(side)}>{t.more(count(more))}</LinkButton>}
@@ -458,11 +480,13 @@ function ElementItem({
   e,
   side,
   unit,
+  factor,
   onOpen,
 }: {
   e: CapElements["elements"][number];
   side: SideLetter;
   unit: Unit;
+  factor: string;
   onOpen: (e: CapElements["elements"][number], side: SideLetter) => void;
 }) {
   const t = strings.capacitance;
@@ -478,7 +502,7 @@ function ElementItem({
           e.name
         )}
       </span>
-      <span className={styles.value}>{capText(e.value, unit)}</span>
+      <span className={styles.value}>{capValue(e.value, unit, factor)}</span>
       <span className={devStyles.faint} title={e.file}>
         {e.location}
       </span>
@@ -633,7 +657,7 @@ function AllElements({
                   e.name
                 )}
               </td>
-              <td>{capText(e.value, unit)}</td>
+              <td>{capValue(e.value, unit, row.factor)}</td>
               <td title={e.file}>{e.location}</td>
             </tr>
           ))}

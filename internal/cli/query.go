@@ -244,6 +244,10 @@ func runQuery(env Env, o options) int {
 			if r.Outside {
 				flag = "\toutside"
 			}
+			unit := "F"
+			if r.Factor != "" {
+				unit = " × " + r.Factor
+			}
 			delta := fmt.Sprintf("%+.2f%%", r.Delta*100)
 			switch {
 			case r.New:
@@ -252,7 +256,7 @@ func runQuery(env Env, o options) int {
 				delta = "removed"
 			}
 			lines = append(lines, fmt.Sprintf("%d\t%s\t%s\t%s → %s\t%s%s", r.ID, pair(r.NetsA), pair(r.NetsB),
-				eng(r.CA, "F"), eng(r.CB, "F"), delta, flag))
+				eng(r.CA, unit), eng(r.CB, unit), delta, flag))
 		}
 	case "subckts":
 		p, err := s.Subckts(session.SavedSubcktQuery{Q: q, Sort: sortKey, Desc: desc, Offset: o.qOffset, Limit: limit})

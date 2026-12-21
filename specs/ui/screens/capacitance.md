@@ -29,6 +29,7 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
 | Net pair | `BL ↔ BLB` (mono, faint arrow). Unpaired nets get an `unmatched` badge. |
 | Σ C in A | Value with unit (mono) and "3 caps" below. |
 | Σ C in B | Same. |
+| (values with a factor) | A row whose values [cannot be evaluated](../../comparison/capacitance.md#values-that-cannot-be-evaluated) shows its numbers and the factor: `3 × number`, `5 × number`, Δ `+67 %`. The unit does not apply. |
 | Δ | `DeltaBadge`: `+14.5 %`, `−12.6 %`, `+0.84 fF (new)`. |
 | A vs B | `DualBar`: orange A bar and blue B bar, widths relative to the largest value on the page. |
 
@@ -55,7 +56,8 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   `unit=pF`, `sort=ca:desc`, `sel=<expanded pair>`); the summary cards
   follow the ground-merge setting. Sorting by `|Δ|` compares absolute
   differences in farads, so that new pairs and relative changes order
-  together.
+  together. Rows with a factor come after the rows in farads, ordered by
+  their numbers, and scale their *A vs B* bars on their own.
 - An expanded row lists the four largest kept contributors per side; *show
   all* opens a dialog with the capacitors 200 per page, sorted by value or
   name. When the pair has more capacitors than `top_contributors`, the

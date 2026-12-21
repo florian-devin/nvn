@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/florian-devin/nvn/internal/compare"
-	"github.com/florian-devin/nvn/internal/compare/normalize"
+	"github.com/florian-devin/nvn/internal/compare/reduce"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parse"
@@ -94,6 +94,7 @@ func (s *Session) Rescan(id string, pair int, side string, ground bool) (api.Job
 			targets = append(targets, cs.Nets)
 		}
 	}
+	factor := cv.rows[pair].Factor
 	version := r.version
 	r.mu.RUnlock()
 	key := rescanKey(k, ground, pair)
@@ -113,7 +114,7 @@ func (s *Session) Rescan(id string, pair int, side string, ground bool) (api.Job
 	r.scans.byKey[key] = x
 	r.scans.mu.Unlock()
 	go func() {
-		els, count, complete, err := s.runRescan(j, r, k, targets)
+		els, count, complete, err := s.runRescan(j, r, k, targets, factor)
 		r.scans.mu.Lock()
 		x.done, x.err, x.elements, x.count, x.complete = true, err, els, count, complete
 		r.scans.mu.Unlock()
@@ -133,8 +134,10 @@ type occurrence struct {
 }
 
 // runRescan runs the three steps on side k for the flat pairs named
-// targets (net names of the run's design).
-func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.CapElement, int64, bool, error) {
+// targets (net names of the run's design). With a factor, only the
+// capacitors that are multiples of it are listed; they are designed
+// devices, so that no file is read.
+func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor string) ([]api.CapElement, int64, bool, error) {
 	r.mu.RLock()
 	nl, d, cmp := r.nls[k], r.cmp.A.Design, r.cmp
 	if k == 1 {
@@ -226,6 +229,9 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 		}
 		byCell[t.cell] = append(byCell[t.cell], i)
 	}
+	if factor != "" {
+		cells = nil
+	}
 	for _, c := range cells {
 		elaborate(c, byCell[c])
 		if err := j.ctx.Err(); err != nil {
@@ -300,13 +306,13 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 			if k == 1 {
 				cs = x.B
 			}
-			if cs != nil && cs.Nets == p {
+			if cs != nil && cs.Nets == p && x.Factor == factor {
 				expected += cs.Count
 			}
 		}
 	}
 	r.mu.RUnlock()
-	designed := designedCaps(d, func(yield func([2]int32)) {
+	designed := designedCaps(d, factor, co.EffectiveCapTolerance(), func(yield func([2]int32)) {
 		for _, t := range ts {
 			yield(t.ids)
 		}
@@ -366,13 +372,16 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string) ([]api.C
 }
 
 // designedCaps returns the designed capacitors of d between the net pairs
-// that pairs yields.
-func designedCaps(d *elab.Design, pairs func(yield func([2]int32))) []ir.Contributor {
+// that pairs yields, whose values are multiples of factor ("" for
+// farads).
+func designedCaps(d *elab.Design, factor string, rel float64, pairs func(yield func([2]int32))) []ir.Contributor {
 	want := map[[2]int32]bool{}
 	pairs(func(ids [2]int32) {
 		want[[2]int32{min(ids[0], ids[1]), max(ids[0], ids[1])}] = true
 	})
-	var out []ir.Contributor
+	// near are the capacitors whose factor is the row's within the
+	// tolerance: they count when the side does not have the factor itself.
+	var out, near []ir.Contributor
 	for di := range d.Devices {
 		dev := &d.Devices[di]
 		if dev.Kind != ir.KindCap || len(dev.Pins) != 2 {
@@ -382,15 +391,19 @@ func designedCaps(d *elab.Design, pairs func(yield func([2]int32))) []ir.Contrib
 		if !want[[2]int32{min(a, b), max(a, b)}] {
 			continue
 		}
-		v, ok := normalize.Get(dev, "c")
-		if !ok || !v.IsNum {
+		v, f, ok := reduce.CapTerm(dev)
+		if !ok || !reduce.SameFactor(f, factor, rel) {
 			continue
 		}
-		m := 1.0
-		if x, ok := normalize.Get(dev, "m"); ok && x.IsNum {
-			m = x.Num
+		c := ir.Contributor{Name: dev.Path, Value: v, Loc: dev.Origin[0].Loc}
+		if f == factor {
+			out = append(out, c)
+		} else {
+			near = append(near, c)
 		}
-		out = append(out, ir.Contributor{Name: dev.Path, Value: v.Num * m, Loc: dev.Origin[0].Loc})
+	}
+	if len(out) == 0 {
+		return near
 	}
 	return out
 }

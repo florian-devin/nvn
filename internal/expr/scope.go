@@ -122,6 +122,19 @@ func (s *Scope) Param(name string) (float64, error) {
 	return 0, &UndefinedError{Name: name}
 }
 
+// Definition implements Definer.
+func (s *Scope) Definition(name string) (*Node, Env, bool) {
+	for c := s; c != nil; c = c.parent {
+		if e, ok := c.defs[c.key(name)]; ok {
+			if e.env != nil {
+				return e.node, e.env, e.node != nil
+			}
+			return e.node, c, e.node != nil
+		}
+	}
+	return nil, nil, false
+}
+
 // Func implements Env.
 func (s *Scope) Func(name string) (*Func, bool) {
 	for c := s; c != nil; c = c.parent {

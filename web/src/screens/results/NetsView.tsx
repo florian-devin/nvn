@@ -22,7 +22,7 @@ import { useSettings } from "../../lib/settings";
 import { useResizable } from "../../components/Resize";
 import { strings } from "../../strings";
 import { panelBounds } from "./DetailPanel";
-import { capText } from "./CapacitanceView";
+import { capText, capValue } from "./CapacitanceView";
 import devStyles from "./DevicesView.module.css";
 import type { ViewProps } from "./viewProps";
 import styles from "./Views.module.css";
@@ -546,7 +546,7 @@ const NetPanel = forwardRef<
                 <li key={c.id}>
                   <span className={styles.elementName}>{c.other}</span>
                   <span className={styles.value}>
-                    {capText(c.c_a, "fF")} → {capText(c.c_b, "fF")}
+                    {capValue(c.c_a, "fF", c.factor)} → {capValue(c.c_b, "fF", c.factor)}
                   </span>
                 </li>
               ))}

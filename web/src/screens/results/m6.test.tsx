@@ -46,6 +46,7 @@ const capPage: CapPage = {
       outside: true,
       unmatched: false,
       ground: true,
+      factor: "",
     },
   ],
 };
@@ -55,6 +56,24 @@ describe("Capacitance tab", () => {
     expect(capText(18.4e-15, "fF")).toBe("18.40 fF");
     expect(capText(18.4e-15, "pF")).toBe("0.018 pF");
     expect(capText(250e-15, "fF")).toBe("250.0 fF");
+  });
+
+  // Covers: REQ-CMP-066
+  it("shows multiples of a factor without a unit, on their own bar scale", async () => {
+    const symbolic = { ...capPage.rows[0]!, id: 8, c_a: 3, c_b: 5, delta: 2 / 3, factor: "number" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      respond({ ...capPage, total: 2, rows: [symbolic, capPage.rows[0]] }),
+    );
+    const { container } = render(
+      <CapacitanceView run={run} view={{}} onView={vi.fn()} go={vi.fn()} onError={vi.fn()} />,
+    );
+    expect(await screen.findByText("3 × number")).toBeTruthy();
+    expect(screen.getByText("5 × number")).toBeTruthy();
+    expect(screen.getByText("+67 %")).toBeTruthy();
+    const widths = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"] > span[style]')].map(
+      (x) => parseFloat(x.style.width),
+    );
+    expect(widths.map(Math.round)).toEqual([60, 100, 91, 100]);
   });
 
   it("lists pairs with the view settings and writes them to the view state", async () => {

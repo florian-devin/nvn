@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/units"
 )
 
 type dev struct {
@@ -101,6 +103,25 @@ func TestDistance(t *testing.T) {
 	b.Params = b.Params[:1] // only l
 	if d := Distance(&a, &b); d != 1 {
 		t.Errorf("distance with a missing parameter %g", d)
+	}
+}
+
+// Covers: REQ-CMP-066
+func TestDistanceCommonFactor(t *testing.T) {
+	c := func(s string) *elab.Device {
+		x, err := expr.Parse(s, units.SPICE)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &elab.Device{Kind: ir.KindCap, Params: []elab.Param{{Name: "c", Value: ir.Value{Raw: s, Expr: x}}}}
+	}
+	for _, x := range []struct {
+		a, b string
+		want float64
+	}{{"3*n", "n*3", 0}, {"3*n", "4*n", 0.25}, {"3*n", "3*k", 1}} {
+		if d := Distance(c(x.a), c(x.b)); math.Abs(d-x.want) > 1e-12 {
+			t.Errorf("%s, %s: distance %g, want %g", x.a, x.b, d, x.want)
+		}
 	}
 }
 
