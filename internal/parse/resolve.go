@@ -305,8 +305,9 @@ func localDefines(s *ir.Subckt, name string) bool {
 	return false
 }
 
-// elemEnv evaluates an element's expressions: other parameters of the same
-// instance, then subcircuit parameters (deferred), then globals.
+// elemEnv evaluates an element's expressions: subcircuit parameters
+// (deferred), then globals, then other parameters of the same instance
+// (REQ-PAR-022).
 type elemEnv struct {
 	scope    *ir.Subckt
 	params   []ir.Param
@@ -315,6 +316,12 @@ type elemEnv struct {
 }
 
 func (e *elemEnv) Param(name string) (float64, error) {
+	if localDefines(e.scope, name) {
+		return 0, errDeferred
+	}
+	if e.global.Defines(name) {
+		return e.global.Param(name)
+	}
 	for _, p := range e.params {
 		if !strings.EqualFold(p.Name, name) {
 			continue
@@ -332,9 +339,6 @@ func (e *elemEnv) Param(name string) (float64, error) {
 		v, err := expr.Eval(p.Value.Expr, e)
 		delete(e.visiting, ir.Key(name))
 		return v, err
-	}
-	if localDefines(e.scope, name) {
-		return 0, errDeferred
 	}
 	return e.global.Param(name)
 }

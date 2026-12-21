@@ -300,3 +300,64 @@ func TestTopCellParameters(t *testing.T) {
 		}
 	}
 }
+
+// Covers: REQ-PAR-022
+//
+// Instance expressions are evaluated in the caller's scope first, also for
+// names the instance sets itself; other parameters of the instance only
+// serve for names the caller does not define.
+func TestInstanceExpressionsUseCallerScope(t *testing.T) {
+	d := design(t, "t.sp", `* t
+.param g=3
+.subckt u p n w=1 l=1
+C1 p n 'w*1p'
+C2 p n 'l*1p'
+.ends
+.subckt mid a b w=1
+X1 a b u w='w*2' l='w*3'
+X2 a b u g=1 w='g*2'
+X3 a b u q=2 w='q*4'
+M1 a b a b nch w='w*2' l='w*3'
+.ends
+.subckt top a b
+X0 a b mid w=5
+X9 a b u w='g*2' g='g*2'
+.ends
+`, elab.Options{Top: "top"})
+	got := map[string]float64{}
+	for i := range d.Devices {
+		for _, p := range d.Devices[i].Params {
+			if p.Value.IsNum {
+				got[d.Devices[i].Path+" "+p.Name] = p.Value.Num
+			}
+		}
+	}
+	for k, want := range map[string]float64{
+		"X0.X1.C1 ": 10e-12, "X0.X1.C2 ": 15e-12, "X0.X2.C1 ": 6e-12, "X0.X3.C1 ": 8e-12,
+		"X0.M1 w": 10, "X0.M1 l": 15, "X9.C1 ": 6e-12,
+	} {
+		if v, ok := got[k]; !ok || math.Abs(v-want) > 1e-9*want {
+			t.Errorf("%s = %g, want %g (%v)", k, v, want, got)
+		}
+	}
+}
+
+// Covers: REQ-PAR-022
+func TestInstanceExpressionsSiblingsAndSpectre(t *testing.T) {
+	for _, c := range []struct {
+		name, file, text, param string
+		want                    float64
+	}{
+		{"xschem", "a.sp", "* t\n.subckt top a b\nM1 a b a b nch W=2 L=1 ad='W*0.29'\n.ends\n", "ad", 0.58},
+		{"xschem, global W", "b.sp", "* t\n.param W=5\n.subckt top a b\nM1 a b a b nch W=2 L=1 ad='W*0.29'\n.ends\n", "ad", 1.45},
+		{"spectre", "c.scs", "simulator lang=spectre\nparameters k=3\nsubckt u (p n)\nparameters k=1\nC1 (p n) capacitor c=k\nends u\nsubckt top (a b)\nX1 (a b) u k=k*2\nends top\n", "", 6},
+	} {
+		d := design(t, c.file, c.text, elab.Options{Top: "top"})
+		if len(d.Devices) != 1 {
+			t.Fatalf("%s: %d devices", c.name, len(d.Devices))
+		}
+		if v, ok := param(&d.Devices[0], c.param); !ok || math.Abs(v.Num-c.want) > 1e-9 {
+			t.Errorf("%s: %s = %+v, want %g", c.name, c.param, v, c.want)
+		}
+	}
+}

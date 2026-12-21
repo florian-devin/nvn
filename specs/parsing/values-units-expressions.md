@@ -87,7 +87,9 @@ scale suffix and optional unit letters.
 - **REQ-PAR-022** Resolution order for a name used inside a subcircuit:
   instance override → subcircuit default → enclosing scopes → global →
   command-line override (`-D` replaces a global value before evaluation).
-- Instance override expressions are evaluated in the **caller's** scope. A
+- Instance override expressions are evaluated in the **caller's** scope, also for
+  names the instance sets itself: `X1 a y inv w='w*2' l='w*3'` uses the
+  caller's `w` in both. A
   name the caller's scope does not define may refer to another parameter of
   the same instance (xschem writes `W=2 nf=1 ad='int((nf+1)/2) * W/nf * 0.29'`).
 - In the parsed netlist, expressions are evaluated when they only use

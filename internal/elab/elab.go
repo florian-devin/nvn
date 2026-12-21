@@ -744,8 +744,9 @@ func (sh *shard) intern(key, name string, global bool) int32 {
 	return id
 }
 
-// paramEnv evaluates an element's expressions: other parameters of the
-// same element, then the cell's scope.
+// paramEnv evaluates an element's expressions in the scope of the cell
+// that holds it; a name that scope does not define may be another
+// parameter of the same element (REQ-PAR-022).
 type paramEnv struct {
 	params   []ir.Param
 	scope    *expr.Scope
@@ -753,6 +754,9 @@ type paramEnv struct {
 }
 
 func (p *paramEnv) Param(name string) (float64, error) {
+	if p.scope.Defines(name) {
+		return p.scope.Param(name)
+	}
 	for _, q := range p.params {
 		if !strings.EqualFold(q.Name, name) {
 			continue
@@ -776,6 +780,9 @@ func (p *paramEnv) Param(name string) (float64, error) {
 
 // Definition implements expr.Definer.
 func (p *paramEnv) Definition(name string) (*expr.Node, expr.Env, bool) {
+	if p.scope.Defines(name) {
+		return p.scope.Definition(name)
+	}
 	k := strings.ToLower(name)
 	for _, q := range p.params {
 		if !strings.EqualFold(q.Name, name) {
