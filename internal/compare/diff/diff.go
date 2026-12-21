@@ -16,6 +16,7 @@ import (
 	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/compare/reduce"
 	"github.com/florian-devin/nvn/internal/elab"
+	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/units"
 )
@@ -294,6 +295,11 @@ func (o *Options) CompareValues(p *Param, va, vb ir.Value, oka, okb bool) {
 			rel, _ := o.tol(n)
 			p.Delta = ptr(d)
 			p.Equal = math.Abs(d) <= rel
+		} else if !p.Equal && va.Expr != nil && vb.Expr != nil {
+			// 3+number and 3.003+number: the same but for numbers
+			// within the tolerance.
+			rel, _ := o.tol(n)
+			p.Equal = expr.Close(va.Expr, vb.Expr, rel)
 		}
 	}
 }

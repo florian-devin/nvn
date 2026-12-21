@@ -1,0 +1,2269 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/top.cir",
+          "dialect": "spice",
+          "size": 420,
+          "entry": true,
+          "mode": "full",
+          "sha256": "b2baf6bb5f2e87be17343519e23085d9af9a740b5c4566f0b8b78ee54c740462"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/top.cir",
+          "dialect": "spice",
+          "size": 402,
+          "entry": true,
+          "mode": "full",
+          "sha256": "51272d42815951c9456bf3a1215f11f5f9ae0274253a8fc562f7b10c30556f2b"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": false,
+    "net_names": "exact",
+    "hierarchy": "flatten",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "merge_series_mos": false,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": [],
+    "model_cards": "flag",
+    "compare_settings": true,
+    "compare_library_params": false,
+    "option_map": {},
+    "ignore_options": [
+      "post",
+      "probe",
+      "list",
+      "node",
+      "ingold",
+      "numdgt",
+      "measform",
+      "search"
+    ],
+    "ignore_global_params": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_options": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "matches",
+    "differences": 10,
+    "devices": {
+      "total": 14,
+      "matched": 14,
+      "by_status": {
+        "identical": 4,
+        "mismatch": 10
+      },
+      "devices_a": 14,
+      "devices_b": 14,
+      "by_method": {
+        "anchor-name": 7,
+        "tie-break": 2,
+        "topology": 5
+      }
+    },
+    "nets": {
+      "nets_a": 6,
+      "nets_b": 6,
+      "paired": 6,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {
+        "anchor-port": 6
+      }
+    },
+    "capacitance": {
+      "pairs": 15,
+      "outside": 9,
+      "caps_a": 16,
+      "caps_b": 15,
+      "total_a": 1e-12,
+      "total_b": 1e-12
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 5,
+      "tie_breaks": 2,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 2,
+      "edge_visits": 140
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 4,
+        "devices": 16
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 2,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 4,
+        "devices": 15
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 1,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "settings": {
+      "compared": true,
+      "rows": 2,
+      "identical": 1,
+      "mismatch": 1,
+      "a_only": 0,
+      "b_only": 0,
+      "waived": 0,
+      "ignored": 0,
+      "differences": 1,
+      "options": 0,
+      "params": 1
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C1: undefined parameter number; the expression is kept as written",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C2: undefined parameter number; the expression is kept as written",
+      "loc": "0:8:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C3: undefined parameter number; the expression is kept as written",
+      "loc": "0:9:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C4 parameter m: undefined parameter number; the expression is kept as written",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C5: undefined parameter other; the expression is kept as written",
+      "loc": "0:11:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C7: undefined parameter number; the expression is kept as written",
+      "loc": "0:13:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C8: undefined parameter other; the expression is kept as written",
+      "loc": "0:14:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element X2 parameter k: undefined parameter number; the expression is kept as written",
+      "loc": "0:16:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element X3 parameter k: undefined parameter other; the expression is kept as written",
+      "loc": "0:17:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element X4 parameter k: undefined parameter other; the expression is kept as written",
+      "loc": "0:18:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C21: undefined function v; the expression is kept as written",
+      "loc": "0:20:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C22: undefined parameter number; the expression is kept as written",
+      "loc": "0:21:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element C23: undefined parameter number; the expression is kept as written",
+      "loc": "0:22:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C1: undefined parameter number",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C2: undefined parameter number",
+      "loc": "0:8:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C3: undefined parameter number",
+      "loc": "0:9:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C4 parameter m: undefined parameter number",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C5: undefined parameter other",
+      "loc": "0:11:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C7: undefined parameter number",
+      "loc": "0:13:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C8: undefined parameter other",
+      "loc": "0:14:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C0: undefined parameter number",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C0: undefined parameter number",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C0: undefined parameter other",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C0: undefined parameter other",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C20: undefined parameter number",
+      "loc": "0:19:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C21: undefined function v",
+      "loc": "0:20:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C22: undefined parameter number",
+      "loc": "0:21:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "C23: undefined parameter number",
+      "loc": "0:22:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CA: undefined parameter number; the expression is kept as written",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CB: undefined parameter NUMBER; the expression is kept as written",
+      "loc": "0:8:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CD: undefined parameter number; the expression is kept as written",
+      "loc": "0:9:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CE: undefined parameter third; the expression is kept as written",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CG: undefined parameter other; the expression is kept as written",
+      "loc": "0:12:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element CH: undefined parameter number; the expression is kept as written",
+      "loc": "0:13:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element X2 parameter k: undefined parameter number; the expression is kept as written",
+      "loc": "0:15:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element X3 parameter k: undefined parameter other; the expression is kept as written",
+      "loc": "0:16:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element X4 parameter k: undefined parameter other; the expression is kept as written",
+      "loc": "0:17:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element C21: undefined function v; the expression is kept as written",
+      "loc": "0:19:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element C22: undefined parameter number; the expression is kept as written",
+      "loc": "0:20:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "element C23: undefined parameter number; the expression is kept as written",
+      "loc": "0:21:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CA: undefined parameter number",
+      "loc": "0:7:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CB: undefined parameter NUMBER",
+      "loc": "0:8:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CD: undefined parameter number",
+      "loc": "0:9:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CE: undefined parameter third",
+      "loc": "0:10:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CG: undefined parameter other",
+      "loc": "0:12:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "CH: undefined parameter number",
+      "loc": "0:13:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C0: undefined parameter number",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C0: undefined parameter number",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C0: undefined parameter other",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C0: undefined parameter other",
+      "loc": "0:3:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C20: undefined parameter number",
+      "loc": "0:18:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C21: undefined function v",
+      "loc": "0:19:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C22: undefined parameter number",
+      "loc": "0:20:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "B",
+      "message": "C23: undefined parameter number",
+      "loc": "0:21:1"
+    },
+    {
+      "code": "CMP-W-PARTIAL-MATCH",
+      "severity": "warning",
+      "side": "",
+      "message": "2 device pairs depend on tie-breaking or partial matching"
+    },
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "netlists: A is not a library (it defines only subcircuits and no model (a cell library))"
+    }
+  ],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C1",
+        "kind": "cap",
+        "nets": {
+          "n": "b",
+          "p": "a"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "b": {
+        "path": "CA",
+        "kind": "cap",
+        "nets": {
+          "n": "b",
+          "p": "a"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.6666666666666667,
+      "summary": "c '3*number' → 'number*5' F",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'3*number'",
+          "b": "'number*5'",
+          "equal": false,
+          "delta": 0.6666666666666667
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "a",
+          "b": "a",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C2",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "a"
+        },
+        "merged": 2,
+        "source": [
+          "0:8:1",
+          "0:9:1"
+        ],
+        "origin": [
+          "C2",
+          "C3"
+        ]
+      },
+      "b": {
+        "path": "CB",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "a"
+        },
+        "source": [
+          "0:8:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0,
+      "summary": "Σc 4*number → 'NUMBER*4' F (2 merged)",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": "4*number",
+          "b": "'NUMBER*4'",
+          "equal": false
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": null,
+          "equal": true,
+          "default": true,
+          "delta": 0
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "a",
+          "b": "a",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "c",
+          "b": "c",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C4",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "a"
+        },
+        "source": [
+          "0:10:1"
+        ]
+      },
+      "b": {
+        "path": "CD",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "a"
+        },
+        "source": [
+          "0:9:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c",
+        "m"
+      ],
+      "delta_max": 0,
+      "summary": "c 1p → '2p*number' F, m '2*number' → —",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": 1e-12,
+          "b": "'2p*number'",
+          "equal": false
+        },
+        {
+          "name": "m",
+          "a": "'2*number'",
+          "b": null,
+          "equal": false,
+          "default": true
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "a",
+          "b": "a",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "d",
+          "b": "d",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C5",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "b": {
+        "path": "CE",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:10:1"
+        ]
+      },
+      "method": "tie-break",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0,
+      "summary": "c '2p*other' → '2p*third' F",
+      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'2p*other'",
+          "b": "'2p*third'",
+          "equal": false
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "c",
+          "b": "c",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "underlying_status": "identical",
+      "kind": "cap",
+      "a": {
+        "path": "C6",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:12:1"
+        ]
+      },
+      "b": {
+        "path": "CF",
+        "kind": "cap",
+        "nets": {
+          "n": "c",
+          "p": "b"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": 1e-12,
+          "b": 1e-12,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C7",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "c"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "b": {
+        "path": "CH",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "c"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "method": "tie-break",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.6666666666666667,
+      "summary": "c '3*number' → '5*number' F",
+      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'3*number'",
+          "b": "'5*number'",
+          "equal": false,
+          "delta": 0.6666666666666667
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "c",
+          "b": "c",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "d",
+          "b": "d",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "underlying_status": "identical",
+      "kind": "cap",
+      "a": {
+        "path": "C8",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "c"
+        },
+        "source": [
+          "0:14:1"
+        ]
+      },
+      "b": {
+        "path": "CG",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "c"
+        },
+        "source": [
+          "0:12:1"
+        ]
+      },
+      "method": "topology",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'2*other'",
+          "b": "'2*other'",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "X1.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "d"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "b": {
+        "path": "X1.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "d"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.6666666666666667,
+      "summary": "c 3*number → 5*number F",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "3*number",
+          "b": "5*number",
+          "equal": false,
+          "delta": 0.6666666666666667
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "d",
+          "b": "d",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "e",
+          "b": "e",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "X2.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "a"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "b": {
+        "path": "X2.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "a"
+        },
+        "source": [
+          "0:3:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.6666666666666667,
+      "summary": "c 3*number*number → 5*number*number F",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "3*number*number",
+          "b": "5*number*number",
+          "equal": false,
+          "delta": 0.6666666666666667
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "a",
+          "b": "a",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "e",
+          "b": "e",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "X3.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "b"
+        },
+        "merged": 2,
+        "source": [
+          "0:3:1",
+          "0:3:1"
+        ],
+        "origin": [
+          "X3.C0",
+          "X4.C0"
+        ]
+      },
+      "b": {
+        "path": "X3.C0",
+        "kind": "cap",
+        "nets": {
+          "n": "d",
+          "p": "b"
+        },
+        "merged": 2,
+        "source": [
+          "0:3:1",
+          "0:3:1"
+        ],
+        "origin": [
+          "X3.C0",
+          "X4.C0"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.2857142857142856,
+      "summary": "Σc 7*number*other → 9*number*other F (2 merged)",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "7*number*other",
+          "b": "9*number*other",
+          "equal": false,
+          "delta": 0.2857142857142856
+        },
+        {
+          "name": "m",
+          "a": 1,
+          "b": 1,
+          "equal": true,
+          "delta": 0
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "d",
+          "b": "d",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C20",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "b"
+        },
+        "source": [
+          "0:19:1"
+        ]
+      },
+      "b": {
+        "path": "C20",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "b"
+        },
+        "source": [
+          "0:18:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 0.6666666666666667,
+      "summary": "c 3*number → 5*number F",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "3*number",
+          "b": "5*number",
+          "equal": false,
+          "delta": 0.6666666666666667
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "e",
+          "b": "e",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "underlying_status": "identical",
+      "kind": "cap",
+      "a": {
+        "path": "C21",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "c"
+        },
+        "source": [
+          "0:20:1"
+        ]
+      },
+      "b": {
+        "path": "C21",
+        "kind": "cap",
+        "nets": {
+          "n": "e",
+          "p": "c"
+        },
+        "source": [
+          "0:19:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'1p*(1+v(vdd))'",
+          "b": "'1p*(1+v(vdd))'",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "underlying_status": "identical",
+      "kind": "cap",
+      "a": {
+        "path": "C22",
+        "kind": "cap",
+        "nets": {
+          "n": "f",
+          "p": "a"
+        },
+        "source": [
+          "0:21:1"
+        ]
+      },
+      "b": {
+        "path": "C22",
+        "kind": "cap",
+        "nets": {
+          "n": "f",
+          "p": "a"
+        },
+        "source": [
+          "0:20:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "3+number",
+          "b": "3.003+number",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "underlying_status": "mismatch",
+      "kind": "cap",
+      "a": {
+        "path": "C23",
+        "kind": "cap",
+        "nets": {
+          "n": "f",
+          "p": "b"
+        },
+        "source": [
+          "0:22:1"
+        ]
+      },
+      "b": {
+        "path": "C23",
+        "kind": "cap",
+        "nets": {
+          "n": "f",
+          "p": "b"
+        },
+        "source": [
+          "0:21:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "c"
+      ],
+      "delta_max": 1,
+      "summary": "c '3*number' → '0*number' F",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": "'3*number'",
+          "b": "'0*number'",
+          "equal": false,
+          "delta": -1
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "b",
+          "b": "b",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "f",
+          "b": "f",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "net_a": "a",
+      "net_b": "a",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 5,
+      "pins_b": 5,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "b",
+      "net_b": "b",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 6,
+      "pins_b": 6,
+      "ctotal_a": 1e-12,
+      "ctotal_b": 1e-12,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "c",
+      "net_b": "c",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 6,
+      "pins_b": 6,
+      "ctotal_a": 1e-12,
+      "ctotal_b": 1e-12,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "d",
+      "net_b": "d",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 5,
+      "pins_b": 5,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "e",
+      "net_b": "e",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 4,
+      "pins_b": 4,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "f",
+      "net_b": "f",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    }
+  ],
+  "capacitance": [
+    {
+      "a": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 1e-12,
+          "units_1e-24": "1000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C6",
+            "value": 1e-12,
+            "source": "0:12:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 1e-12,
+          "units_1e-24": "1000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CF",
+            "value": 1e-12,
+            "source": "0:11:1"
+          }
+        ]
+      },
+      "c_a": 1e-12,
+      "c_b": 1e-12,
+      "delta": 0,
+      "outside": false
+    },
+    {
+      "a": {
+        "nets": [
+          "a",
+          "b"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C1",
+            "value": 3,
+            "source": "0:7:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "a",
+          "b"
+        ],
+        "sum": {
+          "f": 5.000000000000001,
+          "units_1e-24": "5000000000000000452984832"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CA",
+            "value": 5,
+            "source": "0:7:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 5,
+      "delta": 0.6666666666666666,
+      "outside": true,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "a",
+          "c"
+        ],
+        "sum": {
+          "f": 4.000000000000001,
+          "units_1e-24": "4000000000000000469762048"
+        },
+        "count": 2,
+        "top": [
+          {
+            "name": "C2",
+            "value": 4,
+            "source": "0:8:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "a",
+          "c"
+        ],
+        "sum": {
+          "f": 4.000000000000001,
+          "units_1e-24": "4000000000000000469762048"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CB",
+            "value": 4,
+            "source": "0:8:1"
+          }
+        ]
+      },
+      "c_a": 4,
+      "c_b": 4,
+      "delta": 0,
+      "outside": false,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "a",
+          "d"
+        ],
+        "sum": {
+          "f": 2e-12,
+          "units_1e-24": "2000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C4",
+            "value": 2e-12,
+            "source": "0:10:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "a",
+          "d"
+        ],
+        "sum": {
+          "f": 2e-12,
+          "units_1e-24": "2000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CD",
+            "value": 2e-12,
+            "source": "0:9:1"
+          }
+        ]
+      },
+      "c_a": 2e-12,
+      "c_b": 2e-12,
+      "delta": 0,
+      "outside": false,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "a",
+          "e"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "X2.C0",
+            "value": 3,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "a",
+          "e"
+        ],
+        "sum": {
+          "f": 5.000000000000001,
+          "units_1e-24": "5000000000000000452984832"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "X2.C0",
+            "value": 5,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 5,
+      "delta": 0.6666666666666666,
+      "outside": true,
+      "factor": "number**2"
+    },
+    {
+      "a": {
+        "nets": [
+          "a",
+          "f"
+        ],
+        "sum": {
+          "f": 1.0000000000000002,
+          "units_1e-24": "1000000000000000117440512"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C22",
+            "value": 1,
+            "source": "0:21:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "a",
+          "f"
+        ],
+        "sum": {
+          "f": 1.0000000000000002,
+          "units_1e-24": "1000000000000000117440512"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C22",
+            "value": 1,
+            "source": "0:20:1"
+          }
+        ]
+      },
+      "c_a": 1,
+      "c_b": 1,
+      "delta": 0,
+      "outside": false,
+      "factor": "(3+number)"
+    },
+    {
+      "a": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 2e-12,
+          "units_1e-24": "2000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C5",
+            "value": 2e-12,
+            "source": "0:11:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 0,
+          "units_1e-24": "0"
+        },
+        "count": 0,
+        "top": []
+      },
+      "c_a": 2e-12,
+      "c_b": 0,
+      "delta": -1,
+      "removed": true,
+      "outside": true,
+      "factor": "other"
+    },
+    {
+      "a": {
+        "nets": [
+          "b",
+          "d"
+        ],
+        "sum": {
+          "f": 7,
+          "units_1e-24": "7000000000000000419430400"
+        },
+        "count": 2,
+        "top": [
+          {
+            "name": "X3.C0",
+            "value": 7,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "d"
+        ],
+        "sum": {
+          "f": 9,
+          "units_1e-24": "9000000000000000385875968"
+        },
+        "count": 2,
+        "top": [
+          {
+            "name": "X3.C0",
+            "value": 9,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "c_a": 7,
+      "c_b": 9,
+      "delta": 0.2857142857142857,
+      "outside": true,
+      "factor": "number*other"
+    },
+    {
+      "a": {
+        "nets": [
+          "b",
+          "e"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C20",
+            "value": 3,
+            "source": "0:19:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "e"
+        ],
+        "sum": {
+          "f": 5.000000000000001,
+          "units_1e-24": "5000000000000000452984832"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C20",
+            "value": 5,
+            "source": "0:18:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 5,
+      "delta": 0.6666666666666666,
+      "outside": true,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "b",
+          "f"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C23",
+            "value": 3,
+            "source": "0:22:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "b",
+          "f"
+        ],
+        "sum": {
+          "f": 0,
+          "units_1e-24": "0"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C23",
+            "value": 0,
+            "source": "0:21:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 0,
+      "delta": -1,
+      "outside": true,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "c",
+          "d"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C7",
+            "value": 3,
+            "source": "0:13:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "c",
+          "d"
+        ],
+        "sum": {
+          "f": 5.000000000000001,
+          "units_1e-24": "5000000000000000452984832"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CH",
+            "value": 5,
+            "source": "0:13:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 5,
+      "delta": 0.6666666666666666,
+      "outside": true,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "c",
+          "d"
+        ],
+        "sum": {
+          "f": 2.0000000000000004,
+          "units_1e-24": "2000000000000000234881024"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C8",
+            "value": 2,
+            "source": "0:14:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "c",
+          "d"
+        ],
+        "sum": {
+          "f": 2.0000000000000004,
+          "units_1e-24": "2000000000000000234881024"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CG",
+            "value": 2,
+            "source": "0:12:1"
+          }
+        ]
+      },
+      "c_a": 2,
+      "c_b": 2,
+      "delta": 0,
+      "outside": false,
+      "factor": "other"
+    },
+    {
+      "a": {
+        "nets": [
+          "c",
+          "e"
+        ],
+        "sum": {
+          "f": 1e-12,
+          "units_1e-24": "1000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C21",
+            "value": 1e-12,
+            "source": "0:20:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "c",
+          "e"
+        ],
+        "sum": {
+          "f": 1e-12,
+          "units_1e-24": "1000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "C21",
+            "value": 1e-12,
+            "source": "0:19:1"
+          }
+        ]
+      },
+      "c_a": 1e-12,
+      "c_b": 1e-12,
+      "delta": 0,
+      "outside": false,
+      "factor": "(1+v(vdd))"
+    },
+    {
+      "a": {
+        "nets": [
+          "d",
+          "e"
+        ],
+        "sum": {
+          "f": 3.0000000000000004,
+          "units_1e-24": "3000000000000000486539264"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "X1.C0",
+            "value": 3,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "d",
+          "e"
+        ],
+        "sum": {
+          "f": 5.000000000000001,
+          "units_1e-24": "5000000000000000452984832"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "X1.C0",
+            "value": 5,
+            "source": "0:3:1"
+          }
+        ]
+      },
+      "c_a": 3,
+      "c_b": 5,
+      "delta": 0.6666666666666666,
+      "outside": true,
+      "factor": "number"
+    },
+    {
+      "a": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 0,
+          "units_1e-24": "0"
+        },
+        "count": 0,
+        "top": []
+      },
+      "b": {
+        "nets": [
+          "b",
+          "c"
+        ],
+        "sum": {
+          "f": 2e-12,
+          "units_1e-24": "2000000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "CE",
+            "value": 2e-12,
+            "source": "0:10:1"
+          }
+        ]
+      },
+      "c_a": 0,
+      "c_b": 2e-12,
+      "delta": 2e-12,
+      "new": true,
+      "outside": true,
+      "factor": "third"
+    }
+  ],
+  "subcircuits": [
+    {
+      "path": "X1",
+      "cell": "unit",
+      "devices_a": 1,
+      "devices_b": 1,
+      "differences": 1
+    },
+    {
+      "path": "X2",
+      "cell": "unit",
+      "devices_a": 1,
+      "devices_b": 1,
+      "differences": 1
+    },
+    {
+      "path": "X3",
+      "cell": "unit",
+      "devices_a": 1,
+      "devices_b": 1,
+      "differences": 1
+    },
+    {
+      "path": "X4",
+      "cell": "unit",
+      "devices_a": 0,
+      "devices_b": 0,
+      "differences": 0
+    }
+  ],
+  "settings": [
+    {
+      "id": 0,
+      "kind": "param",
+      "name_a": "k3",
+      "name_b": "k3",
+      "value_a": {
+        "raw": "3",
+        "num": 3
+      },
+      "value_b": {
+        "raw": "3.003",
+        "num": 3.003
+      },
+      "delta": 0.001000000000000038,
+      "status": "identical",
+      "underlying_status": "identical",
+      "loc_a": "0:5:1",
+      "loc_b": "0:5:1",
+      "dialect_a": "spice",
+      "dialect_b": "spice"
+    },
+    {
+      "id": 1,
+      "kind": "param",
+      "name_a": "vdd",
+      "name_b": "vdd",
+      "value_a": {
+        "raw": "1.8",
+        "num": 1.8
+      },
+      "value_b": {
+        "raw": "1.9",
+        "num": 1.9
+      },
+      "delta": 0.05555555555555548,
+      "status": "mismatch",
+      "underlying_status": "mismatch",
+      "loc_a": "0:5:1",
+      "loc_b": "0:5:1",
+      "dialect_a": "spice",
+      "dialect_b": "spice"
+    }
+  ]
+}

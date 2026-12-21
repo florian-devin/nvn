@@ -146,6 +146,7 @@ The initial request, and where each point is addressed:
 | REQ-PAR-022 | Parameter resolution order. | [values](../parsing/values-units-expressions.md) | M2 | Implemented (scopes in M2; per-instance evaluation since M4) |
 | REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
+| REQ-PAR-025 | Known names of an expression that cannot be evaluated are replaced by their values. | [values](../parsing/values-units-expressions.md#expressions) | 1.6 | Implemented |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented (ambiguous names, with a logic-gate word, decided by the share of transistors since 1.1) |
@@ -204,6 +205,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-063 | Total parasitic resistance per net, streamed while folding. | [resistance](../comparison/resistance.md#aggregation-per-side) | after 1.2 | Implemented |
 | REQ-CMP-064 | Exact 128-bit fixed-point resistance sums. | [resistance](../comparison/resistance.md#aggregation-per-side) | after 1.2 | Implemented |
 | REQ-CMP-065 | Resistance compared only when both sides have parasitic resistance; tolerance per paired net. | [resistance](../comparison/resistance.md#comparison) | after 1.2 | Implemented |
+| REQ-CMP-066 | Capacitors with values that cannot be evaluated merged, paired and compared per common factor (`3*number` → `5*number` is 3 → 5). | [capacitance](../comparison/capacitance.md#values-that-cannot-be-evaluated) | 1.6 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Implemented (`compare_mode`, `--libraries`/`--netlists`, `LIB-I-MODE` in `nvn compare`; a model file's `.subckt` counts as a macro-model wrapper only when it has parameters or a model card of its own, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-3); Load screen switch in step 5) |

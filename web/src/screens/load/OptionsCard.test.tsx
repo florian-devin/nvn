@@ -100,7 +100,6 @@ describe("OptionsCard", () => {
     expect(got?.preset).toBe("Renamed models");
   });
 
-  // REQ-UI-020
   // REQ-UI-025
   it("keeps the Advanced values set by hand on a preset change", () => {
     let got: CompareOptions | undefined;
@@ -142,6 +141,7 @@ describe("OptionsCard", () => {
     expect(got?.tolerance).toBe(0.01);
   });
 
+  // REQ-UI-020
   it("keeps the manual pairs on a preset change, unless the preset has some", () => {
     const changes: CompareOptions[] = [];
     const mine = [{ a: "MN12", b: "XI3.M0" }];

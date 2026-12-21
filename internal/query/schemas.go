@@ -106,6 +106,7 @@ func CapacitanceSchema() *Schema {
 	fields = append(fields,
 		&Field{Name: "delta", Type: Number, Doc: "relative change (delta>2%)"},
 		&Field{Name: "absdelta", Type: Number, Doc: "absolute change in farads"},
+		&Field{Name: "factor", Type: Text, Doc: "common factor of values that cannot be evaluated (factor:number)"},
 		&Field{Name: "outside", Type: Bool, Doc: "outside tolerance"},
 		&Field{Name: "ground", Type: Bool, Doc: "one net is a ground net"},
 		&Field{Name: "unmatched", Type: Bool, Doc: "a net of the pair is not paired"},

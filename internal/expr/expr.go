@@ -65,6 +65,62 @@ type Node struct {
 // normalised text are the same expression.
 func (n *Node) String() string { return n.text(true) }
 
+// Short is a readable text of the expression: numbers with SPICE
+// suffixes and only the parentheses that are needed (3p*number). Numbers
+// are rounded to 4 significant digits.
+func (n *Node) Short() string { return n.short(0) }
+
+// prec is the precedence of an operator, higher binds tighter.
+func (n *Node) prec() int {
+	switch n.Op {
+	case OpNum, OpIdent, OpCall:
+		return 10
+	case OpPow:
+		return 9
+	case OpNeg, OpPlus, OpNot:
+		return 8
+	case OpMul, OpDiv:
+		return 7
+	case OpAdd, OpSub:
+		return 6
+	}
+	return 1 // comparisons, logic and ?: keep their parentheses
+}
+
+func (n *Node) short(outer int) string {
+	var s string
+	switch n.Op {
+	case OpNum:
+		s = units.Format(n.Num)
+		if n.Num < 0 && outer > 0 {
+			return "(" + s + ")"
+		}
+	case OpIdent:
+		return n.Name
+	case OpCall:
+		args := make([]string, len(n.Args))
+		for i, a := range n.Args {
+			args[i] = a.short(0)
+		}
+		return n.Name + "(" + strings.Join(args, ",") + ")"
+	case OpNeg, OpPlus, OpNot:
+		s = opText[n.Op] + n.Args[0].short(9)
+	case OpCond:
+		s = n.Args[0].short(2) + "?" + n.Args[1].short(2) + ":" + n.Args[2].short(2)
+	default:
+		p := n.prec()
+		l, r := p, p+1
+		if n.Op == OpPow || p == 1 {
+			l = p + 1
+		}
+		s = n.Args[0].short(l) + opText[n.Op] + n.Args[1].short(r)
+	}
+	if n.prec() < outer {
+		return "(" + s + ")"
+	}
+	return s
+}
+
 // Text is String with the case of names kept.
 func (n *Node) Text() string { return n.text(false) }
 

@@ -150,7 +150,7 @@ func WriteDevices(w io.Writer, r *compare.Result, keep func(int) bool, params []
 // WriteCapacitance writes capacitance.csv.
 func WriteCapacitance(w io.Writer, r *compare.Result, keep func(int) bool) error {
 	cw := csv.NewWriter(w)
-	if err := cw.Write([]string{"net_a1", "net_a2", "net_b1", "net_b2", "c_a", "c_b", "count_a", "count_b", "delta", "outside", "unmatched", "waived"}); err != nil {
+	if err := cw.Write([]string{"net_a1", "net_a2", "net_b1", "net_b2", "c_a", "c_b", "count_a", "count_b", "delta", "outside", "unmatched", "waived", "factor"}); err != nil {
 		return err
 	}
 	for i := range r.Capacitance {
@@ -166,7 +166,7 @@ func WriteCapacitance(w io.Writer, r *compare.Result, keep func(int) bool) error
 			b1, b2, nb = c.B.Nets[0], c.B.Nets[1], strconv.FormatInt(c.B.Count, 10)
 		}
 		if err := cw.Write([]string{a1, a2, b1, b2, num(c.CA), num(c.CB), na, nb, num(c.Delta),
-			boolText(c.Outside), boolText(c.Unmatched), boolText(c.Waived)}); err != nil {
+			boolText(c.Outside), boolText(c.Unmatched), boolText(c.Waived), c.Factor}); err != nil {
 			return err
 		}
 	}

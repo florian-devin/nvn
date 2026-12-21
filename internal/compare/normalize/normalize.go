@@ -441,7 +441,11 @@ func Get(dev *elab.Device, name string) (ir.Value, bool) {
 
 // Set sets a numeric parameter, keeping the list sorted.
 func Set(dev *elab.Device, name string, v float64) {
-	val := ir.Value{Raw: strconv.FormatFloat(v, 'g', -1, 64), Num: v, IsNum: true}
+	SetValue(dev, name, ir.Value{Raw: strconv.FormatFloat(v, 'g', -1, 64), Num: v, IsNum: true})
+}
+
+// SetValue sets a parameter, keeping the list sorted.
+func SetValue(dev *elab.Device, name string, val ir.Value) {
 	ps := dev.Params
 	i := sort.Search(len(ps), func(i int) bool { return ps[i].Name >= name })
 	if i < len(ps) && ps[i].Name == name {

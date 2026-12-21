@@ -543,7 +543,13 @@ func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
 	for _, f := range found {
 		hits = append(hits, f...)
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].c > hits[j].c })
+	// Farads first: multiples of a factor do not compare with them.
+	sort.SliceStable(hits, func(i, j int) bool {
+		if x, y := cv.rows[hits[i].i].Factor != "", cv.rows[hits[j].i].Factor != ""; x != y {
+			return y
+		}
+		return hits[i].c > hits[j].c
+	})
 	for _, h := range hits[:min(len(hits), 10)] {
 		x := &cv.rows[h.i]
 		nets := capNets(x)
@@ -551,7 +557,7 @@ func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
 		if other == name[0] || other == name[1] {
 			other = nets[1]
 		}
-		d.Caps = append(d.Caps, api.NetCap{ID: h.i, Other: other, CA: x.CA, CB: x.CB, Delta: x.Delta})
+		d.Caps = append(d.Caps, api.NetCap{ID: h.i, Other: other, CA: x.CA, CB: x.CB, Delta: x.Delta, Factor: x.Factor})
 	}
 	return d, nil
 }
