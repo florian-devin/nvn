@@ -87,6 +87,15 @@ scale suffix and optional unit letters.
 - **REQ-PAR-022** Resolution order for a name used inside a subcircuit:
   instance override → subcircuit default → enclosing scopes → global →
   command-line override (`-D` replaces a global value before evaluation).
+  The *enclosing scopes* are those of the cells a nested definition is
+  written in, innermost first, with the values of the enclosing instance:
+  in `.subckt outer a w=5`, a nested `inner` that does not define `w` reads
+  5, or 2 under `X1 a outer w=2`, whatever the global `w`. The parameters
+  of a calling cell that does not enclose the definition are not visible.
+  This is the Spectre rule ("subcircuit definitions inherit parameters from
+  their parent"). ngspice (checked with version 42) looks through the
+  calling cells instead: the two agree when a nested cell is instantiated
+  directly in the cell that defines it.
 - Instance override expressions are evaluated in the **caller's** scope, also for
   names the instance sets itself: `X1 a y inv w='w*2' l='w*3'` uses the
   caller's `w` in both. A

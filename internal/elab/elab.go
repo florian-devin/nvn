@@ -656,8 +656,28 @@ type frame struct {
 	ports  map[string]int32
 	scope  *expr.Scope
 	mult   float64
-	// parentFrame is the frame of the instantiating cell (recursion check).
+	// parentFrame is the frame of the instantiating cell (recursion check,
+	// enclosing scopes).
 	parentFrame *frame
+	// nested caches the scopes of the cells defined inside this one that
+	// are instantiated without overrides: they see this frame's parameters.
+	nested map[*ir.Subckt]*expr.Scope
+}
+
+// definer returns the frame of the cell c is defined in, nil for a
+// top-level definition. An instance finds a nested definition through the
+// cells that enclose it, so that frame is always on the stack, and only
+// once as cells are not recursive.
+func definer(f *frame, c *ir.Subckt) *frame {
+	if c.Parent == nil {
+		return nil
+	}
+	for ; f != nil; f = f.parentFrame {
+		if f.cell == c.Parent {
+			return f
+		}
+	}
+	return nil
 }
 
 func onStack(f *frame, c *ir.Subckt) bool {
@@ -672,7 +692,9 @@ func onStack(f *frame, c *ir.Subckt) bool {
 type shard struct {
 	e      *elaborator
 	global *expr.Scope
-	cache  map[*ir.Subckt]*expr.Scope
+	// cache holds the scopes of the top-level definitions instantiated
+	// without overrides.
+	cache map[*ir.Subckt]*expr.Scope
 
 	netIdx    map[string]int32
 	nets      []Net
@@ -998,9 +1020,18 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 		}
 		overrides = true
 	}
-	scope := sh.cache[c]
+	// The names c does not define are looked up where it is defined: in
+	// the enclosing cell's instance, then globally (REQ-PAR-022).
+	enclosing, cache := sh.global, sh.cache
+	if df := definer(f, c); df != nil {
+		if df.nested == nil {
+			df.nested = map[*ir.Subckt]*expr.Scope{}
+		}
+		enclosing, cache = df.scope, df.nested
+	}
+	scope := cache[c]
 	if overrides || scope == nil {
-		scope = expr.NewScope(sh.global, !c.Spectre)
+		scope = expr.NewScope(enclosing, !c.Spectre)
 		defineValue(scope, c.Params)
 		for _, p := range el.Params {
 			if isMult(p.Name) && !definesParam(c, p.Name) {
@@ -1014,7 +1045,7 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 			}
 		}
 		if !overrides {
-			sh.cache[c] = scope
+			cache[c] = scope
 		}
 	}
 	ports := make(map[string]int32, len(c.Ports))
