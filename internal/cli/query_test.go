@@ -98,7 +98,7 @@ func TestQueryReducedResult(t *testing.T) {
 // The other views, and the errors.
 // Covers: REQ-CLI-025, REQ-CLI-007
 func TestQueryViewsAndErrors(t *testing.T) {
-	path := savedResult(t, "conn-difference")
+	path := savedResult(t, "conn-difference", "--set", "ignore_instance_names=true")
 	if code, out, _ := runNvn("query", path, "nets", "net:c"); code != ExitOK || !strings.Contains(out, "nets: 1 row matches") || !strings.Contains(out, "\tc\tc\tanchor-port") {
 		t.Errorf("nets: exit %d\n%s", code, out)
 	}

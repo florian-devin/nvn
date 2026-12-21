@@ -70,21 +70,39 @@ Three columns, as in the design:
 | | *Ignored parameters*: removable chips + *+ Add* (completion from parameter names found in A and B) | `ignore_params` |
 | | Note: "Units and dialect aliases are normalised first (`W=0.42u` ≡ `w=420n`)." | — |
 
-Below the columns, a collapsed **Advanced** section *(added)* groups the
-remaining options of [presets and config](../../config/presets-and-config.md#comparison-options):
-ground aliases, net map, model map, cell map, black-box cells, pin swaps,
-device type rules, parasitic rules, MOS width convention, apply scale,
-partial-match threshold, exclude-from-comparison queries (validated as you
-type), per-side include search paths.
-An *Other options* line that sets an option with its own switch
-(`ignore_instance_names`, `match_model`, `merge_caps`,
-`merge_parallel_mos`, `merge_series_r`, `merge_series_mos`) to `true` or `false`, or that sets
-`path_separators`, is moved into that control when the field loses focus,
-with the note "Set with its control above: match_model", so that no line
-overrides a control out of sight.
+### Advanced section
 
-In library mode (two model libraries detected, or *Compare as model
-libraries* set), the title, side card statistics and options card change
+Below the columns, a collapsed **Advanced** section *(added)* gives access to
+every other [comparison option](../../config/presets-and-config.md#comparison-options).
+
+- **REQ-UI-025** Every comparison option MUST have a control on the Load
+  screen: in the columns above, or in the Advanced section. An option added
+  to the configuration without one fails a unit test.
+- *Other options*, at the top, takes `KEY = VALUE` lines with the `--set`
+  syntax. When the field loses focus, each valid line moves to the control of
+  its option, with the note "Moved to its control: cap_tolerance", so that no
+  line overrides a control out of sight. Comments, unknown keys and invalid
+  values stay in the field.
+- The controls are grouped by domain, in columns that fill the width: *What
+  is compared*, *Matching*, *Names and ground*, *Reduction*, *MOS geometry*,
+  *Parameters*, *Capacitance*, *Resistance*, *Simulator options and global
+  parameters*, *Models and libraries*. An option with a control in the
+  columns above is not repeated. In library mode the options of the hidden
+  Matching and Reduction columns are listed here.
+- The control follows the type of the option: switch (boolean), segmented
+  control (choice), `UnitInput` (number, percentage), chips (list), text area
+  with one `A = B` per line (pairs and tables). Each shows its option key and
+  has the origin tooltip. A pairs field with an invalid line shows an error
+  and keeps the previous value.
+- *Capacitance tolerance* and *Resistance tolerance* have a checkbox *Same as
+  Relative tolerance* (`same`).
+- *Exclude from comparison* takes one query per line, validated as you type.
+
+The netlist reading options (`[netlist]`: black-box cells, pin swaps, device
+type rules…) are not comparison options and have no control here.
+
+In library mode (two model libraries detected, or *Comparison
+mode* set to *Libraries*), the title, side card statistics and options card change
 as described in the [Models screen](models.md#load-screen-in-library-mode).
 
 ## Footer bar
@@ -114,10 +132,6 @@ as described in the [Models screen](models.md#load-screen-in-library-mode).
   ([exploring one side](../../filtering/overview.md#exploring-one-side)). *Per subcircuit* is enabled since M6 unless a side is flat (its top
   cell instantiates no subcircuit); the reason names the flat side and is
   also shown under the control when the option is set.
-- The *Advanced* section has *Exclude from comparison* (one query per
-  line, validated as you type) and *Other options* (`KEY = VALUE` lines
-  with the `--set` syntax); dedicated controls for the other advanced
-  options come with M7.
 - *Locate file…* adds, as a search path, the folder that makes the
   include resolve as written. The card shows the parasitic counts per
   rule and the memory pre-check warning.

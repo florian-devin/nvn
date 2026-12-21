@@ -48,8 +48,8 @@
   },
   "options": {
     "preset": "Schematic vs post-layout",
-    "ignore_instance_names": true,
-    "net_names": "ports",
+    "ignore_instance_names": false,
+    "net_names": "exact",
     "hierarchy": "flatten",
     "match_model": true,
     "net_map": {},
@@ -257,12 +257,6 @@
   },
   "diagnostics": [
     {
-      "code": "CMP-W-PARTIAL-MATCH",
-      "severity": "warning",
-      "side": "",
-      "message": "1 device pairs depend on tie-breaking or partial matching"
-    },
-    {
       "code": "LIB-I-MODE",
       "severity": "info",
       "side": "",
@@ -302,13 +296,13 @@
           "1:11:1"
         ]
       },
-      "method": "partial",
-      "score": 0.75,
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "tt",
       "status": "conn",
       "delta_max": 0,
       "summary": "nets differ on b",
-      "explanation": "Partially matched by connectivity — 3/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 3/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -401,12 +395,13 @@
           "1:5:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "tt",
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -462,12 +457,13 @@
           "1:6:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "tt",
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "r",
@@ -625,13 +621,13 @@
           "1:11:1"
         ]
       },
-      "method": "partial",
-      "score": 0.75,
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "ff",
       "status": "conn",
       "delta_max": 0,
       "summary": "nets differ on b",
-      "explanation": "Partially matched by connectivity — 3/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 3/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -724,12 +720,13 @@
           "1:5:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "ff",
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Same name.",
+      "explanation": "Matched by name — 4/4 terminals, same model. Same name.",
       "params": [
         {
           "name": "l",
@@ -785,7 +782,8 @@
           "1:6:1"
         ]
       },
-      "method": "topology",
+      "method": "anchor-name",
+      "class_size": 2,
       "section": "ff",
       "status": "mismatch",
       "changed": [
@@ -793,7 +791,7 @@
       ],
       "delta_max": 0.2,
       "summary": "r 10 → 12 Ω",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Same name.",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
       "params": [
         {
           "name": "r",
@@ -816,7 +814,7 @@
           "a": "nch_rf.gi",
           "b": "nch_rf.gi",
           "paired": true,
-          "method": "vote"
+          "method": "anchor-name"
         }
       ]
     },

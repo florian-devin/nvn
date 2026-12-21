@@ -106,8 +106,8 @@ var Presets = []string{"Schematic vs post-layout", "Schematic vs schematic", "Po
 // Defaults returns the built-in defaults, without a preset.
 func Defaults() Options {
 	return Options{
-		IgnoreInstanceNames:   true,
-		NetNames:              "ports",
+		IgnoreInstanceNames:   false,
+		NetNames:              "exact",
 		Hierarchy:             "flatten",
 		MatchModel:            true,
 		NetMap:                map[string]string{},
@@ -170,7 +170,7 @@ func (o *Options) ApplyPreset(name string) error {
 	switch strings.ToLower(name) {
 	case "schematic vs post-layout":
 		o.Preset = Presets[0]
-		o.NetNames, o.IgnoreInstanceNames = "ports", true
+		o.NetNames, o.IgnoreInstanceNames = "exact", false
 		o.MergeCaps, o.MergeParallelMOS = true, true
 		o.MinCap, o.Tolerance, o.CapTolerance = 0.01e-15, 0.005, 0.005
 		o.IgnoreParams = append([]string{}, layoutIgnores...)
@@ -184,7 +184,7 @@ func (o *Options) ApplyPreset(name string) error {
 		o.IgnoreOptions = []string{}
 	case "post-layout vs post-layout":
 		o.Preset = Presets[2]
-		o.NetNames, o.IgnoreInstanceNames = "ports", true
+		o.NetNames, o.IgnoreInstanceNames = "exact", false
 		o.MergeCaps, o.MergeParallelMOS = true, true
 		o.MinCap, o.Tolerance, o.CapTolerance = 0.01e-15, 0.01, 0.02
 		o.IgnoreParams = append([]string{}, layoutIgnores...)

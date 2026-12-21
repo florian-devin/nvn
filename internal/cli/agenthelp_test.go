@@ -117,7 +117,7 @@ func TestJSONErrorSeverities(t *testing.T) {
 		t.Errorf("got\n%swant\n%s", out.String(), want)
 	}
 	dir := filepath.Join(compareCases, "conn-difference")
-	if code, _, errb := runNvn("compare", "--strict", "--no-summary", filepath.Join(dir, "a"), filepath.Join(dir, "b")); code != ExitInput || !strings.Contains(errb, "[IN-E-STRICT]") {
+	if code, _, errb := runNvn("compare", "--strict", "--no-summary", "--set", "ignore_instance_names=true", filepath.Join(dir, "a"), filepath.Join(dir, "b")); code != ExitInput || !strings.Contains(errb, "[IN-E-STRICT]") {
 		t.Errorf("--strict: exit %d: %s", code, errb)
 	}
 	if _, out, _ := runNvn("help", "fields"); !strings.Contains(out, " delta.PARAM ") || !strings.Contains(out, " ctotal.a|b ") || strings.Contains(out, "absdelta. ") {

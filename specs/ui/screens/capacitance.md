@@ -6,7 +6,11 @@
 
 ## Header area
 
-- Title "Capacitance by net pair" and description: "All capacitors between
+- **REQ-UI-026** The table MUST take the height of the screen: the title,
+  toolbar and summary cards are one line each, a pair is one line, and the
+  page scrolls with the column titles and the table footer kept in view (at
+  1024 px and wider).
+- Title "Capacitance by net pair", with a tooltip: "All capacitors between
   the same two nets are summed into one equivalent C, then A and B are
   compared pair by pair. Internal nets use the auto-mapping from the device
   match."
@@ -18,7 +22,7 @@
 
 ## Summary cards
 
-Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
+Compact cards, label and value on one line: Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
 `12` (mismatch colour) · Total C, A → B `412.6 → 431.9 fF` (mono).
 
 ## Table
@@ -27,7 +31,7 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
 | --- | --- |
 | (expand) | 24 px chevron button, `aria-expanded`, label "Show merged capacitors". |
 | Net pair | `BL ↔ BLB` (mono, faint arrow). Unpaired nets get an `unmatched` badge. |
-| Σ C in A | Value with unit (mono) and "3 caps" below. |
+| Σ C in A | Value with unit (mono) and "· 3 caps" after it. |
 | Σ C in B | Same. |
 | Δ | `DeltaBadge`: `+14.5 %`, `−12.6 %`, `+0.84 fF (new)`. |
 | A vs B | `DualBar`: orange A bar and blue B bar, widths relative to the largest value on the page. |

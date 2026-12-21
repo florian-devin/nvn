@@ -84,7 +84,7 @@ query = "changed:w delta.w>10%"
 		t.Errorf("options: %+v", co)
 	}
 	// From the built-in base.
-	if co.NetNames != "ports" || co.CapTolerance != 0.005 {
+	if co.NetNames != "exact" || co.IgnoreInstanceNames || co.CapTolerance != 0.005 {
 		t.Errorf("base preset not applied: %+v", co)
 	}
 	if o := origins["tolerance"]; o.Layer != LayerPreset || o.Name != "SRAM PEX review" || o.Line != 8 {
