@@ -617,7 +617,13 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 	outs := make([]*shard, len(shards))
 	e.o.Pool.For(len(shards), func(i int) {
 		sh := newShard(e)
-		ctx := &frame{cell: top, scope: sh.global, mult: 1}
+		// The top cell has its own parameters, with their defaults.
+		scope := sh.global
+		if len(top.Params) > 0 {
+			scope = expr.NewScope(sh.global, !top.Spectre)
+			defineValue(scope, top.Params)
+		}
+		ctx := &frame{cell: top, scope: scope, mult: 1}
 		if i == 0 {
 			for _, p := range top.Ports {
 				id := sh.net(ctx, p, top.Spectre)
@@ -761,6 +767,26 @@ func (p *paramEnv) Param(name string) (float64, error) {
 	return p.scope.Param(name)
 }
 
+// Definition implements expr.Definer.
+func (p *paramEnv) Definition(name string) (*expr.Node, expr.Env, bool) {
+	k := strings.ToLower(name)
+	for _, q := range p.params {
+		if !strings.EqualFold(q.Name, name) {
+			continue
+		}
+		if q.Value.Expr == nil || p.visiting[k] {
+			break
+		}
+		// Inside its own definition the name is the one of the scope.
+		in := &paramEnv{params: p.params, scope: p.scope, visiting: map[string]bool{k: true}}
+		for v := range p.visiting {
+			in.visiting[v] = true
+		}
+		return q.Value.Expr, in, true
+	}
+	return p.scope.Definition(name)
+}
+
 func (p *paramEnv) Func(name string) (*expr.Func, bool) { return p.scope.Func(name) }
 
 // eval returns v evaluated in env; values that cannot be evaluated keep
@@ -774,10 +800,10 @@ func (sh *shard) eval(v ir.Value, env expr.Env, l ir.Loc, what string) ir.Value 
 		v.Num, v.IsNum = n, true
 		return v
 	}
-	if v.Expr.Op == expr.OpIdent && expr.IsUndefined(err) {
-		return v // a bare name: a string value
+	// An undefined bare name is a string value.
+	if v.Expr.Op != expr.OpIdent || !expr.IsUndefined(err) {
+		sh.diags.Addf("EXPR-W-UNDEFINED", &l, "%s: %v", what, err)
 	}
-	sh.diags.Addf("EXPR-W-UNDEFINED", &l, "%s: %v", what, err)
 	// The names that are known are replaced by their values, so that
 	// k*number compares as 3*number where k is 3 (REQ-PAR-025).
 	if x, named := expr.Fold(v.Expr, env); named {

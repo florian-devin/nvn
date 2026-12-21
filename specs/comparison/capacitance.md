@@ -44,6 +44,8 @@ net pairs gained or lost capacitance?".
   - The factor is a canonical text: names without case, products and sums
     in a fixed order, numbers taken out (`number*3p`, `3p*number` and
     `1p*number + 2p*number` are all 3p × `number`; `2*n+4` is 2 × `(2+n)`).
+  - Factors whose numbers are equal within `cap_tolerance`
+    (`3+number`, `3.003+number`) are the same factor across sides.
   - Each factor of a net pair is a row of its own, after the rows in
     farads. Numbers and different factors are never added together: a pair
     with `1p` on A and `5*number` on B has a removed row and a new row.

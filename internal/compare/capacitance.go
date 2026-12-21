@@ -297,13 +297,38 @@ func (c *Compare) factorRows(ca, cb capPairs, rel float64) []CapRow {
 	empty := func(d *elab.Design, n [2]elab.NetID) *CapSide {
 		return &CapSide{Nets: [2]string{d.Nets[n[0]].Name, d.Nets[n[1]].Name}, Top: []CapContributor{}}
 	}
+	// Equal factors first, then factors equal within the tolerance.
+	byNets := map[[2]elab.NetID][]int{}
+	for j := range cb.fac {
+		byNets[cb.fac[j].Nets] = append(byNets[cb.fac[j].Nets], j)
+	}
+	pair := make([]int, len(ca.fac))
+	for i := range ca.fac {
+		pair[i] = -1
+		if k, ok := partner(ca.fac[i].Nets, m.NetA); ok {
+			if j, found := cb.facIdx[factorKey{k, ca.fac[i].factor}]; found {
+				pair[i], used[j] = j, true
+			}
+		}
+	}
+	for i := range ca.fac {
+		k, ok := partner(ca.fac[i].Nets, m.NetA)
+		if pair[i] >= 0 || !ok {
+			continue
+		}
+		for _, j := range byNets[k] {
+			if !used[j] && reduce.SameFactor(ca.fac[i].factor, cb.fac[j].factor, rel) {
+				pair[i], used[j] = j, true
+				break
+			}
+		}
+	}
 	for i := range ca.fac {
 		p := &ca.fac[i]
 		var rb *CapSide
 		k, ok := partner(p.Nets, m.NetA)
 		if ok {
-			if j, found := cb.facIdx[factorKey{k, p.factor}]; found {
-				used[j] = true
+			if j := pair[i]; j >= 0 {
 				rb = capSide(b, &cb.fac[j].CapPair)
 			} else {
 				rb = empty(b, k)
@@ -357,6 +382,9 @@ func CapRowOf(ra, rb *CapSide, unmatched, ground bool, factor string, rel, abs f
 		x.Delta, x.New = x.CB, x.CB != 0
 	}
 	x.Removed = x.CA != 0 && x.CB == 0 && !unmatched
+	if factor != "" && rb != nil && rb.Count > 0 {
+		x.Removed = false // 3*number → 0*number
+	}
 	if !unmatched {
 		x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
 	}

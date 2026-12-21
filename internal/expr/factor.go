@@ -1,31 +1,69 @@
 package expr
 
 import (
+	"errors"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
 )
 
+// Definer is an Env that gives the definition of a name and the
+// environment it is evaluated in.
+type Definer interface {
+	Definition(name string) (*Node, Env, bool)
+}
+
+// maxFold bounds the nodes that Fold visits: definitions that use a name
+// several times grow exponentially when expanded.
+const maxFold = 10000
+
 // Fold returns n with every part that env can evaluate replaced by its
 // value, and whether a name was replaced: k*number with k = 3 is
-// 3*number. n is not changed.
-func Fold(n *Node, env Env) (*Node, bool) { return fold(n, env, 0) }
-
-func fold(n *Node, env Env, depth int) (*Node, bool) {
-	if depth > MaxDepth || n.Op == OpNum {
+// 3*number. A name whose definition uses an undefined name is replaced by
+// its definition, folded where it was written (env must be a Definer). The
+// arguments of unknown functions, v(out), are kept as written, as they
+// may name nets. n is not changed, and is returned as it is when the
+// result is too large.
+func Fold(n *Node, env Env) (*Node, bool) {
+	f := folder{left: maxFold}
+	x, named := f.fold(n, env, 0)
+	if f.left < 0 {
 		return n, false
 	}
-	if n.Op == OpIdent {
-		if v, err := env.Param(n.Name); err == nil && finite(v) {
+	return x, named
+}
+
+type folder struct{ left int }
+
+func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
+	f.left--
+	if depth > MaxDepth || f.left < 0 || n.Op == OpNum {
+		return n, false
+	}
+	switch n.Op {
+	case OpIdent:
+		v, err := env.Param(n.Name)
+		if err == nil && finite(v) {
 			return &Node{Op: OpNum, Num: v}, true
 		}
+		var cyc *CycleError
+		if d, ok := env.(Definer); ok && err != nil && !errors.As(err, &cyc) {
+			if def, in, ok := d.Definition(n.Name); ok {
+				x, _ := f.fold(def, in, depth+1)
+				return x, true
+			}
+		}
 		return n, false
+	case OpCall:
+		if _, ok := env.Func(n.Name); !ok && !IsBuiltin(n.Name) {
+			return n, false
+		}
 	}
 	args := make([]*Node, len(n.Args))
 	named, known := false, true
 	for i, a := range n.Args {
-		x, r := fold(a, env, depth+1)
+		x, r := f.fold(a, env, depth+1)
 		args[i] = x
 		named = named || r
 		known = known && x.Op == OpNum
@@ -42,20 +80,32 @@ func fold(n *Node, env Env, depth int) (*Node, bool) {
 	return m, true
 }
 
+// Close reports whether two expressions are the same but for numbers
+// that are equal within the relative tolerance rel.
+func Close(a, b *Node, rel float64) bool {
+	if a.Op != b.Op || len(a.Args) != len(b.Args) || !strings.EqualFold(a.Name, b.Name) ||
+		math.Abs(a.Num-b.Num) > rel*math.Max(math.Abs(a.Num), math.Abs(b.Num)) {
+		return false
+	}
+	for i := range a.Args {
+		if !Close(a.Args[i], b.Args[i], rel) {
+			return false
+		}
+	}
+	return true
+}
+
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
 // Factor splits an expression that cannot be evaluated into a number and
 // the rest: 3*number is 3 × number, 2*a/b is 2 × a/b, 3*n + n is 4 × n.
 // Two expressions with the same factor differ only by their numbers. The
 // factor is a canonical text (names lower-cased, products and sums
-// sorted) and "" for a number. ok is false when the number is not finite.
+// sorted) and "" for a number; 0*number keeps its factor. ok is false when the number is not finite.
 func Factor(n *Node) (coef float64, factor string, ok bool) {
 	t := factorOf(n, 0)
 	if !finite(t.c) {
 		return 0, "", false
-	}
-	if t.c == 0 {
-		return 0, "", true
 	}
 	return t.c, t.text(), true
 }

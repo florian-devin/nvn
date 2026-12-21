@@ -204,14 +204,19 @@ func mergeCaps(devs []*elab.Device) bool {
 			factor = f
 		}
 	}
-	if factor == "" || sum == 0 {
+	if factor == "" {
 		normalize.Set(devs[0], "c", sum)
 	} else {
-		x, err := expr.Parse(factor, units.SPICE)
+		x, err := expr.Parse("1*"+factor, units.SPICE)
 		if err != nil {
 			return false
 		}
-		x = &expr.Node{Op: expr.OpMul, Args: []*expr.Node{{Op: expr.OpNum, Num: sum}, x}}
+		// The leftmost operand is the 1.
+		one := x
+		for len(one.Args) > 0 {
+			one = one.Args[0]
+		}
+		one.Num = sum
 		normalize.SetValue(devs[0], "c", ir.Value{Raw: x.Short(), Expr: x})
 	}
 	normalize.Set(devs[0], "m", 1)
@@ -228,6 +233,20 @@ func Term(v ir.Value) (coef float64, factor string, ok bool) {
 		return expr.Factor(v.Expr)
 	}
 	return 0, "", false
+}
+
+// SameFactor reports whether two factors are equal, their numbers within
+// the relative tolerance rel: 3+number and 3.003+number.
+func SameFactor(a, b string, rel float64) bool {
+	if a == b {
+		return true
+	}
+	if a == "" || b == "" {
+		return false
+	}
+	x, errX := expr.Parse(a, units.SPICE)
+	y, errY := expr.Parse(b, units.SPICE)
+	return errX == nil && errY == nil && expr.Close(x, y, rel)
 }
 
 // CapTerm is c × m of a capacitor as a number and a factor. ok is false

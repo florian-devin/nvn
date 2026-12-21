@@ -285,11 +285,21 @@ func newCapView(pool *parallel.Pool, rows []compare.CapRow, o compare.Options) *
 		n := capNets(&rows[i])
 		return n[0] + "\x00" + n[1]
 	}
+	// Multiples of a factor do not compare with farads: they are below
+	// them, so that they are listed after them, largest first.
+	byValue := func(v func(int) float64) func(a, b int) bool {
+		return func(a, b int) bool {
+			if fa, fb := rows[a].Factor != "", rows[b].Factor != ""; fa != fb {
+				return fa
+			}
+			return v(a) < v(b)
+		}
+	}
 	t.less = map[string]func(a, b int) bool{
 		// |Δ| in farads, so that new pairs and relative changes compare.
-		"delta": func(a, b int) bool { return absDelta(a) < absDelta(b) },
-		"ca":    func(a, b int) bool { return rows[a].CA < rows[b].CA },
-		"cb":    func(a, b int) bool { return rows[a].CB < rows[b].CB },
+		"delta": byValue(absDelta),
+		"ca":    byValue(func(i int) float64 { return rows[i].CA }),
+		"cb":    byValue(func(i int) float64 { return rows[i].CB }),
 		"pair":  func(a, b int) bool { return pairName(a) < pairName(b) },
 	}
 	t.facets = map[string]tableFacet{

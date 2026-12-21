@@ -49,7 +49,9 @@ are still shown, struck through, in the detail panel.
   that sign depends on the names (`1p*number` → `2p*number` is +100 %).
   It is shown and filtered like a numeric delta and compared with the
   relative tolerance (`number*1p` and `1p*number` are then equal).
-  Otherwise the values stay a text difference without a percentage. A
+  Otherwise expressions that are the same but for numbers within the
+  relative tolerance (`3+number` and `3.003+number`) are equal, and other
+  values stay a text difference without a percentage. A
   number on one side and an expression on the other are compared the same
   way (`2p` against `1p*number` depends on `number`: no percentage).
 - Defining the names on the Load screen (*Parameters*, see

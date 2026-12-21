@@ -3,6 +3,7 @@ package expr
 import (
 	"errors"
 	"math"
+	"strconv"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/units"
@@ -21,6 +22,7 @@ func TestFactor(t *testing.T) {
 		{"-(2*number)", -2, "number"},
 		{"3*number+2*number", 5, "number"},
 		{"3*number-3*number", 0, ""},
+		{"0*number", 0, "number"},
 		{"2*3", 6, ""},
 		{"4*a*b/2", 2, "a*b"},
 		{"b*2*a", 2, "a*b"},
@@ -68,6 +70,7 @@ func TestFold(t *testing.T) {
 		"number*sqrt(k+1)": "(number*2)",
 		"number":           "number",
 		"k*2":              "6",
+		"v(k)*k":           "(v(k)*3)",
 	} {
 		n, err := Parse(in, units.SPICE)
 		if err != nil {
@@ -77,6 +80,52 @@ func TestFold(t *testing.T) {
 		got, named := Fold(n, foldEnv{"k": 3})
 		if got.Text() != want || named != (in != "number") || n.Text() != before {
 			t.Errorf("%s: %s (%v), want %s", in, got.Text(), named, want)
+		}
+	}
+}
+
+type defEnv struct {
+	foldEnv
+	defs map[string]string
+}
+
+func (e defEnv) Definition(n string) (*Node, Env, bool) {
+	d, ok := e.defs[n]
+	if !ok {
+		return nil, nil, false
+	}
+	x, err := Parse(d, units.SPICE)
+	return x, e, err == nil
+}
+
+// Covers: REQ-PAR-025
+func TestFoldDefinitions(t *testing.T) {
+	e := defEnv{foldEnv{"k": 3}, map[string]string{"c": "k*number", "d0": "number"}}
+	n, _ := Parse("2*c", units.SPICE)
+	if got, named := Fold(n, e); !named || got.Text() != "(2*(3*number))" {
+		t.Errorf("2*c = %s", got.Text())
+	}
+	// Doubling definitions stop at the size limit.
+	for i := 1; i < 40; i++ {
+		p := "d" + strconv.Itoa(i-1)
+		e.defs["d"+strconv.Itoa(i)] = p + "+" + p
+	}
+	n, _ = Parse("d39", units.SPICE)
+	if got, named := Fold(n, e); named || got != n {
+		t.Error("a definition that is too large must be kept as written")
+	}
+}
+
+// Covers: REQ-CMP-066
+func TestClose(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{{"3+n", "3.003+n", true}, {"3+n", "3.1+n", false}, {"3+n", "3+k", false}, {"3+n", "3-n", false}} {
+		x, _ := Parse(c.a, units.SPICE)
+		y, _ := Parse(c.b, units.SPICE)
+		if Close(x, y, 0.005) != c.want {
+			t.Errorf("Close(%s, %s) != %v", c.a, c.b, c.want)
 		}
 	}
 }

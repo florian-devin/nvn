@@ -2,7 +2,8 @@
 .subckt unit p n k=1
 C0 p n 'k*number'
 .ends
-.subckt top a b c d e
+.param vdd=1.9 k3=3.003
+.subckt top a b c d e f ltop=5
 CA a b 'number*5'
 CB a c 'NUMBER*4'
 CD a d '2p*number'
@@ -11,4 +12,11 @@ CF b c 1p
 CG c d '2*other'
 CH c d '5*number'
 X1 d e unit k=5
+X2 a e unit k='5*number'
+X3 b d unit k='5*other'
+X4 b d unit k='4*other'
+C20 b e 'ltop*number'
+C21 c e '1p*(1+v(vdd))'
+C22 a f 'k3+number'
+C23 b f '0*number'
 .ends

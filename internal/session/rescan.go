@@ -312,7 +312,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		}
 	}
 	r.mu.RUnlock()
-	designed := designedCaps(d, factor, func(yield func([2]int32)) {
+	designed := designedCaps(d, factor, co.EffectiveCapTolerance(), func(yield func([2]int32)) {
 		for _, t := range ts {
 			yield(t.ids)
 		}
@@ -374,7 +374,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 // designedCaps returns the designed capacitors of d between the net pairs
 // that pairs yields, whose values are multiples of factor ("" for
 // farads).
-func designedCaps(d *elab.Design, factor string, pairs func(yield func([2]int32))) []ir.Contributor {
+func designedCaps(d *elab.Design, factor string, rel float64, pairs func(yield func([2]int32))) []ir.Contributor {
 	want := map[[2]int32]bool{}
 	pairs(func(ids [2]int32) {
 		want[[2]int32{min(ids[0], ids[1]), max(ids[0], ids[1])}] = true
@@ -390,7 +390,7 @@ func designedCaps(d *elab.Design, factor string, pairs func(yield func([2]int32)
 			continue
 		}
 		v, f, ok := reduce.CapTerm(dev)
-		if !ok || f != factor {
+		if !ok || !reduce.SameFactor(f, factor, rel) {
 			continue
 		}
 		out = append(out, ir.Contributor{Name: dev.Path, Value: v, Loc: dev.Origin[0].Loc})

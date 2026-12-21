@@ -292,9 +292,10 @@
       "params": [
         {
           "name": "l",
-          "a": "l",
-          "b": "l",
-          "equal": true
+          "a": 1e-7,
+          "b": 1e-7,
+          "equal": true,
+          "delta": 0
         },
         {
           "name": "m",
@@ -312,9 +313,10 @@
         },
         {
           "name": "w",
-          "a": "w",
-          "b": "w",
-          "equal": true
+          "a": 0.000001,
+          "b": 0.000001,
+          "equal": true,
+          "delta": 0
         }
       ]
     },

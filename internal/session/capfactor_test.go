@@ -36,6 +36,11 @@ func TestCapsCommonFactor(t *testing.T) {
 	if page.Summary.TotalA != 1e-12 || page.Summary.CapsA != 4 {
 		t.Errorf("summary = %+v", page.Summary)
 	}
+	// Farads come first whatever the size of the multiples.
+	all, err := s.Caps(id, CapQuery{})
+	if err != nil || len(all.Rows) < 3 || all.Rows[0].Factor != "" {
+		t.Errorf("rows = %+v, %v", all.Rows, err)
+	}
 	started, err := s.Rescan(id, r.ID, "b", true)
 	if err != nil {
 		t.Fatal(err)

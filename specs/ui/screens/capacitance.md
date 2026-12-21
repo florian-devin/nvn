@@ -56,8 +56,8 @@ Net pairs compared `318` · Caps merged (A / B) `198 / 5,642` · Outside ±0.5 %
   `unit=pF`, `sort=ca:desc`, `sel=<expanded pair>`); the summary cards
   follow the ground-merge setting. Sorting by `|Δ|` compares absolute
   differences in farads, so that new pairs and relative changes order
-  together. Rows with a factor order by the difference of their numbers
-  and scale their *A vs B* bars on their own.
+  together. Rows with a factor come after the rows in farads, ordered by
+  their numbers, and scale their *A vs B* bars on their own.
 - An expanded row lists the four largest kept contributors per side; *show
   all* opens a dialog with the capacitors 200 per page, sorted by value or
   name. When the pair has more capacitors than `top_contributors`, the

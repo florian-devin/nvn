@@ -126,7 +126,12 @@ Evaluation rules:
   others MUST be replaced by their values during elaboration: `k*number` in
   an instance with `k=3` is kept as `3*number`, so that an instance with
   `k=5` on the other side differs. A name whose own definition uses an
-  undefined name is kept as it is.
+  undefined name is replaced by that definition, in the scope where it was
+  written (`k='3*number'` gives `3*number`), unless the result exceeds
+  10,000 nodes. Arguments of functions nvn does not know, `v(vdd)`, are
+  kept as written: they may name nets.
+- The parameters of the top cell (its header and its `.param` statements)
+  are in scope for its elements, with their default values.
 - Limits: expression length 64 KiB, nesting depth 256, parameter reference
   chain depth 1,000.
 
