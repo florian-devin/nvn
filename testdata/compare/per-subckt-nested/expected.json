@@ -393,7 +393,7 @@
       "kind": "blackbox",
       "a": {
         "path": "outer.X1",
-        "model": "inner",
+        "model": "outer.inner",
         "kind": "blackbox",
         "nets": {
           "x": "outer.a",
@@ -405,7 +405,7 @@
       },
       "b": {
         "path": "outer.X1",
-        "model": "inner",
+        "model": "outer.inner",
         "kind": "blackbox",
         "nets": {
           "x": "outer.a",
@@ -532,7 +532,7 @@
       "kind": "blackbox",
       "a": {
         "path": "other.X1",
-        "model": "inner",
+        "model": "other.inner",
         "kind": "blackbox",
         "nets": {
           "x": "other.a",
@@ -544,7 +544,7 @@
       },
       "b": {
         "path": "other.X1",
-        "model": "inner",
+        "model": "other.inner",
         "kind": "blackbox",
         "nets": {
           "x": "other.a",

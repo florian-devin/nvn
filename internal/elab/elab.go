@@ -236,7 +236,8 @@ type Options struct {
 	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
 	Cell *ir.Subckt
 	// Leaves keeps the subcircuit instances of the top cell as black-box
-	// devices whose model is the instantiated cell (per-subcircuit mode).
+	// devices whose model is the path of the instantiated cell
+	// (per-subcircuit mode).
 	Leaves bool
 	// CapHook, when set, is called for every parasitic capacitance pair of
 	// a cell body as it is placed: the cell, the instance path ("" at the
@@ -340,17 +341,6 @@ func (e *elaborator) child(s *ir.Subckt, el *ir.Element) *ir.Subckt {
 		}
 	}
 	return lookupSub(e.nl.Subckts, el.Master, el.Spectre)
-}
-
-// Visible reports whether an instance written in cell from that names def
-// refers to def: no definition closer to from has the same name.
-func Visible(from, def *ir.Subckt) bool {
-	for c := from; c != nil; c = c.Parent {
-		if d := lookupSub(c.Subckts, def.Name, def.Spectre); d != nil {
-			return d == def
-		}
-	}
-	return def.Parent == nil
 }
 
 func lookupSub(m map[string]*ir.Subckt, name string, spectre bool) *ir.Subckt {
@@ -938,9 +928,10 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		scaleGeometry(dev.Params, sh.e.scale)
 	}
 	var ports []string
+	cell := ""
 	if dev.Kind == ir.KindBlackBox {
 		if c := sh.e.child(f.cell, el); c != nil {
-			ports = c.Ports
+			ports, cell = c.Ports, c.Path()
 		}
 	}
 	nodes := el.Nodes
@@ -969,6 +960,11 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 				sh.swapOrder = append(sh.swapOrder, k)
 			}
 		}
+	}
+	if cell != "" && sh.e.o.Leaves {
+		// Two cells of the same name nested in different cells, or one
+		// nested and one not, are different cells.
+		dev.Model = cell
 	}
 	if el.Sub != "" && el.Kind == ir.KindBJT && len(nodes) == 3 {
 		dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})

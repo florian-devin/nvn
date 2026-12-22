@@ -253,3 +253,37 @@ func TestAllCellsNestedDefinitions(t *testing.T) {
 	r := run(t, a, b, 2)
 	wantCells(t, r, map[string]string{"u/u": "identical", "u.used/u.used": "differs", "u.spare/u.spare": "differs", "v/v": "identical"})
 }
+
+// Two instances that refer to cells not paired with each other differ,
+// even when nothing in these cells makes a device row.
+func TestPerSubcktNestedAgainstTopLevel(t *testing.T) {
+	inner := func(body string) string { return ".subckt inner x y\n" + body + ".ends inner\n" }
+	outer := func(in string) string { return ".subckt outer a b\n" + in + "X1 a b inner\nR9 a b 1\n.ends outer\n" }
+	top := ".subckt top p q\nX1 p q outer\n.ends top\n"
+	para := func(c string) string { return inner("Ra x x:1 1\nRb y y:1 1\nC1 x:1 y:1 " + c + "\n") }
+	useBoth := ".subckt top p q\nX1 p q outer\nX2 p q inner\n.ends top\n"
+	same := inner("R1 x y 7\n")
+	for _, c := range []struct{ name, a, b string }{
+		{"parasitics", outer(para("1p")) + top, para("9p") + outer("") + top},
+		{"source", outer(inner("V1 x y 1\n")) + same + useBoth, same + outer("") + useBoth},
+		{"empty", same + outer("") + useBoth, same + outer(inner("")) + useBoth},
+	} {
+		for _, x := range [][2]string{{c.a, c.b}, {c.b, c.a}} {
+			r := run(t, "* t\n"+x[0], "* t\n"+x[1], 2, "hierarchy=per_subckt")
+			if r.Summary.Differences == 0 || !strings.Contains(changedDevices(r), "outer.X1") {
+				t.Errorf("%s: differences: %q", c.name, changedDevices(r))
+			}
+		}
+	}
+	// cell_map pairs them.
+	r := run(t, "* t\n"+outer(same)+top, "* t\n"+same+outer("")+top, 1, "hierarchy=per_subckt", "cell_map=outer.inner=inner")
+	if got := changedDevices(r); got != "" {
+		t.Errorf("cell_map: %s", got)
+	}
+	// An empty cell nested in a renamed cell is the same black box.
+	a := "* t\n" + outer(inner("")) + top
+	r = run(t, a, strings.ReplaceAll(a, "outer", "shell"), 1, "hierarchy=per_subckt", "cell_map=outer=shell")
+	if got := changedDevices(r); got != "" {
+		t.Errorf("renamed parent: %s", got)
+	}
+}

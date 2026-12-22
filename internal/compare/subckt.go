@@ -120,6 +120,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 	}
 	bs := map[scopedName]*bdef{}
 	bPaths := map[string]*bdef{}
+	byDef := map[*ir.Subckt]*bdef{}
 	var bOrder []*bdef
 	addB := func(d *bdef) {
 		bs[scopedName{d.s.Parent, key(d.s.Name)}] = d
@@ -127,6 +128,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		if k := key(d.s.Path()); d.s.Parent == nil || bPaths[k] == nil {
 			bPaths[k] = d
 		}
+		byDef[d.s] = d
 		bOrder = append(bOrder, d)
 	}
 	for _, u := range hb.Used {
@@ -197,24 +199,41 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Path(), State: CellUnused}, b: d.s})
 		}
 	}
-	// Model map: a child instance is a black box whose model is its cell;
-	// paired cells with other names map like models. Black-box pins are
-	// named after the ports of their cell; when a pair anchors its ports by
-	// position, B pins take the A port names. A cell sees the pairs of
-	// top-level definitions, and those nested in it or in the cells around
-	// it, which hide top-level ones of the same name.
-	type portRole struct {
-		cell  *ir.Subckt
-		roles map[string]string
+	listedA := map[*ir.Subckt]bool{}
+	for _, p := range pairs {
+		if p.a != nil {
+			listedA[p.a] = true
+		}
 	}
-	var renamed []pair
-	var ported []portRole
+	// Model map: a child instance is a black box whose model is the path of
+	// its cell; paired cells with other paths map like models. Instances of
+	// cells that are not paired keep different models, so they differ.
+	// Black-box pins are named after the ports of their cell; when a pair
+	// anchors its ports by position, B pins take the A port names.
+	renamed := map[string]string{}
+	portRoles := map[string]map[string]string{}
+	rename := func(a, b *ir.Subckt) {
+		if key(a.Path()) != key(b.Path()) {
+			renamed[strings.ToLower(a.Path())] = b.Path()
+		}
+	}
 	for _, p := range pairs {
 		if p.a == nil || p.b == nil {
 			continue
 		}
-		if key(p.a.Name) != key(p.b.Name) {
-			renamed = append(renamed, p)
+		rename(p.a, p.b)
+		// Black boxes nested in paired cells are not compared, but they
+		// are the same cell when they have the same name.
+		if len(p.a.Subckts) > 0 && len(p.b.Subckts) > 0 && key(p.a.Path()) != key(p.b.Path()) {
+			inB := map[string]*ir.Subckt{}
+			for _, s := range p.b.Subckts {
+				inB[key(s.Name)] = s
+			}
+			for _, s := range p.a.Subckts {
+				if t := inB[key(s.Name)]; t != nil && !listedA[s] && byDef[t] == nil {
+					rename(s, t)
+				}
+			}
 		}
 		if p.State == CellUnused || len(portMap(nil, p.a, p.b, key)) == 0 {
 			continue
@@ -223,43 +242,24 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		for i, port := range p.b.Ports {
 			roles[port] = p.a.Ports[i]
 		}
-		ported = append(ported, portRole{p.b, roles})
+		portRoles[key(p.b.Path())] = roles
 	}
-	newModelMap := func(from *ir.Subckt) map[string]string {
+	// modelMap is the model map of one cell: only the entries its devices
+	// use, so that the cost does not grow with the number of cells.
+	modelMap := func(d *elab.Design) map[string]string {
 		out := maps.Clone(o.ModelMap)
 		if out == nil {
 			out = map[string]string{}
 		}
-		for _, p := range renamed {
-			if elab.Visible(from, p.a) {
-				out[p.a.Name] = p.b.Name
+		if len(renamed) > 0 {
+			for i := range d.Devices {
+				m := d.Devices[i].Model
+				if b, ok := renamed[strings.ToLower(m)]; ok {
+					out[m] = b
+				}
 			}
 		}
 		return out
-	}
-	newPortRoles := func(from *ir.Subckt) map[string]map[string]string {
-		out := map[string]map[string]string{}
-		for _, r := range ported {
-			if elab.Visible(from, r.cell) {
-				out[key(r.cell.Name)] = r.roles
-			}
-		}
-		return out
-	}
-	// The cells without nested definitions around share the same maps.
-	nests := func(s *ir.Subckt) bool { return s != nil && (s.Parent != nil || len(s.Subckts) > 0) }
-	modelMap, portRoles := newModelMap(nil), newPortRoles(nil)
-	modelMapIn := func(s *ir.Subckt) map[string]string {
-		if nests(s) {
-			return newModelMap(s)
-		}
-		return modelMap
-	}
-	portRolesIn := func(s *ir.Subckt) map[string]map[string]string {
-		if nests(s) {
-			return newPortRoles(s)
-		}
-		return portRoles
 	}
 	var subs []*Compare
 	compared := make([][2]string, len(pairs))
@@ -275,7 +275,6 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 			continue
 		}
 		sub := &Compare{Options: o, pool: c.pool, cards: c.cards}
-		sub.Options.ModelMap = modelMapIn(p.a)
 		sub.Options.NetMap = portMap(o.NetMap, p.a, p.b, key)
 		sub.Options.DeviceMap, sub.deviceMapShown = cellDeviceMap(o.DeviceMap, devMapCell, i, p.A, p.B)
 		elabCell := func(nl *ir.Netlist, s *ir.Subckt, po *parse.Options) *elab.Design {
@@ -288,7 +287,8 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 		sub.A.Design = elabCell(a, p.a, env.ParseA)
 		sub.B.Design = elabCell(b, p.b, env.ParseB)
-		renamePins(sub.B.Design, portRolesIn(p.b), key)
+		sub.Options.ModelMap = modelMap(sub.A.Design)
+		renamePins(sub.B.Design, portRoles, key)
 		if fold {
 			// Black-box pins are named after ports: compare them without case.
 			for _, d := range []*elab.Design{sub.A.Design, sub.B.Design} {

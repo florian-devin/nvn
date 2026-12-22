@@ -57,7 +57,8 @@ Compares cell **definitions** pairwise, like hierarchical LVS.
   (`{ "outer.inner" = "outer.core" }`, or `= "inner"` for a top-level cell).
   A nested definition is compared with the default parameters of the cells
   that enclose it. It is not paired automatically with a top-level
-  definition.
+  definition: the instances of two cells of the same name that are not
+  paired with each other differ (`outer.inner` against `inner`).
 - **REQ-CMP-021** Per-subcircuit mode requires both sides to define the
   compared cells. If one side is flat, the option is disabled in the UI with
   the reason ("B is flat: only *Flatten both* is available") and refused in
@@ -163,9 +164,9 @@ Mode 2 is implemented in `internal/compare/subckt.go`:
   `path:outer` also selects the cells nested in `outer`, and `cell=outer`
   only its own devices; a `device_map` entry belongs to the innermost
   cell it names.
-- Inside a cell, `model_map` and the port names of the black boxes follow
-  the scope of the instance: a nested definition hides a top-level one of
-  the same name.
+- The model of a black box is the path of the cell its instance refers to,
+  nested definitions first: instances of cells that are not paired have
+  different models, so they never compare as identical.
 - The `cells` table of the result lists every pair with its status
   (`identical`, `differs`, `a-only`, `b-only`, `unused`), devices,
   instances and differences. The `subcircuits` table
