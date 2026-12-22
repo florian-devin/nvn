@@ -1,0 +1,847 @@
+{
+  "schema": "nvn.result/1",
+  "version": "1.0.0",
+  "inputs": {
+    "a": {
+      "files": [
+        {
+          "path": "./a/top.cir",
+          "dialect": "spice",
+          "size": 283,
+          "entry": true,
+          "mode": "full",
+          "sha256": "5f196fc1e50994bed30243db08afdac45143e11885415f8348383fa0e3a81522"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    },
+    "b": {
+      "files": [
+        {
+          "path": "./b/top.cir",
+          "dialect": "spice",
+          "size": 283,
+          "entry": true,
+          "mode": "full",
+          "sha256": "16ee9174444105034f3fb799121fd61ac64a2d6c21381e5d40a0414e8886444a"
+        }
+      ],
+      "top": "top",
+      "top_reason": "only-root"
+    }
+  },
+  "options": {
+    "preset": "Schematic vs post-layout",
+    "ignore_instance_names": false,
+    "net_names": "exact",
+    "hierarchy": "per_subckt",
+    "match_model": true,
+    "net_map": {},
+    "model_map": {},
+    "cell_map": {},
+    "partial_match_threshold": 0.5,
+    "name_case": "auto",
+    "path_separators": [
+      ".",
+      "/"
+    ],
+    "normalize_busbits": true,
+    "strip_bang": true,
+    "merge_ground_aliases": true,
+    "ground_aliases": [
+      "0",
+      "gnd",
+      "gnd!"
+    ],
+    "shorts": [],
+    "param_aliases": {},
+    "param_defaults": {
+      "any": {
+        "m": 1
+      },
+      "mos": {
+        "m": 1,
+        "nf": 1
+      }
+    },
+    "mos_width_convention": "total",
+    "apply_scale": true,
+    "parasitic_resistors": "fold",
+    "min_cap": 1e-17,
+    "drop_shorted_devices": true,
+    "merge_caps": true,
+    "merge_series_r": false,
+    "merge_parallel_r": false,
+    "merge_parallel_mos": true,
+    "merge_series_mos": false,
+    "exclude_sources": true,
+    "tolerance": 0.005,
+    "tolerance_per_param": {},
+    "abs_tolerance_per_param": {},
+    "ignore_params": [
+      "ad",
+      "as",
+      "pd",
+      "ps",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "compare_params": [],
+    "ignore_params_for": [],
+    "cap_tolerance": 0.005,
+    "cap_abs_tolerance": 1e-17,
+    "cap_ground_names": [
+      "0",
+      "gnd",
+      "gnd!",
+      "vss",
+      "vss!"
+    ],
+    "res_tolerance": 0.005,
+    "res_abs_tolerance": 1,
+    "top_contributors": 16,
+    "exclude": [],
+    "compare_mode": "auto",
+    "sections": [],
+    "section_map": {},
+    "bin_range_params": [
+      "lmin",
+      "lmax",
+      "wmin",
+      "wmax",
+      "nfinmin",
+      "nfinmax",
+      "nfmin",
+      "nfmax"
+    ],
+    "compare_section_params": true,
+    "model_param_defaults": [],
+    "model_cards": "flag",
+    "compare_settings": true,
+    "compare_library_params": false,
+    "option_map": {},
+    "ignore_options": [
+      "post",
+      "probe",
+      "list",
+      "node",
+      "ingold",
+      "numdgt",
+      "measform",
+      "search"
+    ],
+    "ignore_global_params": []
+  },
+  "run": {
+    "option_origins": {
+      "cap_tolerance": "preset \"Schematic vs post-layout\"",
+      "hierarchy": "command line",
+      "ignore_instance_names": "preset \"Schematic vs post-layout\"",
+      "ignore_options": "preset \"Schematic vs post-layout\"",
+      "ignore_params": "preset \"Schematic vs post-layout\"",
+      "merge_caps": "preset \"Schematic vs post-layout\"",
+      "merge_parallel_mos": "preset \"Schematic vs post-layout\"",
+      "min_cap": "preset \"Schematic vs post-layout\"",
+      "net_names": "preset \"Schematic vs post-layout\"",
+      "parasitic_resistors": "preset \"Schematic vs post-layout\"",
+      "tolerance": "preset \"Schematic vs post-layout\""
+    }
+  },
+  "summary": {
+    "topology": "matches",
+    "differences": 1,
+    "devices": {
+      "total": 8,
+      "matched": 8,
+      "by_status": {
+        "identical": 7,
+        "mismatch": 1
+      },
+      "devices_a": 8,
+      "devices_b": 8,
+      "by_method": {
+        "anchor-name": 8
+      }
+    },
+    "nets": {
+      "nets_a": 10,
+      "nets_b": 10,
+      "paired": 10,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "by_method": {
+        "anchor-port": 10
+      }
+    },
+    "capacitance": {
+      "pairs": 1,
+      "outside": 0,
+      "caps_a": 1,
+      "caps_b": 1,
+      "total_a": 1e-15,
+      "total_b": 1e-15
+    },
+    "resistance": {
+      "compared": false,
+      "reason": "neither side has parasitic resistors",
+      "nets": 0,
+      "outside": 0,
+      "resistors_a": 0,
+      "resistors_b": 0,
+      "total_a": 0,
+      "total_b": 0
+    },
+    "matching": {
+      "rounds": 5,
+      "tie_breaks": 0,
+      "partial": 0,
+      "votes": 0,
+      "heuristic_pairs": 0,
+      "edge_visits": 64
+    },
+    "scope": [],
+    "a": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 8
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "b": {
+      "elaboration": {
+        "instances": 0,
+        "devices": 8
+      },
+      "normalization": {},
+      "reduction": {
+        "shorted_devices": 0,
+        "merged_caps": 0,
+        "merged_series_r": 0,
+        "merged_parallel_r": 0,
+        "merged_mos": 0,
+        "merged_mos_stacks": 0
+      },
+      "parasitic_endpoints": {
+        "section": 0,
+        "naming": 0,
+        "network": 0
+      },
+      "parasitic_resistors": 0,
+      "caps_below_min_cap": 0
+    },
+    "settings": {
+      "compared": true,
+      "rows": 0,
+      "identical": 0,
+      "mismatch": 0,
+      "a_only": 0,
+      "b_only": 0,
+      "waived": 0,
+      "ignored": 0,
+      "differences": 0,
+      "options": 0,
+      "params": 0
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "LIB-I-MODE",
+      "severity": "info",
+      "side": "",
+      "message": "netlists: A is not a library (it defines only subcircuits and no model (a cell library))"
+    }
+  ],
+  "devices": [
+    {
+      "id": 0,
+      "underlying_status": "identical",
+      "kind": "blackbox",
+      "a": {
+        "path": "top.X1",
+        "model": "outer",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:16:1"
+        ]
+      },
+      "b": {
+        "path": "top.X1",
+        "model": "outer",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:16:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": null
+    },
+    {
+      "id": 1,
+      "underlying_status": "identical",
+      "kind": "blackbox",
+      "a": {
+        "path": "top.X2",
+        "model": "outer",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:17:1"
+        ]
+      },
+      "b": {
+        "path": "top.X2",
+        "model": "outer",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:17:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "w",
+          "a": 6,
+          "b": 6,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "underlying_status": "identical",
+      "kind": "blackbox",
+      "a": {
+        "path": "top.X3",
+        "model": "other",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:18:1"
+        ]
+      },
+      "b": {
+        "path": "top.X3",
+        "model": "other",
+        "kind": "blackbox",
+        "nets": {
+          "a": "top.p",
+          "b": "top.q"
+        },
+        "source": [
+          "0:18:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": null
+    },
+    {
+      "id": 3,
+      "underlying_status": "identical",
+      "kind": "blackbox",
+      "a": {
+        "path": "outer.X1",
+        "model": "outer.inner",
+        "kind": "blackbox",
+        "nets": {
+          "x": "outer.a",
+          "y": "outer.b"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "b": {
+        "path": "outer.X1",
+        "model": "outer.inner",
+        "kind": "blackbox",
+        "nets": {
+          "x": "outer.a",
+          "y": "outer.b"
+        },
+        "source": [
+          "0:7:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": null
+    },
+    {
+      "id": 4,
+      "underlying_status": "mismatch",
+      "kind": "res",
+      "a": {
+        "path": "outer.inner.R1",
+        "kind": "res",
+        "nets": {
+          "n": "outer.inner.y",
+          "p": "outer.inner.x"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "b": {
+        "path": "outer.inner.R1",
+        "kind": "res",
+        "nets": {
+          "n": "outer.inner.y",
+          "p": "outer.inner.x"
+        },
+        "source": [
+          "0:4:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "mismatch",
+      "changed": [
+        "r"
+      ],
+      "delta_max": 1.3571428571428572,
+      "summary": "r 42 → 99 Ω",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 42,
+          "b": 99,
+          "equal": false,
+          "delta": 1.3571428571428572
+        }
+      ],
+      "terminals": [
+        {
+          "role": "p",
+          "a": "outer.inner.x",
+          "b": "outer.inner.x",
+          "paired": true,
+          "method": "anchor-port"
+        },
+        {
+          "role": "n",
+          "a": "outer.inner.y",
+          "b": "outer.inner.y",
+          "paired": true,
+          "method": "anchor-port"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "underlying_status": "identical",
+      "kind": "res",
+      "a": {
+        "path": "outer.inner.R2",
+        "kind": "res",
+        "nets": {
+          "n": "outer.inner.y",
+          "p": "outer.inner.x"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "b": {
+        "path": "outer.inner.R2",
+        "kind": "res",
+        "nets": {
+          "n": "outer.inner.y",
+          "p": "outer.inner.x"
+        },
+        "source": [
+          "0:5:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "r",
+          "a": 5,
+          "b": 5,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "underlying_status": "identical",
+      "kind": "blackbox",
+      "a": {
+        "path": "other.X1",
+        "model": "other.inner",
+        "kind": "blackbox",
+        "nets": {
+          "x": "other.a",
+          "y": "other.b"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "b": {
+        "path": "other.X1",
+        "model": "other.inner",
+        "kind": "blackbox",
+        "nets": {
+          "x": "other.a",
+          "y": "other.b"
+        },
+        "source": [
+          "0:13:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": null
+    },
+    {
+      "id": 7,
+      "underlying_status": "identical",
+      "kind": "cap",
+      "a": {
+        "path": "other.inner.C1",
+        "kind": "cap",
+        "nets": {
+          "n": "other.inner.y",
+          "p": "other.inner.x"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "b": {
+        "path": "other.inner.C1",
+        "kind": "cap",
+        "nets": {
+          "n": "other.inner.y",
+          "p": "other.inner.x"
+        },
+        "source": [
+          "0:11:1"
+        ]
+      },
+      "method": "anchor-name",
+      "class_size": 2,
+      "status": "identical",
+      "delta_max": 0,
+      "summary": "",
+      "explanation": "Matched by name — 2/2 terminals, same model. Same name.",
+      "params": [
+        {
+          "name": "c",
+          "a": 1e-15,
+          "b": 1e-15,
+          "equal": true,
+          "delta": 0
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "net_a": "top.p",
+      "net_b": "top.p",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "top.q",
+      "net_b": "top.q",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 3,
+      "pins_b": 3,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "outer.a",
+      "net_b": "outer.a",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "outer.b",
+      "net_b": "outer.b",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "outer.inner.x",
+      "net_b": "outer.inner.x",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "outer.inner.y",
+      "net_b": "outer.inner.y",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 2,
+      "pins_b": 2,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "other.a",
+      "net_b": "other.a",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "other.b",
+      "net_b": "other.b",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 0,
+      "ctotal_b": 0,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "other.inner.x",
+      "net_b": "other.inner.x",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 1e-15,
+      "ctotal_b": 1e-15,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    },
+    {
+      "net_a": "other.inner.y",
+      "net_b": "other.inner.y",
+      "method": "anchor-port",
+      "port": true,
+      "pins_a": 1,
+      "pins_b": 1,
+      "ctotal_a": 1e-15,
+      "ctotal_b": 1e-15,
+      "rtotal_a": 0,
+      "rtotal_b": 0,
+      "rcount_a": 0,
+      "rcount_b": 0
+    }
+  ],
+  "capacitance": [
+    {
+      "a": {
+        "nets": [
+          "other.inner.x",
+          "other.inner.y"
+        ],
+        "sum": {
+          "f": 1e-15,
+          "units_1e-24": "1000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "other.inner.C1",
+            "value": 1e-15,
+            "source": "0:11:1"
+          }
+        ]
+      },
+      "b": {
+        "nets": [
+          "other.inner.x",
+          "other.inner.y"
+        ],
+        "sum": {
+          "f": 1e-15,
+          "units_1e-24": "1000000000"
+        },
+        "count": 1,
+        "top": [
+          {
+            "name": "other.inner.C1",
+            "value": 1e-15,
+            "source": "0:11:1"
+          }
+        ]
+      },
+      "c_a": 1e-15,
+      "c_b": 1e-15,
+      "delta": 0,
+      "outside": false
+    }
+  ],
+  "subcircuits": [],
+  "cells": [
+    {
+      "cell_a": "top",
+      "cell_b": "top",
+      "status": "identical",
+      "differences": 0,
+      "devices_a": 3,
+      "devices_b": 3,
+      "instances_a": 1,
+      "instances_b": 1
+    },
+    {
+      "cell_a": "outer",
+      "cell_b": "outer",
+      "status": "identical",
+      "differences": 0,
+      "devices_a": 1,
+      "devices_b": 1,
+      "instances_a": 2,
+      "instances_b": 2
+    },
+    {
+      "cell_a": "outer.inner",
+      "cell_b": "outer.inner",
+      "status": "differs",
+      "differences": 1,
+      "devices_a": 2,
+      "devices_b": 2,
+      "instances_a": 2,
+      "instances_b": 2
+    },
+    {
+      "cell_a": "other",
+      "cell_b": "other",
+      "status": "identical",
+      "differences": 0,
+      "devices_a": 1,
+      "devices_b": 1,
+      "instances_a": 1,
+      "instances_b": 1
+    },
+    {
+      "cell_a": "other.inner",
+      "cell_b": "other.inner",
+      "status": "identical",
+      "differences": 0,
+      "devices_a": 1,
+      "devices_b": 1,
+      "instances_a": 1,
+      "instances_b": 1
+    }
+  ]
+}

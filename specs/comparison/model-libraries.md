@@ -441,9 +441,10 @@ cards themselves are loaded, a change in a card is otherwise invisible.
 - **Macro-model subcircuits.** The subcircuit definitions of each section
   pair are compared by the all-cells pipeline (REQ-CMP-022) run on the
   two sections' netlists, so models and parameters resolve in the
-  section. A top-level definition named like a device (`nch_rf`, which
+  section. A definition named like a device (`nch_rf`, which
   netlist mode reads as a transistor and keeps as a black box) is
-  compared as a cell. Each cell is compared in every section that reaches
+  compared as a cell. A definition nested in another gives a row of
+  its own, named by its path (`nch_rf.core`). Each cell is compared in every section that reaches
   it: the optional reuse of identical cells across sections is not done.
   Section pairs are compared one after the other, each on the whole pool.
 - **Ports** are compared by order and name (the name-case rule): a

@@ -1,0 +1,19 @@
+* b: cells nested in other cells
+.subckt outer a b w=5
+.subckt inner x y
+R1 x y 99
+R2 x y 'w'
+.ends inner
+X1 a b inner
+.ends outer
+.subckt other a b
+.subckt inner x y
+C1 x y 1f
+.ends inner
+X1 a b inner
+.ends other
+.subckt top p q
+X1 p q outer
+X2 p q outer w=6
+X3 p q other
+.ends top

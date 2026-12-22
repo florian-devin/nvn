@@ -49,6 +49,18 @@ Compares cell **definitions** pairwise, like hierarchical LVS.
 - Each cell pair is compared on its own: ports anchor by name (falling back to
   position when names differ but counts are equal), and child instances are
   leaf devices of kind `blackbox` whose model is the child cell's pair key.
+- A definition **nested** in another cell is a cell of its own, named by its
+  path (`outer.inner`), so that two cells `inner` nested in different cells
+  are not confused. It is paired with the definition of the same name nested
+  in the counterpart of the enclosing cell, whatever the name of that
+  counterpart; `cell_map` names it by path
+  (`{ "outer.inner" = "outer.core" }`, or `= "inner"` for a top-level cell).
+  A nested definition is compared with the default parameters of the cells
+  that enclose it. It is not paired automatically with a top-level
+  definition: the instances of two cells of the same name that are not
+  paired with each other differ (`outer.inner` against `inner`).
+  `cell_map` pairs compared cells only: black boxes (an empty nested cell)
+  are paired with `model_map`, which also names nested cells by path.
 - **REQ-CMP-021** Per-subcircuit mode requires both sides to define the
   compared cells. If one side is flat, the option is disabled in the UI with
   the reason ("B is flat: only *Flatten both* is available") and refused in
@@ -64,15 +76,15 @@ library, flat cells extracted one by one — has no top cell (rule 6 above).
 - **REQ-CMP-022** When a side has no top cell (several roots, none named
   like the entry file, and neither a user top, a DSPF design nor
   top-level elements decide), the comparison
-  MUST compare every top-level subcircuit definition of A with the
-  definition of the same name on B, and the other way round, instead of
+  MUST compare every subcircuit definition of A (nested ones by path) with
+  the definition of the same name on B, and the other way round, instead of
   picking one root. It runs as the per-subcircuit mode (mode 2) with
   these differences:
   - it is chosen automatically, whatever `hierarchy` is set to, and
     reported with `CMP-I-ALL-CELLS` (the roots of each side without a top
     cell);
-  - every top-level definition that is not a black box is compared once,
-    whether instantiated or not: there are no `unused` cells, and a
+  - every definition that is not a black box, nor nested in one, is
+    compared once, whether instantiated or not: there are no `unused` cells, and a
     definition defined on one side only is `a-only` or `b-only`;
   - cells are paired by normalised name and `cell_map` only (no special
     pairing of two top cells), on both sides — a user top chosen for the
@@ -126,8 +138,8 @@ it, so users can locate where differences concentrate.
 
 Mode 2 is implemented in `internal/compare/subckt.go`:
 
-- `elab.Cells` chooses the top cell as in mode 1 and lists the top-level
-  definitions reachable from it, depth first, with the number of times
+- `elab.Cells` chooses the top cell as in mode 1 and lists the
+  definitions reachable from it, nested ones included, depth first, with the number of times
   each one is instantiated in the flattened hierarchy; the other
   definitions that are not black boxes are *unused*. A side whose top
   cell instantiates no subcircuit is flat: the mode is refused with
@@ -149,8 +161,14 @@ Mode 2 is implemented in `internal/compare/subckt.go`:
   comparisons are joined into one result: device paths, net names and
   capacitor names are prefixed with the cell name (`inv.MN1`, `inv.a`),
   so `path:inv` and `cell:inv` select a cell's devices, and the Devices,
-  Capacitance and Net mapping views work unchanged. Nested definitions
-  stay inside their parent and are not compared on their own.
+  Capacitance and Net mapping views work unchanged. The names of a nested
+  definition are prefixed with its path (`outer.inner.R1`), so
+  `path:outer` also selects the cells nested in `outer`, and `cell=outer`
+  only its own devices; a `device_map` entry belongs to the innermost
+  cell it names.
+- The model of a black box is the path of the cell its instance refers to,
+  nested definitions first: instances of cells that are not paired have
+  different models, so they never compare as identical.
 - The `cells` table of the result lists every pair with its status
   (`identical`, `differs`, `a-only`, `b-only`, `unused`), devices,
   instances and differences. The `subcircuits` table

@@ -159,10 +159,13 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 	for i, n := range d.Nets {
 		byName[n.Name] = int32(i)
 	}
-	keysOf := func(n *elab.Net) map[string]bool {
+	keysOf := func(n *elab.Net, cell string) map[string]bool {
 		ks := map[string]bool{n.Key: true}
 		for _, a := range n.Aliases {
-			_, local, _ := cutCell(a, perCell(&co))
+			local := a
+			if cell != "" {
+				local = strings.TrimPrefix(a, cell+".")
+			}
 			ks[local], ks[strings.ToLower(local)] = true, true
 		}
 		return ks
@@ -172,6 +175,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		keys [2]map[string]bool
 		cell string // per-subcircuit mode: the cell of the pair
 	}
+	cells := comparedCells(cmp, k)
 	var ts []target
 	for _, p := range targets {
 		i0, ok0 := byName[p[0]]
@@ -179,10 +183,11 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		if !ok0 || !ok1 {
 			continue
 		}
-		t := target{ids: [2]int32{i0, i1}, keys: [2]map[string]bool{keysOf(&d.Nets[i0]), keysOf(&d.Nets[i1])}}
+		t := target{ids: [2]int32{i0, i1}}
 		if perCell(&co) {
-			t.cell = cellOf(cmp, k, p[0])
+			t.cell, _ = cutCell(p[0], cells)
 		}
+		t.keys = [2]map[string]bool{keysOf(&d.Nets[i0], t.cell), keysOf(&d.Nets[i1], t.cell)}
 		ts = append(ts, t)
 	}
 	// Step 0: which cell bodies hold the pairs.
@@ -208,7 +213,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 				t := &ts[i]
 				if t.keys[0][flat[0]] && t.keys[1][flat[1]] || t.keys[0][flat[1]] && t.keys[1][flat[0]] {
 					mu.Lock()
-					occ = append(occ, occurrence{cell: c.Name, prefix: prefix, local: local})
+					occ = append(occ, occurrence{cell: c.Path(), prefix: prefix, local: local})
 					if probe[c.Name] == nil {
 						probe[c.Name] = map[string]bool{}
 					}
@@ -222,17 +227,17 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		elab.Elaborate(nl, eo)
 	}
 	byCell := map[string][]int{}
-	var cells []string
+	var bodies []string
 	for i, t := range ts {
 		if _, ok := byCell[t.cell]; !ok {
-			cells = append(cells, t.cell)
+			bodies = append(bodies, t.cell)
 		}
 		byCell[t.cell] = append(byCell[t.cell], i)
 	}
 	if factor != "" {
-		cells = nil
+		bodies = nil
 	}
-	for _, c := range cells {
+	for _, c := range bodies {
 		elaborate(c, byCell[c])
 		if err := j.ctx.Err(); err != nil {
 			return nil, 0, false, err
@@ -428,54 +433,60 @@ func (s *Session) capElement(_ *run, st *store, cmp *compare.Compare, k int, nl 
 
 func perCell(o *compare.Options) bool { return o.Hierarchy == "per_subckt" }
 
-// cutCell splits a cell-prefixed name of the per-subcircuit mode.
-func cutCell(name string, per bool) (cell, local string, ok bool) {
-	if !per {
-		return "", name, false
+// cellNames are the cell names of both sides of a per-subcircuit result.
+func cellNames(rows []compare.CellRow) map[string]bool {
+	out := map[string]bool{}
+	for _, x := range rows {
+		out[x.CellA], out[x.CellB] = true, true
 	}
-	cell, local, ok = strings.Cut(name, ".")
-	if !ok {
-		return "", name, false
-	}
-	return cell, local, true
+	return out
 }
 
-// cellOf returns the cell of a net name in per-subcircuit mode: the
-// longest compared cell name that prefixes it.
-func cellOf(c *compare.Compare, k int, name string) string {
-	best := ""
+// cutCell splits a cell-prefixed name of the per-subcircuit mode after the
+// longest cell name that prefixes it ("outer.inner" for a net of the cell
+// inner nested in outer); cell is "" when there is none.
+func cutCell(name string, cells map[string]bool) (cell, local string) {
+	for k := strings.LastIndexByte(name, '.'); k > 0; k = strings.LastIndexByte(name[:k], '.') {
+		if cells[name[:k]] {
+			return name[:k], name[k+1:]
+		}
+	}
+	return "", name
+}
+
+// comparedCells are the names of the compared cells of side k.
+func comparedCells(c *compare.Compare, k int) map[string]bool {
+	out := map[string]bool{}
 	for _, p := range c.Cells {
-		n := p.A
-		if k == 1 {
-			n = p.B
-		}
-		if n != "" && len(n) > len(best) && strings.HasPrefix(name, n+".") {
-			best = n
+		if k == 0 {
+			out[p.A] = true
+		} else {
+			out[p.B] = true
 		}
 	}
-	return best
+	return out
 }
 
-// findCell returns a cell definition by name ("" for the top level).
-func findCell(nl *ir.Netlist, name string) *ir.Subckt {
-	if name == "" {
+// findCell returns a cell definition by path ("" for the top level).
+func findCell(nl *ir.Netlist, path string) *ir.Subckt {
+	if path == "" {
 		return nl.Top
 	}
-	if c, ok := nl.Subckts[name]; ok {
-		return c
-	}
-	if c, ok := nl.Subckts[ir.Key(name)]; ok {
-		return c
-	}
-	return nil
+	return nl.SubcktByPath(path)
 }
 
-// eachScope calls f on the top level and every top-level definition.
+// eachScope calls f on the top level and every definition, nested ones
+// too.
 func eachScope(nl *ir.Netlist, f func(*ir.Subckt)) {
 	f(nl.Top)
-	for _, c := range nl.Subckts {
-		f(c)
+	var walk func(m map[string]*ir.Subckt)
+	walk = func(m map[string]*ir.Subckt) {
+		for _, c := range m {
+			f(c)
+			walk(c.Subckts)
+		}
 	}
+	walk(nl.Subckts)
 }
 
 func samePair(a, b [2]string, spectre bool) bool {

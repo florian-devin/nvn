@@ -281,6 +281,27 @@ func TestLibraryCellTopology(t *testing.T) {
 	}
 }
 
+// A definition nested in a macro-model cell is a row of its own, also when
+// it is named like a device.
+//
+// Covers: REQ-CMP-087
+func TestLibraryNestedCell(t *testing.T) {
+	for _, inner := range []string{"core", "nch_core"} {
+		tmp := t.TempDir()
+		lib := func(r string) string {
+			return ".lib tt\n.model nch nmos level=54\n.subckt wrap d s\n.subckt " + inner + " x y\nR1 x y " + r +
+				"\n.ends\nX1 d s " + inner + "\n.ends\n.endl tt\n"
+		}
+		a := writeFile(t, filepath.Join(tmp, "a", "m.lib"), lib("42"))
+		b := writeFile(t, filepath.Join(tmp, "b", "m.lib"), lib("99"))
+		e, out, errb := env([]string{"compare", a, b}, nil)
+		if code := Main(e); code != ExitDifferences || !strings.Contains(out.String(), "Subcircuits  1 identical, 1 mismatch") ||
+			!strings.Contains(out.String(), "wrap."+inner) {
+			t.Errorf("%s: exit %d\n%s%s", inner, code, out.String(), errb.String())
+		}
+	}
+}
+
 // Library mode uses the same summary limits.
 func TestLibrarySummaryLimits(t *testing.T) {
 	_, out, _ := libCase(t, "lib-corner-param", "--max-differences", "1")

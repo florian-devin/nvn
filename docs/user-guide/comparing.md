@@ -41,7 +41,8 @@ warning says how many pairs depend on them.
 By default both sides are flattened (`hierarchy = "flatten"`). With
 `hierarchy = "per_subckt"`, each subcircuit of A is compared with the
 subcircuit of B of the same name (or `cell_map`), once, instead of every
-instance.
+instance. A subcircuit defined inside another one is compared too, under
+the name `outer.inner`.
 
 ### Files without a top cell
 

@@ -236,17 +236,18 @@ type Options struct {
 	// Cell, when set, is elaborated as the top cell (per-subcircuit mode).
 	Cell *ir.Subckt
 	// Leaves keeps the subcircuit instances of the top cell as black-box
-	// devices whose model is the instantiated cell (per-subcircuit mode).
+	// devices whose model is the path of the instantiated cell
+	// (per-subcircuit mode).
 	Leaves bool
 	// CapHook, when set, is called for every parasitic capacitance pair of
 	// a cell body as it is placed: the cell, the instance path ("" at the
 	// top), the pair's local net names and the keys of the flat nets they
 	// land on. It is called from several workers (capacitance re-scan).
 	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
-	// AllCells makes Cells list every top-level definition, walked from
+	// AllCells makes Cells list every definition, walked from
 	// every root, instead of the cells below one top cell (REQ-CMP-022).
 	AllCells bool
-	// NamedCells compares top-level definitions named like a device
+	// NamedCells compares definitions named like a device
 	// (nch_rf) as cells instead of black boxes: the macro-model wrappers
 	// of a library comparison (REQ-CMP-087).
 	NamedCells bool
@@ -384,7 +385,7 @@ func (e *elaborator) blackbox(s *ir.Subckt) bool {
 	if s.Body != ir.BodyFull || len(s.Elements) == 0 && len(s.Subckts) == 0 && s.Parasitics == nil {
 		return true
 	}
-	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && (!e.o.NamedCells || s.Parent != nil) {
+	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && !e.o.NamedCells {
 		return true
 	}
 	for _, g := range e.o.BlackboxCells {
@@ -622,14 +623,7 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 	outs := make([]*shard, len(shards))
 	e.o.Pool.For(len(shards), func(i int) {
 		sh := newShard(e)
-		// The top cell has its own parameters, with their defaults; -D
-		// replaces them, as nothing else can set them.
-		scope := sh.global
-		if len(top.Params) > 0 {
-			scope = expr.NewScope(sh.global, !top.Spectre)
-			defineValue(scope, top.Params)
-			e.defineOverrides(scope)
-		}
+		scope := e.topScope(sh.global, top)
 		ctx := &frame{cell: top, scope: scope, mult: 1}
 		if i == 0 {
 			for _, p := range top.Ports {
@@ -646,6 +640,23 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 		outs[i] = sh
 	})
 	e.merge(outs)
+}
+
+// topScope is the scope of a cell elaborated as the top cell: its own
+// parameters with their defaults, which -D replaces, as nothing else can
+// set them. A nested definition (per-subcircuit mode) sees those of the
+// cells that enclose it in the same way (REQ-PAR-022).
+func (e *elaborator) topScope(global *expr.Scope, c *ir.Subckt) *expr.Scope {
+	if c == nil {
+		return global
+	}
+	scope := e.topScope(global, c.Parent)
+	if len(c.Params) > 0 {
+		scope = expr.NewScope(scope, !c.Spectre)
+		defineValue(scope, c.Params)
+		e.defineOverrides(scope)
+	}
+	return scope
 }
 
 // frame is one cell being expanded.
@@ -917,9 +928,10 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		scaleGeometry(dev.Params, sh.e.scale)
 	}
 	var ports []string
+	cell := ""
 	if dev.Kind == ir.KindBlackBox {
 		if c := sh.e.child(f.cell, el); c != nil {
-			ports = c.Ports
+			ports, cell = c.Ports, c.Path()
 		}
 	}
 	nodes := el.Nodes
@@ -948,6 +960,11 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 				sh.swapOrder = append(sh.swapOrder, k)
 			}
 		}
+	}
+	if cell != "" && sh.e.o.Leaves {
+		// Two cells of the same name nested in different cells, or one
+		// nested and one not, are different cells.
+		dev.Model = cell
 	}
 	if el.Sub != "" && el.Kind == ir.KindBJT && len(nodes) == 3 {
 		dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})
