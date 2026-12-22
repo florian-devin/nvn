@@ -32,12 +32,14 @@ const (
 
 // CellPair is a pair of cell definitions.
 type CellPair struct {
-	A, B string // cell names; "" when the side has none
+	// A and B are the cell names ("outer.inner" for a nested definition);
+	// "" when the side has none.
+	A, B string
 	// State is compared, a-only, b-only or unused.
 	State                  string
 	InstancesA, InstancesB int64
-	// Mapped is set when the pair comes from cell_map or pairs the top
-	// cells under different names.
+	// Mapped is set when the pair comes from cell_map, pairs the top cells
+	// under different names, or is nested in such a pair.
 	Mapped bool
 	// First and last+1 merged devices and nets of each side.
 	devA, devB [2]int
@@ -104,37 +106,57 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 	for k, v := range o.CellMap {
 		cellMap[key(k)] = key(v)
 	}
-	// B definitions by key; used ones remember their instance count.
+	// B definitions by the cell they are nested in (nil at top level) and
+	// name, and by path; used ones remember their instance count.
 	type bdef struct {
 		s     *ir.Subckt
 		uses  int64
 		used  bool
 		taken bool
 	}
-	bs := map[string]*bdef{}
+	type scopedName struct {
+		in   *ir.Subckt
+		name string
+	}
+	bs := map[scopedName]*bdef{}
+	bPaths := map[string]*bdef{}
 	var bOrder []*bdef
-	for _, u := range hb.Used {
-		d := &bdef{s: u.Cell, uses: u.Instances, used: true}
-		bs[key(u.Cell.Name)] = d
+	addB := func(d *bdef) {
+		bs[scopedName{d.s.Parent, key(d.s.Name)}] = d
+		// A top-level cell named "x.y" hides the cell y nested in x.
+		if k := key(d.s.Path()); d.s.Parent == nil || bPaths[k] == nil {
+			bPaths[k] = d
+		}
 		bOrder = append(bOrder, d)
 	}
+	for _, u := range hb.Used {
+		addB(&bdef{s: u.Cell, uses: u.Instances, used: true})
+	}
 	for _, s := range hb.Unused {
-		d := &bdef{s: s}
-		bs[key(s.Name)] = d
-		bOrder = append(bOrder, d)
+		addB(&bdef{s: s})
 	}
 	type pair struct {
 		CellPair
 		a, b *ir.Subckt
 	}
 	var pairs []pair
-	find := func(name string) (*bdef, bool) {
-		k := key(name)
-		if m, ok := cellMap[k]; ok {
-			d := bs[m]
-			return d, true
+	// partner is the B definition each A definition is paired with. A
+	// nested definition is looked for in the partner of the cell it is
+	// defined in, which comes before it in both lists.
+	partner := map[*ir.Subckt]*ir.Subckt{}
+	find := func(s *ir.Subckt) (*bdef, bool) {
+		if m, ok := cellMap[key(s.Path())]; ok {
+			return bPaths[m], true
 		}
-		return bs[k], false
+		if s.Parent == nil {
+			return bs[scopedName{nil, key(s.Name)}], false
+		}
+		in := partner[s.Parent]
+		if in == nil {
+			return nil, false
+		}
+		d := bs[scopedName{in, key(s.Name)}]
+		return d, d != nil && key(s.Path()) != key(d.s.Path())
 	}
 	for i, u := range ha.Used {
 		var d *bdef
@@ -142,76 +164,120 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		if i == 0 && !o.AllCells {
 			// The top cells are paired whatever their names (not without a
 			// top cell, REQ-CMP-022).
-			d = bs[key(hb.Used[0].Cell.Name)]
+			d = bOrder[0]
 			mapped = key(u.Cell.Name) != key(d.s.Name)
 		} else {
-			d, mapped = find(u.Cell.Name)
+			d, mapped = find(u.Cell)
 		}
-		p := pair{CellPair: CellPair{A: u.Cell.Name, InstancesA: u.Instances, State: CellAOnly}, a: u.Cell}
+		p := pair{CellPair: CellPair{A: u.Cell.Path(), InstancesA: u.Instances, State: CellAOnly}, a: u.Cell}
 		if d != nil && !d.taken {
 			d.taken = true
-			p.B, p.InstancesB, p.State, p.Mapped, p.b = d.s.Name, d.uses, CellCompared, mapped, d.s
+			partner[u.Cell] = d.s
+			p.B, p.InstancesB, p.State, p.Mapped, p.b = d.s.Path(), d.uses, CellCompared, mapped, d.s
 		}
 		pairs = append(pairs, p)
 	}
 	for _, d := range bOrder {
 		if d.used && !d.taken {
 			d.taken = true
-			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Name, InstancesB: d.uses, State: CellBOnly}, b: d.s})
+			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Path(), InstancesB: d.uses, State: CellBOnly}, b: d.s})
 		}
 	}
 	for _, s := range ha.Unused {
-		p := pair{CellPair: CellPair{A: s.Name, State: CellUnused}}
-		if d, mapped := find(s.Name); d != nil && !d.taken {
+		p := pair{CellPair: CellPair{A: s.Path(), State: CellUnused}, a: s}
+		if d, mapped := find(s); d != nil && !d.taken {
 			d.taken = true
-			p.B, p.Mapped = d.s.Name, mapped
+			partner[s] = d.s
+			p.B, p.Mapped, p.b = d.s.Path(), mapped, d.s
 		}
 		pairs = append(pairs, p)
 	}
 	for _, d := range bOrder {
 		if !d.taken {
-			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Name, State: CellUnused}})
+			pairs = append(pairs, pair{CellPair: CellPair{B: d.s.Path(), State: CellUnused}, b: d.s})
 		}
 	}
 	// Model map: a child instance is a black box whose model is its cell;
-	// paired cells with other names map like models.
-	modelMap := maps.Clone(o.ModelMap)
-	if modelMap == nil {
-		modelMap = map[string]string{}
+	// paired cells with other names map like models. Black-box pins are
+	// named after the ports of their cell; when a pair anchors its ports by
+	// position, B pins take the A port names. A cell sees the pairs of
+	// top-level definitions, and those nested in it or in the cells around
+	// it, which hide top-level ones of the same name.
+	type portRole struct {
+		cell  *ir.Subckt
+		roles map[string]string
 	}
-	for _, p := range pairs {
-		if p.A != "" && p.B != "" && key(p.A) != key(p.B) {
-			modelMap[p.A] = p.B
-		}
-	}
-	// Black-box pins are named after the ports of their cell; when a pair
-	// anchors its ports by position, B pins take the A port names.
-	portRoles := map[string]map[string]string{}
+	var renamed []pair
+	var ported []portRole
 	for _, p := range pairs {
 		if p.a == nil || p.b == nil {
 			continue
 		}
-		pm := portMap(nil, p.a, p.b, key)
-		if len(pm) == 0 {
+		if key(p.a.Name) != key(p.b.Name) {
+			renamed = append(renamed, p)
+		}
+		if p.State == CellUnused || len(portMap(nil, p.a, p.b, key)) == 0 {
 			continue
 		}
 		roles := map[string]string{}
 		for i, port := range p.b.Ports {
 			roles[port] = p.a.Ports[i]
 		}
-		portRoles[key(p.b.Name)] = roles
+		ported = append(ported, portRole{p.b, roles})
+	}
+	newModelMap := func(from *ir.Subckt) map[string]string {
+		out := maps.Clone(o.ModelMap)
+		if out == nil {
+			out = map[string]string{}
+		}
+		for _, p := range renamed {
+			if elab.Visible(from, p.a) {
+				out[p.a.Name] = p.b.Name
+			}
+		}
+		return out
+	}
+	newPortRoles := func(from *ir.Subckt) map[string]map[string]string {
+		out := map[string]map[string]string{}
+		for _, r := range ported {
+			if elab.Visible(from, r.cell) {
+				out[key(r.cell.Name)] = r.roles
+			}
+		}
+		return out
+	}
+	// The cells without nested definitions around share the same maps.
+	nests := func(s *ir.Subckt) bool { return s != nil && (s.Parent != nil || len(s.Subckts) > 0) }
+	modelMap, portRoles := newModelMap(nil), newPortRoles(nil)
+	modelMapIn := func(s *ir.Subckt) map[string]string {
+		if nests(s) {
+			return newModelMap(s)
+		}
+		return modelMap
+	}
+	portRolesIn := func(s *ir.Subckt) map[string]map[string]string {
+		if nests(s) {
+			return newPortRoles(s)
+		}
+		return portRoles
 	}
 	var subs []*Compare
-	devMapUsed := make([]bool, len(o.DeviceMap))
+	compared := make([][2]string, len(pairs))
+	for i, p := range pairs {
+		if p.State != CellUnused {
+			compared[i] = [2]string{p.A, p.B}
+		}
+	}
+	devMapCell := deviceMapCells(o.DeviceMap, compared, key)
 	for i := range pairs {
 		p := &pairs[i]
 		if p.State == CellUnused {
 			continue
 		}
 		sub := &Compare{Options: o, pool: c.pool, cards: c.cards}
-		sub.Options.ModelMap = modelMap
+		sub.Options.ModelMap = modelMapIn(p.a)
 		sub.Options.NetMap = portMap(o.NetMap, p.a, p.b, key)
-		sub.Options.DeviceMap, sub.deviceMapShown = cellDeviceMap(o.DeviceMap, p.A, p.B, key, devMapUsed)
+		sub.Options.DeviceMap, sub.deviceMapShown = cellDeviceMap(o.DeviceMap, devMapCell, i, p.A, p.B)
 		elabCell := func(nl *ir.Netlist, s *ir.Subckt, po *parse.Options) *elab.Design {
 			if s == nil {
 				return emptyDesign(nl)
@@ -222,7 +288,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 		sub.A.Design = elabCell(a, p.a, env.ParseA)
 		sub.B.Design = elabCell(b, p.b, env.ParseB)
-		renamePins(sub.B.Design, portRoles, key)
+		renamePins(sub.B.Design, portRolesIn(p.b), key)
 		if fold {
 			// Black-box pins are named after ports: compare them without case.
 			for _, d := range []*elab.Design{sub.A.Design, sub.B.Design} {
@@ -251,8 +317,8 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		}
 	}
 	c.join(subs, names, a, b, ha, hb)
-	for i, used := range devMapUsed {
-		if !used {
+	for i, cell := range devMapCell {
+		if cell < 0 {
 			e := o.DeviceMap[i]
 			c.Diags.Addf("CMP-W-DEVICE-MAP", nil, "device_map %s = %s skipped: the paths name no compared cell pair (write them with the cell prefix, as in the rows)", e[0], e[1])
 		}

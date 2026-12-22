@@ -111,21 +111,40 @@ func (c *Compare) resolveDeviceMap(entries, shown [][2]string, no *normalize.Opt
 	return out
 }
 
-// cellDeviceMap returns the device_map entries of a cell pair in
-// per-subcircuit mode, without the cell prefixes, and the entries as
-// written; used marks the entries taken.
-func cellDeviceMap(entries [][2]string, cellA, cellB string, key func(string) string, used []bool) (local, shown [][2]string) {
-	pa, pb := key(cellPrefix(cellA)), key(cellPrefix(cellB))
-	if pa == "" || pb == "" {
-		return nil, nil
-	}
+// deviceMapCells returns the cell pair each device_map entry belongs to in
+// per-subcircuit mode, -1 for none: the pair whose names prefix both
+// paths. The longest names win, so that "outer.inner.R1" is a device of
+// the cell inner nested in outer. cells are the names of each pair, ""
+// for a side that is not compared.
+func deviceMapCells(entries [][2]string, cells [][2]string, key func(string) string) []int {
+	out := make([]int, len(entries))
 	for i, e := range entries {
-		a, b := strings.TrimSpace(e[0]), strings.TrimSpace(e[1])
-		if len(a) <= len(pa) || len(b) <= len(pb) || key(a[:len(pa)]) != pa || key(b[:len(pb)]) != pb {
+		out[i] = -1
+		a, b := key(strings.TrimSpace(e[0])), key(strings.TrimSpace(e[1]))
+		best := 0
+		for k, c := range cells {
+			pa, pb := key(cellPrefix(c[0])), key(cellPrefix(c[1]))
+			if pa == "" || pb == "" || len(a) <= len(pa) || len(b) <= len(pb) ||
+				!strings.HasPrefix(a, pa) || !strings.HasPrefix(b, pb) {
+				continue
+			}
+			if n := len(pa) + len(pb); n > best {
+				best, out[i] = n, k
+			}
+		}
+	}
+	return out
+}
+
+// cellDeviceMap returns the device_map entries of cell pair k, without the
+// cell prefixes, and the entries as written.
+func cellDeviceMap(entries [][2]string, cellOf []int, k int, cellA, cellB string) (local, shown [][2]string) {
+	for i, e := range entries {
+		if cellOf[i] != k {
 			continue
 		}
-		used[i] = true
-		local = append(local, [2]string{a[len(pa):], b[len(pb):]})
+		a, b := strings.TrimSpace(e[0]), strings.TrimSpace(e[1])
+		local = append(local, [2]string{a[len(cellPrefix(cellA)):], b[len(cellPrefix(cellB)):]})
 		shown = append(shown, e)
 	}
 	return local, shown

@@ -22,10 +22,10 @@ type Hierarchy struct {
 	Top       string
 	TopReason string
 	// Used are the cells reachable from the top cell: the top cell first,
-	// then depth first in element order. Only top-level definitions are
-	// listed; nested definitions stay inside their parent's comparison.
+	// then depth first in element order. A nested definition comes after
+	// the cell it is defined in.
 	Used []CellUse
-	// Unused are the other top-level definitions that are not black boxes.
+	// Unused are the other definitions that are not black boxes.
 	Unused []*ir.Subckt
 	Diags  ir.Diags
 	Fatal  bool
@@ -50,7 +50,7 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 		h.TopReason = "all-cells"
 		starts = e.roots()
 		for _, s := range e.allSubckts() {
-			if s.Parent == nil && !e.blackbox(s) {
+			if !e.hidden(s) {
 				starts = append(starts, s)
 			}
 		}
@@ -86,7 +86,7 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 			}
 			children[s]++
 			c := e.child(s, el)
-			if c == nil || c.Parent != nil || state[c] == 1 || depth >= MaxDepth {
+			if c == nil || state[c] == 1 || depth >= MaxDepth {
 				continue
 			}
 			if edges[s] == nil {
@@ -117,11 +117,22 @@ func Cells(nl *ir.Netlist, o Options) *Hierarchy {
 		h.Used = append(h.Used, CellUse{Cell: s, Instances: count[s], Children: children[s]})
 	}
 	for _, s := range e.allSubckts() {
-		if s.Parent == nil && state[s] == 0 && !e.blackbox(s) {
+		if state[s] == 0 && !e.hidden(s) {
 			h.Unused = append(h.Unused, s)
 		}
 	}
 	return h
+}
+
+// hidden reports whether the content of a definition is not compared: it
+// is a black box, or it is defined inside one.
+func (e *elaborator) hidden(s *ir.Subckt) bool {
+	for ; s != nil; s = s.Parent {
+		if e.blackbox(s) {
+			return true
+		}
+	}
+	return false
 }
 
 // Unreached lists the top-level definitions that the top cell of d does

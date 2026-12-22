@@ -201,17 +201,12 @@ func (lc *LibraryCompare) cellResults(version string) ([][]library.Cell, []Devic
 	return cells, devs
 }
 
-// cellDef returns the top-level definition of a cell.
+// cellDef returns the definition of a cell ("outer.inner" when nested).
 func cellDef(nl *ir.Netlist, name string) *ir.Subckt {
 	if nl == nil || name == "" {
 		return nil
 	}
-	for _, s := range nl.Subckts {
-		if s.Name == name {
-			return s
-		}
-	}
-	return nil
+	return nl.SubcktByPath(name)
 }
 
 // srcText writes path:line of a location.

@@ -353,6 +353,44 @@ type Subckt struct {
 	Parent *Subckt `json:"-"`
 }
 
+// Path is the name of a definition with the names of the cells it is
+// nested in: "outer.inner"; the plain name of a top-level definition.
+func (s *Subckt) Path() string {
+	if s.Parent == nil {
+		return s.Name
+	}
+	return s.Parent.Path() + "." + s.Name
+}
+
+// SubcktByPath returns the definition whose Path is path, nil when there
+// is none. A top-level name that contains dots comes first.
+func (nl *Netlist) SubcktByPath(path string) *Subckt { return subcktByPath(nl.Subckts, path) }
+
+func subcktByPath(m map[string]*Subckt, path string) *Subckt {
+	exact, folded := m[path], m[Key(path)]
+	switch {
+	case exact != nil && exact.Name == path:
+		return exact
+	case folded != nil && folded.Name == path:
+		return folded
+	case exact != nil:
+		return exact
+	case folded != nil:
+		return folded
+	}
+	for i := 0; i < len(path); i++ {
+		if path[i] != '.' {
+			continue
+		}
+		if p := subcktByPath(m, path[:i]); p != nil {
+			if s := subcktByPath(p.Subckts, path[i+1:]); s != nil {
+				return s
+			}
+		}
+	}
+	return nil
+}
+
 // Checkpoint maps a byte offset to its line number (REQ-PAR-053).
 type Checkpoint struct {
 	Offset int64

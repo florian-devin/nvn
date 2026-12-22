@@ -220,11 +220,15 @@ func (s *Session) runLibraries(j *job, r *run, libs [2]*parse.Library, po [2]par
 // libraryStore is the Devices store of the macro-model devices of a
 // library result; a device path starts with its cell.
 func libraryStore(res *compare.Result, pool *parallel.Pool) *store {
-	cell := func(side int, path string) string {
-		if k := strings.IndexByte(path, '.'); k >= 0 {
-			return path[:k]
+	cells := map[string]bool{}
+	for i := range res.Library.Rows {
+		if x := &res.Library.Rows[i]; x.Kind == library.KindSubckt {
+			cells[x.NameA], cells[x.NameB] = true, true
 		}
-		return ""
+	}
+	cell := func(_ int, path string) string {
+		c, _ := cutCell(path, cells)
+		return c
 	}
 	return newStore(res.Devices, pool, res.Options.NameCase == "sensitive", cell, func(int, string) (string, int) { return "", 0 })
 }

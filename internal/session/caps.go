@@ -54,7 +54,7 @@ func (s *Session) capViewOf(r *run, ground bool) *capView {
 		rows := r.res.Capacitance
 		var parts [][]int
 		if ground {
-			rows, parts = mergeGround(rows, r.cmpOptions, s.cfg.Pool)
+			rows, parts = mergeGround(rows, r.cmpOptions, cellNames(r.res.Cells), s.cfg.Pool)
 		} else {
 			parts = make([][]int, len(rows))
 			for i := range parts {
@@ -67,8 +67,9 @@ func (s *Session) capViewOf(r *run, ground bool) *capView {
 	return r.vw.caps[k]
 }
 
-// groundSet returns a test for the ground-like names of cap_ground_names.
-func groundSet(o compare.Options) func(string) bool {
+// groundSet returns a test for the ground-like names of cap_ground_names;
+// cells are the cell names of a per-subcircuit result.
+func groundSet(o compare.Options, cells map[string]bool) func(string) bool {
 	set := map[string]bool{}
 	for _, n := range o.CapGroundNames {
 		set[strings.ToLower(n)] = true
@@ -76,7 +77,7 @@ func groundSet(o compare.Options) func(string) bool {
 	if o.Hierarchy == "per_subckt" {
 		// Nets are prefixed with their cell: "inv.vss".
 		return func(n string) bool {
-			_, local, _ := strings.Cut(n, ".")
+			_, local := cutCell(n, cells)
 			return set[strings.ToLower(n)] || set[strings.ToLower(local)]
 		}
 	}
@@ -88,8 +89,8 @@ func groundSet(o compare.Options) func(string) bool {
 // group key of every row and the merged rows are computed in parallel;
 // only the assignment of rows to groups, one map insertion per row, runs
 // on one worker. parts lists the result rows each row sums.
-func mergeGround(rows []compare.CapRow, o compare.Options, pool *parallel.Pool) ([]compare.CapRow, [][]int) {
-	isGround := groundSet(o)
+func mergeGround(rows []compare.CapRow, o compare.Options, cells map[string]bool, pool *parallel.Pool) ([]compare.CapRow, [][]int) {
+	isGround := groundSet(o, cells)
 	rel, abs := o.EffectiveCapTolerance(), o.CapAbsTolerance
 	other := func(s *compare.CapSide) (string, bool) {
 		if s == nil {

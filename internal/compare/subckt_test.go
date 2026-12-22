@@ -1,6 +1,7 @@
 package compare_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -102,4 +103,153 @@ func TestPerSubcktCellMapCaseSensitive(t *testing.T) {
 		}
 		t.Fatalf("differences: %v", rows)
 	}
+}
+
+// nested has two cells inner with other contents, each nested in its own
+// cell, and a top-level one.
+const nested = `* nested
+.subckt inner x y
+R1 x y 7
+.ends inner
+.subckt outer a b w=5
+.subckt inner x y
+R1 x y 42
+R2 x y 'w'
+.ends inner
+X1 a b inner
+.ends outer
+.subckt other a b
+.subckt inner x y
+C1 x y 1f
+.ends inner
+X1 a b inner
+X2 a b inner
+.ends other
+.subckt top p q
+X1 p q outer
+X2 p q outer w=6
+X3 p q other
+X4 p q inner
+.ends top
+`
+
+func cellStatuses(r *compare.Result) map[string]string {
+	out := map[string]string{}
+	for _, c := range r.Cells {
+		out[c.CellA+"/"+c.CellB] = c.Status
+	}
+	return out
+}
+
+func wantCells(t *testing.T, r *compare.Result, want map[string]string) {
+	t.Helper()
+	if got := cellStatuses(r); !maps.Equal(got, want) {
+		t.Errorf("cells = %v, want %v", got, want)
+	}
+}
+
+// changedDevices lists the devices that differ.
+func changedDevices(r *compare.Result) string {
+	var out []string
+	for _, d := range r.Devices {
+		if d.Status == "identical" {
+			continue
+		}
+		s := d.A
+		if s == nil {
+			s = d.B
+		}
+		out = append(out, d.Status+" "+s.Path)
+	}
+	return strings.Join(out, ", ")
+}
+
+// The content of a definition nested in another cell is compared as a
+// cell of its own, named after the cells around it.
+//
+// Covers: REQ-CMP-021
+func TestPerSubcktNestedDefinitions(t *testing.T) {
+	for _, w := range []int{1, 4} {
+		r := run(t, nested, nested, w, "hierarchy=per_subckt")
+		if r.Summary.Differences != 0 {
+			t.Fatalf("self comparison: %s", changedDevices(r))
+		}
+		count := map[string]int64{"top": 1, "outer": 2, "outer.inner": 2, "other": 1, "other.inner": 2, "inner": 1}
+		if len(r.Cells) != len(count) {
+			t.Fatalf("cells = %+v", r.Cells)
+		}
+		for _, c := range r.Cells {
+			if c.InstancesA != count[c.CellA] || c.InstancesB != count[c.CellA] {
+				t.Errorf("cell = %+v", c)
+			}
+		}
+		r = run(t, nested, strings.ReplaceAll(nested, "R1 x y 42", "R1 x y 99"), w, "hierarchy=per_subckt")
+		if got := changedDevices(r); got != "mismatch outer.inner.R1" {
+			t.Errorf("differences: %s", got)
+		}
+		wantCells(t, r, map[string]string{"top/top": "identical", "outer/outer": "identical", "outer.inner/outer.inner": "differs",
+			"other/other": "identical", "other.inner/other.inner": "identical", "inner/inner": "identical"})
+	}
+}
+
+// A nested definition reads the defaults of the cell around it.
+func TestPerSubcktNestedParameters(t *testing.T) {
+	r := run(t, nested, strings.ReplaceAll(nested, "a b w=5", "a b w=8"), 1, "hierarchy=per_subckt")
+	if got := changedDevices(r); got != "mismatch outer.inner.R2" {
+		t.Errorf("differences: %s", got)
+	}
+}
+
+// A top cell whose only cell is nested in it is not flat.
+func TestPerSubcktNestedOnly(t *testing.T) {
+	a := ".subckt top p q\n.subckt inner x y\nR1 x y 42\n.ends inner\nX1 p q inner\n.ends top\n"
+	r := run(t, a, strings.ReplaceAll(a, "42", "99"), 1, "hierarchy=per_subckt")
+	if got := changedDevices(r); got != "mismatch top.inner.R1" {
+		t.Errorf("differences: %s, %v", got, r.Diagnostics)
+	}
+}
+
+// Nested definitions follow the pair of the cell around them, and
+// cell_map names them by path.
+func TestPerSubcktNestedCellMap(t *testing.T) {
+	b := strings.NewReplacer(".subckt outer ", ".subckt shell ", ".ends outer", ".ends shell", "p q outer", "p q shell").Replace(nested)
+	r := run(t, nested, b, 1, "hierarchy=per_subckt", "cell_map=outer=shell")
+	if got := changedDevices(r); got != "" {
+		t.Errorf("renamed parent: %s", got)
+	}
+	if got := cellStatuses(r)["outer.inner/shell.inner"]; got != "identical" {
+		t.Errorf("cells = %v", cellStatuses(r))
+	}
+	// Only the inner of outer is renamed: the others keep their name.
+	i := strings.Index(nested, ".subckt outer")
+	j := strings.Index(nested, ".ends outer")
+	b = nested[:i] + strings.NewReplacer("inner x y", "core u v", ".ends inner", ".ends core", "a b inner", "a b core",
+		"R1 x y", "R1 u v", "R2 x y", "R2 u v").Replace(nested[i:j]) + nested[j:]
+	r = run(t, nested, b, 1, "hierarchy=per_subckt", "cell_map=outer.inner=outer.core")
+	if got := changedDevices(r); got != "" {
+		t.Errorf("renamed nested cell: %s", got)
+	}
+	// Without cell_map they are different cells.
+	r = run(t, nested, b, 1, "hierarchy=per_subckt")
+	got := cellStatuses(r)
+	if got["outer.inner/"] != "a-only" || got["/outer.core"] != "b-only" || got["inner/inner"] != "identical" {
+		t.Errorf("cells = %v", got)
+	}
+	// device_map entries go to the innermost cell they name.
+	b = strings.ReplaceAll(nested, "R1 x y 42\nR2 x y 'w'", "R1 x y 'w'\nR2 x y 42")
+	r = run(t, nested, b, 1, "hierarchy=per_subckt", "device_map=outer.inner.R1=outer.inner.R2,outer.inner.R2=outer.inner.R1")
+	if got := changedDevices(r); got != "" || hasDiag(r, "CMP-W-DEVICE-MAP") {
+		t.Errorf("device_map: %s %v", got, r.Diagnostics)
+	}
+}
+
+// Without a top cell, nested definitions are compared too, used or not.
+//
+// Covers: REQ-CMP-022
+func TestAllCellsNestedDefinitions(t *testing.T) {
+	a := ".subckt u a b\n.subckt used x y\nR1 x y 1\n.ends used\n.subckt spare x y\nR1 x y 2\n.ends spare\nX1 a b used\n.ends u\n" +
+		".subckt v a b\nR1 a b 3\n.ends v\n"
+	b := strings.ReplaceAll(strings.ReplaceAll(a, "R1 x y 1", "R1 x y 10"), "R1 x y 2", "R1 x y 20")
+	r := run(t, a, b, 2)
+	wantCells(t, r, map[string]string{"u/u": "identical", "u.used/u.used": "differs", "u.spare/u.spare": "differs", "v/v": "identical"})
 }

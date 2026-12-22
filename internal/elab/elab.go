@@ -243,10 +243,10 @@ type Options struct {
 	// top), the pair's local net names and the keys of the flat nets they
 	// land on. It is called from several workers (capacitance re-scan).
 	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
-	// AllCells makes Cells list every top-level definition, walked from
+	// AllCells makes Cells list every definition, walked from
 	// every root, instead of the cells below one top cell (REQ-CMP-022).
 	AllCells bool
-	// NamedCells compares top-level definitions named like a device
+	// NamedCells compares definitions named like a device
 	// (nch_rf) as cells instead of black boxes: the macro-model wrappers
 	// of a library comparison (REQ-CMP-087).
 	NamedCells bool
@@ -342,6 +342,17 @@ func (e *elaborator) child(s *ir.Subckt, el *ir.Element) *ir.Subckt {
 	return lookupSub(e.nl.Subckts, el.Master, el.Spectre)
 }
 
+// Visible reports whether an instance written in cell from that names def
+// refers to def: no definition closer to from has the same name.
+func Visible(from, def *ir.Subckt) bool {
+	for c := from; c != nil; c = c.Parent {
+		if d := lookupSub(c.Subckts, def.Name, def.Spectre); d != nil {
+			return d == def
+		}
+	}
+	return def.Parent == nil
+}
+
 func lookupSub(m map[string]*ir.Subckt, name string, spectre bool) *ir.Subckt {
 	if spectre {
 		if d, ok := m[name]; ok && d.Spectre {
@@ -384,7 +395,7 @@ func (e *elaborator) blackbox(s *ir.Subckt) bool {
 	if s.Body != ir.BodyFull || len(s.Elements) == 0 && len(s.Subckts) == 0 && s.Parasitics == nil {
 		return true
 	}
-	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && (!e.o.NamedCells || s.Parent != nil) {
+	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && !e.o.NamedCells {
 		return true
 	}
 	for _, g := range e.o.BlackboxCells {
@@ -622,14 +633,7 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 	outs := make([]*shard, len(shards))
 	e.o.Pool.For(len(shards), func(i int) {
 		sh := newShard(e)
-		// The top cell has its own parameters, with their defaults; -D
-		// replaces them, as nothing else can set them.
-		scope := sh.global
-		if len(top.Params) > 0 {
-			scope = expr.NewScope(sh.global, !top.Spectre)
-			defineValue(scope, top.Params)
-			e.defineOverrides(scope)
-		}
+		scope := e.topScope(sh.global, top)
 		ctx := &frame{cell: top, scope: scope, mult: 1}
 		if i == 0 {
 			for _, p := range top.Ports {
@@ -646,6 +650,23 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 		outs[i] = sh
 	})
 	e.merge(outs)
+}
+
+// topScope is the scope of a cell elaborated as the top cell: its own
+// parameters with their defaults, which -D replaces, as nothing else can
+// set them. A nested definition (per-subcircuit mode) sees those of the
+// cells that enclose it in the same way (REQ-PAR-022).
+func (e *elaborator) topScope(global *expr.Scope, c *ir.Subckt) *expr.Scope {
+	if c == nil {
+		return global
+	}
+	scope := e.topScope(global, c.Parent)
+	if len(c.Params) > 0 {
+		scope = expr.NewScope(scope, !c.Spectre)
+		defineValue(scope, c.Params)
+		e.defineOverrides(scope)
+	}
+	return scope
 }
 
 // frame is one cell being expanded.

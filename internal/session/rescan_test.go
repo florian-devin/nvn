@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/server/api"
 )
@@ -187,6 +188,52 @@ func TestCapRescanHierarchical(t *testing.T) {
 		}
 		if !el.Complete || strings.Join(names, " ") != wantNames {
 			t.Errorf("%s: %v complete=%v", mode, names, el.Complete)
+		}
+	}
+}
+
+// The re-scan and the ground merge know the cells nested in another one.
+func TestRescanNestedCell(t *testing.T) {
+	cell := ".subckt unit a vss\nRa a a:1 1\nRb vss vss:1 1\nC1 a:1 vss:1 1f\nC2 a:1 vss:1 2f\nC3 a:1 vss:1 3f\n.ends unit\n"
+	top := ".subckt wrap a vss\n" + cell + "X1 a vss unit\n.ends wrap\n.subckt top BL VSS\nX1 BL VSS wrap\nX2 BL VSS wrap\n.ends\n"
+	p := filepath.Join(t.TempDir(), "top.sp")
+	_ = os.WriteFile(p, []byte(top), 0o600)
+	for _, x := range []struct{ mode, query, names string }{
+		{"flatten", "pair:BL,VSS", "X1.X1.C1 X1.X1.C2 X1.X1.C3 X2.X1.C1 X2.X1.C2 X2.X1.C3"},
+		{"per_subckt", "pair:wrap.unit.a,wrap.unit.vss", "wrap.unit.C1 wrap.unit.C2 wrap.unit.C3"},
+	} {
+		s := newTestSession(t, 2)
+		load(t, s, "a", p)
+		load(t, s, "b", p)
+		o := s.InitialOptions()
+		o.Hierarchy = x.mode
+		o.Extra = []string{"top_contributors = 2"}
+		id := runCompare(t, s, o)
+		page, err := s.Caps(id, CapQuery{Q: x.query})
+		if err != nil || page.Total != 1 {
+			t.Fatalf("%s: %+v %v", x.mode, page, err)
+		}
+		started, err := s.Rescan(id, page.Rows[0].ID, "a", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j := s.Wait(started.Job); j.State != "done" {
+			t.Fatalf("%s: job %+v", x.mode, j)
+		}
+		el, _ := s.CapElements(id, page.Rows[0].ID, "a", false, ElementQuery{Sort: "name"})
+		var names []string
+		for _, e := range el.Elements {
+			names = append(names, e.Name)
+		}
+		if got := strings.Join(names, " "); !el.Complete || got != x.names {
+			t.Errorf("%s: %v complete=%v", x.mode, got, el.Complete)
+		}
+	}
+	isGround := groundSet(compare.Options{Hierarchy: "per_subckt", CapGroundNames: []string{"vss"}},
+		map[string]bool{"wrap": true, "wrap.unit": true})
+	for n, want := range map[string]bool{"wrap.vss": true, "wrap.unit.VSS": true, "wrap.unit.a": false, "wrap.x1.vss": false} {
+		if isGround(n) != want {
+			t.Errorf("ground %s = %v", n, !want)
 		}
 	}
 }
