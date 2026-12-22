@@ -59,6 +59,8 @@ Compares cell **definitions** pairwise, like hierarchical LVS.
   that enclose it. It is not paired automatically with a top-level
   definition: the instances of two cells of the same name that are not
   paired with each other differ (`outer.inner` against `inner`).
+  `cell_map` pairs compared cells only: black boxes (an empty nested cell)
+  are paired with `model_map`, which also names nested cells by path.
 - **REQ-CMP-021** Per-subcircuit mode requires both sides to define the
   compared cells. If one side is flat, the option is disabled in the UI with
   the reason ("B is flat: only *Flatten both* is available") and refused in
