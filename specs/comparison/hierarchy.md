@@ -114,8 +114,10 @@ text summary lists it as a `cell`. This also applies when the other side
 only has a black box of that name (an empty cell). A cell with devices
 counts its devices, as before; a cell whose devices are excluded by the
 scope, or which only holds excluded sources, counts none. Waivers cover
-device rows only: list such a cell in the reading option
-`blackbox_cells` to accept it.
+device rows and scope filters exclude devices only: to accept such a cell,
+list it in the reading option `blackbox_cells`, by path when it is nested
+(`outer.inner`; the plain name selects every cell of that name). A renamed
+cell counts once on each side: pair it with `cell_map`.
 
 In flatten mode, the same table is built from the (real or virtual) hierarchy
 of side A: each row is an instance path with the number of differences below

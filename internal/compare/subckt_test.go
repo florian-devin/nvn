@@ -2,12 +2,15 @@ package compare_test
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
 )
 
 const hier = `* hierarchical
@@ -328,6 +331,38 @@ func TestPerSubcktParasiticOnlyCell(t *testing.T) {
 					t.Errorf("%s: row %+v", c.name, row)
 				}
 			}
+		}
+	}
+}
+
+// blackbox_cells selects one nested cell by its path, and every cell of a
+// name by the name.
+func TestPerSubcktBlackboxPath(t *testing.T) {
+	src := func(r string) string {
+		return "* t\n.subckt u x y\n.subckt in x y\nR1 x y " + r + "\n.ends\nX1 x y in\n.ends\n" +
+			".subckt z x y\n.subckt in x y\nR1 x y " + r + "\n.ends\nX1 x y in\n.ends\n" +
+			".subckt top p q\nX1 p q u\nX2 p q z\n.ends\n"
+	}
+	for glob, want := range map[string]string{"U.in": "mismatch z.in.R1", "in": "", "*.in": "", "none": "mismatch u.in.R1, mismatch z.in.R1"} {
+		po := parse.DefaultOptions()
+		po.BlackboxCells = []string{glob}
+		var nls [2]*ir.Netlist
+		for i, r := range []string{"1", "2"} {
+			x := po
+			x.Side = []ir.Side{ir.SideA, ir.SideB}[i]
+			p := filepath.Join(t.TempDir(), "t.cir")
+			if err := os.WriteFile(p, []byte(src(r)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			x.Entries = []string{p}
+			nls[i] = parse.Load(x)
+		}
+		o := compare.Defaults()
+		_ = o.ApplyPreset(compare.DefaultPreset)
+		o.Hierarchy = "per_subckt"
+		r := compare.Run(nls[0], nls[1], o, compare.Env{Pool: parallel.New(1), ParseA: &po, ParseB: &po}).Classify("test")
+		if got := changedDevices(r); got != want {
+			t.Errorf("%s: %q, want %q", glob, got, want)
 		}
 	}
 }
