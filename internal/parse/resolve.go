@@ -2,7 +2,6 @@ package parse
 
 import (
 	"errors"
-	"path"
 	"sort"
 	"strings"
 
@@ -473,7 +472,7 @@ func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
 			break
 		}
 		e.Kind = ir.KindInstance
-		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0 || matchCells(r.a.o.BlackboxCells, d.Name) {
+		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0 || d.Matches(r.a.o.BlackboxCells) {
 			e.Kind = ir.KindBlackBox
 		}
 	default:
@@ -672,21 +671,12 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 			r.diags.Addf("PAR-W-UNDEFINED-SUBCKT", &l, "%s: subcircuit %s is not defined; treated as a black box", e.Name, e.Master)
 			return ir.KindBlackBox
 		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0,
-			matchCells(r.a.o.BlackboxCells, d.Name):
+			d.Matches(r.a.o.BlackboxCells):
 			return ir.KindBlackBox
 		}
 		return ir.KindInstance
 	}
 	return classify.PrefixKind(prefix)
-}
-
-func matchCells(globs []string, name string) bool {
-	for _, g := range globs {
-		if ok, _ := path.Match(strings.ToLower(g), strings.ToLower(name)); ok {
-			return true
-		}
-	}
-	return false
 }
 
 func (r *resolver) portCount(e *ir.Element, d *ir.Subckt) {

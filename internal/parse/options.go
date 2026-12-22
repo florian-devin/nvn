@@ -52,7 +52,8 @@ type Options struct {
 	ModelLibraryGlobs []string
 	// DuplicateSubckt is "last" (default), "first" or "error".
 	DuplicateSubckt string
-	// BlackboxCells are glob patterns of subcircuits kept as black boxes.
+	// BlackboxCells are glob patterns of subcircuits kept as black
+	// boxes, by name or, for a nested definition, by path (outer.inner).
 	BlackboxCells []string
 	// PinSwap declares permutable pins of black-box cells, as
 	// "CELL:ROLE/ROLE" items (classify.ParsePinSwapItem).
