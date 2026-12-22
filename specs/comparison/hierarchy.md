@@ -107,6 +107,16 @@ library, flat cells extracted one by one — has no top cell (rule 6 above).
 | `a-only` / `b-only` | Cell defined (and used) on one side only. |
 | `unused` | Defined but not reachable from the top cell (listed, not compared). |
 
+A cell on one side only that holds parasitics and no device has no device
+row. It counts as **one difference** of the result and of its row, and as a
+topology difference, so that it is never reported as `0 differences`; the
+text summary lists it as a `cell`. This also applies when the other side
+only has a black box of that name (an empty cell). A cell with devices
+counts its devices, as before; a cell whose devices are excluded by the
+scope, or which only holds excluded sources, counts none. Waivers cover
+device rows only: list such a cell in the reading option
+`blackbox_cells` to accept it.
+
 In flatten mode, the same table is built from the (real or virtual) hierarchy
 of side A: each row is an instance path with the number of differences below
 it, so users can locate where differences concentrate.

@@ -287,3 +287,47 @@ func TestPerSubcktNestedAgainstTopLevel(t *testing.T) {
 		t.Errorf("renamed parent: %s", got)
 	}
 }
+
+// A cell on one side only that holds parasitics and no device counts as a
+// difference, nested or not, also when the other side has an empty cell of
+// that name.
+func TestPerSubcktParasiticOnlyCell(t *testing.T) {
+	cell := func(name, body string) string { return ".subckt " + name + " x y\n" + body + ".ends\n" }
+	const para = "Ra x x:1 1\nRb y y:1 1\nC1 x:1 y:1 1p\n"
+	rest := cell("v", "R1 x y 5\n") + cell("w", "R1 x y 6\n")
+	top := ".subckt top p q\nX1 p q u\nX2 p q v\n.ends\n"
+	nest := func(body string) string {
+		return ".subckt u x y\n" + cell("in", body) + "X1 x y in\n.ends\n"
+	}
+	const per = "hierarchy=per_subckt"
+	for _, c := range []struct {
+		name, a, b, cell string
+		set              []string
+		want             int
+	}{
+		{"absent", cell("u", para) + rest, rest, "u", nil, 1},
+		{"empty", cell("u", para) + rest + top, cell("u", "") + rest + top, "u", []string{per}, 1},
+		{"nested", nest(para) + rest + top, nest("") + rest + top, "u.in", []string{per}, 1},
+		{"devices", cell("u", para+"R5 x y 3\n") + rest, rest, "u", []string{"exclude=type:cap"}, 1},
+		{"excluded", cell("u", para+"D5 x y dd\n") + rest, rest, "u", []string{"exclude=type:diode"}, 0},
+		{"source", cell("u", "V1 x y 1\n") + rest, rest, "u", nil, 0},
+	} {
+		for k, x := range [][2]string{{c.a, c.b}, {c.b, c.a}} {
+			r := run(t, "* t\n"+x[0], "* t\n"+x[1], 2, c.set...)
+			topo := map[bool]string{true: "differs", false: "matches"}[c.want > 0]
+			if r.Summary.Differences != c.want || r.Summary.Topology != topo {
+				t.Errorf("%s: %d differences, topology %s", c.name, r.Summary.Differences, r.Summary.Topology)
+			}
+			r.Recount()
+			if r.Summary.Differences != c.want || r.Summary.Topology != topo {
+				t.Errorf("%s: after Recount: %d differences, topology %s", c.name, r.Summary.Differences, r.Summary.Topology)
+			}
+			for _, row := range r.Cells {
+				if name := []string{row.CellA, row.CellB}[k]; name == c.cell && (row.Differences != c.want ||
+					row.Status != []string{"a-only", "b-only"}[k]) {
+					t.Errorf("%s: row %+v", c.name, row)
+				}
+			}
+		}
+	}
+}

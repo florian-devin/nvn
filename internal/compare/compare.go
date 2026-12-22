@@ -569,9 +569,10 @@ func (r *Result) Recount() {
 		}
 	}
 	r.Summary.Devices.ByStatus = by
-	r.Summary.Differences = diffs
+	cells := r.parasiticCells()
+	r.Summary.Differences = diffs + cells
 	topo := "matches"
-	if by[diff.AOnly]+by[diff.BOnly]+by[diff.Conn] > 0 || r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {
+	if cells > 0 || by[diff.AOnly]+by[diff.BOnly]+by[diff.Conn] > 0 || r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {
 		topo = "differs"
 	}
 	r.Summary.Topology = topo
@@ -723,11 +724,12 @@ func (c *Compare) Classify(version string) *Result {
 	c.resistance(r)
 	if c.Cells != nil {
 		r.Cells = c.cellRows(r)
+		r.Summary.Differences += r.parasiticCells()
 	} else {
 		c.subcircuits(r)
 	}
 	topo := "matches"
-	if counts.ByStatus[diff.AOnly]+counts.ByStatus[diff.BOnly]+counts.ByStatus[diff.Conn] > 0 ||
+	if r.parasiticCells() > 0 || counts.ByStatus[diff.AOnly]+counts.ByStatus[diff.BOnly]+counts.ByStatus[diff.Conn] > 0 ||
 		r.Summary.Nets.UnpairedA+r.Summary.Nets.UnpairedB > 0 {
 		topo = "differs"
 	}

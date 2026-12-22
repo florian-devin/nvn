@@ -1,0 +1,12 @@
+* a: u holds only parasitics
+.subckt u x y
+Ra x x:1 1
+Rb y y:1 1
+C1 x:1 y:1 1p
+.ends
+.subckt v x y
+R1 x y 5
+.ends
+.subckt w x y
+R1 x y 6
+.ends

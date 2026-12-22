@@ -41,6 +41,9 @@ type CellPair struct {
 	// Mapped is set when the pair comes from cell_map, pairs the top cells
 	// under different names, or is nested in such a pair.
 	Mapped bool
+	// parasitic is set for a cell of one side only that holds parasitics
+	// and no device: it makes no device row, and counts as a difference.
+	parasitic bool
 	// First and last+1 merged devices and nets of each side.
 	devA, devB [2]int
 	netA, netB [2]int
@@ -308,6 +311,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 			return
 		}
 		c.Diags.Append(&sub.Diags)
+		p.parasitic = p.State != CellCompared && sub.onlyParasitics()
 		subs = append(subs, sub)
 	}
 	var names [][2]string
@@ -342,6 +346,30 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 		k++
 	}
 	c.Cells = cells
+}
+
+// onlyParasitics reports whether the designs hold parasitics and no
+// device, none having been excluded by a scope rule.
+func (c *Compare) onlyParasitics() bool {
+	for _, r := range c.Scope {
+		if r.ExcludedA+r.ExcludedB > 0 {
+			return false
+		}
+	}
+	if len(c.A.Design.Devices)+len(c.B.Design.Devices) > 0 {
+		return false
+	}
+	for _, d := range []*elab.Design{c.A.Design, c.B.Design} {
+		if len(d.Caps) > 0 {
+			return true
+		}
+		for i := range d.Nets {
+			if d.Nets[i].ResCount > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // portMap adds the port pairs of two cells whose port names differ but
@@ -537,6 +565,23 @@ type CellRow struct {
 	Topology bool `json:"-"`
 }
 
+// ParasiticOnly reports whether the row is a cell of one side only that
+// holds parasitics and no device: a difference without a device row.
+func (r *CellRow) ParasiticOnly() bool {
+	return (r.Status == CellAOnly || r.Status == CellBOnly) && r.DevicesA+r.DevicesB == 0 && r.Differences > 0
+}
+
+// parasiticCells counts the differences that no device row shows.
+func (r *Result) parasiticCells() int {
+	n := 0
+	for i := range r.Cells {
+		if r.Cells[i].ParasiticOnly() {
+			n++
+		}
+	}
+	return n
+}
+
 // cellRows counts the devices and differences of every cell pair.
 func (c *Compare) cellRows(r *Result) []CellRow {
 	out := make([]CellRow, len(c.Cells))
@@ -639,6 +684,9 @@ func (c *Compare) cellRows(r *Result) []CellRow {
 	for i := range out {
 		out[i].Differences = int(diffs[i].Load())
 		out[i].Topology = topo[i].Load()
+		if c.Cells[i].parasitic {
+			out[i].Differences, out[i].Topology = 1, true
+		}
 	}
 	for i := range out {
 		if out[i].Status == CellCompared {
