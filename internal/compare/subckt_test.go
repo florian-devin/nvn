@@ -2,12 +2,15 @@ package compare_test
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
 )
 
 const hier = `* hierarchical
@@ -285,5 +288,81 @@ func TestPerSubcktNestedAgainstTopLevel(t *testing.T) {
 	r = run(t, a, strings.ReplaceAll(a, "outer", "shell"), 1, "hierarchy=per_subckt", "cell_map=outer=shell")
 	if got := changedDevices(r); got != "" {
 		t.Errorf("renamed parent: %s", got)
+	}
+}
+
+// A cell on one side only that holds parasitics and no device counts as a
+// difference, nested or not, also when the other side has an empty cell of
+// that name.
+func TestPerSubcktParasiticOnlyCell(t *testing.T) {
+	cell := func(name, body string) string { return ".subckt " + name + " x y\n" + body + ".ends\n" }
+	const para = "Ra x x:1 1\nRb y y:1 1\nC1 x:1 y:1 1p\n"
+	rest := cell("v", "R1 x y 5\n") + cell("w", "R1 x y 6\n")
+	top := ".subckt top p q\nX1 p q u\nX2 p q v\n.ends\n"
+	nest := func(body string) string {
+		return ".subckt u x y\n" + cell("in", body) + "X1 x y in\n.ends\n"
+	}
+	const per = "hierarchy=per_subckt"
+	for _, c := range []struct {
+		name, a, b, cell string
+		set              []string
+		want             int
+	}{
+		{"absent", cell("u", para) + rest, rest, "u", nil, 1},
+		{"empty", cell("u", para) + rest + top, cell("u", "") + rest + top, "u", []string{per}, 1},
+		{"nested", nest(para) + rest + top, nest("") + rest + top, "u.in", []string{per}, 1},
+		{"devices", cell("u", para+"R5 x y 3\n") + rest, rest, "u", []string{"exclude=type:cap"}, 1},
+		{"excluded", cell("u", para+"D5 x y dd\n") + rest, rest, "u", []string{"exclude=type:diode"}, 0},
+		{"source", cell("u", "V1 x y 1\n") + rest, rest, "u", nil, 0},
+	} {
+		for k, x := range [][2]string{{c.a, c.b}, {c.b, c.a}} {
+			r := run(t, "* t\n"+x[0], "* t\n"+x[1], 2, c.set...)
+			topo := map[bool]string{true: "differs", false: "matches"}[c.want > 0]
+			if r.Summary.Differences != c.want || r.Summary.Topology != topo {
+				t.Errorf("%s: %d differences, topology %s", c.name, r.Summary.Differences, r.Summary.Topology)
+			}
+			r.Recount()
+			if r.Summary.Differences != c.want || r.Summary.Topology != topo {
+				t.Errorf("%s: after Recount: %d differences, topology %s", c.name, r.Summary.Differences, r.Summary.Topology)
+			}
+			for _, row := range r.Cells {
+				if name := []string{row.CellA, row.CellB}[k]; name == c.cell && (row.Differences != c.want ||
+					row.Status != []string{"a-only", "b-only"}[k]) {
+					t.Errorf("%s: row %+v", c.name, row)
+				}
+			}
+		}
+	}
+}
+
+// blackbox_cells selects one nested cell by its path, and every cell of a
+// name by the name.
+func TestPerSubcktBlackboxPath(t *testing.T) {
+	src := func(r string) string {
+		return "* t\n.subckt u x y\n.subckt in x y\nR1 x y " + r + "\n.ends\nX1 x y in\n.ends\n" +
+			".subckt z x y\n.subckt in x y\nR1 x y " + r + "\n.ends\nX1 x y in\n.ends\n" +
+			".subckt top p q\nX1 p q u\nX2 p q z\n.ends\n"
+	}
+	for glob, want := range map[string]string{"U.in": "mismatch z.in.R1", "in": "", "*.in": "", "none": "mismatch u.in.R1, mismatch z.in.R1"} {
+		po := parse.DefaultOptions()
+		po.BlackboxCells = []string{glob}
+		var nls [2]*ir.Netlist
+		for i, r := range []string{"1", "2"} {
+			x := po
+			x.Side = []ir.Side{ir.SideA, ir.SideB}[i]
+			p := filepath.Join(t.TempDir(), "t.cir")
+			if err := os.WriteFile(p, []byte(src(r)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			x.Entries = []string{p}
+			nls[i] = parse.Load(x)
+		}
+		o := compare.Defaults()
+		_ = o.ApplyPreset(compare.DefaultPreset)
+		o.Hierarchy = "per_subckt"
+		r := compare.Run(nls[0], nls[1], o, compare.Env{Pool: parallel.New(1), ParseA: &po, ParseB: &po}).Classify("test")
+		if got := changedDevices(r); got != want {
+			t.Errorf("%s: %q, want %q", glob, got, want)
+		}
 	}
 }

@@ -547,10 +547,11 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 			}
 		}
 	}
-	shown := 0
-	for _, row := range r.Devices {
-		if row.Status == diff.Identical || row.Status == diff.Waived {
-			continue
+	shown, full := 0, false
+	// next starts the line of one more difference, false past the limit.
+	next := func() bool {
+		if full {
+			return false
 		}
 		if shown == 0 {
 			t.line("")
@@ -558,9 +559,19 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 		}
 		if reached(shown, lim.differences) {
 			t.line(fmt.Sprintf("  … %d more (--max-differences 0 lists them all; see also --json)", sum.Differences-shown))
-			break
+			full = true
+			return false
 		}
 		shown++
+		return true
+	}
+	for _, row := range r.Devices {
+		if row.Status == diff.Identical || row.Status == diff.Waived {
+			continue
+		}
+		if !next() {
+			break
+		}
 		pa, pb := "—", "—"
 		if row.A != nil {
 			pa = row.A.Path
@@ -569,6 +580,20 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 			pb = row.B.Path
 		}
 		t.line(fmt.Sprintf("  %-9s %-6s %-24s %-24s %s", row.Status, row.Kind, pa, pb, row.Summary))
+	}
+	for i := range r.Cells {
+		x := &r.Cells[i]
+		if !x.ParasiticOnly() {
+			continue
+		}
+		if !next() {
+			break
+		}
+		other := "B"
+		if x.Status == compare.CellBOnly {
+			other = "A"
+		}
+		t.line(fmt.Sprintf("  %-9s %-6s %-24s %-24s Not found in %s (parasitics only)", x.Status, "cell", orDash(x.CellA), orDash(x.CellB), other))
 	}
 	var warn []ir.Diagnostic
 	for _, d := range r.Diagnostics {

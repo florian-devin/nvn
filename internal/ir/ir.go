@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -360,6 +361,26 @@ func (s *Subckt) Path() string {
 		return s.Name
 	}
 	return s.Parent.Path() + "." + s.Name
+}
+
+// Matches reports whether one of the globs (blackbox_cells) matches the
+// name of the definition or, for a nested one, its Path, without case.
+func (s *Subckt) Matches(globs []string) bool {
+	if len(globs) == 0 {
+		return false
+	}
+	names := []string{strings.ToLower(s.Name)}
+	if s.Parent != nil {
+		names = append(names, strings.ToLower(s.Path()))
+	}
+	for _, g := range globs {
+		for _, n := range names {
+			if ok, _ := path.Match(strings.ToLower(g), n); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // SubcktByPath returns the definition whose Path is path, nil when there

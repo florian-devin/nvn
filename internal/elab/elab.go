@@ -5,7 +5,6 @@
 package elab
 
 import (
-	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -388,12 +387,7 @@ func (e *elaborator) blackbox(s *ir.Subckt) bool {
 	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && !e.o.NamedCells {
 		return true
 	}
-	for _, g := range e.o.BlackboxCells {
-		if ok, _ := path.Match(strings.ToLower(g), strings.ToLower(s.Name)); ok {
-			return true
-		}
-	}
-	return false
+	return s.Matches(e.o.BlackboxCells)
 }
 
 func isSource(k ir.DeviceKind) bool { return k == ir.KindVSrc || k == ir.KindISrc }

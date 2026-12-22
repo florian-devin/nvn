@@ -1,0 +1,7 @@
+* b: without u
+.subckt v x y
+R1 x y 5
+.ends
+.subckt w x y
+R1 x y 6
+.ends

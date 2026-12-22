@@ -180,7 +180,9 @@ device subcircuit, and IHP SG13G2 test netlists define
     `device_type_rules`, which are recognised devices);
   - it was read in declarations-only mode;
   - it is referenced by an `M`, `R`, `C`, `D` or `Q` element (macro-model);
-  - its name matches `blackbox_cells` (user globs);
+  - its name matches `blackbox_cells` (user globs); a definition nested in
+    another cell also matches by its path (`outer.inner`), to choose one of
+    several cells of the same name;
   - its name matches a `device_type_rules` entry (**PDK device wrapper**),
     whether it is instantiated by `M` or by `X`, defined or not;
   - its definition is empty (`.subckt name pins` directly followed by `.ends`,
