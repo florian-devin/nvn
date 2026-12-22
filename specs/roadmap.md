@@ -212,7 +212,8 @@ output is short by default and detailed on request, because an agent
 pays for every byte it reads. Requested by the product owner on
 2026-12-18. All seven steps are done (#41 to #47); #48 calibrated
 `nvn estimate` on measurements, and #49 and #50 made partial pairing of
-symmetric slices prefer equal names and defer ambiguous pairs.
+symmetric slices prefer equal names and defer ambiguous pairs. Released
+as v1.5.0 on 2026-12-20.
 
 | Step | Content | Exit criteria |
 | --- | --- | --- |
@@ -224,18 +225,33 @@ symmetric slices prefer equal names and defer ambiguous pairs.
 | 6 | (done) Agent skill shipped in `share/nvn/agents/` and embedded (`nvn help agents`, REQ-CLI-029). | Skill test (size, valid commands and topics); `tools/gendocs` writes it. |
 | 7 | (done) `nvn mcp`: MCP server on standard input and output, tools running the commands in child processes, concurrent and cancellable (REQ-CLI-030). | End-to-end tests with a JSON-RPC test client. |
 
-## 1.6 — Simulator options and global parameters
+## 1.6 — Simulator options and global parameters (v1.6.0)
 
 Read every simulator option and global parameter of a netlist, in every
 dialect nvn reads (SPICE family and Spectre), list them for one netlist
 and compare them between two netlists
 ([options and parameters](comparison/options-and-parameters.md)).
 Requested by the product owner on 2026-12-20: "compare the options that
-differ between two .cir as a native nvn feature".
+differ between two .cir as a native nvn feature". All six steps are done
+(#52 to #57).
+
+The release also contains work requested by the product owner on
+2026-12-21 and 2026-12-22:
+
+- a control for every comparison option, names that count by default and
+  the full-height Capacitance tab (#58, REQ-UI-025, REQ-UI-026);
+- capacitors compared per common factor (#59, REQ-CMP-066, REQ-PAR-025);
+- parameter scopes of instances and nested definitions (#60, #61,
+  REQ-PAR-022);
+- nested definitions and one-sided cells that hold only parasitics in
+  cell-by-cell comparisons (#62, #63, REQ-CMP-021, REQ-CMP-022).
+
+Changes to the results and exit codes of existing comparisons are listed
+in the [release note](../docs/release/notes/v1.6.0.md#before-you-upgrade).
 
 | Step | Branch | Content | Exit criteria |
 | --- | --- | --- | --- |
-| 1 | `claude/project-thread-k2a5ti` | This specification. | Reviewed and merged. |
+| 1 | `claude/project-thread-k2a5ti` (done) | This specification. | Reviewed and merged. |
 | 2 | `feat/parse-options` (done) | `OptionDefs` in the IR for SPICE (flags, `.temp`) and Spectre option statements, library marks, effective definition, `PAR-I-OVERRIDDEN`; `scale`/`scalm`/`search` behaviour unchanged (REQ-PAR-060…062). | Parser golden tests per dialect, also with 64-byte chunks; Rosetta pair SPICE/Spectre with the same options; existing goldens change only as listed in [changes to existing outputs](comparison/options-and-parameters.md#changes-to-existing-outputs); nightly memory unchanged. |
 | 3 | `feat/parse-settings` (done) | `nvn parse --settings` (text, `nvn.parse-settings/1`, `--max-settings`, `--library`), `nvn parse --brief`, counts in the report and the summary, `GET /sides/{a\|b}/settings`, `nvn mcp` tool `parse` (REQ-CLI-031, REQ-CLI-032). | CLI and MCP end-to-end tests. |
 | 4 | `feat/compare-settings` (done) | Settings rows, options `compare_settings`, `compare_library_params`, `option_map`, `ignore_options`, `ignore_global_params`, exit code, preset value, waiver targets, JSON/CSV/HTML/text summary, `nvn query … settings` (REQ-CMP-100…103, REQ-EXP-002). | Comparison tests SPICE vs SPICE, Spectre vs Spectre and SPICE vs Spectre; schema regenerated; determinism across worker counts. |

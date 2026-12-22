@@ -18,13 +18,13 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-The latest release is **v1.5.0**. Milestones M1 to M8 of the
-[roadmap](specs/roadmap.md) and releases 1.1 to 1.5 are delivered.
+The latest release is **v1.6.0**. Milestones M1 to M8 of the
+[roadmap](specs/roadmap.md) and releases 1.1 to 1.6 are delivered.
 The full specification lives in [`specs/`](specs/README.md).
 
 ### Implemented features
 
-Available in the latest release (v1.5.0):
+Available in the latest release (v1.6.0):
 
 - **Inputs**: one or more files, or a folder, per side; gzipped files;
   entry files of a folder discovered automatically.
@@ -41,15 +41,23 @@ Available in the latest release (v1.5.0):
   capacitors per net pair, parasitic sub-node folding, optional series
   MOS stack merging), graph-based topology matching with net-name
   anchoring, parameter differences with tolerances, capacitance per net
-  pair, total parasitic resistance per net, and manual device pairs.
+  pair (also for values with an undefined parameter, by common factor),
+  total parasitic resistance per net, and manual device pairs.
 - **Hierarchy**: flatten mode, per-subcircuit mode, and cell-by-cell
-  comparison of sides that have no top cell.
+  comparison of sides that have no top cell, including subcircuits
+  defined inside other ones.
+- **Simulator options and global parameters (1.6)**: listed for one
+  netlist (`nvn parse --settings`) and compared between two, in SPICE
+  dialects and Spectre; a difference makes `nvn compare` exit with 1
+  ([spec](specs/comparison/options-and-parameters.md),
+  [release note](docs/release/notes/v1.6.0.md)).
 - **Model library comparison**: two SPICE model libraries compared
   section by section, model by model and bin by bin
   (`nvn compare --libraries`).
-- **User interface** (in nvn's own window, or in Firefox): Load & configure screen,
-  Devices, Capacitance, Net mapping, Subcircuits and Side-by-side source
-  tabs, Models and Sections tabs in library mode, detail panel,
+- **User interface** (in nvn's own window, or in Firefox): Load &
+  configure screen with a control for every comparison option; Devices,
+  Capacitance, Net mapping, Subcircuits, Options and Side-by-side source
+  tabs; Models and Sections tabs in library mode; detail panel,
   reclassification, cross-links and URL state.
 - **Filter query language** over device names, types, models, nets,
   parameters and differences, with facets and saved filters, shared by
