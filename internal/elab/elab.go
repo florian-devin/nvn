@@ -930,7 +930,7 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	var coils []string // of a mutual inductance
 	for _, p := range el.Params {
 		v := p.Value
-		if !stimulus && !(el.Kind == ir.KindMutual && isCoil(p.Name)) {
+		if !stimulus && (el.Kind != ir.KindMutual || !isCoil(p.Name)) {
 			// A parameter that names itself (w={2*w}) refers to the scope.
 			env.visiting = map[string]bool{strings.ToLower(p.Name): true}
 			v = sh.eval(v, env, p.Loc, el.Name+" parameter "+p.Name)
