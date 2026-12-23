@@ -43,6 +43,9 @@ type Config struct {
 	Passive bool
 	// GlobalNets declares a global supply net used inside cells.
 	GlobalNets bool
+	// NoGround leaves out net 0, which an extraction with a ground net of
+	// another name does not tell from it.
+	NoGround bool
 	// Layout adds ad, as, pd and ps to the transistors.
 	Layout bool
 }
@@ -266,7 +269,9 @@ func (b *builder) random(c *Cell, devices int) {
 	for i, k := 0, 1+b.r.Intn(devices+1); i < k; i++ {
 		nets = append(nets, localNet(i))
 	}
-	nets = append(nets, "0")
+	if !b.c.NoGround {
+		nets = append(nets, "0")
+	}
 	nets = append(nets, b.n.Globals...)
 	b.devices(c, nets, devices)
 }

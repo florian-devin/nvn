@@ -427,3 +427,50 @@ func Separator(n *Netlist, sep string) {
 		}
 	}
 }
+
+// ShortedDev reports whether every pin of d is on one net.
+func ShortedDev(d *Dev) bool {
+	for _, n := range d.Nets {
+		if n != d.Nets[0] {
+			return false
+		}
+	}
+	return true
+}
+
+// Multiplied reports whether a device of kind k has a multiplier, its own
+// or that of an instance above.
+func Multiplied(n *Netlist, k Kind) bool {
+	for _, d := range n.Flatten() {
+		if m, ok := d.Params["m"]; ok && m != 1 && d.Kind == k {
+			return true
+		}
+	}
+	return false
+}
+
+// SplitResistor replaces one resistor by two, in series or in parallel.
+// It returns false when no resistor fits.
+func SplitResistor(r *rand.Rand, n *Netlist, series bool) bool {
+	c, d := site(r, n, func(_ *Cell, d *Dev) bool {
+		return d.Kind == Res && !ShortedDev(d)
+	})
+	if d == nil {
+		return false
+	}
+	v, _ := d.Get("r")
+	e := *d
+	e.Name = d.Name + "b"
+	e.Nets = append([]string{}, d.Nets...)
+	e.Params = append([]Param{}, d.Params...)
+	if series {
+		e.Set("r", Op('*', v, Num(25, -2)))
+		d.Set("r", Op('*', v, Num(75, -2)))
+		d.Nets[1], e.Nets[0] = "midr", "midr"
+	} else {
+		e.Set("r", Op('*', v, Num(4, 0)))
+		d.Set("r", Op('/', Op('*', v, Num(4, 0)), Num(3, 0)))
+	}
+	c.Devs = append(c.Devs, &e)
+	return true
+}

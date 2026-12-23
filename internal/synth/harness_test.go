@@ -29,6 +29,10 @@ type comparison struct {
 	args []string
 	// want says what the run must report; it returns "" when it does.
 	want func(*outcome) string
+	// also runs nvn again on the same files when the first result is as
+	// wanted: it gets a function that runs with other arguments, side B
+	// first when swapped is set.
+	also func(first string, again func(swapped bool, args ...string) (*outcome, string)) string
 	// about describes the case: the rewrites applied, the change injected.
 	about string
 }
@@ -124,17 +128,30 @@ func (c *comparison) run(dir string) (msg string) {
 	if err != nil {
 		return "harness: " + err.Error()
 	}
-	args := append([]string{"compare", "--json", "-", "--no-summary"}, c.args...)
-	o := &outcome{Result: &compare.Result{}}
-	var stdout string
-	o.code, stdout, o.stderr = nvn(dir, append(args, pa, pb)...)
-	if err := json.Unmarshal([]byte(stdout), o.Result); err != nil {
-		return fmt.Sprintf("no-result: exit code %d, %v: %s", o.code, err, o.stderr)
+	run := func(swapped bool, args ...string) (*outcome, string) {
+		o := &outcome{Result: &compare.Result{}}
+		var stdout string
+		x, y := pa, pb
+		if swapped {
+			x, y = pb, pa
+		}
+		o.code, stdout, o.stderr = nvn(dir, append(append([]string{"compare", "--json", "-", "--no-summary"}, args...), x, y)...)
+		if err := json.Unmarshal([]byte(stdout), o.Result); err != nil {
+			return nil, fmt.Sprintf("no-result: exit code %d, %v: %s", o.code, err, o.stderr)
+		}
+		return o, stdout
+	}
+	o, stdout := run(false, c.args...)
+	if o == nil {
+		return stdout
 	}
 	if m := invariants(o); m != "" {
 		return m
 	}
-	return c.want(o)
+	if m := c.want(o); m != "" || c.also == nil {
+		return m
+	}
+	return c.also(stdout, run)
 }
 
 // allowed are the warnings that valid generated netlists may raise.

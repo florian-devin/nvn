@@ -3,6 +3,7 @@ package synth
 import (
 	"fmt"
 	"hash/fnv"
+	"math"
 	"sort"
 	"strings"
 )
@@ -176,6 +177,82 @@ func SameNamed(a, b *Netlist, v View) bool {
 		}
 	}
 	return true
+}
+
+// Moved is the largest relative change of a parameter between devices of
+// the same path; missing devices and new parameters count as 1.
+func Moved(a, b *Netlist) float64 {
+	x := map[string]FlatDev{}
+	for _, d := range a.Flatten() {
+		x[d.Path] = d
+	}
+	worst := 0.0
+	for _, d := range b.Flatten() {
+		e, ok := x[d.Path]
+		if !ok || len(e.Params) != len(d.Params) {
+			return 1
+		}
+		for k, v := range d.Params {
+			w, ok := e.Params[k]
+			if !ok {
+				return 1
+			}
+			if big := math.Max(math.Abs(v), math.Abs(w)); big > 0 {
+				worst = math.Max(worst, math.Abs(v-w)/big)
+			}
+		}
+	}
+	return worst
+}
+
+// CellsDiffer reports whether some cell differs from the cell of the same
+// path, instances being devices whose model is their cell: what a
+// comparison cell by cell sees of a change of topology.
+func CellsDiffer(a, b *Netlist, v View) bool {
+	v.IgnoreParams = true
+	bodies := func(n *Netlist) map[string][]unit {
+		out := map[string][]unit{}
+		for _, c := range n.Used() {
+			var ds []FlatDev
+			for _, d := range c.Devs {
+				f := FlatDev{Path: d.Name, Kind: d.Kind, Model: d.Model, Nets: append([]string{}, d.Nets...)}
+				if d.Kind == Inst {
+					f.Kind, f.Model = Box, d.Sub.Name
+				}
+				ds = append(ds, f)
+			}
+			// The ports are pins too: a port that moves is a change.
+			out[c.Path()] = v.reduce(ds)
+		}
+		return out
+	}
+	names := func(us []unit) map[string]bool {
+		m := map[string]bool{}
+		for _, u := range us {
+			for _, x := range u.nets {
+				m[x] = true
+			}
+		}
+		return m
+	}
+	x, y := bodies(a), bodies(b)
+	if len(x) != len(y) {
+		return true
+	}
+	for p, us := range x {
+		vs, ok := y[p]
+		if !ok {
+			return true
+		}
+		na, nb := names(us), names(vs)
+		shared := func(s string) bool { return na[s] && nb[s] }
+		h, _ := hashUnits(us, shared)
+		k, _ := hashUnits(vs, shared)
+		if h != k {
+			return true
+		}
+	}
+	return false
 }
 
 // ChangedPaths lists the devices that differ between two circuits whose

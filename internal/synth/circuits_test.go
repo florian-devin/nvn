@@ -92,7 +92,7 @@ func TestEquivalentRewrites(t *testing.T) {
 }
 
 func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison {
-	if synth.Avoid("cap-mult-merge") && multipliedCap(n) {
+	if synth.Avoid("cap-mult-merge") && synth.Multiplied(n, synth.Cap) {
 		for _, rw := range rws {
 			if rw.Name == "split-caps" {
 				return nil
@@ -184,6 +184,7 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 		return nil
 	}
 	b.Prune() // a cell no longer used would be another top cell
+	before := b.Clone()
 	p := presets[r.Intn(len(presets))]
 	args := append(workers(r), "--preset", p.name)
 	c := &comparison{about: m.Name + ": " + what}
@@ -198,10 +199,13 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 		}
 		synth.Rename(r, b, true)
 		synth.Shuffle(r, b)
+		if !m.Topology && synth.Moved(n, before) < 0.03 {
+			return nil // within the tolerance
+		}
 		c.want = changed
 	} else {
-		if synth.SameNamed(n, b, p.view) {
-			return nil
+		if synth.SameNamed(n, b, p.view) || !m.Topology && synth.Moved(n, b) < 0.03 {
+			return nil // equal, or within the tolerance
 		}
 		if shared := sharedNets(n, b); m.Topology && synth.Hash(n, p.view, shared) == synth.Hash(b, p.view, shared) {
 			// The change only gives a net another name.
@@ -241,16 +245,6 @@ func sharedNets(a, b *synth.Netlist) func(string) bool {
 	}
 	x, y := nets(a), nets(b)
 	return func(s string) bool { return x[s] && y[s] }
-}
-
-// multipliedCap reports whether a capacitor has a multiplier.
-func multipliedCap(n *synth.Netlist) bool {
-	for _, d := range n.Flatten() {
-		if m, ok := d.Params["m"]; ok && m != 1 && d.Kind == synth.Cap {
-			return true
-		}
-	}
-	return false
 }
 
 // exactly wants the rows that differ to be those of the given devices.
