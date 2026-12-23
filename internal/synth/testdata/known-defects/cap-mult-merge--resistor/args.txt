@@ -1,0 +1,3 @@
+--set merge_parallel_r=true
+a.sp
+b.sp

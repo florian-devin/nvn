@@ -1,0 +1,4 @@
+--dialect-a cdl
+--dialect-b cdl
+a.cdl
+b.cdl

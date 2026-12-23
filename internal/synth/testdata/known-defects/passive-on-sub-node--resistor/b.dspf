@@ -1,0 +1,17 @@
+*|DSPF 1.3
+*|DIVIDER /
+*|DELIMITER :
+.subckt top a b
+*|GROUND_NET vss
+*|NET a 0
+*|P (a B 0 0 0)
+*|I (re1:PLUS re1 PLUS B 0 0 0)
+r1 a re1:PLUS 10
+*|NET b 0
+*|P (b B 0 0 0)
+*|I (re1:MINUS re1 MINUS B 0 0 0)
+r2 b re1:MINUS 10
+* Instance Section
+m1 a b a a nch w=1u l=1u
+re1 re1:PLUS re1:MINUS rppoly 300
+.ends

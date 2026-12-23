@@ -14,6 +14,7 @@
 | Compare golden | Go, `testdata/compare/<case>/` | `a/`, `b/`, `options.toml` → expected result JSON. |
 | Query golden | Go, `testdata/query/` | `parse.txt` (query → AST), `errors.txt` (query → error ranges and messages), `eval.txt` (query → matching rows of `rows.json`). |
 | Metamorphic | Go | Properties that must hold for generated circuits (below). |
+| Synthetic | Go, `internal/synth` | Random circuits in every dialect: rewritten without a change → zero differences, with one injected change → always reported ([synthetic tests](synthetic-tests.md)). |
 | Fuzz | Go native fuzzing | Lexers, parsers, expression and query parsers must never panic or hang. |
 | Resource detection | Go | CPU and memory allocation from fake LSF variables, host files, cgroup v1/v2 trees and affinity masks ([parallelism](../architecture/parallelism-and-resources.md)). |
 | Benchmarks | Go, `tools/gennetlist` | [Performance targets](../architecture/performance.md). |
@@ -224,7 +225,8 @@ by measuring how cost grows on smaller inputs and checking it against the
 - Nightly (`.github/workflows/nightly.yml`): every fuzz target for 10
   minutes with a cached corpus (crashers are uploaded), the flat-memory
   test up to 2 GB, the design-growth test up to 400 MB, and
-  `BenchmarkCompare` with 500 k cells (1 M devices per side). "Fuzzing
+  `BenchmarkCompare` with 500 k cells (1 M devices per side), and the
+  [synthetic tests](synthetic-tests.md) on new circuits. "Fuzzing
   clean for a week" is read from that job's history.
 
 ## End-to-end scenarios
@@ -393,10 +395,12 @@ Runs on every pull request:
 3. Front-end unit tests and build.
 4. Offline bundle check (REQ-GEN-007).
 5. End-to-end tests with Firefox ESR.
-6. Benchmarks S and M against `main`; scaling tests up to 64 MB
+6. [Synthetic tests](synthetic-tests.md) with fixed seeds, without the race
+   detector.
+7. Benchmarks S and M against `main`; scaling tests up to 64 MB
    (temporarily lowered from 400 MB; the nightly job covers the larger sizes).
 
 Nightly: fuzzing (10 minutes per target), class L benchmark, scaling tests up
-to 2 GB.
+to 2 GB, synthetic tests on about a million new comparisons.
 
 Coverage target: ≥ 80 % of lines in `parse`, `compare` and `query` packages.

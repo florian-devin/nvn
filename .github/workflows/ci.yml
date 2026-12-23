@@ -41,6 +41,26 @@ jobs:
       - name: Cross-compile arm64
         run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /dev/null ./cmd/nvn
 
+  synthetic:
+    # Fixed seeds: the nightly job draws other circuits
+    # (specs/quality/synthetic-tests.md).
+    name: Synthetic netlists
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Rewritten circuits are equal, injected changes are reported
+        run: NVN_SYNTH_OUT=$PWD/synth-failures go test ./internal/synth -count=1 -timeout 25m
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: synthetic-failures
+          path: synth-failures
+          retention-days: 30
+
   scaling:
     name: Scaling tests (up to 64 MB) and class M benchmark
     runs-on: ubuntu-24.04

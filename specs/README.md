@@ -74,6 +74,7 @@ specs/
 │   └── exports.md             HTML, CSV, JSON outputs
 ├── quality/
 │   ├── testing.md             test strategy and fixtures
+│   ├── synthetic-tests.md     random circuits, injected changes, known defects
 │   └── test-corpus.md         open-source netlists used as test inputs
 └── adr/                       architecture decision records
 ```

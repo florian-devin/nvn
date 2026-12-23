@@ -26,3 +26,4 @@ coverage.*
 
 # Copyleft corpus files fetched on demand (see testdata/external/README.md)
 /testdata/external-fetched/
+/synth-failures/

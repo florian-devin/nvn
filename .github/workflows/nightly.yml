@@ -1,6 +1,7 @@
 # Nightly jobs (specs/quality/testing.md#continuous-integration): fuzzing
-# (10 minutes per target), the class L benchmark and the scaling tests up to
-# 2 GB, with the measured curves and the XL extrapolation as artifacts.
+# (10 minutes per target), synthetic netlists, the class L benchmark and the
+# scaling tests up to 2 GB, with the measured curves and the XL extrapolation
+# as artifacts.
 name: Nightly
 
 on:
@@ -66,6 +67,59 @@ jobs:
           name: fuzz-crasher-${{ strategy.job-index }}
           path: "**/testdata/fuzz/**"
           retention-days: 30
+
+  synthetic:
+    # Random circuits (specs/quality/synthetic-tests.md), new ones every
+    # night. A failure is a defect that nobody has seen yet.
+    name: Synthetic netlists (${{ matrix.part.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: rewrites, run: "Across|Rewrites" }
+          - { name: changes, run: "InjectedChanges$" }
+          - { name: changes-renamed, run: "InjectedChangesRenamed" }
+          - { name: cells, run: "CellByCell|Exchanged|Workers" }
+          - { name: options, run: "Tolerance|Ignored|Resistor|Normalised|Detected|Librar" }
+          - { name: extractions, run: "Extraction" }
+          - { name: parasitics, run: "Parasitic" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: 40 times the circuits of a pull request
+        run: |
+          base=$(( $(date -u +%Y%m%d) * 1000000 ))
+          echo "First seed: $base"
+          NVN_SYNTH_SCALE=40 NVN_SYNTH_BASE=$base NVN_SYNTH_OUT=$PWD/synth-failures \
+            go test ./internal/synth -run '${{ matrix.part.run }}' -count=1 -v -timeout 110m
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: synthetic-failures-${{ matrix.part.name }}
+          path: synth-failures
+          retention-days: 30
+
+  known-defects:
+    name: Known defects
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cases that still fail, in the job summary
+        run: |
+          set -o pipefail
+          go test ./internal/synth -run TestKnownDefects -count=1 -v | tee known.txt
+          {
+            echo "### Known defects ($(grep -c -e '--- SKIP: TestKnownDefects/' known.txt))"
+            echo
+            grep -e 'known defect:' known.txt | sed 's/.*known defect: /- /' | sort -u
+          } >> "$GITHUB_STEP_SUMMARY"
 
   scaling:
     name: Class L benchmark and scaling tests
