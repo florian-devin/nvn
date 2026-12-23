@@ -316,9 +316,10 @@ func (c *Context) Device(ia, ib int32) Row {
 	if ib >= 0 {
 		b = &c.B.Devices[ib]
 	}
-	r := Row{Params: c.O.Params(a, b)}
+	var r Row
 	switch {
 	case a == nil:
+		r.Params = c.O.Params(a, b)
 		r.Status, r.Summary = BOnly, "Not found in A"
 		for _, p := range b.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, B: netName(c.B, p.Net)})
@@ -326,6 +327,7 @@ func (c *Context) Device(ia, ib int32) Row {
 		r.Explanation = "Only in B"
 		return r
 	case b == nil:
+		r.Params = c.O.Params(a, b)
 		r.Status, r.Summary = AOnly, "Not found in B"
 		for _, p := range a.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, A: netName(c.A, p.Net)})
@@ -334,6 +336,12 @@ func (c *Context) Device(ia, ib int32) Row {
 		return r
 	}
 	corr := match.Correspondence(a, b, c.partnerA)
+	if endsCrossed(a, b, corr) {
+		// The values of B are listed under the roles of A, as its nets.
+		r.Params = c.O.Params(a, normalize.EndsSwapped(b))
+	} else {
+		r.Params = c.O.Params(a, b)
+	}
 	okPins := 0
 	var badRoles []string
 	pa, pb := a.Terminals(), b.Terminals()
@@ -410,6 +418,21 @@ func (c *Context) Device(ia, ib int32) Row {
 		r.Terminals = nil
 	}
 	return r
+}
+
+// endsCrossed reports whether the drain of a is the source of b and the
+// reverse, for two MOS devices whose pins correspond as corr says.
+func endsCrossed(a, b *elab.Device, corr []int) bool {
+	if !classify.IsMOS(a.Kind) || !classify.IsMOS(b.Kind) {
+		return false
+	}
+	crossed := 0
+	for i, p := range a.Pins {
+		if j := corr[i]; j >= 0 && (p.Role == "d" && b.Pins[j].Role == "s" || p.Role == "s" && b.Pins[j].Role == "d") {
+			crossed++
+		}
+	}
+	return crossed == 2
 }
 
 func netName(d *elab.Design, n elab.NetID) string {

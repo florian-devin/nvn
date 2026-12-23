@@ -34,6 +34,15 @@ are still shown, struck through, in the detail panel.
 - Values that could not be evaluated compare by normalised expression text
   (case-folded in the SPICE family, white space removed).
 
+### Drain and source parameters
+
+- **REQ-CMP-053** `d` and `s` of a MOS device are permutable. When the
+  drain of the A device corresponds to the source of the B device, `ad`
+  MUST be compared with `as`, `pd` with `ps` and `nrd` with `nrs`, and the
+  reverse. The values of B are listed under the names of A, as its nets are
+  listed under the terminals of A. A device whose `d` and `s` are on the
+  same net is compared name by name.
+
 ### Expressions that cannot be evaluated
 
 - **REQ-CMP-052** When two values that differ as text cannot both be
