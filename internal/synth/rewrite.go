@@ -114,7 +114,7 @@ func WriteDefaults(r *rand.Rand, n *Netlist) {
 			if r.Intn(2) == 0 {
 				continue
 			}
-			if _, ok := d.Get("m"); !ok && d.Kind != Diode && d.Kind != BJT {
+			if _, ok := d.Get("m"); !ok && !d.Kind.fixed() {
 				d.Set("m", Num(1, 0))
 			}
 			if _, ok := d.Get("nf"); !ok && d.Kind.MOS() {

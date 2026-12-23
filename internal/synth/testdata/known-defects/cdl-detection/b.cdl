@@ -1,0 +1,4 @@
+* resistor with its geometry
+.subckt top a b
+r1 a b 1k $W=3u $L=2u
+.ends

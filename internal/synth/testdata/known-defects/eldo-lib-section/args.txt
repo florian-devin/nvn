@@ -1,0 +1,4 @@
+--libraries
+--dialect-b eldo
+a.lib
+b.lib

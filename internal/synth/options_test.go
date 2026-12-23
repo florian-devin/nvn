@@ -35,7 +35,21 @@ func flat(n *synth.Netlist) bool {
 // cellModes are the ways to compare cell by cell.
 var cellModes = []string{"per_subckt", "all-cells"}
 
+// shortedInstance reports an instance whose pins are all on one net.
+func shortedInstance(n *synth.Netlist) bool {
+	found := false
+	n.Walk(func(c *synth.Cell) {
+		for _, d := range c.Devs {
+			found = found || d.Kind == synth.Inst && len(d.Nets) > 1 && synth.ShortedDev(d)
+		}
+	})
+	return found
+}
+
 func cellByCell(r *rand.Rand, mode string, a, b *synth.Netlist, view *synth.View) *comparison {
+	if synth.Avoid("shorted-instance") && (shortedInstance(a) || shortedInstance(b)) {
+		return nil
+	}
 	p := presets[r.Intn(len(presets))]
 	*view = p.view
 	args := append(workers(r), "--preset", p.name)
@@ -115,7 +129,7 @@ func TestSidesExchanged(t *testing.T) {
 	check(t, property{name: "exchanged", seeds: 1500, gen: anyNetlist,
 		derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
 			c := mutated(r, n, anyMutation(r), r.Intn(2) == 0)
-			if c == nil {
+			if c == nil || synth.Avoid("tie-break") && synth.Symmetric(n, synth.PostLayout, func(x string) bool { return x == "0" }) {
 				return nil
 			}
 			var first *outcome
@@ -259,9 +273,22 @@ func TestResistorMerges(t *testing.T) {
 					if synth.Multiplied(n, synth.Res) && (how == "series" || synth.Avoid("cap-mult-merge")) {
 						return nil
 					}
+					pins, others := map[string]int{}, map[string]bool{"0": true}
+					for _, p := range append(append([]string{}, n.Top.Ports...), n.Globals...) {
+						others[p] = true
+					}
 					for _, d := range n.Flatten() {
 						if d.Kind == synth.Res && d.Nets[0] == d.Nets[1] {
 							return nil // dropped when it is one resistor
+						}
+						for _, x := range d.Nets {
+							pins[x]++
+							others[x] = others[x] || d.Kind != synth.Res
+						}
+					}
+					for x, k := range pins {
+						if how == "series" && k == 2 && !others[x] {
+							return nil // already in series, maybe in a loop
 						}
 					}
 					b := n.Clone()

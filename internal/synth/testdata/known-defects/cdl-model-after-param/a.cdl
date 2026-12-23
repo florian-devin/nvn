@@ -1,0 +1,4 @@
+* value by position
+.subckt top a b
+r1 a b 1k $[rppoly]
+.ends

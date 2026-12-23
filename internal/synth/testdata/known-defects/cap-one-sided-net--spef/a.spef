@@ -1,0 +1,32 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "top"
+*DIVIDER /
+*DELIMITER :
+*C_UNIT 1 FF
+*R_UNIT 1 OHM
+
+*PORTS
+a B
+b B
+
+*D_NET a 0
+*CONN
+*P a B
+*I m1:G B *D pch
+*CAP
+1 a:1 50
+2 a:1 b:1 1
+*RES
+1 a m1:G 10
+*END
+
+*D_NET b 0
+*CONN
+*P b B
+*I m1:D B *D pch
+*CAP
+1 b:1 70
+2 b:1 a:1 1
+*RES
+1 b m1:D 10
+*END

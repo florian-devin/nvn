@@ -1,0 +1,4 @@
+* spaces around =
+.subckt top a b
+r1 a b 1k $[rppoly] $W = 1u $L=2u
+.ends

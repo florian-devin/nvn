@@ -92,9 +92,10 @@ var Mutations = []Mutation{
 	valueMutation("res-value", "r", Res),
 	valueMutation("cap-value", "c", Cap),
 	valueMutation("ind-value", "l", Ind),
-	valueMutation("area", "area", Diode, BJT),
+	valueMutation("res-width", "w", Res),
+	valueMutation("area", "area", Diode, BJT, JFET),
 	{Name: "multiplier", Apply: func(r *rand.Rand, n *Netlist) string {
-		c, d := site(r, n, func(_ *Cell, d *Dev) bool { return d.Kind != Diode && d.Kind != BJT })
+		c, d := site(r, n, func(_ *Cell, d *Dev) bool { return !d.Kind.fixed() })
 		if d == nil {
 			return ""
 		}
@@ -339,6 +340,9 @@ var Mutations = []Mutation{
 		return fmt.Sprintf("ports %d and %d of %s exchanged in its header", i+1, i+2, c.Path())
 	}},
 }
+
+// fixed tells the kinds that the package writes without a multiplier.
+func (k Kind) fixed() bool { return k == Diode || k == BJT || k == JFET || k == Box }
 
 func contains(s []string, x string) bool {
 	for _, y := range s {

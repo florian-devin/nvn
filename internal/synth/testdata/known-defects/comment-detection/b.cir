@@ -1,0 +1,5 @@
+* with a remark
+.subckt top a b vss
+m1 a b vss vss nch w=1u l=40n ! input pair
+.ends
+.end

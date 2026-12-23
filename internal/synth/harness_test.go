@@ -113,7 +113,11 @@ func nvn(dir string, args ...string) (code int, stdout, stderr string) {
 
 // run compares the files of c in dir and checks the result: first what
 // holds for every result, then what the case wants.
-func (c *comparison) run(dir string) (msg string) {
+func (c *comparison) run(dir string) string { return c.compare(dir, true) }
+
+// compare is run; without strict, a warning is not a failure when nvn
+// reports a difference that is wanted.
+func (c *comparison) compare(dir string, strict bool) (msg string) {
 	defer func() {
 		if p := recover(); p != nil {
 			buf := make([]byte, 4096)
@@ -145,7 +149,7 @@ func (c *comparison) run(dir string) (msg string) {
 	if o == nil {
 		return stdout
 	}
-	if m := invariants(o); m != "" {
+	if m := invariants(o); m != "" && (strict || !o.differs()) {
 		return m
 	}
 	if m := c.want(o); m != "" || c.also == nil {
@@ -158,6 +162,8 @@ func (c *comparison) run(dir string) (msg string) {
 var allowed = map[string]bool{
 	"CMP-W-PARTIAL-MATCH":       true,
 	"VAL-W-SUSPICIOUS-GEOMETRY": true, // a width scaled by 1000 on purpose
+	"LIB-W-BIN-GAP":             true, // a bin removed or resized on purpose
+	"LIB-W-BIN-OVERLAP":         true,
 	"RES-W-OVERSUBSCRIBED":      true,
 	"RES-W-MEMORY":              true,
 }
@@ -177,6 +183,9 @@ func invariants(o *outcome) string {
 	}
 	if o.code != want {
 		return fmt.Sprintf("exit-code: %d, want %d (%s)", o.code, want, o.describe())
+	}
+	if o.Library != nil {
+		return "" // rows of models, not of devices
 	}
 	// Every device of each side is in exactly one row.
 	na, nb, by, bad := 0, 0, map[string]int{}, ""
@@ -277,8 +286,9 @@ func check(t *testing.T, p property) {
 	t.Helper()
 	first, count := envInt("NVN_SYNTH_BASE", 1), int64(p.seeds)*envInt("NVN_SYNTH_SCALE", 1)
 	if testing.Short() || raceEnabled {
-		// The race detector makes every run about ten times slower.
-		count = max(count/6, 3)
+		// The race detector makes every run about ten times slower, and
+		// another job runs the whole suite without it.
+		count = max(count/30, 3)
 	}
 	if s := envInt("NVN_SYNTH_SEED", -1); s >= 0 {
 		first, count = s, 1

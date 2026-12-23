@@ -1,0 +1,9 @@
+* two corners
+.lib tt
+.param dvt=0
+.model nch nmos level=54 vth0='0.42+dvt'
+.endl tt
+.lib ff
+.param dvt=-0.03
+.model nch nmos level=54 vth0='0.42+dvt'
+.endl ff

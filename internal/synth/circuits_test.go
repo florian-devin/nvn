@@ -191,8 +191,10 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 	if rename {
 		mode := []string{"ports", "auto"}[r.Intn(2)]
 		args = append(args, set("net_names="+mode)...)
+		// A global net that one side does not use is matched like any other.
+		shared := sharedNets(n, b)
 		anchored := func(x string) bool {
-			return x == "0" || mode == "ports" && (contains(n.Top.Ports, x) || contains(n.Globals, x))
+			return shared(x) && (x == "0" || mode == "ports" && (contains(n.Top.Ports, x) || contains(n.Globals, x)))
 		}
 		if synth.Hash(n, p.view, anchored) == synth.Hash(b, p.view, anchored) {
 			return nil // equal, or too symmetric to tell

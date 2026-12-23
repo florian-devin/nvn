@@ -13,8 +13,11 @@ var Models = []struct {
 }{
 	{"nch", NMOS}, {"nch_lvt", NMOS}, {"pch", PMOS}, {"pch_lvt", PMOS},
 	{"rppoly", Res}, {"rnwell", Res}, {"cmom", Cap}, {"cmim", Cap}, {"lspiral", Ind},
-	{"dnwell", Diode}, {"desd", Diode}, {"qvnpn", BJT}, {"qlnpn", BJT},
+	{"dnwell", Diode}, {"desd", Diode}, {"qvnpn", BJT}, {"qlnpn", BJT}, {"jnch", JFET}, {"jnlv", JFET},
 }
+
+// Boxes are the cells without a content, with their number of ports.
+var Boxes = map[string]int{"pad_cell": 3, "dig_core": 5}
 
 func modelsOf(k Kind) []string {
 	var out []string
@@ -46,6 +49,9 @@ type Config struct {
 	// NoGround leaves out net 0, which an extraction with a ground net of
 	// another name does not tell from it.
 	NoGround bool
+	// Boxes adds instances of empty cells, and Geometry w and l on
+	// resistors.
+	Boxes, Geometry bool
 	// Layout adds ad, as, pd and ps to the transistors.
 	Layout bool
 }
@@ -55,7 +61,8 @@ type Config struct {
 func RandomConfig(r *rand.Rand) Config {
 	c := Config{Devices: 2 + r.Intn(8), Leaves: r.Intn(4), Fan: 1 + r.Intn(4),
 		Params: r.Intn(2) == 0, Nested: r.Intn(3) == 0, Mult: r.Intn(2) == 0,
-		Passive: r.Intn(3) > 0, GlobalNets: r.Intn(4) == 0, Layout: r.Intn(4) == 0}
+		Passive: r.Intn(3) > 0, GlobalNets: r.Intn(4) == 0, Layout: r.Intn(4) == 0,
+		Boxes: r.Intn(3) == 0, Geometry: r.Intn(4) == 0}
 	c.Globals = c.Params && r.Intn(2) == 0
 	if c.Leaves > 0 {
 		c.Blocks = r.Intn(4)
@@ -164,6 +171,10 @@ func (b *builder) two(c *Cell, name string, k Kind, x, y string) *Dev {
 	}
 	if k != Diode && b.r.Intn(3) == 0 {
 		d.Model = b.pick(modelsOf(k))
+	}
+	if k == Res && d.Model != "" && b.c.Geometry {
+		d.Set("w", b.width())
+		d.Set("l", Num(int64(10+b.r.Intn(400)), -7))
 	}
 	if b.c.Mult && k != Diode && b.r.Intn(5) == 0 {
 		d.Set("m", Num(int64(2+b.r.Intn(3)), 0))
@@ -288,6 +299,13 @@ func (b *builder) devices(c *Cell, nets []string, devices int) {
 			k = b.r.Intn(6)
 		}
 		switch {
+		case b.c.Boxes && b.r.Intn(6) == 0:
+			name := []string{"pad_cell", "dig_core"}[b.r.Intn(2)]
+			d := &Dev{Name: fmt.Sprintf("xbox%d", b.pad), Kind: Box, Model: name}
+			for j := 0; j < Boxes[name]; j++ {
+				d.Nets = append(d.Nets, b.pick(nets))
+			}
+			c.Devs = append(c.Devs, d)
 		case k < 6:
 			kind, name := NMOS, "mn"
 			if b.r.Intn(2) == 0 {
@@ -302,6 +320,10 @@ func (b *builder) devices(c *Cell, nets []string, devices int) {
 			b.two(c, fmt.Sprintf("l_%d_", b.pad), Ind, x, y)
 		case k == 8:
 			b.two(c, fmt.Sprintf("d_%d", b.pad), Diode, x, y)
+		case b.r.Intn(3) == 0:
+			d := &Dev{Name: fmt.Sprintf("j_%d", b.pad), Kind: JFET, Nets: []string{x, b.pick(nets), y}, Model: b.pick(modelsOf(JFET))}
+			d.Set("area", Num(int64(1+b.r.Intn(8)), 0))
+			c.Devs = append(c.Devs, d)
 		default:
 			d := &Dev{Name: fmt.Sprintf("q_%d", b.pad), Kind: BJT, Nets: []string{x, b.pick(nets), y}, Model: b.pick(modelsOf(BJT))}
 			d.Set("area", Num(int64(1+b.r.Intn(8)), 0))

@@ -1,0 +1,6 @@
+* substrate on vdd
+.subckt top a b vdd vss
+r1 a b 1k $SUB=vdd $[rppoly]
+m1 a b vss vss nch w=1u l=1u
+r2 vdd vss 1k $[rppoly]
+.ends

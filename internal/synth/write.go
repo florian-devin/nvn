@@ -134,6 +134,9 @@ func Write(n *Netlist, d Dialect, base string, s Style) Files {
 	if d == CDL && Avoid("cdl-detection") {
 		s.Split = false // the dialect of an included file is detected again
 	}
+	if d == Eldo && s.Comments && Avoid("comment-detection") {
+		s.Split = false
+	}
 	params := n.Params
 	if s.Implicit {
 		params = append(append([]Param{}, params...), n.Top.Params...)
@@ -145,7 +148,7 @@ func Write(n *Netlist, d Dialect, base string, s Style) Files {
 		}
 		w.stmt(append([]string{kw}, w.params(params, false)...))
 	}
-	cells := append([]*Cell{}, n.Cells...)
+	cells := append(boxes(n), n.Cells...)
 	if s.Shuffle && w.r != nil {
 		w.r.Shuffle(len(cells), func(i, j int) { cells[i], cells[j] = cells[j], cells[i] })
 	}
@@ -197,12 +200,36 @@ func (w *writer) models() {
 			continue
 		}
 		t := map[Kind][]string{NMOS: {"bsim4", "type=n"}, PMOS: {"bsim4", "type=p"}, Res: {"resistor"}, Cap: {"capacitor"},
-			Ind: {"inductor"}, Diode: {"diode"}, BJT: {"bjt", "type=npn"}}[m.Kind]
+			Ind: {"inductor"}, Diode: {"diode"}, BJT: {"bjt", "type=npn"}, JFET: {"jfet", "type=n"}}[m.Kind]
 		w.stmt(append([]string{"model", m.Name}, t...))
 	}
 }
 
+// boxes are the empty definitions that the netlist uses.
+func boxes(n *Netlist) []*Cell {
+	var out []*Cell
+	seen := map[string]bool{}
+	n.Walk(func(c *Cell) {
+		for _, d := range c.Devs {
+			if d.Kind == Box && !seen[d.Model] {
+				seen[d.Model] = true
+				b := &Cell{Name: d.Model}
+				for i := range d.Nets {
+					b.Ports = append(b.Ports, fmt.Sprintf("p%d", i))
+				}
+				out = append(out, b)
+			}
+		}
+	})
+	return out
+}
+
 func (w *writer) cell(c *Cell) {
+	if len(c.Devs) == 0 && Avoid("blackbox-port-case") {
+		// The ports of a black box are the pins of a device.
+		defer func(s Style) { w.s = s }(w.s)
+		w.s.Case = false
+	}
 	kw := ".subckt"
 	if w.spectre() {
 		kw = "subckt"
@@ -250,7 +277,7 @@ func (w *writer) params(ps []Param, element bool) []string {
 	out := make([]string, len(ps))
 	for i, p := range ps {
 		eq := "="
-		if w.on(w.s.Spaces) {
+		if w.on(w.s.Spaces) && (p.Name[0] != '$' || !Avoid("cdl-dollar-spaces")) {
 			eq = " = "
 		}
 		out[i] = p.Name + eq + w.value(p.Val)
@@ -378,6 +405,13 @@ func (w *writer) dev(d *Dev) {
 	if d.Kind == Inst {
 		master = d.Sub.Name
 	}
+	if d.Kind == Res && w.d == CDL {
+		for i := range ps {
+			if ps[i].Name == "w" || ps[i].Name == "l" {
+				ps[i].Name = "$" + ps[i].Name // the geometry records of CDL
+			}
+		}
+	}
 	switch {
 	case w.spectre():
 		if master == "" {
@@ -409,7 +443,7 @@ func (w *writer) dev(d *Dev) {
 		}
 	default:
 		t = append(t, master)
-		if d.Kind == Diode || d.Kind == BJT {
+		if d.Kind == Diode || d.Kind == BJT || d.Kind == JFET {
 			if v, ok := take("area"); ok {
 				if w.on(w.s.Named) {
 					t = append(t, "area="+w.value(v))
