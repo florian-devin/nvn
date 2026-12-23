@@ -24,8 +24,29 @@ comments, `\` continuation, parenthesised node lists and no leading dots.
 | `global nets…` | Global nets; `global 0` declares the ground. |
 | `name options p=v …` / `simulatorOptions options …` | Every option is kept as a [setting](../../comparison/options-and-parameters.md#reading) with the statement name (REQ-PAR-060); `scale` is also applied. |
 | `statistics { … }` | Skipped. |
-| `real`/function definitions | Supported in expressions when simple; otherwise `PAR-W-UNSUPPORTED`. |
+| `if (cond) … else …` | [Conditional statement](#conditional-statements). |
+| `real f(real a, …) { return …; }` | User function ([expressions](../values-units-expressions.md#expressions), REQ-PAR-026); another body raises `PAR-W-UNSUPPORTED`. |
 | Analyses (`tran`, `ac`, `dc`, `noise`, `info`, `save`, `ic`, `nodeset`, …) | Ignored. |
+
+## Conditional statements
+
+```spectre
+if (area < 100e-12) {
+    M1 (d g s b) nch w=1u
+    M2 (d g s b) nch w=2u
+} else if (area < 400e-12)
+    M1 (d g s b) nch w=3u
+else
+    M1 (d g s b) nch w=4u
+```
+
+- A branch is one statement, on the same line or the next one, another
+  `if`, or a `{ … }` block. The braces may be on lines of their own, and
+  several statements separated by braces may share a line.
+- An `else` belongs to the nearest `if` that has none yet.
+- The branch is chosen by the rules of
+  [conditional blocks](../lexical-rules.md#conditional-blocks) (REQ-PAR-027).
+- `if` inside a skipped block (`statistics`) is skipped with it.
 
 ## Names
 
@@ -66,14 +87,17 @@ ends sram_ctrl
   PDK model files of the test corpus; `*` lines are comments.
 - Analyses and control statements written `name keyword …` (`tran`, `ac`,
   `dc`, `noise`, `xf`, `sp`, `pss`, `sweep`, `montecarlo`, `info`, `set`,
-  `alter`, …) and the statements `save`, `ic`, `nodeset`, `statistics`,
-  `if`, `else` are counted, not parsed. A statement whose master is an
+  `alter`, …) and the statements `save`, `ic`, `nodeset`, `statistics`
+  are counted, not parsed. A statement whose master is an
   analysis keyword is an analysis.
-- `{ … }` blocks are skipped as a whole: what precedes the first `{` of a
+- `{ … }` blocks other than the branches of an `if` and function bodies
+  are skipped as a whole: what precedes the first `{` of a
   statement is read (`statistics`, `sweep1 sweep …`), the block is not. A
   `}` without a `{` is `PAR-E-SYNTAX`.
-- Function definitions (`real f(real x) { … }`) raise `PAR-W-UNSUPPORTED`;
-  expressions that use them are kept as written.
+- `if`, `else` and function bodies may span chunks: chunks give context-free
+  marks, which one pass over the items of the file turns into the
+  conditional items of the SPICE family and into functions
+  ([chunked parsing](../chunked-parsing.md#implementation-notes-m3)).
 - Masters: in addition to the primitives of
   [device classification](../device-classification.md#spectre-masters),
   `pvcvs`, `pvccs`, `pccvs`, `pcccs`, `transformer`, `dcfeed`, `dcblock`,
@@ -98,4 +122,5 @@ ends sram_ctrl
 `testdata/parse/spectre/`: `lang-switch`, `include-section`, `inline-subckt`,
 `escaped-names`, `case-sensitive-nets`, `primitives`, `model-type-param`,
 `mega-vs-milli`, `continuation-backslash`, `blocks`, `analyses-options`,
-`include-detection`, `parasitic-extracted`, `options-override`.
+`include-detection`, `parasitic-extracted`, `options-override`, `if-else`,
+`functions`.

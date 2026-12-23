@@ -73,13 +73,19 @@ func (pc *chunkParser) parse(c source.Chunk, ctx chunkCtx) chunkResult {
 	}
 	sws := langSwitches(c.Data, pc.spice)
 	lang, off, line := ctx.lang, 0, int32(0)
+	pending := ctx.pending
 	for i := 0; i <= len(sws); i++ {
 		end := len(c.Data)
 		if i < len(sws) {
 			end = sws[i].at
 		}
 		if end > off {
-			items := pc.segment(c, c.Data[off:end], lang, off == 0, ds)
+			sp := &spectre.Parser{Hook: pc.spectreParasitic, Pending: pending}
+			items := pc.segment(c, c.Data[off:end], lang, off == 0, ds, sp)
+			if lang == ir.Spectre {
+				pending = sp.Pending
+				cr.blocks = cr.blocks || sp.Blocks
+			}
 			if line > 0 {
 				for _, it := range items {
 					fixItem(it, ir.NoFile, line)
@@ -92,6 +98,7 @@ func (pc *chunkParser) parse(c source.Chunk, ctx chunkCtx) chunkResult {
 			cr.langFixed, cr.endLang = true, lang
 		}
 	}
+	cr.endPending = pending
 	if ds != nil {
 		cr.sectionFixed, cr.endSection, cr.sectionDependent = ds.Marker, ds.Section, ds.Dependent
 	}
@@ -99,9 +106,9 @@ func (pc *chunkParser) parse(c source.Chunk, ctx chunkCtx) chunkResult {
 }
 
 // segment parses a part of a chunk written in one language.
-func (pc *chunkParser) segment(c source.Chunk, data []byte, lang ir.Dialect, first bool, ds *spice.DSPFState) []*item.Item {
+func (pc *chunkParser) segment(c source.Chunk, data []byte, lang ir.Dialect, first bool, ds *spice.DSPFState, sp *spectre.Parser) []*item.Item {
 	if lang == ir.Spectre {
-		return spectre.ParseChunk(data, pc.spectreParasitic)
+		return sp.ParseChunk(data)
 	}
 	title := spice.TitleNone
 	if first && c.Start == 0 && pc.entry {

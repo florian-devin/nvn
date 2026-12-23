@@ -114,7 +114,7 @@ func (c *ambShard) scope(s *ir.Subckt) *scopeCount {
 
 // hasBody reports whether a definition has content to classify.
 func (a *assembler) hasBody(d *ir.Subckt) bool {
-	return d.Body == ir.BodyFull && (len(d.Elements) > 0 || len(d.Subckts) > 0 || len(a.paras[d]) > 0)
+	return d.Body == ir.BodyFull && (len(d.Elements) > 0 || len(d.Subckts) > 0 || a.hasParas(d))
 }
 
 // ambiguities counts the elements of every scope in parallel over fixed

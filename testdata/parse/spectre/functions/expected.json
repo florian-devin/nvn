@@ -1,0 +1,101 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 238,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 12
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "twice(p)",
+          "num": 20,
+          "expr": "twice(p)"
+        },
+        "kind": "res",
+        "loc": "0:11:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "steps(p)",
+          "expr": "steps(p)"
+        },
+        "kind": "res",
+        "loc": "0:12:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "funcs": [
+    {
+      "name": "twice",
+      "args": [
+        "x"
+      ],
+      "body": "(2*x)",
+      "loc": "0:2:1"
+    },
+    {
+      "name": "sum",
+      "args": [
+        "a",
+        "b"
+      ],
+      "body": "(twice(a)+b)",
+      "loc": "0:5:1"
+    }
+  ],
+  "params": [
+    {
+      "name": "p",
+      "default": {
+        "raw": "sum(3,4)",
+        "num": 10,
+        "expr": "sum(3,4)"
+      },
+      "loc": "0:10:1"
+    }
+  ],
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-W-UNSUPPORTED",
+      "severity": "warning",
+      "side": "A",
+      "message": "function steps: only a body of one return statement is supported; expressions that use it are kept as written",
+      "loc": "0:6:1"
+    },
+    {
+      "code": "EXPR-W-UNDEFINED",
+      "severity": "warning",
+      "side": "A",
+      "message": "element R2: undefined function steps; the expression is kept as written",
+      "loc": "0:12:1"
+    }
+  ]
+}

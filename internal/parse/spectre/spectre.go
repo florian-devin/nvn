@@ -50,7 +50,7 @@ var analyses = map[string]bool{
 // keywordsIgnored are statements starting with a keyword that do not
 // describe the circuit.
 var keywordsIgnored = map[string]bool{
-	"save": true, "ic": true, "nodeset": true, "statistics": true, "if": true, "else": true,
+	"save": true, "ic": true, "nodeset": true, "statistics": true,
 	"export": true, "paramtest": true, "assert": true, "output": true,
 }
 
@@ -60,15 +60,20 @@ type Parser struct {
 	// Hook, when set, receives every element before it is added; it
 	// returns false to drop it (the element was reduced as a parasitic).
 	Hook func(e *ir.Element, run *item.Item) bool
+	// Pending is set while an if or else waits for its body: a statement,
+	// or a block.
+	Pending bool
+	// Blocks is set when the chunk holds statements that span others.
+	Blocks bool
 
 	items    []*item.Item
 	elems    []ir.Element
 	runStart int
 }
 
-// ParseChunk parses Spectre statements.
-func ParseChunk(data []byte, hook func(*ir.Element, *item.Item) bool) []*item.Item {
-	p := &Parser{Hook: hook}
+// ParseChunk parses Spectre statements with p, whose Hook and Pending are
+// set; Pending and Blocks then tell the state at the end of the chunk.
+func (p *Parser) ParseChunk(data []byte) []*item.Item {
 	sts := lex.SplitSpectre(data)
 	p.elems = make([]ir.Element, 0, min(len(sts), 256))
 	for _, st := range sts {
@@ -164,29 +169,99 @@ func (p *Parser) statement(st lex.Statement) {
 		p.diag("LEX-W-CONTINUATION", loc, "continuation line without a statement; ignored")
 		return
 	}
-	text := st.Text
-	bs := braces(text)
-	if len(bs) > 0 {
-		text = strings.TrimSpace(text[:bs[0]])
+	// Braces separate statements written on one line.
+	from := 0
+	part := func(to int) {
+		if text := strings.TrimSpace(st.Text[from:to]); text != "" {
+			p.nested(text, loc)
+		}
+		from = to + 1
 	}
-	if text != "" {
-		p.parse(text, loc, len(bs) > 0)
-	}
-	for _, b := range bs {
+	for _, b := range braces(st.Text) {
+		part(b)
 		k := item.BlockOpen
 		if st.Text[b] == '}' {
 			k = item.BlockClose
 		}
+		p.Pending = false
 		p.add(item.Item{Kind: k, Loc: loc})
 	}
+	part(len(st.Text))
+}
+
+// nested parses a statement that may be, or follow on the same line, an if
+// or an else (REQ-PAR-027).
+func (p *Parser) nested(text string, loc ir.Loc) {
+	for text != "" {
+		if rest, ok := keyword(text, "else"); ok {
+			p.add(item.Item{Kind: item.SpectreElse, Loc: loc, Spectre: true})
+			p.Pending, p.Blocks = true, true
+			text = rest
+			continue
+		}
+		rest, ok := keyword(text, "if")
+		if !ok {
+			break
+		}
+		n := condition(rest)
+		if n < 0 {
+			p.syntax(loc, "expected a condition in parentheses after if", text)
+			n = len(rest)
+		}
+		p.add(item.Item{Kind: item.SpectreIf, Loc: loc, Text: rest[:n], Spectre: true})
+		p.Pending, p.Blocks = true, true
+		text = strings.TrimSpace(rest[n:])
+	}
+	if text == "" {
+		return
+	}
+	pending := p.Pending
+	p.Pending = false
+	p.parse(text, loc)
+	if pending {
+		p.add(item.Item{Kind: item.SpectreStmtEnd, Loc: loc})
+	}
+}
+
+// keyword returns what follows the keyword kw at the start of a statement.
+func keyword(text, kw string) (rest string, ok bool) {
+	rest, ok = strings.CutPrefix(text, kw)
+	if !ok || rest != "" && rest[0] != ' ' && rest[0] != '\t' && rest[0] != '(' {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
+}
+
+// condition returns the length of the parenthesised condition at the start
+// of s, -1 when there is none.
+func condition(s string) int {
+	if s == "" || s[0] != '(' {
+		return -1
+	}
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return -1
 }
 
 func (p *Parser) syntax(loc ir.Loc, msg, text string) {
 	p.diag("PAR-E-SYNTAX", loc, "%s: %q", msg, spice.Clip(text))
 }
 
-// parse parses one statement (the part before a block, if any).
-func (p *Parser) parse(text string, loc ir.Loc, block bool) {
+// parse parses one statement, without the blocks that follow it.
+func (p *Parser) parse(text string, loc ir.Loc) {
+	if rest, ok := keyword(text, "return"); ok {
+		p.add(item.Item{Kind: item.SpectreReturn, Loc: loc, Text: strings.TrimSpace(strings.TrimSuffix(rest, ";"))})
+		return
+	}
 	toks, ok := lex.Tokenize(text)
 	if !ok {
 		p.diag("LEX-E-UNBALANCED", loc, "unbalanced quote; statement skipped")
@@ -304,7 +379,7 @@ func (p *Parser) parse(text string, loc ir.Loc, block bool) {
 	case "global":
 		p.add(item.Item{Kind: item.Global, Loc: loc, Names: names(rest)})
 	case "real":
-		p.function(loc, block)
+		p.function(rest, loc)
 	default:
 		if keywordsIgnored[kw] {
 			p.add(item.Item{Kind: item.Ignored, Loc: loc, Name: kw, Spectre: true})
@@ -314,16 +389,27 @@ func (p *Parser) parse(text string, loc ir.Loc, block bool) {
 	}
 }
 
-// function reports a Spectre function definition ("real name(real a) {
-// return … }"): its body is skipped as a block, and expressions that use
-// it are kept as written (REQ-PAR-023).
-func (p *Parser) function(loc ir.Loc, block bool) {
-	it := p.add(item.Item{Kind: item.Unsupported, Loc: loc, Name: "real"})
-	if !block {
-		it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, "Spectre function definition without a body; ignored")
-		return
+// function reads the header of a function definition, "real name(real a,
+// real b)"; its body, "{ return expression; }", follows (REQ-PAR-026).
+func (p *Parser) function(toks []lex.Token, loc ir.Loc) {
+	it := item.Item{Kind: item.SpectreFunc, Loc: loc, Names: []string{}, Spectre: true}
+	if len(toks) > 0 && toks[0].Kind == lex.Word {
+		it.Name = toks[0].Text
 	}
-	it.Diags.Addf("PAR-W-UNSUPPORTED", &loc, "Spectre function definitions are not supported; expressions that use them are kept as written")
+	word := "" // the last word of the argument: its name, after its type
+	for _, t := range toks[min(1, len(toks)):] {
+		switch t.Kind {
+		case lex.Word:
+			word = t.Text
+		case lex.Comma, lex.RParen:
+			if word != "" {
+				it.Names = append(it.Names, word)
+			}
+			word = ""
+		}
+	}
+	p.Blocks = true
+	p.add(it)
 }
 
 // instance reads "name [(]nodes[)] master params" and the statements of

@@ -60,13 +60,20 @@ type chunkResult struct {
 	sectionFixed     bool
 	endSection       bool
 	sectionDependent bool
+	// endPending is set when an if or else of Spectre waits for its body
+	// at the end of the chunk; blocks when the chunk holds an if, an else
+	// or a function.
+	endPending bool
+	blocks     bool
 }
 
 // chunkCtx is the part of the parse state a chunk depends on: the language
-// in effect and, in DSPF files, whether a net section is in effect.
+// in effect, in DSPF files whether a net section is in effect, and whether
+// an if or else of Spectre waits for its body.
 type chunkCtx struct {
 	lang    ir.Dialect
 	section bool
+	pending bool
 }
 
 // fileKey identifies a parse: the same file read with another dialect or
@@ -155,7 +162,7 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.err = err
 		return r
 	}
-	defer func() { bareLibs(r.chunks) }()
+	defer func() { bareLibs(r.chunks); spectreBlocks(r.chunks) }()
 	det := detect.Detect(head, k.path)
 	r.scores = det.Scores
 	switch {
@@ -299,7 +306,7 @@ func contexts(chunks []chunkResult, init chunkCtx) map[int]chunkCtx {
 		if c.empty {
 			continue
 		}
-		if c.assumed.lang != ctx.lang || (c.sectionDependent && c.assumed.section != ctx.section) {
+		if c.assumed.lang != ctx.lang || (c.sectionDependent && c.assumed.section != ctx.section) || c.assumed.pending != ctx.pending {
 			redo[i] = ctx
 		}
 		if c.langFixed {
@@ -307,6 +314,9 @@ func contexts(chunks []chunkResult, init chunkCtx) map[int]chunkCtx {
 		}
 		if c.sectionFixed {
 			ctx.section = c.endSection
+		}
+		if len(c.items) > 0 {
+			ctx.pending = c.endPending
 		}
 	}
 	return redo

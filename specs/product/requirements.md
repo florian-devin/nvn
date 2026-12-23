@@ -147,6 +147,8 @@ The initial request, and where each point is addressed:
 | REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-025 | Known names of an expression that cannot be evaluated are replaced by their values. | [values](../parsing/values-units-expressions.md#expressions) | 1.6 | Implemented |
+| REQ-PAR-026 | User functions from `.func`, `.param f(x)` and Spectre `real`. | [values](../parsing/values-units-expressions.md#expressions) | after 1.6 | Implemented |
+| REQ-PAR-027 | Conditional blocks (`.if`, Spectre `if`), chosen per instance when they depend on the parameters of the cell. | [lexical rules](../parsing/lexical-rules.md#conditional-blocks) | after 1.6 | Implemented |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented (ambiguous names, with a logic-gate word, decided by the share of transistors since 1.1) |

@@ -51,6 +51,13 @@ search directory and the side is read again.
 are evaluated with the netlist's parameters; numbers take SPICE suffixes
 (`420n`, `1.5u`, `5meg`; in Spectre, `M` is mega).
 
+Conditional blocks (`.if`, Spectre `if`) in a subcircuit are chosen for each
+instance when they depend on its parameters. A cell compared on its own
+(per-subcircuit mode, libraries) uses its default parameters: the warning
+`ELAB-W-CONDITION` says when branches were left out. A model, a function or
+a nested subcircuit defined in such a branch is used by every instance:
+`PAR-W-CONDITION` says so.
+
 ### Parameters typed on the Load screen
 
 When a netlist uses parameters defined elsewhere (`C1 a b '1p*number'`),

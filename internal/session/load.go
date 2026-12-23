@@ -311,19 +311,18 @@ func (s *Session) summary(nl *ir.Netlist, d *elab.Design, sd *side) *api.SideSum
 	}
 	count(nl.Diags)
 	count(d.Diags.List)
-	walk := func(p *ir.Parasitics) {
-		if p == nil {
-			return
+	walk := func(s *ir.Subckt) {
+		for _, p := range s.AllParasitics() {
+			sum.Parasitics.BySection += p.Endpoints.Section
+			sum.Parasitics.ByNaming += p.Endpoints.Naming
+			sum.Parasitics.ByNetwork += p.Endpoints.Network
+			sum.Parasitics.FoldedResistors += p.Resistors
+			sum.Parasitics.DroppedCaps += p.BelowMinCap
 		}
-		sum.Parasitics.BySection += p.Endpoints.Section
-		sum.Parasitics.ByNaming += p.Endpoints.Naming
-		sum.Parasitics.ByNetwork += p.Endpoints.Network
-		sum.Parasitics.FoldedResistors += p.Resistors
-		sum.Parasitics.DroppedCaps += p.BelowMinCap
 	}
-	walk(nl.Top.Parasitics)
+	walk(nl.Top)
 	for _, sc := range nl.Subckts {
-		walk(sc.Parasitics)
+		walk(sc)
 	}
 	return sum
 }

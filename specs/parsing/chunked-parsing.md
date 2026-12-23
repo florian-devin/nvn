@@ -116,6 +116,10 @@ Each worker parses its chunk with the context of its start and produces a
   with `pread`; for a gzip file, decompressed again). Extraction outputs
   rarely need it: their parasitic elements have sub-node or instance-pin
   nodes.
+- In Spectre, the context also tells whether an `if` or `else` at the end of
+  the previous chunk waits for its body. The marks of `if`, `else` and
+  function statements are joined by one sequential pass over the items of
+  the files that hold some, before the merge (REQ-PAR-026, REQ-PAR-027).
 - A chunk is split at its `simulator lang=` lines; each part is parsed by
   the parser of its language. The statement itself is consumed.
 - Parasitic elements are reduced into the element runs of their chunk

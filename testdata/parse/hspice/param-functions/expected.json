@@ -1,0 +1,109 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 124,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 6
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R1",
+        "nodes": [
+          "p",
+          "q"
+        ],
+        "value": {
+          "raw": "'g(b,1)'",
+          "num": 9,
+          "expr": "g(b,1)"
+        },
+        "kind": "res",
+        "loc": "0:5:1"
+      },
+      {
+        "name": "R2",
+        "nodes": [
+          "p",
+          "q"
+        ],
+        "value": {
+          "raw": "'h()'",
+          "num": 3,
+          "expr": "h()"
+        },
+        "kind": "res",
+        "loc": "0:6:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {},
+  "models": {},
+  "funcs": [
+    {
+      "name": "f",
+      "args": [
+        "x"
+      ],
+      "body": "(x*2)",
+      "loc": "0:2:1"
+    },
+    {
+      "name": "g",
+      "args": [
+        "x",
+        "y"
+      ],
+      "body": "(f(x)+y)",
+      "loc": "0:3:1"
+    },
+    {
+      "name": "h",
+      "args": [],
+      "body": "3",
+      "loc": "0:3:1"
+    }
+  ],
+  "params": [
+    {
+      "name": "a",
+      "default": {
+        "raw": "1",
+        "num": 1
+      },
+      "loc": "0:3:1"
+    },
+    {
+      "name": "b",
+      "default": {
+        "raw": "'g(a,2)'",
+        "num": 4,
+        "expr": "g(a,2)"
+      },
+      "loc": "0:3:1"
+    }
+  ],
+  "stats": {
+    "statements": 6
+  },
+  "diagnostics": [
+    {
+      "code": "PAR-E-SYNTAX",
+      "severity": "error",
+      "side": "A",
+      "message": "invalid function definition: \"bad(x)='x*'\"",
+      "loc": "0:4:1"
+    }
+  ]
+}

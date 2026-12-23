@@ -43,6 +43,12 @@ const (
 	OpAnd
 	OpOr
 	OpCond
+	// OpOuter is the value a name has outside the scope that defines it:
+	// what a parameter set in a branch not taken falls back to.
+	OpOuter
+	// OpBefore is the value a name had, Prev, before a conditional block set
+	// it, unless an instance overrides the name.
+	OpBefore
 )
 
 var opText = [...]string{
@@ -57,6 +63,9 @@ type Node struct {
 	Num  float64 // OpNum
 	Name string  // OpIdent, OpCall: as written
 	Args []*Node // operands or call arguments
+	// Prev is the definition an OpBefore node stands for. Several nodes may
+	// share it, and Idents, Replace and the texts do not look into it.
+	Prev *Node
 }
 
 // String returns a normalised text of the expression: numbers in shortest
@@ -73,7 +82,7 @@ func (n *Node) Short() string { return n.short(0) }
 // prec is the precedence of an operator, higher binds tighter.
 func (n *Node) prec() int {
 	switch n.Op {
-	case OpNum, OpIdent, OpCall:
+	case OpNum, OpIdent, OpCall, OpOuter, OpBefore:
 		return 10
 	case OpPow:
 		return 9
@@ -95,7 +104,7 @@ func (n *Node) short(outer int) string {
 		if n.Num < 0 && outer > 0 {
 			return "(" + s + ")"
 		}
-	case OpIdent:
+	case OpIdent, OpOuter, OpBefore:
 		return n.Name
 	case OpCall:
 		args := make([]string, len(n.Args))
@@ -140,7 +149,7 @@ func (n *Node) write(b *strings.Builder, fold bool) {
 	switch n.Op {
 	case OpNum:
 		b.WriteString(strconv.FormatFloat(n.Num, 'g', -1, 64))
-	case OpIdent:
+	case OpIdent, OpOuter, OpBefore:
 		b.WriteString(name(n.Name))
 	case OpCall:
 		b.WriteString(name(n.Name))
@@ -173,7 +182,7 @@ func (n *Node) write(b *strings.Builder, fold bool) {
 }
 
 func (n *Node) writeOperand(b *strings.Builder, fold bool) {
-	if n.Op == OpNum || n.Op == OpIdent || n.Op == OpCall {
+	if n.Op == OpNum || n.Op == OpIdent || n.Op == OpCall || n.Op == OpOuter || n.Op == OpBefore {
 		n.write(b, fold)
 		return
 	}
@@ -190,6 +199,46 @@ func (n *Node) Idents(fn func(name string)) {
 	for _, a := range n.Args {
 		a.Idents(fn)
 	}
+}
+
+// Uses reports whether fn is true for an identifier of the tree.
+func (n *Node) Uses(fn func(name string) bool) bool {
+	found := false
+	n.Idents(func(name string) { found = found || fn(name) })
+	return found
+}
+
+// Calls calls fn with the name of each function called in the tree.
+func (n *Node) Calls(fn func(name string)) {
+	if n.Op == OpCall {
+		fn(n.Name)
+	}
+	for _, a := range n.Args {
+		a.Calls(fn)
+	}
+}
+
+// Replace returns n with each identifier for which fn gives a node replaced
+// by that node. n is not changed, and what holds no such identifier is
+// shared with it, not copied.
+func (n *Node) Replace(fn func(name string) *Node) *Node {
+	if n.Op == OpIdent {
+		if x := fn(n.Name); x != nil {
+			return x
+		}
+	}
+	args := make([]*Node, len(n.Args))
+	changed := false
+	for i, a := range n.Args {
+		args[i] = a.Replace(fn)
+		changed = changed || args[i] != a
+	}
+	if !changed {
+		return n
+	}
+	m := *n
+	m.Args = args
+	return &m
 }
 
 // SyntaxError is returned by Parse.

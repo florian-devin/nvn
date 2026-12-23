@@ -808,24 +808,23 @@ func (c *Compare) Classify(version string) *Result {
 
 func sideSummary(s *Side) SideSummary {
 	ss := SideSummary{Elaboration: s.Design.Stats, Nets: s.NetStats, Reduction: s.Reduction}
-	walk := func(p *ir.Parasitics) {
-		if p == nil {
-			return
+	walk := func(s *ir.Subckt) {
+		for _, p := range s.AllParasitics() {
+			ss.Parasitics.Section += p.Endpoints.Section
+			ss.Parasitics.Naming += p.Endpoints.Naming
+			ss.Parasitics.Network += p.Endpoints.Network
+			ss.FoldedR += p.Resistors
 		}
-		ss.Parasitics.Section += p.Endpoints.Section
-		ss.Parasitics.Naming += p.Endpoints.Naming
-		ss.Parasitics.Network += p.Endpoints.Network
-		ss.FoldedR += p.Resistors
 	}
 	nl := s.Design.Netlist
-	walk(nl.Top.Parasitics)
+	walk(nl.Top)
 	keys := make([]string, 0, len(nl.Subckts))
 	for k := range nl.Subckts {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		walk(nl.Subckts[k].Parasitics)
+		walk(nl.Subckts[k])
 	}
 	return ss
 }

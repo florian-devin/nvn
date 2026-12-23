@@ -1,0 +1,26 @@
+simulator lang=spectre
+parameters corner=2
+subckt cell (a b)
+parameters mode=1 w=1u
+if (mode==1) {
+    R1 (a b) resistor r=1
+    R2 (a b) resistor r=2
+} else if (mode==2)
+    R3 (a b) resistor r=3
+else {
+    if (w > 1u) { R4 (a b) resistor r=4 } else R5 (a b) resistor r=5
+    c_1 (a b) capacitor c=1f
+}
+R6 (a b) resistor r=6
+ends cell
+if (corner==1)
+    if (corner==2) R7 (x y) resistor r=7
+    else R8 (x y) resistor r=8
+else
+    R9 (x y) resistor r=9
+R10 (x y) resistor r=10
+if (corner==2)
+{
+    statistics { process { vary w dist=gauss std=1 } }
+    I1 (x y) cell mode=2
+}

@@ -32,6 +32,8 @@
 
 - Every instance is replaced by its cell's content, recursively, except black
   boxes. Device paths join instance names with `.` (`XI3.XI1.M0`).
+- Conditional blocks that depend on the parameters of a cell are chosen
+  per instance (REQ-PAR-027).
 - Instance parameters are evaluated per instance; multipliers multiply down
   the hierarchy (`X1 m=2` containing `M1 m=3` gives `m=6`).
 - Recursion is detected (`ELAB-E-RECURSION`); depth is limited to 256.

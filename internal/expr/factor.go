@@ -21,7 +21,10 @@ const maxFold = 10000
 // Fold returns n with every part that env can evaluate replaced by its
 // value, and whether a name was replaced: k*number with k = 3 is
 // 3*number. A name whose definition uses an undefined name is replaced by
-// its definition, folded where it was written (env must be a Definer). The
+// its definition, folded where it was written (env must be a Definer). A
+// call of a user function is replaced by its body, so that two functions
+// of the same name with other bodies differ, and a choice whose condition
+// is known by the value chosen. The
 // arguments of unknown functions, v(out), are kept as written, as they
 // may name nets. n is not changed, and is returned as it is when the
 // result is too large.
@@ -63,9 +66,24 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		}
 		return n, false
 	case OpCall:
-		if _, ok := env.Func(n.Name); !ok && !IsBuiltin(n.Name) {
+		fn, ok := env.Func(n.Name)
+		if !ok && !IsBuiltin(n.Name) {
 			return n, false
 		}
+		if ok {
+			return f.call(n, fn, env, depth)
+		}
+	case OpOuter, OpBefore:
+		if v, err := Eval(n, env); err == nil && finite(v) {
+			return &Node{Op: OpNum, Num: v}, true
+		}
+		if s, ok := env.(*Scope); ok && n.Op == OpBefore && !s.Overridden(n.Name) && !f.active[n.Prev] {
+			f.active[n.Prev] = true
+			x, _ := f.fold(n.Prev, env, depth+1)
+			delete(f.active, n.Prev)
+			return x, true
+		}
+		return n, false
 	}
 	args := make([]*Node, len(n.Args))
 	named, known := false, true
@@ -74,6 +92,12 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		args[i] = x
 		named = named || r
 		known = known && x.Op == OpNum
+	}
+	if (n.Op == OpCond || n.Op == OpCall && isChoice(n.Name)) && len(args) == 3 && args[0].Op == OpNum {
+		if args[0].Num != 0 {
+			return args[1], true
+		}
+		return args[2], true
 	}
 	m := &Node{Op: n.Op, Num: n.Num, Name: n.Name, Args: args}
 	if known {
@@ -85,6 +109,31 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		return n, false
 	}
 	return m, true
+}
+
+// call folds the call n of the user function fn: its value, else its body
+// with the arguments in place.
+func (f *folder) call(n *Node, fn *Func, env Env, depth int) (*Node, bool) {
+	if v, err := Eval(n, env); err == nil && finite(v) {
+		return &Node{Op: OpNum, Num: v}, true
+	}
+	if len(n.Args) != len(fn.Args) || fn.Body == nil || f.active[fn.Body] {
+		return n, false
+	}
+	args := make([]*Node, len(n.Args))
+	for i, a := range n.Args {
+		args[i], _ = f.fold(a, env, depth+1)
+	}
+	f.active[fn.Body] = true
+	body := fn.Body.Replace(func(name string) *Node {
+		if i := fn.arg(name); i >= 0 {
+			return args[i]
+		}
+		return nil
+	})
+	x, _ := f.fold(body, env, depth+1)
+	delete(f.active, fn.Body)
+	return x, true
 }
 
 // Close reports whether two expressions are the same but for numbers

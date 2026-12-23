@@ -361,6 +361,8 @@ func FuzzLoad(f *testing.F) {
 	f.Add([]byte(mixedNetlist(3)), uint8(4))
 	f.Add([]byte(dspfNetlist(2, 3)), uint8(5))
 	f.Add([]byte("simulator lang=spectre\nstatistics {\n} }\nR1 (a b:1) resistor r=1\nsubckt x (a)\nends\n"), uint8(4))
+	f.Add([]byte("simulator lang=spectre\nsubckt x (a b)\nparameters m=1\nif (m==1)\n\n// c\nR1 (a b) resistor r=1\nelse if (m==2) { c_1 (a b) capacitor c=1f }\nelse\n{\nR2 (a b) resistor r=2\n}\nends\nreal f(real x)\n{\nreturn x*2;\n}\n"), uint8(4))
+	f.Add([]byte(".param f(x)='x*2' a=1\n.subckt x a b m=1\n.if (m==1)\n.param k=2\nR1 a b k\n.elseif (m==2)\nR_1 a b 1\n.else\nC_1 a b 1\n.endif\n.ends\nX1 a b x m=2\n"), uint8(1))
 	f.Add([]byte("*|DSPF\n*|NET a 1\n*|S (q)\nR1 a q 1\nC1 q 0 'x'\n* instance section\nM1 a q 0 0 n\n"), uint8(5))
 	f.Fuzz(func(t *testing.T, data []byte, d uint8) {
 		dir := t.TempDir()
@@ -470,6 +472,35 @@ func TestJunctionNumbers(t *testing.T) {
 		slices.Sort(want)
 		if strings.Join(e.Nodes, " ") != x.nodes || e.Master != x.master || !slices.Equal(ps, want) {
 			t.Errorf("%s: nodes %v, model %s, %v", x.line, e.Nodes, e.Master, ps)
+		}
+	}
+}
+
+// A parameter that another file defines after a condition of the cell is
+// reported; in the same file, the choice is left to elaboration.
+//
+// Covers: REQ-PAR-027
+func TestParameterDefinedAfterACondition(t *testing.T) {
+	dir := t.TempDir()
+	cell := func(def string) string {
+		return ".param mode=1\n.subckt cell a b\n.if (mode==1)\nR1 a b 1k\n.else\nR1 a b 2k\n.endif\n" + def + "\n.ends\nX1 p q cell\n"
+	}
+	writeFile(t, filepath.Join(dir, "late.inc"), []byte(".param mode=2\n"))
+	for name, c := range map[string]struct {
+		def   string
+		conds int
+		diag  bool
+	}{
+		"none":         {"", 0, false},
+		"same file":    {".param mode=2", 1, false},
+		"another file": {".include 'late.inc'", 0, true},
+	} {
+		p := filepath.Join(dir, "a.sp")
+		writeFile(t, p, []byte("* t\n"+cell(c.def)))
+		nl := Load(Options{Entries: []string{p}, Pool: parallel.New(1)})
+		diag := slices.ContainsFunc(nl.Diags, func(d ir.Diagnostic) bool { return d.Code == "LEX-W-CONDITION" })
+		if n := len(nl.Subckts["cell"].Conds); n != c.conds || diag != c.diag {
+			t.Errorf("%s: %d conditional blocks, want %d; LEX-W-CONDITION %v, want %v", name, n, c.conds, diag, c.diag)
 		}
 	}
 }
