@@ -12,6 +12,8 @@ type Rewrite struct {
 	Name string
 	// Names is set when device names or net names change.
 	Names bool
+	// Order is set when devices or pins come in another order.
+	Order bool
 	// Structure is set when the devices themselves change (merges are
 	// needed to see the same circuit).
 	Structure bool
@@ -20,16 +22,16 @@ type Rewrite struct {
 
 // Rewrites lists the equivalences.
 var Rewrites = []Rewrite{
-	{Name: "shuffle", Apply: Shuffle},
-	{Name: "swap-pins", Apply: SwapPins},
+	{Name: "shuffle", Order: true, Apply: Shuffle},
+	{Name: "swap-pins", Order: true, Apply: SwapPins},
 	{Name: "parameters", Apply: MoveParams},
 	{Name: "defaults", Apply: WriteDefaults},
 	{Name: "rename", Names: true, Apply: func(r *rand.Rand, n *Netlist) { Rename(r, n, true) }},
 	{Name: "rename-cells", Apply: RenameCells},
-	{Name: "flatten", Names: true, Apply: Unroll},
-	{Name: "wrap", Names: true, Apply: Wrap},
-	{Name: "fingers", Structure: true, Apply: Fingers},
-	{Name: "split-caps", Structure: true, Apply: SplitCaps},
+	{Name: "flatten", Order: true, Names: true, Apply: Unroll},
+	{Name: "wrap", Order: true, Names: true, Apply: Wrap},
+	{Name: "fingers", Order: true, Structure: true, Apply: Fingers},
+	{Name: "split-caps", Order: true, Structure: true, Apply: SplitCaps},
 }
 
 // Shuffle orders definitions and elements at random.
@@ -134,7 +136,7 @@ func WriteDefaults(r *rand.Rand, n *Netlist) {
 
 // prefix keeps the letter that gives an element its kind in SPICE.
 func prefix(k Kind) string {
-	return map[Kind]string{NMOS: "m", PMOS: "m", Res: "r", Cap: "c", Ind: "l", Diode: "d", BJT: "q", JFET: "j", Inst: "x", Box: "x"}[k]
+	return map[Kind]string{NMOS: "m", PMOS: "m", Res: "r", Cap: "c", Ind: "l", Diode: "d", BJT: "q", JFET: "j", Inst: "x", Box: "x", Par: "c_par"}[k]
 }
 
 // Rename gives every element and every net a new random name. The ports
@@ -223,7 +225,7 @@ func (n *Netlist) unrollCell(c *Cell, choose func() bool) {
 			out = append(out, d)
 			continue
 		}
-		vals := map[string]Value{}
+		vals := hidden(c, n)
 		for _, p := range d.Sub.Params {
 			if v, ok := d.Get(p.Name); ok {
 				vals[p.Name] = v
@@ -271,6 +273,26 @@ func (n *Netlist) unrollCell(c *Cell, choose func() bool) {
 }
 
 func canUnroll(d *Dev) bool { return len(d.Sub.Cells) == 0 && d.Sub.Parent == nil }
+
+// hidden gives the value of the global parameters whose name c uses for
+// its own: a cell that takes its place in c still means the global ones.
+func hidden(c *Cell, n *Netlist) map[string]Value {
+	all, out := map[string]Value{}, map[string]Value{}
+	for _, g := range n.Params {
+		all[g.Name] = subst(g.Val, all)
+		if slices.ContainsFunc(c.Params, func(p Param) bool { return p.Name == g.Name }) {
+			out[g.Name] = all[g.Name]
+		}
+	}
+	return out
+}
+
+// shadows reports whether a parameter of c has the name of a global one.
+func shadows(c *Cell, n *Netlist) bool {
+	return slices.ContainsFunc(c.Params, func(p Param) bool {
+		return slices.ContainsFunc(n.Params, func(g Param) bool { return g.Name == p.Name })
+	})
+}
 
 // subst replaces the parameters of an expression.
 func subst(v Value, vals map[string]Value) Value {

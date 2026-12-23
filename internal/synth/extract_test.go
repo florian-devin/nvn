@@ -121,12 +121,6 @@ func pexArgs(r *rand.Rand, fa, fb synth.Format) []string {
 	return append(append(workers(r), "--preset", "Post-layout vs post-layout"), dialects(dialectOf(fa), dialectOf(fb))...)
 }
 
-// ambiguous reports ties that names do not break: device names are not
-// the same in a schematic and in an extraction.
-func ambiguous(n *synth.Netlist) bool {
-	return synth.Avoid("tie-break") && synth.Symmetric(n, synth.PostLayout, func(string) bool { return true })
-}
-
 // One extraction written in two formats has no difference, and the total
 // capacitance of every net pair and resistance of every net are exact.
 //
@@ -293,9 +287,6 @@ func TestSchematicAndExtraction(t *testing.T) {
 							}
 						}
 					})
-					if ambiguous(n) {
-						return nil
-					}
 					d, f := dialect(r), synth.DeviceFormats[r.Intn(5)]
 					x := synth.Extract(r, n, smallest, sections(f))
 					want := func(o *outcome) string {

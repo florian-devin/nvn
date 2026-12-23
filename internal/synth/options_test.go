@@ -130,8 +130,9 @@ func TestCellByCellChanges(t *testing.T) {
 func TestSidesExchanged(t *testing.T) {
 	check(t, property{name: "exchanged", seeds: 1500, gen: anyNetlist,
 		derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
-			c := mutated(r, n, anyMutation(r), r.Intn(2) == 0)
-			if c == nil || synth.Avoid("tie-break") && synth.Symmetric(n, synth.PostLayout, func(x string) bool { return x == "0" }) {
+			rename := r.Intn(2) == 0
+			c := mutated(r, n, anyMutation(r), rename)
+			if c == nil || rename && synth.Avoid("tie-break") && synth.Symmetric(n, synth.PostLayout, func(x string) bool { return x == "0" }) {
 				return nil
 			}
 			var first *outcome

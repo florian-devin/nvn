@@ -3,6 +3,7 @@ package synth_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -65,6 +66,40 @@ func TestKnownDefects(t *testing.T) {
 	for id := range synth.Known {
 		if !seen[id] {
 			t.Errorf("%s has no case in %s", id, knownDir)
+		}
+	}
+}
+
+// Every known defect is avoided somewhere, or declared as covered by its
+// case only: the list says what the random tests do not cover.
+func TestKnownDefectsAvoided(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	avoided := map[string]bool{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`Avoid\("([a-z-]+)"\)`).FindAllStringSubmatch(string(b), -1) {
+			avoided[m[1]] = true
+		}
+	}
+	for id := range synth.Known {
+		if avoided[id] == synth.CaseOnly[id] {
+			t.Errorf("%s: avoided %v, case only %v", id, avoided[id], synth.CaseOnly[id])
+		}
+	}
+	for id := range avoided {
+		if _, listed := synth.Known[id]; !listed {
+			t.Errorf("%s is avoided and is not in synth.Known", id)
+		}
+	}
+	for id := range synth.CaseOnly {
+		if _, listed := synth.Known[id]; !listed {
+			t.Errorf("%s is case only and is not in synth.Known", id)
 		}
 	}
 }

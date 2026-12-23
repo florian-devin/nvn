@@ -75,6 +75,9 @@ func (v View) reduce(devs []FlatDev) []unit {
 	}
 	totals := map[int]*total{}
 	for _, d := range devs {
+		if d.Kind == Par {
+			continue
+		}
 		shorted := len(d.Nets) > 1
 		for _, n := range d.Nets[1:] {
 			shorted = shorted && n == d.Nets[0]

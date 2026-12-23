@@ -20,11 +20,12 @@ the properties in its tests. Nothing else of nvn imports it.
 
 | Part | File | What it does |
 | --- | --- | --- |
-| Generator | `generate.go` | Random hierarchies: usual cells (inverter, sense amplifier, bit cell, RC ladder…), random cells, nested definitions, cell and global parameters with expressions, multipliers, black boxes, global nets, regular arrays. |
+| Generator | `generate.go` | Random hierarchies: usual cells (inverter, sense amplifier, bit cell, RC ladder…), random cells, nested definitions, cell and global parameters with expressions, cell parameters that hide a global one, multipliers, black boxes, global nets, regular arrays. |
 | Writers | `write.go` | `spice`, `hspice`, `eldo`, `cdl` and `spectre`, with random case, continuations, comments, number forms, spaces and included files. |
 | Rewrites | `rewrite.go` | Changes that keep the circuit: order, permutable pins, names, parameters, defaults, flattening, new hierarchy, fingers, split capacitors and resistors. |
 | Mutations | `mutate.go` | Injected changes: each parameter, model, polarity, a pin moved, nets crossed, shorted or opened, a device added, removed or duplicated, defaults, overrides, masters, port order. |
 | Extractions | `extract.go`, `extractwrite.go` | Parasitic networks written in DSPF, SPEF and flat SPICE or Spectre, their rewrites and mutations. |
+| Parasitics in cells | `parasitic.go` | Parasitic capacitors inside cells that are instantiated several times on the same nets, and one changed. |
 | Libraries | `library.go` | Model libraries with corners, bins and macro-models, their rewrites and mutations. |
 | Oracle | `oracle.go` | Whether two circuits are the same, and what the totals are. |
 
@@ -57,6 +58,7 @@ device in exactly one row.
 | `TestDetectedInputs` | The first two properties without forced dialects. |
 | `TestExtractionFormats`, `TestExtractionRebuilt`, `TestExtractionChanges` | One extraction in two formats, cut in other pieces, or changed; totals are exact. |
 | `TestSchematicAndExtraction` | A hierarchical schematic and its extraction have identical devices; a changed one is reported. |
+| `TestParasiticsInCells`, `TestParasiticsInCellsChanged`, `TestParasiticCellOnOneSide` | The same totals through a hierarchy: exact when flattened, equal cell by cell, and a change in one cell is reported. |
 | `TestSameLibrary`, `TestLibraryChanges` | Model libraries reordered with other bin numbers; each change is reported. |
 
 ## Known defects
@@ -64,12 +66,20 @@ device in exactly one row.
 A random test that hits a defect of nvn on every run finds nothing else.
 Each defect found, until it is fixed, has:
 
-- a line in `Known` (`known.go`); while it is there, the generator avoids
-  the construct;
+- a line in `Known` (`known.go`). While it is there, the generator avoids
+  the construct (`Avoid`), and draws it once the line is removed. The
+  defects in `CaseOnly` are the exception: the generator never draws their
+  construct, and their case is their only test. `TestKnownDefectsAvoided`
+  checks that every defect is one or the other;
 - its smallest case in `internal/synth/testdata/known-defects/<id>/`:
   `README.md` (expected, obtained, what the specification says), the two
   inputs, `args.txt` (one argument per line, the inputs last) and
   `want.txt` (`same` or `different`).
+
+A circuit is left out only where the defect shows. In a symmetric circuit,
+for example, one rewrite alone is tested in full; only a change of names
+combined with a change of order lets the tie-break defect show, and the
+test then still wants as many devices left alone on both sides.
 
 `TestKnownDefects` runs the cases. One that still fails is reported as
 skipped, with the answer of nvn, so that it blocks nothing and stays
@@ -100,7 +110,7 @@ it again.
 | `NVN_SYNTH_BASE=N` | First seed: other circuits. |
 | `NVN_SYNTH_SEED=N` | One seed only. |
 | `NVN_SYNTH_OUT=DIR` | Keep the files of the failing cases in `DIR`. |
-| `NVN_SYNTH_KNOWN=1` | Generate the constructs of the known defects too. |
+| `NVN_SYNTH_KNOWN=1` | Generate the constructs of the known defects too; `=<id>` those of one defect, to check a fix. |
 
 - **Pull requests**: a job runs the suite with fixed seeds, so that a
   change is never blocked by a circuit that nobody has seen. The run with

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/synth"
 )
 
@@ -120,7 +121,8 @@ func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison 
 			want:  func(*outcome) string { return "oracle: the rewrite changed the circuit" },
 			about: strings.Join(names, ", ")}
 	}
-	if synth.Avoid("tie-break") {
+	want := same
+	if synth.Avoid("tie-break") && renamedAndMoved(rws) {
 		anchored := port
 		switch mode {
 		case "exact":
@@ -129,13 +131,38 @@ func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison 
 			anchored = func(x string) bool { return x == "0" }
 		}
 		if synth.Symmetric(n, p.view, anchored) {
-			return nil
+			want = sameButTies
 		}
 	}
 	d := dialect(r)
 	return &comparison{a: synth.Write(n, d, "top", synth.Style{}), b: synth.Write(b, d, "top", synth.Style{}),
 		args: append(workers(r), append([]string{"--preset", p.name}, append(set("net_names="+mode), dialects(d, d)...)...)...),
-		want: same, about: strings.Join(names, ", ")}
+		want: want, about: strings.Join(names, ", ")}
+}
+
+// renamedAndMoved tells the rewrites after which the tie-break defect
+// shows in a symmetric circuit: one of them changes names, and another
+// the order of the devices or of their pins. Neither alone does.
+func renamedAndMoved(rws []synth.Rewrite) bool {
+	for i, x := range rws {
+		for j, y := range rws {
+			if i != j && x.Names && y.Order {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sameButTies wants as many devices left alone on one side as on the
+// other: a tie broken the wrong way pairs a device with another of its
+// kind and model, whose nets and parameters may not be the same.
+func sameButTies(o *outcome) string {
+	c := o.Summary.Devices
+	if c.DevicesA != c.DevicesB || c.ByStatus[diff.AOnly] != c.ByStatus[diff.BOnly] {
+		return "false-difference: " + o.describe()
+	}
+	return ""
 }
 
 func contains(s []string, x string) bool {
@@ -154,7 +181,7 @@ func contains(s []string, x string) bool {
 func TestInjectedChanges(t *testing.T) {
 	for _, m := range synth.Mutations {
 		t.Run(m.Name, func(t *testing.T) {
-			check(t, property{name: "change/" + m.Name, seeds: 300, gen: anyNetlist,
+			check(t, property{name: "change/" + m.Name, seeds: seedsFor(m), gen: anyNetlist,
 				derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
 					return mutated(r, n, m, false)
 				}})
@@ -169,12 +196,21 @@ func TestInjectedChanges(t *testing.T) {
 func TestInjectedChangesRenamed(t *testing.T) {
 	for _, m := range synth.Mutations {
 		t.Run(m.Name, func(t *testing.T) {
-			check(t, property{name: "change-renamed/" + m.Name, seeds: 300, gen: anyNetlist,
+			check(t, property{name: "change-renamed/" + m.Name, seeds: seedsFor(m), gen: anyNetlist,
 				derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
 					return mutated(r, n, m, true)
 				}})
 		})
 	}
+}
+
+// seedsFor draws more netlists for the changes that few have a place for.
+func seedsFor(m synth.Mutation) int {
+	switch m.Name {
+	case "res-width", "perimeter", "ind-value", "default", "global", "override", "master":
+		return 1500
+	}
+	return 300
 }
 
 func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *comparison {

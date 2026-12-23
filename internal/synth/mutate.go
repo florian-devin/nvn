@@ -94,6 +94,7 @@ var Mutations = []Mutation{
 	valueMutation("ind-value", "l", Ind),
 	valueMutation("res-width", "w", Res),
 	valueMutation("area", "area", Diode, BJT, JFET),
+	valueMutation("perimeter", "pj", Diode),
 	{Name: "multiplier", Apply: func(r *rand.Rand, n *Netlist) string {
 		c, d := site(r, n, func(_ *Cell, d *Dev) bool { return !d.Kind.fixed() })
 		if d == nil {

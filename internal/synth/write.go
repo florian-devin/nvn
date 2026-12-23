@@ -128,8 +128,10 @@ func Write(n *Netlist, d Dialect, base string, s Style) Files {
 			w.stmt(append([]string{".global"}, n.Globals...))
 		}
 	}
-	if len(n.Top.Cells) > 0 {
-		s.Implicit = false // nested definitions need their cell
+	if len(n.Top.Cells) > 0 || shadows(n.Top, n) {
+		// Nested definitions need their cell, and so does a parameter of
+		// the top cell with the name of a global one.
+		s.Implicit = false
 	}
 	if d == CDL && Avoid("cdl-detection") {
 		s.Split = false // the dialect of an included file is detected again
@@ -382,7 +384,7 @@ func decimal(m int64, e int) string {
 	return neg + s[:i] + "." + frac
 }
 
-var spectreMaster = map[Kind]string{Res: "resistor", Cap: "capacitor", Ind: "inductor"}
+var spectreMaster = map[Kind]string{Res: "resistor", Cap: "capacitor", Par: "capacitor", Ind: "inductor"}
 
 func (w *writer) dev(d *Dev) {
 	t := []string{d.Name}
@@ -449,6 +451,10 @@ func (w *writer) dev(d *Dev) {
 					t = append(t, "area="+w.value(v))
 				} else {
 					t = append(t, w.value(v))
+					if pj, ok := d.Get("pj"); ok && !Avoid("diode-perimeter") {
+						take("pj")
+						t = append(t, w.value(pj))
+					}
 				}
 			}
 		}

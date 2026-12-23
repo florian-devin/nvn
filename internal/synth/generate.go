@@ -168,6 +168,9 @@ func (b *builder) two(c *Cell, name string, k Kind, x, y string) *Dev {
 	case Diode:
 		d.Model = b.pick(modelsOf(Diode))
 		d.Set("area", Num(int64(1+b.r.Intn(99)), -13))
+		if b.r.Intn(3) == 0 {
+			d.Set("pj", Num(int64(1+b.r.Intn(99)), -7))
+		}
 	}
 	if k != Diode && b.r.Intn(3) == 0 {
 		d.Model = b.pick(modelsOf(k))
@@ -195,6 +198,23 @@ func (b *builder) params(c *Cell) {
 	}
 	if len(c.Params) > 0 && c.Params[0].Name == "wn" && b.r.Intn(3) == 0 {
 		c.Params = append(c.Params, Param{"wx", Op('*', Ref("wn"), Num(2, 0))})
+	}
+	if !b.c.Globals {
+		return
+	}
+	// A cell may hide a global parameter, and the default of another cell
+	// must then not see the value of the cell that instantiates it.
+	if b.r.Intn(3) == 0 {
+		c.Params = append(c.Params, Param{"wg", b.width()})
+	}
+	if b.r.Intn(3) == 0 {
+		c.Params = append(c.Params, Param{"rg", Num(int64(1+b.r.Intn(99)), 1)})
+	}
+	if b.r.Intn(2) == 0 {
+		c.Params = append(c.Params, Param{"wy", Op('*', Ref("wg"), Num(2, 0))})
+	}
+	if b.r.Intn(2) == 0 {
+		c.Params = append(c.Params, Param{"ry", Op('+', Ref("rg"), Num(50, 0))})
 	}
 }
 
@@ -349,7 +369,7 @@ func (b *builder) instance(c, sub *Cell, nets []string) *Dev {
 		d.Nets = append(d.Nets, n)
 	}
 	for _, p := range sub.Params {
-		if p.Name == "wx" || b.r.Intn(3) > 0 {
+		if p.Val.Expr != nil || b.r.Intn(3) > 0 {
 			continue
 		}
 		switch p.Name[:1] {

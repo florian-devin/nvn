@@ -26,6 +26,8 @@ const (
 	JFET  Kind = "jfet"
 	// Inst is an instance of a cell of the netlist.
 	Inst Kind = "instance"
+	// Par is a parasitic capacitor: nvn knows it by its name, c_par….
+	Par Kind = "parasitic"
 	// Box is an instance of an empty or undefined cell.
 	Box Kind = "blackbox"
 )
@@ -94,7 +96,7 @@ func (k Kind) ValueParam() string {
 	switch k {
 	case Res:
 		return "r"
-	case Cap:
+	case Cap, Par:
 		return "c"
 	case Ind:
 		return "l"
