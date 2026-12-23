@@ -171,30 +171,40 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 				}
 			}
 		}
-		// A conditional branch is folded on its own: its resistors join no
-		// nets of the instances that do not take it.
+		fd := para.Fold(sc, &a.o.rules, designed)
+		// A conditional branch is folded over the nets of what encloses it:
+		// its resistors join no nets of the instances that do not take it.
 		type branchFold struct {
 			br *ir.CondBranch
 			fd *para.Folding
 		}
 		var branches []branchFold
-		s.EachBranch(func(br *ir.CondBranch) {
-			if runs := a.condParas[br]; len(runs) > 0 {
-				bc := *sc
-				bc.Runs = runs
-				bf := para.Fold(&bc, &a.o.rules, designed)
-				br.Parasitics = bf.P
-				branches = append(branches, branchFold{br, bf})
+		shared := a.sharedNodes(s)
+		var walk func(bs []*ir.CondBlock, base *para.Folding)
+		walk = func(bs []*ir.CondBlock, base *para.Folding) {
+			for _, b := range bs {
+				for _, br := range b.Branches {
+					in := base
+					if runs := a.condParas[br]; len(runs) > 0 {
+						bc := *sc
+						bc.Runs, bc.Base, bc.Shared = runs, base, shared
+						in = para.Fold(&bc, &a.o.rules, designed)
+						br.Parasitics = in.P
+						branches = append(branches, branchFold{br, in})
+					}
+					walk(br.Blocks, in)
+				}
 			}
-		})
-		fd := para.Fold(sc, &a.o.rules, designed)
+		}
+		walk(s.Conds, fd)
 		if len(sc.Runs) > 0 {
 			s.Parasitics = fd.P
 		}
 		names := map[string]bool{}
 		// netOf returns the net that folding gives to a node of element j.
 		netOf := func(j int, n string, file *para.File) (string, bool) {
-			for _, b := range branches {
+			for bi := len(branches) - 1; bi >= 0; bi-- { // innermost first
+				b := branches[bi]
 				for _, r := range b.br.Elements {
 					if j >= r[0] && j < r[1] {
 						if net, ok := b.fd.Net(n, file); ok && net != n {
@@ -387,7 +397,25 @@ func (e *elemEnv) Param(name string) (float64, error) {
 	return e.global.Param(name)
 }
 
-func (e *elemEnv) Func(name string) (*expr.Func, bool) { return e.global.Func(name) }
+func (e *elemEnv) Func(name string) (*expr.Func, bool) {
+	if f := localFunc(e.scope, name); f != nil {
+		return f, true
+	}
+	return e.global.Func(name)
+}
+
+// localFunc returns the function that a subcircuit scope, or an enclosing
+// one, defines under a name; nil when there is none.
+func localFunc(s *ir.Subckt, name string) *expr.Func {
+	for ; s != nil && s.Name != ""; s = s.Parent {
+		for i := len(s.Funcs) - 1; i >= 0; i-- {
+			if f := s.Funcs[i].Func; f != nil && (f.Name == name || !f.Case && strings.EqualFold(f.Name, name)) {
+				return f
+			}
+		}
+	}
+	return nil
+}
 
 // lookup finds a definition by name: Spectre names are case-sensitive
 // and SPICE family names are not. A SPICE reference finds a Spectre

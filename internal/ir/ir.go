@@ -341,6 +341,9 @@ type Subckt struct {
 	// Conds are the conditional blocks of the body whose branch depends on
 	// the parameters of the cell (REQ-PAR-027).
 	Conds []*CondBlock `json:"conditions,omitempty"`
+	// Funcs are the functions defined in the body: the cell and those
+	// nested in it see them (REQ-PAR-026).
+	Funcs []FuncDef `json:"funcs,omitempty"`
 	// Inline is set for a Spectre inline subckt.
 	Inline bool `json:"inline,omitempty"`
 	// Spectre is set for a definition written in Spectre syntax: its name

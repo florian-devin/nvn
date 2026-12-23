@@ -596,11 +596,7 @@ func (e *elaborator) count(s *ir.Subckt, depth int) int {
 // overrides, as the parser evaluated them.
 func (e *elaborator) globalScope() *expr.Scope {
 	g := expr.NewScope(nil, true)
-	for i := range e.nl.Funcs {
-		if f := e.nl.Funcs[i].Func; f != nil {
-			g.DefineFunc(f)
-		}
-	}
+	defineFuncs(g, e.nl.Funcs)
 	defineValue(g, e.nl.Params)
 	e.defineOverrides(g)
 	return g
@@ -616,6 +612,15 @@ func (e *elaborator) defineOverrides(g *expr.Scope) {
 			case v.Expr != nil:
 				g.Define(name, v.Expr)
 			}
+			g.Override(name)
+		}
+	}
+}
+
+func defineFuncs(s *expr.Scope, defs []ir.FuncDef) {
+	for i := range defs {
+		if f := defs[i].Func; f != nil {
+			s.DefineFunc(f)
 		}
 	}
 }
@@ -666,8 +671,9 @@ func (e *elaborator) topScope(global *expr.Scope, c *ir.Subckt) *expr.Scope {
 		return global
 	}
 	scope := e.topScope(global, c.Parent)
-	if len(c.Params) > 0 {
+	if len(c.Params) > 0 || len(c.Funcs) > 0 {
 		scope = expr.NewScope(scope, !c.Spectre)
+		defineFuncs(scope, c.Funcs)
 		defineValue(scope, c.Params)
 		e.defineOverrides(scope)
 	}
@@ -1206,6 +1212,7 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 	scope := cache[c]
 	if overrides || scope == nil {
 		scope = expr.NewScope(enclosing, !c.Spectre)
+		defineFuncs(scope, c.Funcs)
 		defineValue(scope, c.Params)
 		for _, p := range el.Params {
 			if isMult(p.Name) && !definesParam(c, p.Name) {
@@ -1217,6 +1224,7 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 			case p.Value.Expr != nil:
 				scope.DefineIn(p.Name, p.Value.Expr, env)
 			}
+			scope.Override(p.Name)
 		}
 		if !overrides {
 			cache[c] = scope

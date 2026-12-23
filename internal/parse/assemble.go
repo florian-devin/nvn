@@ -49,6 +49,9 @@ type assembler struct {
 	// elaboration, and condParas the parasitic aggregates of such branches.
 	conds     []openBranch
 	condParas map[*ir.CondBranch][]*para.Run
+	// decided are the global parameters that decided a condition of a cell
+	// while reading, by key.
+	decided map[*ir.Subckt]map[string]bool
 	// fileInfo describes each file for parasitic folding: its SPICE and
 	// its Spectre parts.
 	fileInfo map[ir.FileID][2]*para.File
@@ -129,6 +132,10 @@ type ifState struct {
 	// block is set when the branch depends on the parameters of the cell:
 	// every branch is then read, and elaboration chooses (conditions.go).
 	block *ir.CondBlock
+	// before holds, per key of a parameter that a branch of the block sets,
+	// what stands for it in the conditions of the block: the value it has
+	// before the block.
+	before map[string]*expr.Node
 }
 
 // frame is the state of one file being assembled.
@@ -165,6 +172,11 @@ type frame struct {
 	baseDeep int // scope depth when the file started
 	// spef is the state of a SPEF file.
 	spef *spefFile
+	// res and at are the file being read and the chunk and item reached;
+	// ahead caches what the rest of the file defines (conditions.go).
+	res   *fileResult
+	at    [2]int
+	ahead map[*ir.Subckt]map[string]bool
 }
 
 // Load parses the netlist of one side.
@@ -198,6 +210,7 @@ func newAssembler(o *Options, fs *files) *assembler {
 		paras:   map[*ir.Subckt][]*para.Run{},
 
 		condParas: map[*ir.CondBranch][]*para.Run{},
+		decided:   map[*ir.Subckt]map[string]bool{},
 
 		fileInfo: map[ir.FileID][2]*para.File{},
 		dspf:     dspfState{pins: map[string]string{}, nets: map[string]string{}, insts: map[*ir.Subckt][]dspfInst{}},
@@ -406,8 +419,10 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 		a.spefOpen(r, f)
 		defer a.spefClose(r, f)
 	}
+	f.res = r
 	for ci := range r.chunks {
 		for ii := range r.chunks[ci].items {
+			f.at = [2]int{ci, ii}
 			a.item(r.chunks[ci].items[ii], f)
 			if f.ended {
 				break
@@ -607,6 +622,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 	case item.DSPFHeader, item.DSPFNet, item.DSPFNode, item.DSPFSubNode, item.InstanceSection:
 		a.dspfItem(it, f)
 	case item.Subckt:
+		a.inBranch(it, "subcircuit "+it.Name)
 		f.dspfNet = -1
 		body := ir.BodyFull
 		if decl {
@@ -631,6 +647,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		a.scope().End = it.Loc
 		a.endSubckt(f)
 	case item.Model:
+		a.inBranch(it, "model "+it.Model.Name)
 		m := *it.Model
 		m.Kind = modelKind(&m)
 		s := a.scope()
@@ -662,17 +679,26 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		} else {
 			s := a.scope()
 			for _, p := range it.Params {
+				a.lateParam(s, p)
 				s.Params = append(s.Params, a.guard(s, p))
 			}
 		}
 	case item.Func:
+		a.inBranch(it, "function "+it.Func.Name)
+		if inBody {
+			s := a.scope()
+			s.Funcs = append(s.Funcs, *it.Func)
+			return
+		}
 		a.nl.Funcs = append(a.nl.Funcs, *it.Func)
 		a.global.DefineFunc(it.Func.Func)
 	case item.Global:
+		a.inBranch(it, "global net "+strings.Join(it.Names, " "))
 		for _, n := range it.Names {
 			a.addGlobal(n)
 		}
 	case item.Connect:
+		a.inBranch(it, "connection of "+it.Names[0]+" and "+it.Names[1])
 		a.nl.Shorts = append(a.nl.Shorts, [2]string{it.Names[0], it.Names[1]})
 	case item.Include:
 		a.include(it, f)
@@ -702,6 +728,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			}
 			switch strings.ToLower(p.Name) {
 			case "scale":
+				a.inBranch(it, "option scale")
 				a.setOption("scale", p.Default)
 			case "scalm":
 				l := p.Loc
@@ -967,7 +994,11 @@ func stripLocs(s *ir.Subckt) any {
 	}
 	var conds []string
 	s.EachBranch(func(br *ir.CondBranch) { conds = append(conds, br.Text, fmt.Sprint(br.Elements)) })
-	return []any{ports, ps, es, len(s.Subckts), len(s.Models), conds}
+	var funcs []string
+	for _, f := range s.Funcs {
+		funcs = append(funcs, fmt.Sprint(f.Name, f.Args, f.Body))
+	}
+	return []any{ports, ps, es, len(s.Subckts), len(s.Models), conds, funcs}
 }
 
 // include handles an include statement (specs/input/includes-and-libraries.md).

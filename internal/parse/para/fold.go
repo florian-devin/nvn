@@ -26,6 +26,13 @@ type Scope struct {
 	// Eval evaluates the value of a deferred element. ErrLocal means that
 	// it depends on the parameters of the cell.
 	Eval func(ir.Value) (float64, error)
+	// Base is the folding of what encloses the runs, when they belong to a
+	// conditional branch (REQ-PAR-027). Its nets are named nets here: a
+	// resistor of the branch that joins two of them is kept as a device.
+	// Shared are the keys of the nodes that conditional blocks which an
+	// instance may take together have in common; they are named nets too.
+	Base   *Folding
+	Shared map[string]bool
 }
 
 // ErrLocal is returned by Scope.Eval for a value that is only known per
@@ -66,7 +73,34 @@ func (f *Folding) id(k, name string) int32 {
 	f.parent = append(f.parent, i)
 	f.named = append(f.named, false)
 	f.pinned = append(f.pinned, -1)
+	if bk, bn, ok := f.sc.Base.net(k); ok {
+		if bk == k {
+			f.names[i], f.named[i] = bn, true
+		} else {
+			f.parent[i] = f.id(bk, bn)
+		}
+	}
 	return i
+}
+
+// net returns the key and the name of the net of a key in f or, for a
+// conditional branch, in what encloses it.
+func (f *Folding) net(k string) (key, name string, ok bool) {
+	if f == nil {
+		return "", "", false
+	}
+	if _, ok := f.ids[k]; ok {
+		r := f.rep[f.find(f.resolve(k))]
+		return f.keys[r], f.names[r], true
+	}
+	return f.sc.Base.net(k)
+}
+
+// inBase reports whether what encloses the branch being folded decided the
+// net of a key.
+func (f *Folding) inBase(k string) bool {
+	_, _, ok := f.sc.Base.net(k)
+	return ok
 }
 
 func (f *Folding) find(i int32) int32 {
@@ -158,6 +192,9 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	for _, en := range order {
 		k, info := en.k, en.info
 		i := f.id(k, info.Name)
+		if f.inBase(k) {
+			continue
+		}
 		if net, ok := sc.Pins[k]; ok && rules.Fold {
 			f.pinned[i] = f.id(net, f.netName(net))
 			continue
@@ -166,7 +203,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		// own, unless it has sub-nodes (BL with BL:1): it is folded
 		// through the resistor network. Without folding, every node is
 		// its own net.
-		if !rules.Fold || info.Raw && (info.Base || info.DSPF) && !pinlike(info.Name) {
+		if !rules.Fold || sc.Shared[k] || info.Raw && (info.Base || info.DSPF) && !pinlike(info.Name) {
 			f.named[i] = true
 		}
 	}
@@ -219,12 +256,14 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			f.P.Endpoints.Naming += info.BaseEnds
 		default:
 			f.P.Endpoints.Network += info.RawEnds + info.BaseEnds + info.DSPFEnds
-			f.P.NetworkNodes++
+			if !f.inBase(k) {
+				f.P.NetworkNodes++
+			}
 		}
 		// A node of a DSPF file that no section declares and that is not
 		// a net of a designed element. (Whether the element was in a
 		// section is not used: a chunk does not always know it.)
-		if info.InDSPF && rules.Fold && !declared[k] && f.pinned[i] < 0 && !f.named[i] {
+		if info.InDSPF && rules.Fold && !declared[k] && f.pinned[i] < 0 && !f.named[i] && !f.inBase(k) {
 			l := info.First
 			f.Diags.Addf("DSPF-W-UNKNOWN-NODE", &l, "node %s is not declared in a DSPF net section; folded by its name or through the resistor network", info.Name)
 		}

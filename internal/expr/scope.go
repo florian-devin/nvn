@@ -26,6 +26,9 @@ type entry struct {
 	state uint8
 	val   float64
 	err   error
+	// override is set for a value given by the user of the scope: an
+	// instance parameter, or -D.
+	override bool
 }
 
 const (
@@ -74,7 +77,29 @@ func (s *Scope) DefineFunc(f *Func) {
 	if s.funcs == nil {
 		s.funcs = map[string]*Func{}
 	}
-	s.funcs[s.key(f.Name)] = f
+	s.funcs[s.funcKey(f)] = f
+}
+
+// funcKey is the key of a function: its name as written when it is
+// case-sensitive, marked so that it is not one of the others.
+func (s *Scope) funcKey(f *Func) string {
+	if f.Case {
+		return "\x00" + f.Name
+	}
+	return s.key(f.Name)
+}
+
+// Override marks name as set by the user of the scope.
+func (s *Scope) Override(name string) {
+	if e := s.defs[s.key(name)]; e != nil {
+		e.override = true
+	}
+}
+
+// Overridden reports whether name was marked by Override.
+func (s *Scope) Overridden(name string) bool {
+	e := s.defs[s.key(name)]
+	return e != nil && e.override
 }
 
 // Defines reports whether name is defined in this scope or a parent.
@@ -146,6 +171,9 @@ func (s *Scope) Definition(name string) (*Node, Env, bool) {
 // Func implements Env.
 func (s *Scope) Func(name string) (*Func, bool) {
 	for c := s; c != nil; c = c.parent {
+		if f, ok := c.funcs["\x00"+name]; ok {
+			return f, true
+		}
 		if f, ok := c.funcs[c.key(name)]; ok {
 			return f, true
 		}

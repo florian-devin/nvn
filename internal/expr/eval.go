@@ -32,6 +32,33 @@ type Func struct {
 	Name string
 	Args []string
 	Body *Node
+	// Case is set for a function written in Spectre: its name and its
+	// arguments are case-sensitive.
+	Case bool
+}
+
+// arg returns the index of the argument called name, -1 when there is
+// none.
+func (f *Func) arg(name string) int {
+	for i, a := range f.Args {
+		if a == name || !f.Case && strings.EqualFold(a, name) {
+			return i
+		}
+	}
+	return -1
+}
+
+// Same reports whether two functions have the same definition.
+func (f *Func) Same(g *Func) bool {
+	if f.Case != g.Case || len(f.Args) != len(g.Args) || f.Body.Text() != g.Body.Text() {
+		return false
+	}
+	for i := range f.Args {
+		if f.Args[i] != g.Args[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // Env resolves names during evaluation.
@@ -43,10 +70,18 @@ type Env interface {
 	Func(name string) (*Func, bool)
 }
 
+// ErrNotFinite is the error of an expression without a finite value: 1/0,
+// sqrt(-1), atanh(1).
+var ErrNotFinite = errors.New("the result is not a finite number")
+
 // Eval evaluates n in env.
 func Eval(n *Node, env Env) (float64, error) {
 	e := evaluator{env: env}
-	return e.eval(n, 0)
+	v, err := e.eval(n, 0)
+	if err == nil && !finite(v) {
+		return 0, ErrNotFinite
+	}
+	return v, err
 }
 
 type evaluator struct {
@@ -56,20 +91,21 @@ type evaluator struct {
 // outerEnv is an Env that knows the scope around it (OpOuter).
 type outerEnv interface {
 	Outer(name string) (float64, error)
+	// Overridden reports whether the user of the scope sets name itself
+	// (OpBefore).
+	Overridden(name string) bool
 }
 
 // argEnv binds user function arguments on top of an environment.
 type argEnv struct {
 	Env
-	names []string
-	vals  []float64
+	fn   *Func
+	vals []float64
 }
 
 func (a argEnv) Param(name string) (float64, error) {
-	for i, n := range a.names {
-		if strings.EqualFold(n, name) {
-			return a.vals[i], nil
-		}
+	if i := a.fn.arg(name); i >= 0 {
+		return a.vals[i], nil
 	}
 	return a.Env.Param(name)
 }
@@ -95,6 +131,11 @@ func (e evaluator) eval(n *Node, depth int) (float64, error) {
 			return o.Outer(n.Name)
 		}
 		return 0, &UndefinedError{Name: n.Name}
+	case OpBefore:
+		if o, ok := e.env.(outerEnv); ok && o.Overridden(n.Name) {
+			return e.env.Param(n.Name)
+		}
+		return e.eval(n.Args[0], depth+1)
 	case OpCall:
 		return e.call(n, depth)
 	case OpCond:
@@ -336,7 +377,7 @@ func (e evaluator) call(n *Node, depth int) (float64, error) {
 		if a, ok := env.(argEnv); ok {
 			env = a.Env
 		}
-		sub := evaluator{env: argEnv{Env: env, names: f.Args, vals: args}}
+		sub := evaluator{env: argEnv{Env: env, fn: f, vals: args}}
 		return sub.eval(f.Body, depth+1)
 	}
 	b, ok := builtins[strings.ToLower(n.Name)]

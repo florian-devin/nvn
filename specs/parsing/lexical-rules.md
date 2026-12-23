@@ -81,16 +81,26 @@ rules (REQ-PAR-027):
   branches are not read: the files they include are not needed.
 - In a subcircuit, a condition that names a parameter of the cell (or of a
   cell that encloses it), or a name that is not defined, which an instance
-  may set, has a value per instance. Every branch is read, and elaboration
+  may set, has a value per instance. The parameters of the cell count
+  wherever its file defines them, also after the condition; one that another
+  file defines after it raises `LEX-W-CONDITION`. The functions that the
+  cell defines count like its parameters. Every branch is read, and elaboration
   chooses for each instance, with its parameter values. A condition that
   cannot be evaluated is then reported once, whatever the number of
   instances.
 - A `.param` in such a branch gives the parameter its value in the
   instances that take the branch; in the others it keeps the value it has
-  without it. Models and nested definitions of all branches are visible
-  whatever the branch.
+  without it. The conditions of the block use the value it has before the
+  block: `.if (w<1u)` / `.param w=1u` / `.endif` is a lower limit.
+- Limit: a model, a function, a nested subcircuit, a global net, a
+  connection or a `scale` option defined in such a branch is used by every
+  instance, whatever its branch, and the last definition of a name wins.
+  `PAR-W-CONDITION` is raised for each of them.
 - The parasitic elements of such a branch are aggregated apart from those
-  of the rest of the cell, and count in the instances that take it.
+  of the rest of the cell, over the nets that the rest gives, and count in
+  the instances that take it. Limit: a parasitic resistor of a branch that
+  joins two nodes that the rest of the cell, or another block, also connects
+  is kept as a device, with `CMP-W-FOLD-MERGES-NETS`.
 - A cell compared on its own (per-subcircuit mode, library comparison) uses
   its default parameters. When branches are left out, `ELAB-W-CONDITION`
   says that they are not compared.

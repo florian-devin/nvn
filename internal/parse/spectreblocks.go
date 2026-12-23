@@ -205,7 +205,7 @@ func (p *blockPass) function(it *item.Item) bool {
 			unsupported("invalid expression (" + err.Error() + ")")
 			return true
 		}
-		def.Loc = l
+		def.Loc, def.Func.Case = l, true
 		f.it.Kind, f.it.Func, f.it.Names = item.Func, def, nil
 		p.fn = nil
 	case item.SpectreReturn:

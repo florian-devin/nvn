@@ -242,7 +242,7 @@ func TestRescanNestedCell(t *testing.T) {
 // take it only.
 // Covers: REQ-PAR-027
 func TestRescanConditionalBranch(t *testing.T) {
-	text := "* t\n.subckt unit a vss m=1\nC_1 a vss 1f\n.if (m==1)\nC_2 a vss 2f\n.else\nC_3 a vss 3f\nC_4 a vss 4f\n.endif\n.ends unit\n" +
+	text := "* t\n.subckt unit a vss m=1\nC_1 a vss 1f\nR_1 a n1 1\nR_2 n1 n2 1\n.if (m==1)\nC_2 n2 vss 2f\n.else\nC_3 a vss 3f\nC_4 a vss 4f\n.endif\n.ends unit\n" +
 		".subckt top BL VSS\nX1 BL VSS unit\nX2 BL VSS unit m=2\n.ends\n"
 	p := filepath.Join(t.TempDir(), "top.sp")
 	_ = os.WriteFile(p, []byte(text), 0o600)

@@ -142,9 +142,11 @@ bare):
   `gauss(…)` inside `statistics` blocks is ignored;
 - **REQ-PAR-026** user functions MUST be read from `.func f(x) {…}`,
   `.param f(x)='…'` (HSPICE, also among other parameters of the statement)
-  and Spectre `real f(real x) { return …; }`. They are global, they may
-  call each other, and a user function hides the built-in one of the same
-  name. Its body sees its arguments, then the parameters in scope where it
+  and Spectre `real f(real x) { return …; }`. A function defined in a
+  subcircuit belongs to it and to the cells nested in it; the others are
+  global. They may call each other, and a user function hides the built-in
+  one of the same name. The names of a Spectre function and of its arguments
+  are case-sensitive. Its body sees its arguments, then the parameters in scope where it
   is called. A Spectre body that is not one `return` statement raises
   `PAR-W-UNSUPPORTED`.
 
@@ -154,7 +156,8 @@ Evaluation rules:
 - **REQ-PAR-023** An expression that cannot be evaluated (undefined name,
   unsupported function) MUST NOT stop loading: the value keeps its raw text,
   warning `EXPR-W-UNDEFINED` is raised (not an error), and comparison falls back to
-  comparing the normalised expression text.
+  comparing the normalised expression text. An expression whose result is
+  not a finite number (`1/0`, `sqrt(-1)`, `atanh(1)`) cannot be evaluated.
 - **REQ-PAR-025** When only some names of an expression are undefined, the
   others MUST be replaced by their values during elaboration: `k*number` in
   an instance with `k=3` is kept as `3*number`, so that an instance with

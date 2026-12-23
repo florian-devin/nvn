@@ -73,7 +73,7 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		if ok {
 			return f.call(n, fn, env, depth)
 		}
-	case OpOuter:
+	case OpOuter, OpBefore:
 		if v, err := Eval(n, env); err == nil && finite(v) {
 			return &Node{Op: OpNum, Num: v}, true
 		}
@@ -114,34 +114,20 @@ func (f *folder) call(n *Node, fn *Func, env Env, depth int) (*Node, bool) {
 	if len(n.Args) != len(fn.Args) || fn.Body == nil || f.active[fn.Body] {
 		return n, false
 	}
-	args := make(map[string]*Node, len(n.Args))
+	args := make([]*Node, len(n.Args))
 	for i, a := range n.Args {
-		x, _ := f.fold(a, env, depth+1)
-		args[strings.ToLower(fn.Args[i])] = x
+		args[i], _ = f.fold(a, env, depth+1)
 	}
 	f.active[fn.Body] = true
-	x, _ := f.fold(f.subst(fn.Body, args), env, depth+1)
+	body := fn.Body.Replace(func(name string) *Node {
+		if i := fn.arg(name); i >= 0 {
+			return args[i]
+		}
+		return nil
+	})
+	x, _ := f.fold(body, env, depth+1)
 	delete(f.active, fn.Body)
 	return x, true
-}
-
-// subst returns n with the names in args replaced.
-func (f *folder) subst(n *Node, args map[string]*Node) *Node {
-	f.left--
-	if n.Op == OpIdent {
-		if x, ok := args[strings.ToLower(n.Name)]; ok {
-			return x
-		}
-	}
-	if len(n.Args) == 0 || f.left < 0 {
-		return n
-	}
-	m := *n
-	m.Args = make([]*Node, len(n.Args))
-	for i, a := range n.Args {
-		m.Args[i] = f.subst(a, args)
-	}
-	return &m
 }
 
 // Close reports whether two expressions are the same but for numbers

@@ -475,3 +475,32 @@ func TestJunctionNumbers(t *testing.T) {
 		}
 	}
 }
+
+// A parameter that another file defines after a condition of the cell is
+// reported; in the same file, the choice is left to elaboration.
+//
+// Covers: REQ-PAR-027
+func TestParameterDefinedAfterACondition(t *testing.T) {
+	dir := t.TempDir()
+	cell := func(def string) string {
+		return ".param mode=1\n.subckt cell a b\n.if (mode==1)\nR1 a b 1k\n.else\nR1 a b 2k\n.endif\n" + def + "\n.ends\nX1 p q cell\n"
+	}
+	writeFile(t, filepath.Join(dir, "late.inc"), []byte(".param mode=2\n"))
+	for name, c := range map[string]struct {
+		def   string
+		conds int
+		diag  bool
+	}{
+		"none":         {"", 0, false},
+		"same file":    {".param mode=2", 1, false},
+		"another file": {".include 'late.inc'", 0, true},
+	} {
+		p := filepath.Join(dir, "a.sp")
+		writeFile(t, p, []byte("* t\n"+cell(c.def)))
+		nl := Load(Options{Entries: []string{p}, Pool: parallel.New(1)})
+		diag := slices.ContainsFunc(nl.Diags, func(d ir.Diagnostic) bool { return d.Code == "LEX-W-CONDITION" })
+		if n := len(nl.Subckts["cell"].Conds); n != c.conds || diag != c.diag {
+			t.Errorf("%s: %d conditional blocks, want %d; LEX-W-CONDITION %v, want %v", name, n, c.conds, diag, c.diag)
+		}
+	}
+}
