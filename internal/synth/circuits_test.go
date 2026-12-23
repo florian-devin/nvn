@@ -102,11 +102,10 @@ func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison 
 	}
 	b := n.Clone()
 	var names []string
-	renamed, structure := false, false
+	structure := false
 	for _, rw := range rws {
 		rw.Apply(r, b)
 		names = append(names, rw.Name)
-		renamed = renamed || rw.Names
 		structure = structure || rw.Structure
 	}
 	p := presets[r.Intn(len(presets))]
@@ -251,7 +250,10 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 		}
 		c.want = changed
 		if p.view == synth.Exact {
-			paths := synth.ChangedPaths(n, b, p.view)
+			changes, least := synth.Changes(n, b, p.view), 0.0
+			if p.name == "Cross-simulator" {
+				least = 1e-3 // its tolerance is 0.01 %
+			}
 			c.want = func(o *outcome) string {
 				if m := changed(o); m != "" {
 					return m
@@ -259,7 +261,7 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 				if m.Topology {
 					return ""
 				}
-				return exactly(o, paths)
+				return exactly(o, changes, least)
 			}
 		}
 	}
@@ -285,10 +287,11 @@ func sharedNets(a, b *synth.Netlist) func(string) bool {
 	return func(s string) bool { return x[s] && y[s] }
 }
 
-// exactly wants the rows that differ to be those of the given devices.
-func exactly(o *outcome, paths []string) string {
+// exactly wants the rows that differ to be those of the devices changed.
+// A device that changed by no more than least may be in the tolerance.
+func exactly(o *outcome, changes map[string]float64, least float64) string {
 	want := map[string]bool{}
-	for _, p := range paths {
+	for p := range changes {
 		want[p] = true
 	}
 	for i := range o.Devices {
@@ -301,11 +304,14 @@ func exactly(o *outcome, paths []string) string {
 			s = d.B
 		}
 		if !want[s.Path] {
-			return fmt.Sprintf("wrong-device: %s did not change (changed: %v): %s", s.Path, paths, o.describe())
+			return fmt.Sprintf("wrong-device: %s did not change (changed: %v): %s", s.Path, changes, o.describe())
 		}
 		delete(want, s.Path)
 	}
 	for p := range want {
+		if changes[p] <= least {
+			continue
+		}
 		return fmt.Sprintf("missed-device: %s changed and is not reported: %s", p, o.describe())
 	}
 	return ""

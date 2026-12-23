@@ -196,17 +196,28 @@ func Moved(a, b *Netlist, v View) float64 {
 	worst := 0.0
 	for _, u := range v.reduce(b.Flatten()) {
 		e, ok := x[u.path]
-		if !ok || len(e.vals) != len(u.vals) {
+		if !ok {
 			return 1
 		}
-		for k, now := range u.vals {
-			was, ok := e.vals[k]
-			if !ok {
-				return 1
-			}
-			if big := math.Max(math.Abs(now), math.Abs(was)); big > 0 {
-				worst = math.Max(worst, math.Abs(now-was)/big)
-			}
+		worst = math.Max(worst, moved(e, u))
+	}
+	return worst
+}
+
+// moved is the largest relative change of a parameter of one device, 1
+// when both do not have the same parameters.
+func moved(a, b unit) float64 {
+	if len(a.vals) != len(b.vals) {
+		return 1
+	}
+	worst := 0.0
+	for k, now := range b.vals {
+		was, ok := a.vals[k]
+		if !ok {
+			return 1
+		}
+		if big := math.Max(math.Abs(now), math.Abs(was)); big > 0 {
+			worst = math.Max(worst, math.Abs(now-was)/big)
 		}
 	}
 	return worst
@@ -262,30 +273,34 @@ func CellsDiffer(a, b *Netlist, v View) bool {
 	return false
 }
 
-// ChangedPaths lists the devices that differ between two circuits whose
-// devices and nets have the same names: other parameters, other nets, or
-// on one side only. It is meant for a view without merges.
-func ChangedPaths(a, b *Netlist, v View) []string {
-	sig := func(n *Netlist) map[string]string {
-		m := map[string]string{}
+// Changes gives the devices that differ between two circuits whose
+// devices and nets have the same names, each with the largest relative
+// change of its parameters; 1 for other nets, or a device on one side
+// only. It is meant for a view without merges.
+func Changes(a, b *Netlist, v View) map[string]float64 {
+	units := func(n *Netlist) map[string]unit {
+		m := map[string]unit{}
 		for _, u := range v.reduce(n.Flatten()) {
-			m[u.path] = u.sig()
+			m[u.path] = u
 		}
 		return m
 	}
-	x, y := sig(a), sig(b)
-	var out []string
-	for p, s := range x {
-		if y[p] != s {
-			out = append(out, p)
+	x, y := units(a), units(b)
+	out := map[string]float64{}
+	for p, u := range x {
+		w, ok := y[p]
+		switch {
+		case !ok:
+			out[p] = 1
+		case u.sig() != w.sig():
+			out[p] = moved(u, w)
 		}
 	}
 	for p := range y {
 		if _, ok := x[p]; !ok {
-			out = append(out, p)
+			out[p] = 1
 		}
 	}
-	sort.Strings(out)
 	return out
 }
 

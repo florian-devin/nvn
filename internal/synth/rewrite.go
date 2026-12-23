@@ -30,8 +30,8 @@ var Rewrites = []Rewrite{
 	{Name: "rename-cells", Apply: RenameCells},
 	{Name: "flatten", Order: true, Names: true, Apply: Unroll},
 	{Name: "wrap", Order: true, Names: true, Apply: Wrap},
-	{Name: "fingers", Order: true, Structure: true, Apply: Fingers},
-	{Name: "split-caps", Order: true, Structure: true, Apply: SplitCaps},
+	{Name: "fingers", Names: true, Order: true, Structure: true, Apply: Fingers},
+	{Name: "split-caps", Names: true, Order: true, Structure: true, Apply: SplitCaps},
 }
 
 // Shuffle orders definitions and elements at random.
