@@ -152,6 +152,13 @@ type matcher struct {
 	st    Stats
 	stop  bool // cancelled
 
+	// ext is the state of the extension stage, nil until it starts.
+	ext *extension
+
+	// near lists the unpaired devices of a side and label by parameters,
+	// for nearest; it is dropped before each partial pass.
+	near map[sideLabel][]int32
+
 	// deferred: the last partial pass left ambiguous pairs waiting.
 	deferred bool
 
@@ -243,6 +250,9 @@ func Match(a, b *elab.Design, o Options) *Result {
 	m.refine()
 	for !m.cancelled() {
 		if m.tieBreak() > 0 {
+			continue
+		}
+		if m.extend() > 0 {
 			continue
 		}
 		// When the last partial pass left ambiguous pairs waiting, the
@@ -650,6 +660,9 @@ func (m *matcher) pair(va, vb int32, meth Method, size int32, score float64) {
 	m.method[va], m.method[vb] = meth, meth
 	m.csize[va], m.csize[vb] = size, size
 	m.score[va], m.score[vb] = score, score
+	if m.ext != nil {
+		m.ext.log = append(m.ext.log, va)
+	}
 }
 
 // refine runs rounds until no class splits; after each round, every
@@ -1267,6 +1280,15 @@ func (m *matcher) candidates(va int32, fromA bool) []int32 {
 		if k == 2 {
 			break
 		}
+		if x.deg > localNet {
+			for _, w := range m.nearest(va) {
+				if !seen[w] {
+					seen[w] = true
+					out = append(out, w)
+				}
+			}
+			continue
+		}
 		for _, e := range m.adj[m.adjStart[x.v]:m.adjStart[x.v+1]] {
 			w := e.to
 			if m.partner[w] < 0 && m.label[w] == m.label[va] && !seen[w] {
@@ -1295,6 +1317,7 @@ func (m *matcher) partnerFn(fromA bool) func(elab.NetID) elab.NetID {
 // partialPass pairs unpaired devices of equal labels by similarity: an
 // optimal assignment for groups of up to 64 × 64, greedy above.
 func (m *matcher) partialPass() int {
+	m.near = nil
 	groupsA := map[uint64][]int32{}
 	groupsB := map[uint64][]int32{}
 	var order []uint64
@@ -1701,6 +1724,7 @@ func (m *matcher) result() *Result {
 			r.NetB[i] = m.local(p)
 		}
 	}
+	m.near = nil
 	r.ClosestA = m.closest(0, m.nda, true)
 	r.ClosestB = m.closest(m.nda+m.nna, m.ndb, false)
 	return r

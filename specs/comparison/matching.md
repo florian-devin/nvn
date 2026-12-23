@@ -145,8 +145,11 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
    second choice made at the same time could contradict the first. The
    classes that hold equal names come first, then the devices that their
    parameters tell apart, then the other devices, then the nets.
-6. **Partial pairing.** When no class can be committed or tie-broken, classes
-   with unequal counts are resolved by a local assignment (Hungarian algorithm
+6. **Extension.** When no class can be committed or tie-broken, matching goes
+   on step by step from the pairs already made
+   ([extension](#extension-around-a-difference)).
+7. **Partial pairing.** What extension leaves, mostly devices whose nets
+   contradict each other, is resolved by a local assignment (Hungarian algorithm
    on classes of up to 64 × 64, greedy above) using the similarity score below;
    pairs with a score below `partial_match_threshold` (default 0.5) are not
    made. Among assignments of equal total score, pairs of devices with equal
@@ -154,13 +157,54 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
    tie-breaking order without criterion 1). In classes solved by the
    Hungarian algorithm, a choice that stays arbitrary (another candidate
    ranks the same) waits while other pairs can be made, and unpaired nets
-   are then paired by vote (step 8) before the next partial pass.
-7. **Leftovers.** Unpaired devices are `a-only` / `b-only`. Each gets a
+   are then paired by vote (step 9) before the next partial pass.
+8. **Leftovers.** Unpaired devices are `a-only` / `b-only`. Each gets a
    *closest candidate* hint: the unpaired device of the other side with the
    highest similarity score, if any.
-8. **Nets by vote.** Unpaired nets are paired when the pins of paired devices
+9. **Nets by vote.** Unpaired nets are paired when the pins of paired devices
    that touch an A net land, on side B, on a single B net for at least half of
    those pins (method `vote`).
+
+### Extension around a difference
+
+In a regular structure (a chain, an array, identical slices), all devices
+look alike, and their place is only known from the pairs around them. A
+missing device changes the colours of everything that no pair separates from
+it, so refinement stops there. Pairing the rest by similarity alone would
+shift the whole structure.
+
+- **REQ-CMP-053** A device removed, added or rewired in a regular structure
+  whose names all differ between the sides MUST be reported as one
+  difference. Several such changes MUST stay local: the number of
+  differences grows with the number of changes, not with the size of the
+  structure.
+
+Extension applies the first of these rules that makes a pair, then refines
+and starts again:
+
+1. A device is paired with the only device of the other side that shares the
+   most nets with it (at least `partial_match_threshold` of its pins) and
+   contradicts it on none; the choice MUST be the same seen from both sides.
+   A contradiction is a pin on a paired net that the other device does not
+   reach. A net is paired when all the paired devices around it agree, on
+   both sides; a single device is enough only if the devices around the two
+   nets are of the same kinds.
+2. A net is paired by majority.
+3. A device with several candidates is paired by equal name, then by the
+   radius up to which the neighbourhoods are the same, then by parameter
+   distance.
+4. The candidates of an undecided net or device are **explored**: each one is
+   followed on both sides, without pairing anything, until the sides have
+   contradicted each other a few times. The candidate that goes furthest
+   wins. Two such choices are made together only when their explorations do
+   not meet.
+5. In a part of the circuit that no pair reaches (a ring oscillator, a part
+   between two differences), two nets with the same neighbourhood are paired,
+   the rarest neighbourhoods first, after an exploration.
+
+Limits: when a part of a regular structure is cut off at both ends, nothing
+gives its position but its length and its own differences, and its devices may
+be paired with a neighbouring part.
 
 ### Tie-breaking order
 
@@ -255,9 +299,21 @@ both sides (A and B vertices together), so that a colour is a class and
   ends is recorded as `topology`; only pairs whose final score is below
   1 are `partial`, and only those and tie-breaks count for
   `CMP-W-PARTIAL-MATCH`.
-- When tie-breaking makes no pair and the last partial pass left
+- Extension (`extend.go`, `explore.go`) starts only when devices are left on
+  both sides, so identical circuits do not pay for it. It keeps work lists:
+  a new pair queues the devices and nets it touches, so a step costs what it
+  changes and not the size of the circuit. Neighbourhoods are colours of
+  radius 1 to 6, computed once in parallel for the vertices still unpaired.
+  A net with more than 1024 pins does not tell where a device is. A device
+  with more than 16 equal candidates waits until another of its nets is
+  paired. An exploration stops after 512 device pairs or 4 contradictions.
+- In partial pairing and for the closest candidates, the devices of a net
+  with more than 1024 pins are not all compared: only the 64 with the closest
+  parameters, and the one of the same name. Two unrelated circuits of 16,000
+  MOS take 2 s; the time was quadratic before.
+- When extension and tie-breaking make no pair and the last partial pass left
   ambiguous pairs waiting, unpaired nets are first paired by vote
-  (step 8) and frozen into the partition. Otherwise partial pairing runs
+  (step 9) and frozen into the partition. Otherwise partial pairing runs
   first, and nets are paired by vote only when it makes no pair: voting
   before every partial pass multiplied the passes (500 cells of a chain
   against a DSPF with 1 % of the NMOS removed went from 0.5 s to 20 s).
