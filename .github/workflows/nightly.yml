@@ -84,6 +84,7 @@ jobs:
           - { name: cells, run: "CellByCell|Exchanged|Workers" }
           - { name: options, run: "Tolerance|Ignored|Resistor|Normalised|Detected|Librar" }
           - { name: extractions, run: "Extraction" }
+          - { name: parasitics, run: "Parasitic" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
