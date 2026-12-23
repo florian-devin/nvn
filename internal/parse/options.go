@@ -232,6 +232,7 @@ func (o *Options) fill() {
 	o.rules.Probe, o.rules.Collect = o.CapProbe, o.CapCollect
 	if m, err := para.SubnodeMatcher(o.SubnodePattern); err == nil {
 		o.rules.Subnode = m
+		o.rules.Magic = o.SubnodePattern == "" || o.SubnodePattern == para.DefaultSubnodePattern
 	}
 	if m, err := para.NameMatcher(o.ParasiticNamePatterns); err == nil {
 		o.rules.Name = m

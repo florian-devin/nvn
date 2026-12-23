@@ -227,7 +227,7 @@ func flat(n int) string {
 		case 1:
 			fmt.Fprintf(&b, "C%d n%d n%d 1.234e-16\n", i, i, i+7)
 		case 2:
-			fmt.Fprintf(&b, "R%d n%d n%d.n2 12.5\n", i, i, i)
+			fmt.Fprintf(&b, "R%d n%d n%d#2 12.5\n", i, i, i)
 		default:
 			fmt.Fprintf(&b, "M%d d%d g%d s%d vss nch w=1u l=40n nf=2 m=1\n", i, i, i, i)
 		}

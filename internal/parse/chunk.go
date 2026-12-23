@@ -28,7 +28,7 @@ type chunkParser struct {
 // delimiter.
 func (pc *chunkParser) prepare(head []byte) {
 	pc.spice = spiceDialectOf(pc.r.dialect)
-	f := &para.File{Banner: detect.ExtractionBanner(head), DSPF: pc.r.dialect == ir.DSPF, Delim: ':'}
+	f := &para.File{Banner: detect.ExtractionBanner(head), Magic: detect.MagicBanner(head), DSPF: pc.r.dialect == ir.DSPF, Delim: ':'}
 	if f.DSPF {
 		if d := dspfHeader(head, "DELIMITER"); len(d) == 1 {
 			f.Delim = d[0]

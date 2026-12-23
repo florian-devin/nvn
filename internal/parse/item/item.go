@@ -74,6 +74,9 @@ type Item struct {
 	Section string
 	Text    string
 	AHDL    bool // .hdl: recorded, not parsed
+	// BareLib marks an Eldo ".lib name" without quotes: a section
+	// definition when an .endl closes it, else an included file.
+	BareLib bool
 	// Dialect is the language in effect at an include statement; it is
 	// the starting dialect of the included file unless the file decides
 	// otherwise (REQ-PAR-011).

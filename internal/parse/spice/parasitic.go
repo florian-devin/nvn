@@ -66,19 +66,36 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 			m, hasM = pr.Value, true
 		}
 	}
-	other := rd.Parasitic(e.Name, e.Nodes, noModel)
-	section := ds != nil && ds.Section
-	if ds != nil && !ds.Marker && !other {
-		ds.Dependent = true // the result depends on the section state
+	if !have {
+		// A model, then a value or the reverse.
+		for _, t := range e.Pending {
+			if _, ok := units.Parse(t, p.fam); ok || strings.HasPrefix(t, "'") || strings.HasPrefix(t, "{") {
+				val, _ = MakeValue(t, p.fam)
+				have = true
+				break
+			}
+		}
 	}
-	if !other && !section {
-		return false
+	if ds != nil {
+		// The section says it, not the name nor the nodes: the devices of
+		// the instance section are on *|I nodes.
+		if ownPin(e, rd.File.Delim) {
+			ds.set(false) // as for the other devices
+		}
+		if !ds.Marker {
+			ds.Dependent = true // the result depends on the section state
+		}
+		if !ds.Section {
+			return false
+		}
+	} else if !have && !noModel || !rd.Parasitic(e.Name, e.Nodes, noModel) {
+		return false // with a model and its geometry, a designed device
 	}
 	if !rd.Rules.Fold && prefix != 'c' {
 		e.Parasitic = true // parasitic_resistors = keep
 		return false
 	}
-	if !have && len(e.Pending) == 1 {
+	if !have && len(e.Pending) == 1 && e.Master == "" {
 		val, _ = MakeValue(e.Pending[0], p.fam) // a parameter name
 	}
 	if run.Para == nil {
@@ -87,6 +104,24 @@ func (p *chunkParser) parasitic(e *ir.Element, run *item.Item) bool {
 	rd.Add(run.Para, &para.Element{Name: e.Name, Kind: prefix, Nodes: [2]string{e.Nodes[0], e.Nodes[1]},
 		Value: val, M: m, HasM: hasM, Loc: e.Loc})
 	return true
+}
+
+// ownPin reports whether a node of an element is one of its own instance
+// pins (C1:PLUS of C1): it is a device of the DSPF instance section, even
+// when nothing announced that section. A node C1:2 may also be a sub-node
+// of a net C1, so that numbers count only when all nodes are such pins.
+func ownPin(e *ir.Element, delim byte) bool {
+	numbers := 0
+	for _, n := range e.Nodes {
+		if len(n) <= len(e.Name)+1 || n[len(e.Name)] != delim || !strings.EqualFold(n[:len(e.Name)], e.Name) {
+			continue
+		}
+		if !para.NamedLike(n, delim) {
+			return true
+		}
+		numbers++
+	}
+	return numbers == len(e.Nodes)
 }
 
 // block returns the record block item of a kind that the previous item

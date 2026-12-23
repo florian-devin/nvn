@@ -24,13 +24,18 @@ type Rules struct {
 	// Fold is parasitic_resistors = fold (default); with keep, parasitic
 	// resistors and inductors stay elements and nodes are not folded.
 	Fold bool
-	// MinCap drops parasitic capacitors below this value (min_cap).
+	// MinCap drops the net pairs of a cell whose parasitic capacitance is
+	// below this value; a comparison applies min_cap itself, to the pairs
+	// of the flat nets (REQ-CMP-035).
 	MinCap float64
 	// Top is the number of contributors kept per net pair
 	// (top_contributors).
 	Top int
 	// Subnode splits a sub-node into its base name (subnode_pattern).
 	Subnode func(string) (string, bool)
+	// Magic is set when subnode_pattern is the default: the sub-nodes of
+	// the files written by Magic (File.Magic) are recognised too.
+	Magic bool
 	// Name matches parasitic element names (parasitic_name_patterns).
 	Name func(string) bool
 
@@ -56,19 +61,21 @@ type Collected struct {
 // DefaultTop is the default number of contributors kept per pair.
 const DefaultTop = 16
 
-// DefaultSubnodePattern is the default subnode_pattern.
-const DefaultSubnodePattern = `^(.+?)(?:[:#]|\.n)(\d+)$`
+// DefaultSubnodePattern is the default subnode_pattern. In a file written
+// by Magic, A.n2 is a sub-node too: anywhere else it is the net n2 of the
+// instance A of a flattened netlist.
+const DefaultSubnodePattern = `^(.+?)[:#](\d+)$`
 
 // DefaultNamePatterns are the default parasitic_name_patterns.
 var DefaultNamePatterns = []string{`(?i)^[rc]_par`, `(?i)^[rc]_\d+$`}
 
 // DefaultRules returns the default rules.
 func DefaultRules() Rules {
-	return Rules{Fold: true, Top: DefaultTop, Subnode: defaultSubnode, Name: defaultName}
+	return Rules{Fold: true, Top: DefaultTop, Subnode: defaultSubnode, Magic: true, Name: defaultName}
 }
 
 // defaultSubnode is DefaultSubnodePattern without a regular expression:
-// the hot path of the parser never runs one (BL:3, BL#3, A.n2).
+// the hot path of the parser never runs one (BL:3, BL#3).
 func defaultSubnode(s string) (string, bool) {
 	i := len(s)
 	for i > 0 && s[i-1] >= '0' && s[i-1] <= '9' {
@@ -77,15 +84,16 @@ func defaultSubnode(s string) (string, bool) {
 	if i == len(s) || i == 0 {
 		return "", false
 	}
-	switch {
-	case s[i-1] == ':' || s[i-1] == '#':
-		i--
-	case i >= 2 && s[i-2] == '.' && s[i-1] == 'n':
-		i -= 2
-	default:
+	if i--; i == 0 || s[i] != ':' && s[i] != '#' {
 		return "", false
 	}
-	if i == 0 {
+	return s[:i], true
+}
+
+// magicSubnode splits a sub-node of Magic: A.n2.
+func magicSubnode(s string) (string, bool) {
+	i := strings.LastIndex(s, ".n")
+	if i <= 0 || !digits(s[i+2:]) {
 		return "", false
 	}
 	return s[:i], true
@@ -154,6 +162,8 @@ type File struct {
 	// Banner is set when the file's leading comments name an extraction
 	// tool: its R, C and L elements without a model are parasitic.
 	Banner bool
+	// Magic is set when that tool is Magic, whose sub-nodes are A.n2.
+	Magic bool
 	// DSPF is set for a DSPF file; Delim is its delimiter (*|DELIMITER).
 	DSPF  bool
 	Delim byte
@@ -178,11 +188,20 @@ func (f *File) Candidate(node string, rules *Rules) (name string, kind uint8) {
 		}
 	}
 	if rules.Subnode != nil {
-		if b, ok := rules.Subnode(node); ok {
+		if b, ok := f.subnode(node, rules); ok {
 			return b, candBase
 		}
 	}
 	return node, candRaw
+}
+
+func (f *File) subnode(node string, rules *Rules) (string, bool) {
+	if f.Magic && rules.Magic {
+		if b, ok := magicSubnode(node); ok {
+			return b, true
+		}
+	}
+	return rules.Subnode(node)
 }
 
 // IsSubnode reports whether a node is a sub-node for the parasitic rule:
@@ -192,7 +211,7 @@ func (f *File) IsSubnode(node string, rules *Rules) bool {
 		return true
 	}
 	if rules.Subnode != nil {
-		_, ok := rules.Subnode(node)
+		_, ok := f.subnode(node, rules)
 		return ok
 	}
 	return false
@@ -264,9 +283,6 @@ type Pair struct {
 	Sum   ir.CapSum
 	Count int64
 	Top   []ir.Contributor
-	// Below counts the SPEF coupling capacitors of a Mirrors entry dropped
-	// by min_cap: they count as below min_cap for one listing only.
-	Below int64
 }
 
 // Edge is a parasitic resistor or inductor whose ends have different
@@ -307,10 +323,10 @@ type Run struct {
 	Resistors, Inductors, Capacitors int64
 	// SameNet counts resistors and inductors folded in the chunk (both
 	// ends have the same candidate); IntraNet the capacitors whose ends
-	// have the same candidate; BelowMin those dropped by min_cap.
-	SameNet, IntraNet, BelowMin int64
-	Keys                        map[string]*Key
-	Pairs                       map[[2]string]*Pair
+	// have the same candidate.
+	SameNet, IntraNet int64
+	Keys              map[string]*Key
+	Pairs             map[[2]string]*Pair
 	// Mirrors aggregates the SPEF coupling capacitors per candidate pair
 	// and section net key [a, b, section], a < b (REQ-DIA-014): Fold
 	// counts those of one section only when both nets list the pair.
@@ -503,10 +519,6 @@ func cloneValue(v ir.Value) ir.Value {
 
 // addCap adds a capacitor of value c between candidates a and b.
 func (rd *Reducer) addCap(r *Run, a, b, name string, c float64, loc ir.Loc) {
-	if abs(c) < rd.Rules.MinCap {
-		r.BelowMin++
-		return
-	}
 	if a == b {
 		r.IntraNet++
 		return
@@ -546,10 +558,6 @@ func (rd *Reducer) addMirror(r *Run, a, b, s, name string, c float64, loc ir.Loc
 		k[2] = strings.Clone(s)
 		p = &Pair{}
 		r.Mirrors[k] = p
-	}
-	if abs(c) < rd.Rules.MinCap {
-		p.Below++
-		return
 	}
 	p.Sum.Add(c)
 	p.Count++

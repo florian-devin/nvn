@@ -38,6 +38,11 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			}
 		}
 	}
+	if p.o.Dialect == ir.CDL {
+		// $[model] may follow name=value parameters: it is not a part of
+		// the value before it.
+		body, e.Master = dollarModel(body)
+	}
 	pos, ps := Params(st.Text, body, p.fam, loc, diags)
 
 	// CDL '$' extension parameters.
@@ -177,12 +182,27 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			e.Pending = pending
 		}
 	case 'k':
-		if len(words) < 3 {
+		// The inductors, two or more, then the coupling, which may be
+		// written k=.
+		named := false
+		for _, pr := range e.Params {
+			named = named || strings.EqualFold(pr.Name, "k") || strings.EqualFold(pr.Name, "coupling")
+		}
+		n := 2
+		for n < len(words) && !isNumberLike(words[n], p.fam) {
+			n++
+		}
+		if n == len(words) && !named {
+			n = 2 // the coupling is a parameter name
+		}
+		if len(words) < 2 || n == len(words) && !named {
 			return fail("mutual inductance needs two inductors and a coupling")
 		}
-		e.Nodes = nodes(words[:2])
-		v, _ := MakeValue(st.Text[words[2].Off:words[len(words)-1].End], p.fam)
-		e.Value = &v
+		e.Nodes = nodes(words[:n])
+		if n < len(words) {
+			v, _ := MakeValue(st.Text[words[n].Off:words[len(words)-1].End], p.fam)
+			e.Value = &v
+		}
 	case 'v', 'i':
 		if len(words) < 2 {
 			return fail("too few nodes")
@@ -244,6 +264,19 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		e.Nodes = nodes(ns)
 	}
 	return e, true
+}
+
+// dollarModel takes the CDL $[model] out of the tokens of an element.
+func dollarModel(toks []lex.Token) (rest []lex.Token, model string) {
+	rest = toks[:0]
+	for _, t := range toks {
+		if t.Kind == lex.Word && strings.HasPrefix(t.Text, "$[") && strings.HasSuffix(t.Text, "]") {
+			model = t.Text[2 : len(t.Text)-1]
+			continue
+		}
+		rest = append(rest, t)
+	}
+	return rest, model
 }
 
 // prefixes holds the lower-case one-letter prefix strings, so that

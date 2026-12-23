@@ -47,6 +47,22 @@ func (s *CapSum) AddSum(o CapSum) {
 	s.Hi = s.Hi + o.Hi + int64(carry)
 }
 
+// Times returns the sum multiplied by k, rounded to CapUnit; it is exact
+// for an integer k.
+func (s CapSum) Times(k float64) CapSum {
+	if k == 1 || math.IsNaN(k) || math.IsInf(k, 0) {
+		return s
+	}
+	x := new(big.Float).SetPrec(256).SetInt(s.big())
+	x.Mul(x, new(big.Float).SetFloat64(k))
+	half := 0.5
+	if x.Sign() < 0 {
+		half = -half
+	}
+	n, _ := x.Add(x, big.NewFloat(half)).Int(nil)
+	return fromBig(n)
+}
+
 // Less orders sums by value.
 func (s CapSum) Less(o CapSum) bool {
 	if s.Hi != o.Hi {
@@ -143,6 +159,9 @@ func (s *ResSum) Add(r float64) { s.s.AddSum(ResUnits(r).s) }
 
 // AddSum adds another sum.
 func (s *ResSum) AddSum(o ResSum) { s.s.AddSum(o.s) }
+
+// Times returns the sum multiplied by k, rounded to ResUnit.
+func (s ResSum) Times(k float64) ResSum { return ResSum{s.s.Times(k)} }
 
 // IsZero reports whether the sum is zero.
 func (s ResSum) IsZero() bool { return s.s.IsZero() }
@@ -246,11 +265,29 @@ type Parasitics struct {
 	// per net, in net key order (REQ-CMP-063); Summed counts them.
 	NetRes []NetRes `json:"net_res,omitempty"`
 	Summed int64    `json:"res_summed,omitempty"`
+	// Exprs are the elements whose value depends on the parameters of
+	// their cell: it is known per instance, at elaboration.
+	Exprs []ParaExpr `json:"exprs,omitempty"`
 	// Members and Collected are the results of the two passes of a
 	// capacitance re-scan (para.Rules.Probe and Collect): candidate keys
 	// of the probed nets, and every kept capacitor per net pair.
 	Members   []string  `json:"-"`
 	Collected []CapPair `json:"-"`
+}
+
+// ParaExpr is a parasitic capacitor between two nets, or a parasitic
+// resistor folded into a net (Res, both nets are the same), whose value
+// is an expression that only elaboration can evaluate.
+type ParaExpr struct {
+	Name  string    `json:"name"`
+	Nets  [2]string `json:"nets"`
+	Value Value     `json:"value"`
+	M     Value     `json:"m"`
+	HasM  bool      `json:"has_m,omitempty"`
+	Res   bool      `json:"res,omitempty"`
+	// Reported is set when a diagnostic says that the value is undefined.
+	Reported bool `json:"-"`
+	Loc      Loc  `json:"loc"`
 }
 
 // DSPFNode is a port (*|P) or instance pin (*|I) of a DSPF net.

@@ -276,15 +276,26 @@ func (l *Lexer) commentStart(text []byte) int {
 }
 
 // cdlExtensions are the CDL '$' keywords recognised before the comment rule.
-var cdlExtensions = []string{".model=", "sub=", "w=", "l=", "x=", "y=", "d=", "t="}
+var cdlExtensions = []string{".model", "sub", "w", "l", "x", "y", "d", "t"}
 
 func isCDLExtension(s []byte) bool {
 	if len(s) > 1 && s[1] == '[' {
 		return true
 	}
-	rest := strings.ToLower(string(s[1:min(len(s), 9)]))
+	rest := s[1:]
+	n := 0
+	for n < len(rest) && rest[n] != '=' && !isBlank(rest[n]) {
+		n++
+	}
+	name := rest[:n]
+	for n < len(rest) && isBlank(rest[n]) {
+		n++
+	}
+	if n >= len(rest) || rest[n] != '=' {
+		return false
+	}
 	for _, k := range cdlExtensions {
-		if strings.HasPrefix(rest, k) {
+		if strings.EqualFold(string(name), k) {
 			return true
 		}
 	}
