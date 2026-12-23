@@ -1,0 +1,306 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.scs",
+      "dialect": "spectre",
+      "confidence": "forced",
+      "size": 577,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 26
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "R9",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "value": {
+          "raw": "9",
+          "num": 9
+        },
+        "kind": "res",
+        "loc": "0:20:5"
+      },
+      {
+        "name": "R10",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "value": {
+          "raw": "10",
+          "num": 10
+        },
+        "kind": "res",
+        "loc": "0:21:1"
+      },
+      {
+        "name": "I1",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "master": "cell",
+        "params": [
+          {
+            "name": "mode",
+            "value": {
+              "raw": "2",
+              "num": 2
+            },
+            "loc": "0:25:5"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:25:5"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "cell": {
+      "name": "cell",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "params": [
+        {
+          "name": "mode",
+          "default": {
+            "raw": "1",
+            "num": 1
+          },
+          "loc": "0:4:1"
+        },
+        {
+          "name": "w",
+          "default": {
+            "raw": "1u",
+            "num": 0.000001
+          },
+          "loc": "0:4:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R1",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "1",
+            "num": 1
+          },
+          "kind": "res",
+          "loc": "0:6:5"
+        },
+        {
+          "name": "R2",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "2",
+            "num": 2
+          },
+          "kind": "res",
+          "loc": "0:7:5"
+        },
+        {
+          "name": "R3",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "3",
+            "num": 3
+          },
+          "kind": "res",
+          "loc": "0:9:5"
+        },
+        {
+          "name": "R4",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "4",
+            "num": 4
+          },
+          "kind": "res",
+          "loc": "0:11:5"
+        },
+        {
+          "name": "R5",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "5",
+            "num": 5
+          },
+          "kind": "res",
+          "loc": "0:11:5"
+        },
+        {
+          "name": "R6",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "6",
+            "num": 6
+          },
+          "kind": "res",
+          "loc": "0:14:1"
+        }
+      ],
+      "conditions": [
+        {
+          "loc": "0:5:1",
+          "branches": [
+            {
+              "condition": "(mode==1)",
+              "loc": "0:5:1",
+              "elements": [
+                [
+                  0,
+                  2
+                ]
+              ]
+            },
+            {
+              "loc": "0:8:1",
+              "elements": [
+                [
+                  2,
+                  5
+                ]
+              ],
+              "conditions": [
+                {
+                  "loc": "0:8:1",
+                  "branches": [
+                    {
+                      "condition": "(mode==2)",
+                      "loc": "0:8:1",
+                      "elements": [
+                        [
+                          2,
+                          3
+                        ]
+                      ]
+                    },
+                    {
+                      "loc": "0:10:1",
+                      "elements": [
+                        [
+                          3,
+                          5
+                        ]
+                      ],
+                      "parasitics": {
+                        "resistors": 0,
+                        "same_net": 0,
+                        "capacitors": 1,
+                        "aggregated": 1,
+                        "intra_net": 0,
+                        "endpoints": {
+                          "section": 0,
+                          "naming": 0,
+                          "network": 0
+                        },
+                        "cap_pairs": [
+                          {
+                            "nets": [
+                              "a",
+                              "b"
+                            ],
+                            "sum": {
+                              "f": 1e-15,
+                              "units_1e-24": "1000000000"
+                            },
+                            "count": 1,
+                            "top": [
+                              {
+                                "name": "c_1",
+                                "value": 1e-15,
+                                "loc": "0:12:5"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "conditions": [
+                        {
+                          "loc": "0:11:5",
+                          "branches": [
+                            {
+                              "condition": "(w > 1u)",
+                              "loc": "0:11:5",
+                              "elements": [
+                                [
+                                  3,
+                                  4
+                                ]
+                              ]
+                            },
+                            {
+                              "loc": "0:11:5",
+                              "elements": [
+                                [
+                                  4,
+                                  5
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "corner",
+      "default": {
+        "raw": "2",
+        "num": 2
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 15,
+    "ignored": {
+      "statistics": 1
+    }
+  },
+  "diagnostics": []
+}

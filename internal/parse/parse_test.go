@@ -361,6 +361,8 @@ func FuzzLoad(f *testing.F) {
 	f.Add([]byte(mixedNetlist(3)), uint8(4))
 	f.Add([]byte(dspfNetlist(2, 3)), uint8(5))
 	f.Add([]byte("simulator lang=spectre\nstatistics {\n} }\nR1 (a b:1) resistor r=1\nsubckt x (a)\nends\n"), uint8(4))
+	f.Add([]byte("simulator lang=spectre\nsubckt x (a b)\nparameters m=1\nif (m==1)\n\n// c\nR1 (a b) resistor r=1\nelse if (m==2) { c_1 (a b) capacitor c=1f }\nelse\n{\nR2 (a b) resistor r=2\n}\nends\nreal f(real x)\n{\nreturn x*2;\n}\n"), uint8(4))
+	f.Add([]byte(".param f(x)='x*2' a=1\n.subckt x a b m=1\n.if (m==1)\n.param k=2\nR1 a b k\n.elseif (m==2)\nR_1 a b 1\n.else\nC_1 a b 1\n.endif\n.ends\nX1 a b x m=2\n"), uint8(1))
 	f.Add([]byte("*|DSPF\n*|NET a 1\n*|S (q)\nR1 a q 1\nC1 q 0 'x'\n* instance section\nM1 a q 0 0 n\n"), uint8(5))
 	f.Fuzz(func(t *testing.T, data []byte, d uint8) {
 		dir := t.TempDir()

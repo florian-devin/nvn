@@ -8,6 +8,7 @@ import (
 	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/lex"
 	"github.com/florian-devin/nvn/internal/parse/item"
+	"github.com/florian-devin/nvn/internal/units"
 )
 
 // ignoredKeywords are analysis, output and tool-specific statements that do
@@ -114,6 +115,20 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		it.Model = m
 		p.add(it)
 	case "param", "params", "parameter", "parameters":
+		// HSPICE defines functions here too: .param f(x)='x*2' (REQ-PAR-026).
+		rest, funcs := splitFuncs(rest)
+		for _, r := range funcs {
+			f, ok := parseFunc(st.Text[r[0]:r[1]], p)
+			if !ok {
+				p.diag("PAR-E-SYNTAX", loc, "invalid function definition: %q", Clip(st.Text[r[0]:r[1]]))
+				continue
+			}
+			f.Loc = loc
+			p.add(item.Item{Kind: item.Func, Loc: loc, Func: f})
+		}
+		if len(rest) == 0 && len(funcs) > 0 {
+			return
+		}
 		it := item.Item{Kind: item.Param, Loc: loc}
 		pos, ps := Params(st.Text, rest, p.fam, loc, &it.Diags)
 		if len(Words(pos)) > 0 {
@@ -248,6 +263,60 @@ func allDigits(s string) bool {
 	return s != ""
 }
 
+// splitFuncs takes the function definitions "name(args)=body" out of the
+// tokens of a .param statement; they are returned as text ranges.
+func splitFuncs(toks []lex.Token) (rest []lex.Token, funcs [][2]int) {
+	// header returns the index of the '=' of a definition starting at i.
+	header := func(i int) int {
+		if i+1 >= len(toks) || toks[i].Kind != lex.Word || toks[i+1].Kind != lex.LParen {
+			return -1
+		}
+		for j := i + 2; j < len(toks); j++ {
+			switch toks[j].Kind {
+			case lex.Word, lex.Comma:
+			case lex.RParen:
+				if j+1 < len(toks) && toks[j+1].Kind == lex.Equals {
+					return j + 1
+				}
+				return -1
+			default:
+				return -1
+			}
+		}
+		return -1
+	}
+	for i := 0; i < len(toks); i++ {
+		eq := header(i)
+		if eq < 0 {
+			if funcs != nil {
+				rest = append(rest, toks[i])
+			}
+			continue
+		}
+		if funcs == nil {
+			rest = append(make([]lex.Token, 0, len(toks)), toks[:i]...)
+		}
+		j, depth := eq+1, 0
+		for ; j < len(toks); j++ {
+			if depth == 0 && j > eq+1 && (header(j) >= 0 || j+1 < len(toks) && toks[j].Kind == lex.Word && toks[j+1].Kind == lex.Equals) {
+				break
+			}
+			switch toks[j].Kind {
+			case lex.LParen:
+				depth++
+			case lex.RParen:
+				depth--
+			}
+		}
+		funcs = append(funcs, [2]int{toks[i].Off, toks[j-1].End})
+		i = j - 1
+	}
+	if funcs == nil {
+		return toks, nil
+	}
+	return rest, funcs
+}
+
 // parseFunc parses "name(args) = body" or "name(args) {body}".
 func parseFunc(s string, p *chunkParser) (*ir.FuncDef, bool) {
 	open := strings.IndexByte(s, '(')
@@ -256,7 +325,7 @@ func parseFunc(s string, p *chunkParser) (*ir.FuncDef, bool) {
 		return nil, false
 	}
 	name := strings.TrimSpace(s[:open])
-	var args []string
+	args := []string{}
 	for _, a := range strings.Split(s[open+1:closeIdx], ",") {
 		if a = strings.TrimSpace(a); a != "" {
 			args = append(args, a)
@@ -267,11 +336,17 @@ func parseFunc(s string, p *chunkParser) (*ir.FuncDef, bool) {
 	if len(body) >= 2 && (body[0] == '{' && body[len(body)-1] == '}' || body[0] == '\'' && body[len(body)-1] == '\'') {
 		body = body[1 : len(body)-1]
 	}
-	n, err := expr.Parse(body, p.fam)
-	if err != nil || name == "" {
-		return nil, false
+	f, err := MakeFunc(name, args, body, p.fam)
+	return f, err == nil && name != ""
+}
+
+// MakeFunc builds a user function from the text of its body.
+func MakeFunc(name string, args []string, body string, fam units.Family) (*ir.FuncDef, error) {
+	n, err := expr.Parse(body, fam)
+	if err != nil {
+		return nil, err
 	}
-	return &ir.FuncDef{Name: name, Args: args, Body: n.Text(), Func: &expr.Func{Name: name, Args: args, Body: n}}, true
+	return &ir.FuncDef{Name: name, Args: args, Body: n.Text(), Func: &expr.Func{Name: name, Args: args, Body: n}}, nil
 }
 
 // cdlDirective handles a CDL "*." record (specs/parsing/dialects/cdl.md).

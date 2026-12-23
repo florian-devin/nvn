@@ -18,6 +18,19 @@
     "body": "full",
     "elements": [
       {
+        "name": "R9",
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "9",
+          "num": 9
+        },
+        "kind": "res",
+        "loc": "0:14:5"
+      },
+      {
         "name": "R1",
         "nodes": [
           "a",
@@ -35,21 +48,30 @@
   },
   "subckts": {},
   "models": {},
+  "funcs": [
+    {
+      "name": "twice",
+      "args": [
+        "x"
+      ],
+      "body": "(2*x)",
+      "loc": "0:10:1"
+    }
+  ],
   "stats": {
     "statements": 5,
     "ignored": {
-      "if": 1,
       "statistics": 1,
       "sweep": 1
     }
   },
   "diagnostics": [
     {
-      "code": "PAR-W-UNSUPPORTED",
+      "code": "LEX-W-CONDITION",
       "severity": "warning",
       "side": "A",
-      "message": "Spectre function definitions are not supported; expressions that use them are kept as written",
-      "loc": "0:10:1"
+      "message": "condition \"(a > 1)\" could not be evaluated (undefined parameter a); branch used",
+      "loc": "0:13:1"
     },
     {
       "code": "PAR-E-SYNTAX",

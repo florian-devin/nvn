@@ -57,6 +57,8 @@ type Subckt struct {
     Body      BodyState            // full | declarations | undefined
     Elements  []Element
     Models    map[Key]*Model       // models local to this subckt
+    Conds     []*CondBlock         // blocks whose branch depends on the instance:
+                                   // conditions, element ranges, parasitics
     Loc       Loc
 }
 

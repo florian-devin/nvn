@@ -1,0 +1,12 @@
+simulator lang=spectre
+real twice(real x) {
+    return 2*x;
+}
+real sum(real a, real b) { return twice(a)+b }
+real steps(real a) {
+    real b;
+    return a;
+}
+parameters p=sum(3,4)
+R1 (a b) resistor r=twice(p)
+R2 (a b) resistor r=steps(p)

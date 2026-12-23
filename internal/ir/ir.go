@@ -338,6 +338,9 @@ type Subckt struct {
 	Elements []Element          `json:"elements"`
 	Models   map[string]*Model  `json:"models,omitempty"`
 	Subckts  map[string]*Subckt `json:"subckts,omitempty"`
+	// Conds are the conditional blocks of the body whose branch depends on
+	// the parameters of the cell (REQ-PAR-027).
+	Conds []*CondBlock `json:"conditions,omitempty"`
 	// Inline is set for a Spectre inline subckt.
 	Inline bool `json:"inline,omitempty"`
 	// Spectre is set for a definition written in Spectre syntax: its name
@@ -352,6 +355,58 @@ type Subckt struct {
 	End Loc `json:"-"`
 	// Parent is the enclosing subcircuit for a nested definition.
 	Parent *Subckt `json:"-"`
+}
+
+// CondBlock is a conditional block (.if … .endif, Spectre if) of a cell
+// whose branch is chosen for each instance: the first one whose condition
+// is true, or cannot be evaluated.
+type CondBlock struct {
+	Loc      Loc           `json:"loc"`
+	Branches []*CondBranch `json:"branches"`
+}
+
+// CondBranch is a branch of a CondBlock.
+type CondBranch struct {
+	// Text and Expr are the condition; Expr is nil for an else.
+	Text string     `json:"condition,omitempty"`
+	Expr *expr.Node `json:"-"`
+	Loc  Loc        `json:"loc"`
+	// Elements are the ranges [from, to) of Subckt.Elements that the
+	// branch holds, nested blocks included.
+	Elements [][2]int `json:"elements"`
+	// Parasitics are the aggregates of its own parasitic elements.
+	Parasitics *Parasitics  `json:"parasitics,omitempty"`
+	Blocks     []*CondBlock `json:"conditions,omitempty"`
+}
+
+// EachBranch calls fn for every branch of the conditional blocks of the
+// cell, nested ones included, in source order.
+func (s *Subckt) EachBranch(fn func(*CondBranch)) {
+	var walk func([]*CondBlock)
+	walk = func(bs []*CondBlock) {
+		for _, b := range bs {
+			for _, br := range b.Branches {
+				fn(br)
+				walk(br.Blocks)
+			}
+		}
+	}
+	walk(s.Conds)
+}
+
+// AllParasitics lists the parasitic aggregates of the body: its own, then
+// those of its conditional branches.
+func (s *Subckt) AllParasitics() []*Parasitics {
+	var out []*Parasitics
+	if s.Parasitics != nil {
+		out = append(out, s.Parasitics)
+	}
+	s.EachBranch(func(br *CondBranch) {
+		if br.Parasitics != nil {
+			out = append(out, br.Parasitics)
+		}
+	})
+	return out
 }
 
 // Path is the name of a definition with the names of the cells it is

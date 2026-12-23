@@ -128,6 +128,7 @@ func (s *Session) Rescan(id string, pair int, side string, ground bool) (api.Job
 // occurrence is a parasitic pair of a cell body that lands on a target
 // flat pair, under one instance path.
 type occurrence struct {
+	part   int // index in AllParasitics of the cell
 	cell   string
 	prefix string
 	local  [2]string
@@ -206,7 +207,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 			}
 			eo.Cell, eo.Leaves = c, true
 		}
-		eo.CapHook = func(c *ir.Subckt, prefix string, local, flat [2]string, mult float64) {
+		eo.CapHook = func(c *ir.Subckt, part int, prefix string, local, flat [2]string, mult float64) {
 			if perCell(&co) && cell != "" {
 				// Per-subcircuit mode: names are prefixed with the cell.
 				prefix = cell
@@ -215,7 +216,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 				t := &ts[i]
 				if t.keys[0][flat[0]] && t.keys[1][flat[1]] || t.keys[0][flat[1]] && t.keys[1][flat[0]] {
 					mu.Lock()
-					occ = append(occ, occurrence{cell: c.Path(), prefix: prefix, local: local, mult: mult})
+					occ = append(occ, occurrence{cell: c.Path(), part: part, prefix: prefix, local: local, mult: mult})
 					if probe[c.Name] == nil {
 						probe[c.Name] = map[string]bool{}
 					}
@@ -278,8 +279,8 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		}
 		collect := map[string]bool{}
 		eachScope(nl1, func(sc *ir.Subckt) {
-			if sc.Parasitics != nil {
-				for _, m := range sc.Parasitics.Members {
+			for _, p := range sc.AllParasitics() {
+				for _, m := range p.Members {
 					collect[m] = true
 				}
 			}
@@ -304,10 +305,14 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 			}
 			seen[o] = true
 			sc := findCell(nl2, o.cell)
-			if sc == nil || sc.Parasitics == nil {
+			if sc == nil {
 				continue
 			}
-			for _, cp := range sc.Parasitics.Collected {
+			parts := sc.AllParasitics()
+			if o.part >= len(parts) {
+				continue
+			}
+			for _, cp := range parts[o.part].Collected {
 				if !samePair(cp.Nets, o.local, sc.Spectre) {
 					continue
 				}

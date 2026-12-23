@@ -238,6 +238,41 @@ func TestRescanNestedCell(t *testing.T) {
 	}
 }
 
+// The capacitors of a conditional branch are listed for the instances that
+// take it only.
+// Covers: REQ-PAR-027
+func TestRescanConditionalBranch(t *testing.T) {
+	text := "* t\n.subckt unit a vss m=1\nC_1 a vss 1f\n.if (m==1)\nC_2 a vss 2f\n.else\nC_3 a vss 3f\nC_4 a vss 4f\n.endif\n.ends unit\n" +
+		".subckt top BL VSS\nX1 BL VSS unit\nX2 BL VSS unit m=2\n.ends\n"
+	p := filepath.Join(t.TempDir(), "top.sp")
+	_ = os.WriteFile(p, []byte(text), 0o600)
+	s := newTestSession(t, 2)
+	load(t, s, "a", p)
+	load(t, s, "b", p)
+	o := s.InitialOptions()
+	o.Extra = []string{"top_contributors = 1"}
+	id := runCompare(t, s, o)
+	page, err := s.Caps(id, CapQuery{Q: "pair:BL,VSS"})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("%+v %v", page, err)
+	}
+	started, err := s.Rescan(id, page.Rows[0].ID, "a", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := s.Wait(started.Job); j.State != "done" {
+		t.Fatalf("job %+v", j)
+	}
+	el, _ := s.CapElements(id, page.Rows[0].ID, "a", false, ElementQuery{Sort: "name"})
+	var names []string
+	for _, e := range el.Elements {
+		names = append(names, e.Name)
+	}
+	if got := strings.Join(names, " "); !el.Complete || got != "X1.C_1 X1.C_2 X2.C_1 X2.C_3 X2.C_4" {
+		t.Errorf("%v complete=%v", got, el.Complete)
+	}
+}
+
 // lineOf returns the 1-based line of the first line of a file starting
 // with prefix.
 func lineOf(t *testing.T, path, prefix string) int {

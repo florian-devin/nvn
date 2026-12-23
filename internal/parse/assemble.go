@@ -45,6 +45,10 @@ type assembler struct {
 	// paras collects the parasitic aggregates of each scope's runs, in
 	// order; they are folded once the side is read.
 	paras map[*ir.Subckt][]*para.Run
+	// conds are the open conditional branches whose choice is left to
+	// elaboration, and condParas the parasitic aggregates of such branches.
+	conds     []openBranch
+	condParas map[*ir.CondBranch][]*para.Run
 	// fileInfo describes each file for parasitic folding: its SPICE and
 	// its Spectre parts.
 	fileInfo map[ir.FileID][2]*para.File
@@ -122,6 +126,9 @@ type ifState struct {
 	parent bool // enclosing branches active
 	active bool // this branch active
 	taken  bool // a branch of this .if was taken
+	// block is set when the branch depends on the parameters of the cell:
+	// every branch is then read, and elaboration chooses (conditions.go).
+	block *ir.CondBlock
 }
 
 // frame is the state of one file being assembled.
@@ -189,6 +196,8 @@ func newAssembler(o *Options, fs *files) *assembler {
 		runs:    map[*ir.Subckt][][]ir.Element{},
 		used:    map[*fileResult]int{},
 		paras:   map[*ir.Subckt][]*para.Run{},
+
+		condParas: map[*ir.CondBranch][]*para.Run{},
 
 		fileInfo: map[ir.FileID][2]*para.File{},
 		dspf:     dspfState{pins: map[string]string{}, nets: map[string]string{}, insts: map[*ir.Subckt][]dspfInst{}},
@@ -386,6 +395,8 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 	a.stack = append(a.stack, r.path+"\x00"+strings.ToLower(f.section))
 	defer func() { a.stack = a.stack[:len(a.stack)-1] }()
 	f.baseDeep = len(a.scopes)
+	openConds := len(a.conds)
+	defer func() { a.closeBranches(openConds) }()
 	// Sections share file results: elements are always copied in the
 	// second pass of library mode, since resolution updates them in place.
 	f.copyRuns = a.used[r] > 0 || a.shared != nil
@@ -407,7 +418,7 @@ func (a *assembler) assemble(r *fileResult, f *frame) {
 		}
 	}
 	if len(f.ifs) > 0 {
-		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: .if without .endif", r.path)
+		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: conditional block without an end (.if without .endif)", r.path)
 	}
 	if f.block > 0 {
 		a.diags.Addf("PAR-E-SYNTAX", nil, "%s: block '{' without '}'", r.path)
@@ -496,8 +507,7 @@ func (a *assembler) item(it *item.Item, f *frame) {
 		parent := f.ifActive()
 		st := ifState{parent: parent}
 		if parent {
-			st.active = a.condition(it)
-			st.taken = st.active
+			a.branch(&st, it, f)
 		}
 		f.ifs = append(f.ifs, st)
 		return
@@ -508,22 +518,22 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			return
 		}
 		st := &f.ifs[len(f.ifs)-1]
+		a.endBranch(st)
 		switch it.Kind {
-		case item.ElseIf:
-			st.active = st.parent && !st.taken && a.condition(it)
-			st.taken = st.taken || st.active
-		case item.Else:
-			st.active = st.parent && !st.taken
-			st.taken = true
 		case item.EndIf:
 			f.ifs = f.ifs[:len(f.ifs)-1]
+		default:
+			st.active = false
+			if st.parent && !st.taken {
+				a.branch(st, it, f)
+			}
 		}
 		return
 	}
 	if !f.ifActive() {
 		return
 	}
-	// Spectre blocks (statistics, if/else, sweeps) are skipped as a whole.
+	// Other Spectre blocks (statistics, sweeps) are skipped as a whole.
 	switch it.Kind {
 	case item.BlockOpen:
 		f.block++
@@ -573,7 +583,9 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			}
 			a.runs[s] = append(a.runs[s], els)
 		}
-		if !it.Para.Empty() {
+		if br := a.openBranch(); br != nil && !it.Para.Empty() {
+			a.condParas[br] = append(a.condParas[br], it.Para)
+		} else if !it.Para.Empty() {
 			a.paras[s] = append(a.paras[s], it.Para)
 		}
 		return
@@ -649,7 +661,9 @@ func (a *assembler) item(it *item.Item, f *frame) {
 			}
 		} else {
 			s := a.scope()
-			s.Params = append(s.Params, it.Params...)
+			for _, p := range it.Params {
+				s.Params = append(s.Params, a.guard(s, p))
+			}
 		}
 	case item.Func:
 		a.nl.Funcs = append(a.nl.Funcs, *it.Func)
@@ -833,7 +847,7 @@ func (a *assembler) condition(it *item.Item) bool {
 // evalCondition evaluates a condition with the parameters known so far;
 // one that cannot be evaluated is true, with the error.
 func (a *assembler) evalCondition(it *item.Item) (bool, error) {
-	n, err := expr.Parse(it.Text, units.SPICE)
+	n, err := conditionExpr(it)
 	var v float64
 	if err == nil {
 		v, err = expr.Eval(n, a.global)
@@ -857,9 +871,15 @@ func modelKind(m *ir.Model) ir.DeviceKind {
 // endSubckt closes the innermost subcircuit and registers it.
 func (a *assembler) endSubckt(f *frame) {
 	s := a.scope()
+	for i, c := range a.conds {
+		if c.scope == s { // .ends inside a conditional block
+			a.closeBranches(i)
+			break
+		}
+	}
 	a.scopes = a.scopes[:len(a.scopes)-1]
 	a.materialize(s)
-	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 && len(a.paras[s]) == 0 {
+	if s.Body == ir.BodyFull && len(s.Elements) == 0 && len(s.Subckts) == 0 && !a.hasParas(s) {
 		l := s.Loc
 		a.diags.Addf("PAR-I-EMPTY-SUBCKT", &l, "empty subcircuit %s treated as a black box", s.Name)
 	}
@@ -945,7 +965,9 @@ func stripLocs(s *ir.Subckt) any {
 	for _, p := range s.Ports {
 		ports = append(ports, ir.Key(p))
 	}
-	return []any{ports, ps, es, len(s.Subckts), len(s.Models)}
+	var conds []string
+	s.EachBranch(func(br *ir.CondBranch) { conds = append(conds, br.Text, fmt.Sprint(br.Elements)) })
+	return []any{ports, ps, es, len(s.Subckts), len(s.Models), conds}
 }
 
 // include handles an include statement (specs/input/includes-and-libraries.md).

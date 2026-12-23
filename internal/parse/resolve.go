@@ -135,7 +135,7 @@ func (a *assembler) resolve() {
 func (a *assembler) fold(scopes []*ir.Subckt) {
 	var todo []*ir.Subckt
 	for _, s := range scopes {
-		if len(a.paras[s]) > 0 || len(a.dspf.insts[s]) > 0 || len(a.dspf.pins) > 0 && len(s.Elements) > 0 {
+		if a.hasParas(s) || len(a.dspf.insts[s]) > 0 || len(a.dspf.pins) > 0 && len(s.Elements) > 0 {
 			todo = append(todo, s)
 		}
 	}
@@ -171,11 +171,40 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 				}
 			}
 		}
+		// A conditional branch is folded on its own: its resistors join no
+		// nets of the instances that do not take it.
+		type branchFold struct {
+			br *ir.CondBranch
+			fd *para.Folding
+		}
+		var branches []branchFold
+		s.EachBranch(func(br *ir.CondBranch) {
+			if runs := a.condParas[br]; len(runs) > 0 {
+				bc := *sc
+				bc.Runs = runs
+				bf := para.Fold(&bc, &a.o.rules, designed)
+				br.Parasitics = bf.P
+				branches = append(branches, branchFold{br, bf})
+			}
+		})
 		fd := para.Fold(sc, &a.o.rules, designed)
 		if len(sc.Runs) > 0 {
 			s.Parasitics = fd.P
 		}
 		names := map[string]bool{}
+		// netOf returns the net that folding gives to a node of element j.
+		netOf := func(j int, n string, file *para.File) (string, bool) {
+			for _, b := range branches {
+				for _, r := range b.br.Elements {
+					if j >= r[0] && j < r[1] {
+						if net, ok := b.fd.Net(n, file); ok && net != n {
+							return net, true
+						}
+					}
+				}
+			}
+			return fd.Net(n, file)
+		}
 		for j := range s.Elements {
 			e := &s.Elements[j]
 			names[ir.Key(e.Name)] = true
@@ -191,13 +220,13 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 				continue
 			}
 			if e.Sub != "" {
-				if net, ok := fd.Net(e.Sub, file); ok {
+				if net, ok := netOf(j, e.Sub, file); ok {
 					e.Sub = net
 				}
 			}
 			var nodes []string
 			for k, n := range e.Nodes {
-				if net, ok := fd.Net(n, file); ok {
+				if net, ok := netOf(j, n, file); ok {
 					if nodes == nil {
 						nodes = append([]string(nil), e.Nodes...)
 					}
@@ -210,6 +239,13 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 		}
 		s.Elements = append(s.Elements, fd.Kept...)
 		out[i].Append(&fd.Diags)
+		for _, b := range branches {
+			if k := len(s.Elements); len(b.fd.Kept) > 0 {
+				s.Elements = append(s.Elements, b.fd.Kept...)
+				b.br.Elements = append(b.br.Elements, [2]int{k, len(s.Elements)})
+			}
+			out[i].Append(&b.fd.Diags)
+		}
 		seen := map[string]bool{}
 		for _, in := range a.dspf.insts[s] {
 			k := ir.Key(in.inst)
@@ -538,7 +574,7 @@ func (r *resolver) spectreElement(s *ir.Subckt, e *ir.Element) {
 			break
 		}
 		e.Kind = ir.KindInstance
-		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0 || d.Matches(r.a.o.BlackboxCells) {
+		if d.Body != ir.BodyFull || len(d.Elements) == 0 && len(d.Subckts) == 0 && !r.a.hasParas(d) || d.Matches(r.a.o.BlackboxCells) {
 			e.Kind = ir.KindBlackBox
 		}
 	default:
@@ -736,7 +772,7 @@ func (r *resolver) kind(s *ir.Subckt, e *ir.Element) ir.DeviceKind {
 		case d == nil:
 			r.diags.Addf("PAR-W-UNDEFINED-SUBCKT", &l, "%s: subcircuit %s is not defined; treated as a black box", e.Name, e.Master)
 			return ir.KindBlackBox
-		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0 && len(r.a.paras[d]) == 0,
+		case d.Body != ir.BodyFull, len(d.Elements) == 0 && len(d.Subckts) == 0 && !r.a.hasParas(d),
 			d.Matches(r.a.o.BlackboxCells):
 			return ir.KindBlackBox
 		}

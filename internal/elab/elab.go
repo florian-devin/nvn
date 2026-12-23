@@ -256,11 +256,12 @@ type Options struct {
 	// (per-subcircuit mode).
 	Leaves bool
 	// CapHook, when set, is called for every parasitic capacitance pair of
-	// a cell body as it is placed: the cell, the instance path ("" at the
+	// a cell body as it is placed: the cell, the part of its body (the index in
+	// AllParasitics), the instance path ("" at the
 	// top), the pair's local net names and the keys of the flat nets they
 	// land on, and the multiplier of the instance. It is called from
 	// several workers (capacitance re-scan).
-	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string, mult float64)
+	CapHook func(cell *ir.Subckt, part int, prefix string, local [2]string, flat [2]string, mult float64)
 	// ExprHook is called likewise for every parasitic capacitor whose
 	// value depends on the parameters of its cell, with the factor of a
 	// value that cannot be evaluated.
@@ -406,7 +407,7 @@ func (e *elaborator) allSubckts() []*ir.Subckt {
 }
 
 func (e *elaborator) blackbox(s *ir.Subckt) bool {
-	if s.Body != ir.BodyFull || len(s.Elements) == 0 && len(s.Subckts) == 0 && s.Parasitics == nil {
+	if s.Body != ir.BodyFull || len(s.Elements) == 0 && len(s.Subckts) == 0 && len(s.AllParasitics()) == 0 {
 		return true
 	}
 	if _, ok := classify.KindFromName(e.o.Rules, s.Name); ok && !e.o.NamedCells {
@@ -650,12 +651,7 @@ func (e *elaborator) flatten(top *ir.Subckt) {
 				sh.nets[id].Port = true
 			}
 		}
-		for j := shards[i][0]; j < shards[i][1]; j++ {
-			sh.element(ctx, &top.Elements[j], 0)
-		}
-		if i == 0 {
-			sh.parasitics(ctx)
-		}
+		sh.body(ctx, shards[i][0], shards[i][1], 0, i == 0)
 		outs[i] = sh
 	})
 	e.merge(outs)
@@ -734,6 +730,7 @@ type shard struct {
 	instances []Instance
 	symCaps   []SymCap
 	couplings []coupling
+	condDiags []condDiag
 	stats     Stats
 	diags     ir.Diags
 	work      int // elements expanded, for cancellation polls
@@ -1128,7 +1125,7 @@ func (e *elaborator) opaqueCell(c *ir.Subckt) bool {
 			break
 		}
 	}
-	if p := c.Parasitics; p != nil && !out {
+	for _, p := range c.AllParasitics() {
 		for _, cp := range p.CapPairs {
 			out = out || !ports[nodeKey(cp.Nets[0], c.Spectre)] || !ports[nodeKey(cp.Nets[1], c.Spectre)]
 		}
@@ -1238,10 +1235,7 @@ func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
 	}
 	sh.instances = append(sh.instances, Instance{Path: path, Cell: c.Name})
 	sh.stats.Instances++
-	for i := range c.Elements {
-		sh.element(nf, &c.Elements[i], depth+1)
-	}
-	sh.parasitics(nf)
+	sh.body(nf, 0, len(c.Elements), depth+1, true)
 }
 
 func definesParam(c *ir.Subckt, name string) bool {
@@ -1254,12 +1248,9 @@ func definesParam(c *ir.Subckt, name string) bool {
 }
 
 // parasitics adds the capacitance aggregates and the total resistances
-// of the frame's cell body, re-keyed to the shard's nets.
-func (sh *shard) parasitics(f *frame) {
-	p := f.cell.Parasitics
-	if p == nil {
-		return
-	}
+// of p, part of the frame's cell body (its index in AllParasitics),
+// re-keyed to the shard's nets.
+func (sh *shard) parasitics(f *frame, p *ir.Parasitics, part int) {
 	// An instance with m = k stands for k copies in parallel.
 	mult := f.mult
 	for _, nr := range p.NetRes {
@@ -1274,7 +1265,7 @@ func (sh *shard) parasitics(f *frame) {
 		a := sh.net(f, cp.Nets[0], f.cell.Spectre)
 		b := sh.net(f, cp.Nets[1], f.cell.Spectre)
 		if h := sh.e.o.CapHook; h != nil {
-			h(f.cell, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key}, mult)
+			h(f.cell, part, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key}, mult)
 		}
 		top := make([]ir.Contributor, len(cp.Top))
 		for i, c := range cp.Top {
@@ -1410,7 +1401,15 @@ func (e *elaborator) merge(outs []*shard) {
 	caps := map[[2]NetID]int{}
 	swapSeen := map[unusedSwap]bool{}
 	var couplings []coupling
+	condSeen := map[ir.Loc]bool{}
 	for _, sh := range outs {
+		for _, c := range sh.condDiags {
+			if !condSeen[c.loc] {
+				condSeen[c.loc] = true
+				l := c.loc
+				d.Diags.Addf(c.code, &l, "%s", c.msg)
+			}
+		}
 		for _, k := range sh.swapOrder {
 			if swapSeen[k] {
 				continue

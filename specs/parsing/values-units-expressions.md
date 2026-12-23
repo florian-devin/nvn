@@ -111,6 +111,10 @@ scale suffix and optional unit letters.
   Bare names that no scope defines are kept as strings on model parameters
   (`type=n`) and on positional values, and reported on element parameters.
 - `-D NAME=VALUE` is recorded in the netlist options as `define.<name>`.
+- **REQ-PAR-027** The branch of a conditional block written in a cell
+  MUST be chosen for each instance when its condition depends on the
+  parameters of the cell
+  ([conditional blocks](lexical-rules.md#conditional-blocks)).
 - Subcircuits instantiated with different parameter values produce different
   cell **variants** after elaboration.
 
@@ -122,13 +126,27 @@ bare):
 - literals with scale suffixes, identifiers (parameters), parentheses;
 - operators by precedence: unary `- + !`; `**` and `^` (power); `* /`;
   `+ -`; `< <= > >=`; `== !=`; `&&`; `||`; `?:`;
-- functions: `abs sqrt exp log ln log10 pow pwr min max int floor ceil round
-  sgn sign sin cos tan asin acos atan atan2 sinh cosh tanh`;
+- functions: `abs sqrt exp log ln log10 db pow pwr pwrs hypot fmod min max
+  dmin dmax int trunc nint floor ceil round sgn sign stp uramp sin cos tan
+  asin acos atan arctan atan2 sinh cosh tanh asinh acosh atanh`. `nint`
+  rounds halves to the even integer, as ngspice does; `sign(x,y)` is `|x|`
+  with the sign of `y`;
+- choices: `if(c,a,b)`, `valif(c,a,b)` and `ternary_fcn(c,a,b)` are
+  `c ? a : b`: only the argument chosen is evaluated;
+- `limit(x,min,max)` is the middle one of its three values; with two
+  arguments it is the statistical `limit(nominal,variation)`;
+- `table(x,x1,y1,x2,y2,…)` interpolates between the points and is constant
+  outside them; the abscissas must not decrease;
 - statistical functions return their **nominal** value: `agauss(n,…)`,
   `gauss(n,…)`, `aunif(n,…)`, `unif(n,…)`, `lognorm(n,…)`, Spectre
   `gauss(…)` inside `statistics` blocks is ignored;
-- user functions from `.func` (SPICE) and `real`/`function` definitions where
-  supported.
+- **REQ-PAR-026** user functions MUST be read from `.func f(x) {…}`,
+  `.param f(x)='…'` (HSPICE, also among other parameters of the statement)
+  and Spectre `real f(real x) { return …; }`. They are global, they may
+  call each other, and a user function hides the built-in one of the same
+  name. Its body sees its arguments, then the parameters in scope where it
+  is called. A Spectre body that is not one `return` statement raises
+  `PAR-W-UNSUPPORTED`.
 
 Evaluation rules:
 
@@ -143,7 +161,9 @@ Evaluation rules:
   `k=5` on the other side differs. A name whose own definition uses an
   undefined name is replaced by that definition, in the scope where it was
   written (`k='3*number'` gives `3*number`), unless the result exceeds
-  10,000 nodes. Arguments of functions nvn does not know, `v(vdd)`, are
+  10,000 nodes. A call of a user function is replaced by its body, so that
+  `f(number)` differs when the two sides define `f` differently, and a
+  choice whose condition is known by the value chosen. Arguments of functions nvn does not know, `v(vdd)`, are
   kept as written: they may name nets.
 - The parameters of the top cell (its header and its `.param` statements)
   are in scope for its elements, with their default values; `-D` replaces

@@ -43,7 +43,7 @@ New codes are added here in the pull request that introduces them.
 | `IN-I-IGNORED` | info | Folder file ignored (not a netlist). |
 | `LEX-I-TITLE` | info | First line treated as title. |
 | `LEX-I-ALTER` | info | Reading stopped at `.alter`. |
-| `LEX-W-CONDITION` | warning | `.if` condition could not be evaluated; first branch used. |
+| `LEX-W-CONDITION` | warning | The condition of an `.if` or of a Spectre `if` could not be evaluated; first branch used. Raised by parsing, and by elaboration for a condition on the parameters of a cell (once per condition). |
 | `LEX-E-LINE-TOO-LONG` | error | Statement longer than the limit; skipped. |
 | `LEX-E-UNBALANCED` | error | Unbalanced quote, brace or parenthesis; statement skipped. |
 | `LEX-W-CONTINUATION` | warning | Continuation line (`+`) with no statement before it; ignored. |
@@ -81,6 +81,7 @@ New codes are added here in the pull request that introduces them.
 | `ELAB-E-NO-TOP` | error | No top cell could be chosen. |
 | `ELAB-W-MULTI-TOP` | warning | Several top-cell candidates; one was chosen to stand for the side where one cell is needed (side summary). A comparison compares every cell instead (REQ-CMP-022). |
 | `ELAB-E-RECURSION` | error | Subcircuit instantiates itself (directly or indirectly). |
+| `ELAB-W-CONDITION` | warning | A cell compared on its own (per-subcircuit mode, library comparison) has conditional branches that its default parameters do not select: they are not compared (REQ-PAR-027). Once per cell. |
 | `ELAB-W-PIN-SWAP` | warning | A `pin_swap` item names a cell but finds fewer than two of its pins: it does nothing for that cell (REQ-PAR-037). Once per item and cell, on the side that declared the item. |
 | `DSPF-W-UNKNOWN-NODE` | warning | Parasitic element node of a DSPF file not declared in a `*\|NET` section and not a net of a designed element (raised once per node, at its first use). |
 | `DSPF-W-MISSING-INSTANCE` | warning | `*\|I` record refers to an instance absent from the instance section. |

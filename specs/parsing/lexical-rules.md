@@ -65,8 +65,35 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 | `.alter` | Stop reading the current file (`LEX-I-ALTER`); later variants are ignored. |
 | `.control` … `.endc` | Skipped (ngspice scripts). |
 | `.prot` / `.protect` … `.unprot` / `.unprotect` | Skipped (`INC-W-ENCRYPTED`). In a [library comparison](../comparison/model-libraries.md#encrypted-blocks-and-verilog-a) the content is still not parsed, but the bytes of the block are hashed (SHA-256) for its `encrypted` row. |
-| `.if` / `.elseif` / `.else` / `.endif` | The branch is chosen by evaluating the condition with known parameters; if it cannot be evaluated, the first branch is used and `LEX-W-CONDITION` is raised. In a [library comparison](../comparison/model-libraries.md#reading-a-library-side) every branch is kept and the choice is made per section. |
+| `.if` / `.elseif` / `.else` / `.endif` | One branch is used ([conditional blocks](#conditional-blocks)). In a [library comparison](../comparison/model-libraries.md#reading-a-library-side) every branch is kept and the choice is made per section. |
 | Analysis and output statements (`.tran`, `.ac`, `.dc`, `.op`, `.print`, `.plot`, `.probe`, `.meas`, `.ic`, `.nodeset`, `.temp`, `.save`, `.data` … `.enddata`) | Ignored; counted in `nvn parse` output. |
+
+### Conditional blocks
+
+`.if` / `.elseif` / `.else` / `.endif` and the Spectre
+[`if` / `else`](dialects/spectre.md#conditional-statements) follow the same
+rules (REQ-PAR-027):
+
+- The branch used is the first one whose condition is true. A condition
+  that cannot be evaluated counts as true and raises `LEX-W-CONDITION`.
+- A condition outside a subcircuit, or that only names global parameters,
+  is evaluated while reading, with the parameters known so far. The other
+  branches are not read: the files they include are not needed.
+- In a subcircuit, a condition that names a parameter of the cell (or of a
+  cell that encloses it), or a name that is not defined, which an instance
+  may set, has a value per instance. Every branch is read, and elaboration
+  chooses for each instance, with its parameter values. A condition that
+  cannot be evaluated is then reported once, whatever the number of
+  instances.
+- A `.param` in such a branch gives the parameter its value in the
+  instances that take the branch; in the others it keeps the value it has
+  without it. Models and nested definitions of all branches are visible
+  whatever the branch.
+- The parasitic elements of such a branch are aggregated apart from those
+  of the rest of the cell, and count in the instances that take it.
+- A cell compared on its own (per-subcircuit mode, library comparison) uses
+  its default parameters. When branches are left out, `ELAB-W-CONDITION`
+  says that they are not compared.
 
 ## Spectre
 
@@ -82,7 +109,7 @@ before the inline-comment rule (see [CDL](dialects/cdl.md)).
 - **Tokens**: white space separated; `(` `)` delimit node lists; `=` binds a
   parameter; a value extends with balanced `( ) [ ] { }` and quotes until the
   next top-level `name=` token.
-- `{ … }` blocks of `statistics`, `if`/`else` analysis control and similar are
+- `{ … }` blocks of `statistics`, sweeps and similar are
   skipped as a whole unless the dialect spec says otherwise.
 - **Language switch**: `simulator lang=spice` switches to the SPICE family
   rules (dialect `spice` unless the file was detected as another SPICE

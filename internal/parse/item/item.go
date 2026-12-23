@@ -47,6 +47,15 @@ const (
 	DSPFSubNode                 // consecutive *|S: Count, Names (nodes not named net<delim>index)
 	InstanceSection             // DSPF instance section starts
 	SPEFPort                    // consecutive SPEF *PORTS entries: Names [name, dir]…, Locs
+
+	// Spectre statements that span others. They are context-free marks: the
+	// chunks of a file are joined, then turned into If, Else, EndIf
+	// and Func items (package parse, spectreBlocks).
+	SpectreIf      // if (cond): Text
+	SpectreElse    // else
+	SpectreStmtEnd // end of the statement that is the whole body of an if or else
+	SpectreFunc    // real name(real a, …): Name, Names (arguments)
+	SpectreReturn  // return expr: Text
 )
 
 // NodeFields is the number of Names of one DSPFNode record.

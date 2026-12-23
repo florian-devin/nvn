@@ -1,0 +1,187 @@
+{
+  "side": "A",
+  "files": [
+    {
+      "id": 0,
+      "path": "./top.sp",
+      "dialect": "hspice",
+      "confidence": "forced",
+      "size": 226,
+      "resolution": "entry",
+      "mode": "full",
+      "lines": 19
+    }
+  ],
+  "top": {
+    "name": "",
+    "ports": [],
+    "body": "full",
+    "elements": [
+      {
+        "name": "X1",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "master": "cell",
+        "kind": "instance",
+        "loc": "0:18:1"
+      },
+      {
+        "name": "X2",
+        "nodes": [
+          "x",
+          "y"
+        ],
+        "master": "cell",
+        "params": [
+          {
+            "name": "mode",
+            "value": {
+              "raw": "2",
+              "num": 2
+            },
+            "loc": "0:19:1"
+          }
+        ],
+        "kind": "instance",
+        "loc": "0:19:1"
+      }
+    ],
+    "loc": "-"
+  },
+  "subckts": {
+    "cell": {
+      "name": "cell",
+      "ports": [
+        "a",
+        "b"
+      ],
+      "params": [
+        {
+          "name": "mode",
+          "default": {
+            "raw": "1",
+            "num": 1
+          },
+          "loc": "0:3:1"
+        },
+        {
+          "name": "k",
+          "default": {
+            "raw": "5",
+            "num": 5
+          },
+          "loc": "0:4:1"
+        },
+        {
+          "name": "k",
+          "default": {
+            "raw": "(mode==1)?2:5",
+            "expr": "((mode==1)?2:5)"
+          },
+          "loc": "0:8:1"
+        }
+      ],
+      "body": "full",
+      "elements": [
+        {
+          "name": "R2",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "k",
+            "expr": "k",
+            "str": "k"
+          },
+          "kind": "res",
+          "loc": "0:9:1"
+        },
+        {
+          "name": "R3",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "3",
+            "num": 3
+          },
+          "kind": "res",
+          "loc": "0:11:1"
+        },
+        {
+          "name": "R4",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "k",
+            "expr": "k",
+            "str": "k"
+          },
+          "kind": "res",
+          "loc": "0:14:1"
+        },
+        {
+          "name": "R5",
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "value": {
+            "raw": "5",
+            "num": 5
+          },
+          "kind": "res",
+          "loc": "0:16:1"
+        }
+      ],
+      "conditions": [
+        {
+          "loc": "0:7:1",
+          "branches": [
+            {
+              "condition": "(mode==1)",
+              "loc": "0:7:1",
+              "elements": [
+                [
+                  0,
+                  2
+                ]
+              ]
+            },
+            {
+              "loc": "0:13:1",
+              "elements": [
+                [
+                  2,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "loc": "0:3:1"
+    }
+  },
+  "models": {},
+  "params": [
+    {
+      "name": "tech",
+      "default": {
+        "raw": "1",
+        "num": 1
+      },
+      "loc": "0:2:1"
+    }
+  ],
+  "stats": {
+    "statements": 11
+  },
+  "diagnostics": []
+}

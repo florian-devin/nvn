@@ -25,7 +25,8 @@ Differences from [generic SPICE](spice-generic.md).
 | `.prot` / `.unprot`, `.protect` / `.unprotect` | Skipped as encrypted. |
 | `.alter` | Stops reading (`LEX-I-ALTER`). |
 | `.hdl 'file'` | Recorded like `ahdl_include`; not parsed. |
-| `.if (cond)` / `.elseif` / `.else` / `.endif` | Conditional blocks. |
+| `.if (cond)` / `.elseif` / `.else` / `.endif` | [Conditional blocks](../lexical-rules.md#conditional-blocks), chosen per instance when they depend on the parameters of the cell. |
+| `.param f(x)='…'` | User function ([expressions](../values-units-expressions.md#expressions), REQ-PAR-026). |
 | `.data` … `.enddata` | Skipped. |
 | `.connect n1 n2` | Net short (alias), as in Eldo. |
 | `M` element whose master is a subckt | Macro-model, black box ([device classification](../device-classification.md#macro-models-and-black-boxes)). |
@@ -54,4 +55,4 @@ MN3 tail en vss vss nch_svt w=1.6u l=40n m=2
 
 `testdata/parse/hspice/`: `dollar-comments`, `lib-sections`, `option-search`,
 `option-scale`, `options-all`, `prot-block`, `alter`, `if-blocks`, `binned-models`,
-`macro-model-m`, `multiplier-propagation`.
+`macro-model-m`, `multiplier-propagation`, `if-instance`, `param-functions`.
