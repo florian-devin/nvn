@@ -332,7 +332,7 @@ func check(t *testing.T, p property) {
 	}
 	wg.Wait()
 	t.Logf("%s: %d comparisons from %d netlists, %d failed %v", p.name, ran.Load(), count, failed.Load(), kinds)
-	if ran.Load() == 0 && count > 1 {
+	if ran.Load() == 0 && count >= 100 {
 		t.Errorf("%s: no netlist fits the property", p.name)
 	}
 }

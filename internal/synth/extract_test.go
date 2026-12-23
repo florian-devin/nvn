@@ -19,7 +19,7 @@ func pexNetlist(r *rand.Rand) *synth.Netlist {
 	for {
 		c := synth.RandomConfig(r)
 		c.Devices = 2 + r.Intn(4)
-		c.Layout, c.NoGround = false, true
+		c.Layout, c.NoGround, c.Boxes = false, true, false
 		n := synth.Generate(r, c)
 		if len(n.Flatten()) < 200 {
 			return n
