@@ -91,7 +91,10 @@ rules (REQ-PAR-027):
 - A `.param` in such a branch gives the parameter its value in the
   instances that take the branch; in the others it keeps the value it has
   without it. The conditions of the block use the value it has before the
-  block: `.if (w<1u)` / `.param w=1u` / `.endif` is a lower limit.
+  block, also through other parameters: with `w='k*1u'`, the block
+  `.if (w<1u)` / `.param k=2` / `.endif` tests the first `w`. Limit: a
+  condition that reaches the parameter through one defined after the block,
+  or through a function, is a cycle, reported with `LEX-W-CONDITION`.
 - Limit: a model, a function, a nested subcircuit, a global net, a
   connection or a `scale` option defined in such a branch is used by every
   instance, whatever its branch, and the last definition of a name wins.

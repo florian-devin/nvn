@@ -77,6 +77,12 @@ func (f *folder) fold(n *Node, env Env, depth int) (*Node, bool) {
 		if v, err := Eval(n, env); err == nil && finite(v) {
 			return &Node{Op: OpNum, Num: v}, true
 		}
+		if s, ok := env.(*Scope); ok && n.Op == OpBefore && !s.Overridden(n.Name) && !f.active[n.Prev] {
+			f.active[n.Prev] = true
+			x, _ := f.fold(n.Prev, env, depth+1)
+			delete(f.active, n.Prev)
+			return x, true
+		}
 		return n, false
 	}
 	args := make([]*Node, len(n.Args))

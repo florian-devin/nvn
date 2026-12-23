@@ -276,8 +276,23 @@ func TestConditionOnParameterItSets(t *testing.T) {
 	for k, w := range map[string]string{"1": "3u", "5": "5u", "9": "8u"} {
 		checkPair(t, "clamp "+k, src("k="+k, clamp, ""), flat(w), 0, 0, "")
 	}
+	// Many branches, and many blocks that set the same parameter.
+	var elseifs, blocks strings.Builder
+	elseifs.WriteString(".if (k==0)\n.param k=1\n")
+	for i := range 600 {
+		elseifs.WriteString(".elseif (k==" + itoa(1000+i) + ")\n.param k=" + itoa(i) + "\n")
+		blocks.WriteString(".if (k==" + itoa(i) + ")\n.param k=" + itoa(i+1) + "\n.endif\n")
+	}
+	elseifs.WriteString(".endif\n")
+	checkPair(t, "600 elseif", src("k=1590", elseifs.String(), ""), flat("590u"), 0, 0, "")
+	checkPair(t, "600 blocks", src("k=300", blocks.String(), ""), flat("600u"), 0, 0, "")
 	nested := ".if (k==1)\n.param k=2\n.if (k==2)\n.param k=7\n.endif\n.endif\n"
 	checkPair(t, "nested", src("k=1", nested, ""), flat("7u"), 0, 0, "")
+	// Also when the condition reaches the parameter through others.
+	through := func(k string) string { return ".if (w<1u)\n.param k=" + k + "\n.endif\n" }
+	checkPair(t, "through others", src("k=1 v='k*0.5' w='v*1u'", through("2"), ""), flat("2u"), 0, 0, "")
+	checkPair(t, "through others, changed", src("k=1 v='k*0.5' w='v*1u'", through("2"), ""), src("k=1 v='k*0.5' w='v*1u'", through("3"), ""), 1, 0, "")
+	checkPair(t, "through others, not taken", src("k=4 v='k*0.5' w='v*1u'", through("2"), ""), flat("4u"), 0, 0, "")
 	// The branch taken is the one whose parameters are used.
 	device := ".if (k==1)\n.param k=2\nM2 b a 0 0 nch w=9u l=1u\n.endif\n"
 	checkPair(t, "device", src("k=1", device, ""), flat("2u")+"M2 q p 0 0 nch w=9u l=1u\n", 0, 0, "")

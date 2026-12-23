@@ -192,6 +192,34 @@ func (a *assembler) inBranch(it *item.Item, what string) {
 	}
 }
 
+// dependents adds to set the parameters of the cell that are defined from
+// those it holds, with the values these had: in w='k*1u', w too is what it
+// was before k was set. Those of done already have theirs.
+func dependents(s *ir.Subckt, set, done map[string]*expr.Node) {
+	last := map[string]ir.ParamDef{}
+	for _, q := range s.Params {
+		last[ir.KeyIn(q.Name, s.Spectre)] = q
+	}
+	for more := true; more; {
+		more = false
+		for _, k := range sortedKeys(last) {
+			q := last[k]
+			if set[k] != nil || done[k] != nil || q.Default.IsNum || q.Default.Expr == nil {
+				continue
+			}
+			if q.Default.Expr.Uses(func(name string) bool { return set[ir.KeyIn(name, s.Spectre)] != nil }) {
+				set[k] = &expr.Node{Op: expr.OpBefore, Name: q.Name}
+				more = true
+			}
+		}
+	}
+	for k, n := range set {
+		if n.Prev == nil {
+			n.Prev = valuesBefore(last[k].Default.Expr, set, s.Spectre)
+		}
+	}
+}
+
 // valuesBefore returns a condition with the parameters its block sets
 // replaced by what they are before it.
 func valuesBefore(n *expr.Node, before map[string]*expr.Node, spectre bool) *expr.Node {
@@ -288,50 +316,62 @@ func (a *assembler) guard(s *ir.Subckt, p ir.ParamDef) ir.ParamDef {
 		return v.Expr
 	}
 	key := ir.KeyIn(p.Name, s.Spectre)
-	other := &expr.Node{Op: expr.OpOuter, Name: p.Name}
+	prev := &expr.Node{Op: expr.OpOuter, Name: p.Name}
 	for _, q := range s.Params {
 		if ir.KeyIn(q.Name, s.Spectre) == key {
 			if n := node(q.Default); n != nil {
-				other = n
+				prev = n
 			}
 		}
 	}
-	var cond *expr.Node
-	and := func(n *expr.Node) {
-		if cond != nil {
-			n = &expr.Node{Op: expr.OpAnd, Args: []*expr.Node{cond, n}}
-		}
-		cond = n
-	}
+	before := &expr.Node{Op: expr.OpBefore, Name: p.Name, Prev: prev}
+	var conds []*expr.Node
 	for _, o := range a.conds {
 		if o.scope != s {
 			continue
 		}
 		if o.before[key] == nil {
-			b := &expr.Node{Op: expr.OpBefore, Name: p.Name, Args: []*expr.Node{other}}
-			o.before[key] = b
+			set := map[string]*expr.Node{key: before}
+			dependents(s, set, o.before)
 			for _, br := range o.block.Branches {
 				if br.Expr != nil {
-					br.Expr = valuesBefore(br.Expr, map[string]*expr.Node{key: b}, s.Spectre)
+					br.Expr = valuesBefore(br.Expr, set, s.Spectre)
 				}
+			}
+			for k, n := range set {
+				o.before[k] = n
 			}
 		}
 		last := len(o.block.Branches) - 1
 		for i, br := range o.block.Branches {
 			switch {
 			case i < last:
-				and(&expr.Node{Op: expr.OpNot, Args: []*expr.Node{br.Expr}})
+				conds = append(conds, &expr.Node{Op: expr.OpNot, Args: []*expr.Node{br.Expr}})
 			case br.Expr != nil:
-				and(br.Expr)
+				conds = append(conds, br.Expr)
 			}
 		}
 	}
-	if cond == nil {
+	if len(conds) == 0 {
 		return p
 	}
-	n := &expr.Node{Op: expr.OpCond, Args: []*expr.Node{cond, node(p.Default), other}}
+	other := before
+	if prev.Op == expr.OpNum {
+		other = prev
+	}
+	n := &expr.Node{Op: expr.OpCond, Args: []*expr.Node{all(conds), node(p.Default), other}}
 	p.Default = ir.Value{Raw: n.Short(), Expr: n}
 	return p
+}
+
+// all joins conditions with &&, as a balanced tree: expressions have a
+// depth limit.
+func all(conds []*expr.Node) *expr.Node {
+	if len(conds) == 1 {
+		return conds[0]
+	}
+	m := len(conds) / 2
+	return &expr.Node{Op: expr.OpAnd, Args: []*expr.Node{all(conds[:m]), all(conds[m:])}}
 }
 
 // hasParas reports whether the body of a cell holds parasitic elements.

@@ -91,9 +91,8 @@ type evaluator struct {
 // outerEnv is an Env that knows the scope around it (OpOuter).
 type outerEnv interface {
 	Outer(name string) (float64, error)
-	// Overridden reports whether the user of the scope sets name itself
-	// (OpBefore).
-	Overridden(name string) bool
+	// Before is the value of an OpBefore node.
+	Before(n *Node) (float64, error)
 }
 
 // argEnv binds user function arguments on top of an environment.
@@ -132,10 +131,10 @@ func (e evaluator) eval(n *Node, depth int) (float64, error) {
 		}
 		return 0, &UndefinedError{Name: n.Name}
 	case OpBefore:
-		if o, ok := e.env.(outerEnv); ok && o.Overridden(n.Name) {
-			return e.env.Param(n.Name)
+		if o, ok := e.env.(outerEnv); ok {
+			return o.Before(n)
 		}
-		return e.eval(n.Args[0], depth+1)
+		return 0, &UndefinedError{Name: n.Name}
 	case OpCall:
 		return e.call(n, depth)
 	case OpCond:

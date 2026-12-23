@@ -46,8 +46,8 @@ const (
 	// OpOuter is the value a name has outside the scope that defines it:
 	// what a parameter set in a branch not taken falls back to.
 	OpOuter
-	// OpBefore is the value a name had, Args[0], before a conditional block
-	// set it, unless an instance overrides the name.
+	// OpBefore is the value a name had, Prev, before a conditional block set
+	// it, unless an instance overrides the name.
 	OpBefore
 )
 
@@ -63,6 +63,9 @@ type Node struct {
 	Num  float64 // OpNum
 	Name string  // OpIdent, OpCall: as written
 	Args []*Node // operands or call arguments
+	// Prev is the definition an OpBefore node stands for. Several nodes may
+	// share it, and Idents, Replace and the texts do not look into it.
+	Prev *Node
 }
 
 // String returns a normalised text of the expression: numbers in shortest
@@ -196,6 +199,13 @@ func (n *Node) Idents(fn func(name string)) {
 	for _, a := range n.Args {
 		a.Idents(fn)
 	}
+}
+
+// Uses reports whether fn is true for an identifier of the tree.
+func (n *Node) Uses(fn func(name string) bool) bool {
+	found := false
+	n.Idents(func(name string) { found = found || fn(name) })
+	return found
 }
 
 // Calls calls fn with the name of each function called in the tree.

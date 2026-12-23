@@ -15,6 +15,7 @@ type Scope struct {
 	fold   bool
 	defs   map[string]*entry
 	funcs  map[string]*Func
+	before map[*Node]*entry // values of OpBefore nodes
 	// active counts the definitions being evaluated, for the chain limit.
 	active *int
 }
@@ -102,6 +103,22 @@ func (s *Scope) Overridden(name string) bool {
 	return e != nil && e.override
 }
 
+// Before returns the value of an OpBefore node, evaluated once.
+func (s *Scope) Before(n *Node) (float64, error) {
+	if s.Overridden(n.Name) {
+		return s.Param(n.Name)
+	}
+	e := s.before[n]
+	if e == nil {
+		if s.before == nil {
+			s.before = map[*Node]*entry{}
+		}
+		e = &entry{name: n.Name, node: n.Prev}
+		s.before[n] = e
+	}
+	return s.value(e)
+}
+
 // Defines reports whether name is defined in this scope or a parent.
 func (s *Scope) Defines(name string) bool {
 	for c := s; c != nil; c = c.parent {
@@ -116,35 +133,39 @@ func (s *Scope) Defines(name string) bool {
 func (s *Scope) Param(name string) (float64, error) {
 	for c := s; c != nil; c = c.parent {
 		e, ok := c.defs[c.key(name)]
-		if !ok {
-			continue
+		if ok {
+			return c.value(e)
 		}
-		switch e.state {
-		case done:
-			return e.val, e.err
-		case evaluating:
-			return 0, &CycleError{Name: e.name}
-		}
-		if *c.active >= MaxChainDepth {
-			return 0, ErrLimit
-		}
-		e.state = evaluating
-		*c.active++
-		var env Env = c
-		if e.env != nil {
-			env = e.env
-		}
-		e.val, e.err = Eval(e.node, env)
-		*c.active--
-		var cyc *CycleError
-		if errors.As(e.err, &cyc) {
-			// Report the cycle on every member, not as undefined.
-			e.err = &CycleError{Name: e.name}
-		}
-		e.state = done
-		return e.val, e.err
 	}
 	return 0, &UndefinedError{Name: name}
+}
+
+// value evaluates a definition of the scope, once.
+func (s *Scope) value(e *entry) (float64, error) {
+	switch e.state {
+	case done:
+		return e.val, e.err
+	case evaluating:
+		return 0, &CycleError{Name: e.name}
+	}
+	if *s.active >= MaxChainDepth {
+		return 0, ErrLimit
+	}
+	e.state = evaluating
+	*s.active++
+	var env Env = s
+	if e.env != nil {
+		env = e.env
+	}
+	e.val, e.err = Eval(e.node, env)
+	*s.active--
+	var cyc *CycleError
+	if errors.As(e.err, &cyc) {
+		// Report the cycle on every member, not as undefined.
+		e.err = &CycleError{Name: e.name}
+	}
+	e.state = done
+	return e.val, e.err
 }
 
 // Outer returns the value of name in the enclosing scopes only (OpOuter).
