@@ -1,0 +1,285 @@
+package synth
+
+import (
+	"fmt"
+	"hash/fnv"
+	"sort"
+	"strings"
+)
+
+// View says how the oracle looks at a circuit: the reductions and
+// ignored parameters of the comparison options it predicts.
+type View struct {
+	// MergeMOS and MergeCaps are merge_parallel_mos and merge_caps.
+	MergeMOS, MergeCaps bool
+	// IgnoreLayout leaves out ad, as, pd, ps, nrd, nrs, sa, sb and sd.
+	IgnoreLayout bool
+	// IgnoreParams leaves out every parameter (topology only).
+	IgnoreParams bool
+}
+
+// Views of the built-in presets.
+var (
+	PostLayout = View{MergeMOS: true, MergeCaps: true, IgnoreLayout: true}
+	Exact      = View{}
+)
+
+var layoutParams = map[string]bool{"ad": true, "as": true, "pd": true, "ps": true,
+	"nrd": true, "nrs": true, "sa": true, "sb": true, "sd": true}
+
+// roles are the pin classes of a kind, d/s and p/n being permutable.
+func roles(k Kind, i int) string {
+	switch k {
+	case NMOS, PMOS:
+		return [...]string{"sd", "g", "sd", "b"}[i]
+	case JFET:
+		return [...]string{"sd", "g", "sd"}[i]
+	case Res, Cap, Ind:
+		return "pn"
+	}
+	return fmt.Sprint(i)
+}
+
+// unit is a device of the reduced circuit: its label without nets, and
+// its nets by pin class.
+type unit struct {
+	path  string
+	label string
+	class []string
+	nets  []string
+}
+
+func (u *unit) sig() string {
+	pins := make([]string, len(u.nets))
+	for i := range pins {
+		pins[i] = u.class[i] + "=" + u.nets[i]
+	}
+	sort.Strings(pins)
+	return u.label + "|" + strings.Join(pins, ",")
+}
+
+func round(v float64) string { return fmt.Sprintf("%.7g", v) }
+
+// Reduce applies the view to a flat circuit: devices with every pin on
+// one net are dropped, defaults (m = 1, nf = 1) filled in, and parallel
+// devices merged.
+func (v View) reduce(devs []FlatDev) []unit {
+	var out []unit
+	groups := map[string]int{}
+	type total struct {
+		sums map[string]float64
+		rest string
+	}
+	totals := map[int]*total{}
+	for _, d := range devs {
+		shorted := len(d.Nets) > 1
+		for _, n := range d.Nets[1:] {
+			shorted = shorted && n == d.Nets[0]
+		}
+		if shorted {
+			continue
+		}
+		p := map[string]float64{}
+		for k, x := range d.Params {
+			if v.IgnoreParams || v.IgnoreLayout && layoutParams[k] {
+				continue
+			}
+			p[k] = x
+		}
+		m := 1.0
+		if !v.IgnoreParams {
+			if x, ok := p["m"]; ok {
+				m = x
+			}
+			p["m"] = m
+			if d.Kind.MOS() {
+				if _, ok := p["nf"]; !ok {
+					p["nf"] = 1
+				}
+			}
+		}
+		sums := map[string]float64{}
+		merge := false
+		switch {
+		case v.IgnoreParams:
+		case v.MergeMOS && d.Kind.MOS():
+			merge = true
+			for _, k := range []string{"w", "nf", "ad", "as", "pd", "ps"} {
+				if x, ok := p[k]; ok {
+					sums[k] = x * m
+					delete(p, k)
+				}
+			}
+			delete(p, "m")
+		case v.MergeCaps && d.Kind == Cap:
+			merge = true
+			sums["c"] = p["c"] * m
+			delete(p, "c")
+			delete(p, "m")
+		}
+		u := unit{path: d.Path, nets: d.Nets}
+		for i := range d.Nets {
+			u.class = append(u.class, roles(d.Kind, i))
+		}
+		rest := string(d.Kind) + ":" + strings.ToLower(d.Model) + paramText(p)
+		u.label = rest
+		if merge {
+			key := u.sig()
+			i, ok := groups[key]
+			if !ok {
+				i = len(out)
+				groups[key] = i
+				out = append(out, u)
+				totals[i] = &total{map[string]float64{}, rest}
+			}
+			for k, x := range sums {
+				totals[i].sums[k] += x
+			}
+			continue
+		}
+		out = append(out, u)
+	}
+	for i, t := range totals {
+		out[i].label = t.rest + " sum" + paramText(t.sums)
+	}
+	return out
+}
+
+func paramText(p map[string]float64) string {
+	keys := make([]string, 0, len(p))
+	for k := range p {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		fmt.Fprintf(&b, " %s=%s", k, round(p[k]))
+	}
+	return b.String()
+}
+
+// SameNamed reports whether two circuits are equal, nets being compared
+// by name.
+func SameNamed(a, b *Netlist, v View) bool {
+	x, y := v.reduce(a.Flatten()), v.reduce(b.Flatten())
+	if len(x) != len(y) {
+		return false
+	}
+	n := map[string]int{}
+	for i := range x {
+		n[x[i].sig()]++
+		n[y[i].sig()]--
+	}
+	for _, k := range n {
+		if k != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// ChangedPaths lists the devices that differ between two circuits whose
+// devices and nets have the same names: other parameters, other nets, or
+// on one side only. It is meant for a view without merges.
+func ChangedPaths(a, b *Netlist, v View) []string {
+	sig := func(n *Netlist) map[string]string {
+		m := map[string]string{}
+		for _, u := range v.reduce(n.Flatten()) {
+			m[u.path] = u.sig()
+		}
+		return m
+	}
+	x, y := sig(a), sig(b)
+	var out []string
+	for p, s := range x {
+		if y[p] != s {
+			out = append(out, p)
+		}
+	}
+	for p := range y {
+		if _, ok := x[p]; !ok {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Hash is a colour-refinement invariant of the circuit: two circuits
+// with different hashes are not isomorphic, whatever their names. The
+// nets for which anchored returns true keep their name.
+func Hash(n *Netlist, v View, anchored func(net string) bool) uint64 {
+	h, _ := hashUnits(v.reduce(n.Flatten()), anchored)
+	return h
+}
+
+// Symmetric reports whether some devices or nets cannot be told apart by
+// refinement, their parameters left out: matching then has to break ties.
+func Symmetric(n *Netlist, v View, anchored func(net string) bool) bool {
+	us := v.reduce(n.Flatten())
+	for i := range us {
+		us[i].label, _, _ = strings.Cut(us[i].label, " ")
+	}
+	_, sym := hashUnits(us, anchored)
+	return sym
+}
+
+func hashUnits(us []unit, anchored func(string) bool) (uint64, bool) {
+	h := func(parts ...string) uint64 {
+		f := fnv.New64a()
+		for _, p := range parts {
+			_, _ = f.Write([]byte(p))
+			_, _ = f.Write([]byte{0})
+		}
+		return f.Sum64()
+	}
+	net := map[string]uint64{}
+	for i := range us {
+		for _, x := range us[i].nets {
+			if anchored(x) {
+				net[x] = h("net", x)
+			} else {
+				net[x] = h("net")
+			}
+		}
+	}
+	dev := make([]uint64, len(us))
+	distinct := 0
+	for round := 0; ; round++ {
+		for i := range us {
+			u := &us[i]
+			pins := make([]string, len(u.nets))
+			for j, x := range u.nets {
+				pins[j] = fmt.Sprintf("%s:%x", u.class[j], net[x])
+			}
+			sort.Strings(pins)
+			dev[i] = h(u.label, strings.Join(pins, ","))
+		}
+		at := map[string][]string{}
+		for i := range us {
+			for j, x := range us[i].nets {
+				at[x] = append(at[x], fmt.Sprintf("%s:%x", us[i].class[j], dev[i]))
+			}
+		}
+		seen := map[uint64]bool{}
+		next := map[string]uint64{}
+		for x, l := range at {
+			sort.Strings(l)
+			next[x] = h(fmt.Sprintf("%x", net[x]), strings.Join(l, ","))
+			seen[next[x]] = true
+		}
+		net = next
+		// The number of rounds is part of the hash through the colours, so
+		// it must not depend on names: it only depends on the partition.
+		if len(seen) == distinct || round > 60 {
+			break
+		}
+		distinct = len(seen)
+	}
+	all := make([]string, len(dev))
+	for i := range dev {
+		all[i] = fmt.Sprintf("%016x", dev[i])
+	}
+	sort.Strings(all)
+	return h(all...), distinct < len(net)
+}
