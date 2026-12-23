@@ -32,6 +32,7 @@ nvn/
 │   │   ├── match/           anchored partition refinement
 │   │   └── diff/            parameter comparison and statuses
 │   ├── gen/                 synthetic netlist family for benchmarks and scaling tests
+│   ├── synth/               random netlists, oracle and known defects (tests only)
 │   ├── query/               filter query language: lexer, parser, evaluator
 │   ├── result/              result store, indexes, paging, facets
 │   ├── config/              config files, presets, waivers
