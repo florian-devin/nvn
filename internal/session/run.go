@@ -1123,7 +1123,7 @@ func (s *Session) DeviceDetail(id string, row int) (api.DeviceDetail, error) {
 			}
 			return r.cmp.Match.NetA[n]
 		})
-		for i, p := range a.Devices[ia].Pins {
+		for i, p := range a.Devices[ia].Terminals() {
 			t := api.Terminal{Role: p.Role, Paired: true}
 			if p.Net >= 0 {
 				t.A = a.Nets[p.Net].Name

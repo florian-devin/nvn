@@ -223,7 +223,7 @@ loaded; an invalid query answers `error` with every device).
 - A request that is refused (400, 409) changes nothing: sides are
   validated before they change, and a refused run creates no job.
 - A compare job re-reads a side first when the options that act while
-  reading (`parasitic_resistors`, `min_cap`, `top_contributors`) changed
+  reading (`parasitic_resistors`, `top_contributors`) changed
   since it was read, or when one of its files changed on disk. When the
   side is swapped, unloaded or loaded again meanwhile, the run keeps the
   netlist it read but the side keeps its new state, and the result shows

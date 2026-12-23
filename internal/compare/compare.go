@@ -6,6 +6,7 @@ package compare
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -85,7 +86,7 @@ func agreeAmbiguous(a, b *ir.Netlist, diags *ir.Diags) map[string]ir.DeviceKind 
 // (parasitic_resistors, min_cap, top_contributors) into reading options.
 func (o *Options) ApplyToParse(po *parse.Options) {
 	po.ParasiticResistors = o.ParasiticResistors
-	po.MinCap = o.MinCap
+	po.MinCap = 0 // applied to the flat net pairs (REQ-CMP-035)
 	po.TopContributors = o.TopContributors
 }
 
@@ -126,6 +127,9 @@ type Compare struct {
 	// manualEntry is the device_map entry (as written) that made the
 	// manual pair of each A device.
 	manualEntry map[int32][2]string
+	// belowMin counts the capacitors of the net pairs that min_cap left
+	// out, per side (REQ-CMP-035).
+	belowMin [2]int64
 	// sides are the simulator options and global parameters of each
 	// side (REQ-CMP-100).
 	sides [2]sideSettings
@@ -293,6 +297,7 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 			return false
 		}
 	}
+	c.alignSubstrates()
 	progress("reduce")
 	ro := reduce.Options{
 		DropShorted: o.DropShortedDevices, MergeCaps: o.MergeCaps, MergeSeriesR: o.MergeSeriesR,
@@ -312,11 +317,66 @@ func (c *Compare) stages(fold bool, env Env, progress func(string)) bool {
 		shown = o.DeviceMap
 	}
 	devPairs := c.resolveDeviceMap(o.DeviceMap, shown, &no, env.Pool)
+	compared := o.diffOptions()
 	c.Match = match.Match(c.A.Design, c.B.Design, match.Options{
 		NetNames: o.NetNames, IgnoreInstanceNames: o.IgnoreInstanceNames, MatchModel: o.MatchModel,
 		NetMap: netMap, DevicePairs: devPairs, PartialThreshold: o.PartialMatchThreshold, Pool: env.Pool, Cancelled: env.Cancelled,
+		Ignored: func(name, a, b string) bool { return compared.Ignored(name, a, b) }, Default: compared.Default,
 	})
 	return true
+}
+
+// alignSubstrates leaves out the substrate net of the resistors,
+// capacitors, inductors and diodes (CDL $SUB=) of a kind and model when
+// the other side has such devices and gives none of them a substrate: a
+// SPICE netlist does not write it (REQ-CMP-049).
+func (c *Compare) alignSubstrates() {
+	type group struct {
+		kind  ir.DeviceKind
+		model string
+	}
+	key := func(dev *elab.Device) group {
+		if c.Options.MatchModel {
+			return group{dev.Kind, dev.ModelKey}
+		}
+		return group{dev.Kind, ""}
+	}
+	designs := [2]*elab.Design{c.A.Design, c.B.Design}
+	var devs, subs [2]map[group]int
+	for s, d := range designs {
+		devs[s], subs[s] = map[group]int{}, map[group]int{}
+		for i := range d.Devices {
+			switch dev := &d.Devices[i]; dev.Kind {
+			case ir.KindRes, ir.KindCap, ir.KindInd, ir.KindDiode:
+				k := key(dev)
+				devs[s][k]++
+				if dev.Sub() != elab.NoNet {
+					subs[s][k]++
+				}
+			}
+		}
+	}
+	for s, d := range designs {
+		n, first := 0, ""
+		for i := range d.Devices {
+			dev := &d.Devices[i]
+			if dev.Kind == ir.KindBlackBox || dev.Sub() == elab.NoNet {
+				continue
+			}
+			k := key(dev)
+			if devs[1-s][k] == 0 || subs[1-s][k] > 0 {
+				continue
+			}
+			dev.Pins = slices.DeleteFunc(dev.Pins, func(p elab.Pin) bool { return p.Role == elab.RoleSub })
+			if n++; first == "" {
+				first = dev.Path
+			}
+		}
+		if n > 0 {
+			c.Diags.Addf("CMP-I-SUBSTRATE", nil, "the substrate net ($SUB) of %d devices of side %s is not compared: side %s gives none to devices of their model (first: %s)",
+				n, "AB"[s:s+1], "BA"[s:s+1], first)
+		}
+	}
 }
 
 // diffOptions returns the classification options.
@@ -608,7 +668,7 @@ func locString(_ *ir.Netlist, l ir.Loc) string { return l.String() }
 func deviceSide(d *elab.Design, i int32) *DeviceSide {
 	dev := &d.Devices[i]
 	s := &DeviceSide{Path: dev.Path, Model: dev.Model, Kind: dev.Kind, Nets: map[string]string{}, Parasitic: dev.Parasitic}
-	for _, p := range dev.Pins {
+	for _, p := range dev.Terminals() {
 		name := ""
 		if p.Net >= 0 {
 			name = d.Nets[p.Net].Name
@@ -741,6 +801,7 @@ func (c *Compare) Classify(version string) *Result {
 	}
 	r.Summary.SidesA = sideSummary(&c.A)
 	r.Summary.SidesB = sideSummary(&c.B)
+	r.Summary.SidesA.DroppedCaps, r.Summary.SidesB.DroppedCaps = c.belowMin[0], c.belowMin[1]
 	c.settings(r)
 	return r
 }
@@ -755,7 +816,6 @@ func sideSummary(s *Side) SideSummary {
 		ss.Parasitics.Naming += p.Endpoints.Naming
 		ss.Parasitics.Network += p.Endpoints.Network
 		ss.FoldedR += p.Resistors
-		ss.DroppedCaps += p.BelowMinCap
 	}
 	nl := s.Design.Netlist
 	walk(nl.Top.Parasitics)

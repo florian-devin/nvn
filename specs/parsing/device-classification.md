@@ -15,10 +15,10 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 | `R` | resistor | 2 | optional model | resistance | `res` |
 | `C` | capacitor | 2 | optional model | capacitance | `cap` |
 | `L` | inductor | 2 | optional model | inductance | `ind` |
-| `K` | mutual inductance | — (two `L` names) | — | coupling | `mutual` |
-| `D` | diode | 2 | model | — | `diode` |
-| `Q` | BJT | 3–4 | model | — | `bjt` |
-| `J` | JFET | 3 | model | — | `jfet` |
+| `K` | mutual inductance | — (two or more `L` names, [compared](../comparison/matching.md#mutual-inductances)) | — | coupling | `mutual` |
+| `D` | diode | 2 | model | area, then perimeter | `diode` |
+| `Q` | BJT | 3–4 | model | area | `bjt` |
+| `J` | JFET | 3 | model | area | `jfet` |
 | `V`, `I` | independent source | 2 | — | DC/transient spec | `vsrc`, `isrc` |
 | `E`, `F`, `G`, `H` | controlled source | 2 + control | — | gain | `ctrl` |
 | `X` | subcircuit instance | n | subckt name | — | instance or `blackbox` |
@@ -39,10 +39,21 @@ its **pins with roles**, which pins are **permutable**, and whether it is
   `capacitance=` for C, `l=` or `inductance=` for L, `value=` for all)
   overrides a positional value; having both raises `PAR-W-DUPLICATE-VALUE`.
   On R and C, `l=` is a length.
+- **REQ-PAR-039** The model of an `S`, `W`, `O`, `T`, `U` or `Z` element MUST
+  be its master, not a node: the last word when a model of that name is
+  known, else the word after the usual number of nodes (4 for `S`, `O`, `T`;
+  3 for `W` and `Z`). A word after the model is the initial state of the
+  switch (`on`, `off`, parameter `state`) or the area of a MESFET. HSPICE
+  `S` and `W` elements that name their model by a parameter (`mname=`,
+  `RLGCmodel=`…) only have nodes.
 - Because models and parameters may be defined after the element or in
   another file, this decision is taken once every file of the side is
   merged ([chunked parsing](chunked-parsing.md#phase-4--merge-ordered)).
-- A trailing number on `D`, `Q` and `J` is the area (parameter `area`).
+- **REQ-PAR-041** A number after the model of a `D`, `Q` or `J` element is
+  the area (parameter `area`), and a second one on a `D` is the perimeter
+  (parameter `pj`): `D1 a k ndio 1p 4u` is `D1 a k ndio area=1p pj=4u`. The
+  nodes and the model come first even when they look like numbers
+  (`D1 1 2 1n4148`).
 - `V`, `I`, `B` and controlled sources keep their specification and
   behavioural expressions as written (they use node voltages); `E`/`G` with
   four nodes and a number, and `F`/`H` with a controlling source and a
@@ -200,8 +211,9 @@ device subcircuit, and IHP SG13G2 test netlists define
 | Kind | Roles (canonical order) | Permutable groups |
 | --- | --- | --- |
 | `nmos`, `pmos`, `mos` | `d g s b` (+ `e` for 5/6-terminal) | `{d, s}` |
-| `res`, `cap`, `ind` | `p n` | `{p, n}` |
-| `diode` | `a k` | — |
+| `res`, `cap`, `ind` | `p n` (+ `sub`) | `{p, n}` |
+| `diode` | `a k` (+ `sub`) | — |
+| `mutual` | `l1 l2 …`, the inductors coupled | all |
 | `bjt` | `c b e` (+ `s`) | — |
 | `jfet` | `d g s` | `{d, s}` |
 | `vsrc`, `isrc` | `p n` | — |
@@ -262,10 +274,17 @@ device subcircuit, and IHP SG13G2 test netlists define
     (Calibre, StarRC, Quantus, or Magic's `NGSPICE file created from <cell>.ext`)
     and it has no model;
   - one of its nodes is a sub-node (contains the DSPF delimiter, or matches
-    `subnode_pattern`, default `^(.+?)(?:[:#]|\.n)(\d+)$`, which covers DSPF-style
-    `BL:3`, `BL#3` and Magic's `A.n2`);
+    `subnode_pattern`, default `^(.+?)[:#](\d+)$`, which covers DSPF-style
+    `BL:3` and `BL#3`). With the default pattern, `A.n2` is a sub-node too in
+    a file whose banner is Magic's, and only there: elsewhere it is the net
+    `n2` of the instance `A` of a flattened netlist;
   - its name matches `parasitic_name_patterns` (defaults: `^[rc]_par`,
     `^[rc]_\d+$`, case-insensitive) and it has no model.
+- In a DSPF file the **section** decides alone: an `R`, `C` or `L` element is
+  parasitic inside a `*|NET` section and designed in the
+  [instance section](dialects/dspf.md#instance-section), whatever its name
+  and its nodes.
+- An element with a model and geometry but no value is designed.
 - An element **has no model** when, after its nodes, it has at most one
   positional token and that token is a number or a quoted or braced
   expression (a named value parameter `r=`, `c=`, `l=`, `value=` also

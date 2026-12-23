@@ -34,7 +34,8 @@ them change `ΣR`.
   its value to the total resistance `ΣR` of the net its two ends resolve to,
   and 1 to the net's resistor count. A resistor with a multiplier `m` adds
   `r / m`. A value that is an expression is evaluated with the side's
-  parameters, like a parasitic capacitor's; a value that cannot be evaluated
+  parameters or, for each instance, with those of its cell, like a parasitic
+  capacitor's; a value that cannot be evaluated
   is skipped with `EXPR-W-UNDEFINED`.
 - The aggregation is streamed like the capacitance
   ([REQ-CMP-033](reduction.md#streaming-reduction)): a resistor whose two
@@ -47,7 +48,8 @@ them change `ΣR`.
   an integer number of 10⁻⁹ Ω and added to a 128-bit integer accumulator, so
   that sums do not depend on chunking, merge order or the number of workers.
 - Hierarchy: the total of a flat net is the sum, over every instance path,
-  of the totals of the cell-body nets that land on it. Nets that
+  of the totals of the cell-body nets that land on it, divided by the
+  multiplier `m` of the instance. Nets that
   [normalisation](normalization.md) merges (shorts, ground aliases) add their
   totals.
 

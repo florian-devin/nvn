@@ -75,7 +75,7 @@ alike:
 | `merge_series_r`, `merge_parallel_r` | `false` | Merge series or parallel designed resistors. |
 | `merge_series_mos` | `false` | Merge a stack of series MOS devices sharing gate, bulk, model and W (joined by nets used by nothing else) into one device whose L is the sum: a schematic `l=0.4u` matches a layout stack of two `l=0.2u` devices. |
 | `drop_shorted_devices` | `true` | Drop devices whose pins are all on one net. |
-| `min_cap` | `0` (`0.01f` in the default preset) | Ignore parasitic capacitors below this value. |
+| `min_cap` | `0` (`0.01f` in the default preset) | Leave out the net pairs whose total capacitance is below this value on both sides. |
 | `exclude_sources` | `true` | Leave voltage and current sources out. |
 
 ## Drain and source swapped

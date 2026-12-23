@@ -312,17 +312,6 @@ func Hash(n *Netlist, v View, anchored func(net string) bool) uint64 {
 	return h
 }
 
-// Symmetric reports whether some devices or nets cannot be told apart by
-// refinement, their parameters left out: matching then has to break ties.
-func Symmetric(n *Netlist, v View, anchored func(net string) bool) bool {
-	us := v.reduce(n.Flatten())
-	for i := range us {
-		us[i].label, _, _ = strings.Cut(us[i].label, " ")
-	}
-	_, sym := hashUnits(us, anchored)
-	return sym
-}
-
 func hashUnits(us []unit, anchored func(string) bool) (uint64, bool) {
 	h := func(parts ...string) uint64 {
 		f := fnv.New64a()

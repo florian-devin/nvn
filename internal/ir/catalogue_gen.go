@@ -65,6 +65,7 @@ var Catalogue = []CodeDoc{
 	{"CMP-W-DEVICE-MAP", "A device_map entry was skipped: a path names no device, the two devices have different kinds, or a device is already in an earlier entry ([manual device pairs](../comparison/matching.md#manual-device-pairs))."},
 	{"CMP-W-AMBIGUOUS-NAME", "One side read an ambiguous name as a transistor and the other as a cell; both read it as the transistor ([ambiguous names](device-classification.md#ambiguous-names))."},
 	{"CMP-I-GROUND-ALIAS", "Nets merged as ground aliases."},
+	{"CMP-I-SUBSTRATE", "The substrate net of some devices (CDL $SUB=) is not compared: the other side gives none to the devices of their kind and model (REQ-CMP-049)."},
 	{"CMP-I-ALL-CELLS", "A side has no top cell: every subcircuit is compared with the subcircuit of the same name (REQ-CMP-022)."},
 	{"CMP-W-NAME-COLLISION", "Two nets of one side have the same normalised name; they stay distinct and are not anchored by name (REQ-CMP-010)."},
 	{"CMP-E-UNSUPPORTED", "Comparison option value not available in this version (none since M6)."},

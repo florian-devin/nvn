@@ -2,6 +2,7 @@ package para
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -22,9 +23,14 @@ type Scope struct {
 	Pins   map[string]string
 	Nets   map[string]string
 	Ground string // DSPF ground net key, "" if none
-	// Eval evaluates the value of a deferred capacitor.
-	Eval func(ir.Value) (float64, bool)
+	// Eval evaluates the value of a deferred element. ErrLocal means that
+	// it depends on the parameters of the cell.
+	Eval func(ir.Value) (float64, error)
 }
+
+// ErrLocal is returned by Scope.Eval for a value that is only known per
+// instance of the cell.
+var ErrLocal = errors.New("depends on the parameters of the cell")
 
 // Folding is the result of Fold: the nets of the scope's names.
 type Folding struct {
@@ -119,7 +125,6 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		f.P.SameNet += r.SameNet
 		f.P.Capacitors += r.Capacitors
 		f.P.IntraNet += r.IntraNet
-		f.P.BelowMinCap += r.BelowMin
 		for k, info := range r.Keys {
 			m := merged[k]
 			if m == nil {
@@ -259,23 +264,18 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 			if d.Res {
 				continue
 			}
-			c, ok := 0.0, false
-			if sc.Eval != nil {
-				c, ok = sc.Eval(d.Value)
-				if ok && d.HasM {
-					m, mok := sc.Eval(d.M)
-					c, ok = c*m, mok
+			c, m, err := f.eval(d.Value, d.M, d.HasM)
+			if err != nil {
+				x, y := f.rep[f.find(f.resolve(d.A))], f.rep[f.find(f.resolve(d.B))]
+				if x == y {
+					f.P.IntraNet++
+					continue
 				}
-			}
-			if !ok {
-				l := d.Loc
-				f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic capacitor %s: value %q could not be evaluated; capacitor ignored", d.Name, d.Value.Raw)
+				f.postpone("capacitor", "capacitor ignored", err, ir.ParaExpr{Name: d.Name, Nets: [2]string{f.names[x], f.names[y]},
+					Value: d.Value, M: d.M, HasM: d.HasM, Loc: d.Loc})
 				continue
 			}
-			if abs(c) < rules.MinCap {
-				f.P.BelowMinCap++
-				continue
-			}
+			c *= m
 			p := &Pair{Count: 1, Top: []ir.Contributor{{Name: d.Name, Value: c, Loc: d.Loc}}}
 			p.Sum.Add(c)
 			add(d.A, d.B, p)
@@ -301,6 +301,10 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 	})
 	for _, ab := range ids {
 		p := pairs[ab]
+		if abs(p.Sum.Float64()) < rules.MinCap {
+			f.P.BelowMinCap += p.Count
+			continue
+		}
 		f.P.Aggregated += p.Count
 		f.P.CapPairs = append(f.P.CapPairs, ir.CapPair{Nets: [2]string{f.names[ab[0]], f.names[ab[1]]},
 			Sum: p.Sum, Count: p.Count, Top: p.Top})
@@ -330,7 +334,6 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 					q := ls[i].p
 					q.Sum.AddSum(p.Sum)
 					q.Count += p.Count
-					q.Below += p.Below
 					for _, c := range p.Top {
 						keepTop(&q.Top, c, f.rules.Top, false)
 					}
@@ -339,7 +342,7 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 				}
 			}
 			if !found {
-				q := &Pair{Sum: p.Sum, Count: p.Count, Below: p.Below, Top: append([]ir.Contributor(nil), p.Top...)}
+				q := &Pair{Sum: p.Sum, Count: p.Count, Top: append([]ir.Contributor(nil), p.Top...)}
 				groups[ab] = append(ls, listing{k[2], q})
 			}
 		}
@@ -358,9 +361,8 @@ func (f *Folding) mirrors(add func(a, b string, p *Pair)) {
 		ls := groups[ab]
 		sort.Slice(ls, func(i, j int) bool { return ls[i].s < ls[j].s })
 		use := ls[0]
-		f.P.BelowMinCap += use.p.Below
 		for _, o := range ls[1:] {
-			f.P.Mirrored += o.p.Count + o.p.Below
+			f.P.Mirrored += o.p.Count
 			a, b := use.p.Sum.Float64(), o.p.Sum.Float64()
 			if abs(a-b) > 1e-3*max(abs(a), abs(b)) {
 				var l *ir.Loc
@@ -419,6 +421,18 @@ func (f *Folding) resistance() {
 		t.Sum.AddSum(s)
 		t.Count += n
 	}
+	res := func(net, k, name string, value, m ir.Value, hasM bool, loc ir.Loc) {
+		v, mv, err := f.eval(value, m, hasM)
+		if err != nil {
+			f.postpone("resistor", "left out of the net's total resistance", err, ir.ParaExpr{Name: name, Nets: [2]string{net, net},
+				Value: value, M: m, HasM: hasM, Res: true, Loc: loc})
+			return
+		}
+		if mv != 0 {
+			v /= mv
+		}
+		add(k, ir.ResUnits(v), 1)
+	}
 	for _, r := range f.sc.Runs {
 		for k, s := range r.Res {
 			add(k, s.Sum, s.Count)
@@ -432,30 +446,15 @@ func (f *Folding) resistance() {
 			if x != y {
 				continue
 			}
-			v, ok := ResValue(e.Value, e.M, e.HasM)
-			if !ok {
-				v, ok = f.eval(e.Value, e.M, e.HasM)
+			if e.Value.Raw != "" || e.Value.Expr != nil || e.Value.IsNum {
+				res(f.names[x], e.A, e.Name, e.Value, e.M, e.HasM, e.Loc)
 			}
-			if !ok {
-				if e.Value.Raw != "" || e.Value.Expr != nil {
-					l := e.Loc
-					f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic resistor %s: value %q could not be evaluated; left out of the net's total resistance", e.Name, e.Value.Raw)
-				}
-				continue
-			}
-			add(e.A, ir.ResUnits(v), 1)
 		}
 		for _, d := range r.Deferred {
 			if !d.Res {
 				continue
 			}
-			v, ok := f.eval(d.Value, d.M, d.HasM)
-			if !ok {
-				l := d.Loc
-				f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic resistor %s: value %q could not be evaluated; left out of the net's total resistance", d.Name, d.Value.Raw)
-				continue
-			}
-			add(d.A, ir.ResUnits(v), 1)
+			res(f.names[f.rep[f.find(f.resolve(d.A))]], d.A, d.Name, d.Value, d.M, d.HasM, d.Loc)
 		}
 	}
 	ids := make([]int32, 0, len(sums))
@@ -470,32 +469,49 @@ func (f *Folding) resistance() {
 	}
 }
 
-// eval evaluates a resistor value and multiplier with the scope's
-// parameters: r / m.
-func (f *Folding) eval(v, m ir.Value, hasM bool) (float64, bool) {
-	if f.sc.Eval == nil {
-		return 0, false
+// eval evaluates a value and its multiplier (1 without one) with the
+// side's parameters.
+func (f *Folding) eval(v, m ir.Value, hasM bool) (x, mult float64, err error) {
+	one := func(v ir.Value) (float64, error) {
+		switch {
+		case v.IsNum:
+			return v.Num, nil
+		case f.sc.Eval == nil || v.Expr == nil:
+			return 0, errNoValue
+		}
+		return f.sc.Eval(v)
 	}
-	r, ok := v.Num, v.IsNum
-	if !ok {
-		r, ok = f.sc.Eval(v)
+	if x, err = one(v); err != nil {
+		return 0, 0, err
 	}
-	if !ok {
-		return 0, false
-	}
+	mult = 1
 	if hasM {
-		mv, mok := m.Num, m.IsNum
-		if !mok {
-			mv, mok = f.sc.Eval(m)
-		}
-		if !mok {
-			return 0, false
-		}
-		if mv != 0 {
-			r /= mv
+		mult, err = one(m)
+	}
+	return x, mult, err
+}
+
+// errNoValue is the error of an element without a usable value.
+var errNoValue = errors.New("no value")
+
+// postpone leaves an element that could not be evaluated to elaboration,
+// which knows the parameters of each instance. One that no parameter can
+// give a value is reported here.
+func (f *Folding) postpone(kind, lost string, err error, x ir.ParaExpr) {
+	l := x.Loc
+	if errors.Is(err, errNoValue) {
+		f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic %s %s: value %q could not be evaluated; %s", kind, x.Name, x.Value.Raw, lost)
+		return
+	}
+	if !errors.Is(err, ErrLocal) {
+		x.Reported = true
+		if x.Res {
+			f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic %s %s: %v; %s", kind, x.Name, err, lost)
+		} else {
+			f.Diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic %s %s: %v; compared as a multiple of what is undefined", kind, x.Name, err)
 		}
 	}
-	return r, true
+	f.P.Exprs = append(f.P.Exprs, x)
 }
 
 func scopeName(s string) string {

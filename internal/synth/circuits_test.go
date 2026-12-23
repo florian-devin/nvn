@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/synth"
 )
 
@@ -93,13 +92,6 @@ func TestEquivalentRewrites(t *testing.T) {
 }
 
 func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison {
-	if synth.Avoid("cap-mult-merge") && synth.Multiplied(n, synth.Cap) {
-		for _, rw := range rws {
-			if rw.Name == "split-caps" {
-				return nil
-			}
-		}
-	}
 	b := n.Clone()
 	var names []string
 	structure := false
@@ -121,47 +113,10 @@ func rewritten(r *rand.Rand, n *synth.Netlist, rws []synth.Rewrite) *comparison 
 			about: strings.Join(names, ", ")}
 	}
 	want := same
-	if synth.Avoid("tie-break") && renamedAndMoved(rws) {
-		anchored := port
-		switch mode {
-		case "exact":
-			anchored = sharedNets(n, b)
-		case "auto":
-			anchored = func(x string) bool { return x == "0" }
-		}
-		if synth.Symmetric(n, p.view, anchored) {
-			want = sameButTies
-		}
-	}
 	d := dialect(r)
 	return &comparison{a: synth.Write(n, d, "top", synth.Style{}), b: synth.Write(b, d, "top", synth.Style{}),
 		args: append(workers(r), append([]string{"--preset", p.name}, append(set("net_names="+mode), dialects(d, d)...)...)...),
 		want: want, about: strings.Join(names, ", ")}
-}
-
-// renamedAndMoved tells the rewrites after which the tie-break defect
-// shows in a symmetric circuit: one of them changes names, and another
-// the order of the devices or of their pins. Neither alone does.
-func renamedAndMoved(rws []synth.Rewrite) bool {
-	for i, x := range rws {
-		for j, y := range rws {
-			if i != j && x.Names && y.Order {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// sameButTies wants as many devices left alone on one side as on the
-// other: a tie broken the wrong way pairs a device with another of its
-// kind and model, whose nets and parameters may not be the same.
-func sameButTies(o *outcome) string {
-	c := o.Summary.Devices
-	if c.DevicesA != c.DevicesB || c.ByStatus[diff.AOnly] != c.ByStatus[diff.BOnly] {
-		return "false-difference: " + o.describe()
-	}
-	return ""
 }
 
 func contains(s []string, x string) bool {

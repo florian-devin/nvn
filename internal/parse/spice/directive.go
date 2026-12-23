@@ -161,8 +161,12 @@ func (p *chunkParser) dot(st lex.Statement, loc ir.Loc) {
 		switch {
 		case len(ws) >= 2:
 			p.add(item.Item{Kind: item.Include, Loc: loc, Path: ws[0], Section: ws[1]})
-		case len(ws) == 1 && (quoted || p.o.Dialect == ir.Eldo):
+		case len(ws) == 1 && quoted:
 			p.add(item.Item{Kind: item.Include, Loc: loc, Path: ws[0]})
+		case len(ws) == 1 && p.o.Dialect == ir.Eldo:
+			// A path, or a section when its .endl follows: known once the
+			// whole file is parsed.
+			p.add(item.Item{Kind: item.Include, Loc: loc, Path: ws[0], BareLib: true})
 		case len(ws) == 1:
 			p.add(item.Item{Kind: item.LibDef, Loc: loc, Name: ws[0]})
 		default:

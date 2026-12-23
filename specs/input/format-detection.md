@@ -63,8 +63,8 @@ is tested with fixtures):
 | Dialect | Markers |
 | --- | --- |
 | `spectre` | `subckt name (` or `subckt name` without leading dot; `ends`; instance lines `name (nodes) master`; `parameters`; `include "…"`; `//` comments; `global 0`; `simulatorOptions`; `library`/`section` |
-| `cdl` | `*.PININFO`, `*.CONNECT`, `*.GLOBAL`, `*.SCALE`, `*.EQUATION`; `$[model]` on R/C/D lines; ` / ` before the cell name on `X` lines; `$SUB=` |
-| `eldo` | `!` inline comments preceded by white space; `.connect`; `.addlib`; `PARAM:` in `.subckt`; Eldo-only commands (`.extract`, `.defmac`, `.setbus`, `.sigbus`, `.chrent`) |
+| `cdl` | `*.PININFO`, `*.CONNECT`, `*.GLOBAL`, `*.SCALE`, `*.EQUATION`; `$[model]` on R/C/D lines; ` / ` before the cell name on `X` lines; `$SUB=`, `$.MODEL=`, `$W=`, `$L=`. With `$[model]`, `$SUB=` or `$.MODEL=`, `$` comments and quoted expressions, which CDL also has, do not count for `hspice` |
+| `eldo` | `!` comments at the start of a line or preceded by white space, outside quotes, braces and comments (one is enough in a file without a mark of Spectre, where `!` is an operator); `.connect`; `.addlib`; `PARAM:` in `.subckt`; Eldo-only commands (`.extract`, `.defmac`, `.setbus`, `.sigbus`, `.chrent`) |
 | `hspice` | `$` inline comments; `.option`/`.options` with HSPICE-only options (`post`, `probe`, `ingold`, `search`); `.alter`; `.prot`/`.unprot`; `.hdl`; `.lib 'file' section`; quoted expressions `'…'` |
 | `spice` | `{…}` expressions; `.control`/`.endc`; `PARAMS:`; `.func` |
 | any | Tool banners in leading comments (`HSPICE`, `ELDO`, `SPECTRE`, `CDL`, `CALIBRE`, `STAR-RC`, `QUANTUS`, `FORMAT:`) add weight to the named dialect |

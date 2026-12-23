@@ -190,7 +190,7 @@ func (b *scopeBinder) Text(r query.Ref) func(int, func(string) bool) bool {
 			}
 			return false
 		case "net", "pin":
-			for _, p := range dev.Pins {
+			for _, p := range dev.Terminals() {
 				if p.Net < 0 || r.Field.Name == "pin" && !query.PinMatches(r.Arg, p.Role) {
 					continue
 				}
@@ -226,7 +226,7 @@ func (b *scopeBinder) FreeText() func(int, func(string) bool) bool {
 		if y(dev.Path) || y(dev.Model) {
 			return true
 		}
-		for _, p := range dev.Pins {
+		for _, p := range dev.Terminals() {
 			if p.Net >= 0 && y(b.d.Nets[p.Net].Name) {
 				return true
 			}

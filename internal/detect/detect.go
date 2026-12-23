@@ -41,9 +41,9 @@ var (
 	reSpectreComment  = regexp.MustCompile(`(?m)^\s*//`)
 	reSpectreMisc     = regexp.MustCompile(`(?m)^\s*(global\s+0|simulatorOptions|library\s+\w+|section\s+\w+)`)
 	reCDLDirective    = regexp.MustCompile(`(?mi)^\*\.(pininfo|connect|global|scale|equation)\b`)
-	reCDLDollar       = regexp.MustCompile(`(?m)\$\[\w+\]|\$SUB=`)
+	reCDLDollar       = regexp.MustCompile(`(?i)\$\[\w+\]|\$(?:SUB|\.MODEL)[ \t]*=`)
+	reCDLSize         = regexp.MustCompile(`(?i)\$[WL][ \t]*=`) // or a remark of HSPICE
 	reCDLSlash        = regexp.MustCompile(`(?mi)^x\S*(\s+\S+)+\s+/\s+\S+`)
-	reEldoBang        = regexp.MustCompile(`(?m)\s!\s*\w`)
 	reEldoCmd         = regexp.MustCompile(`(?mi)^\s*\.(connect|addlib|extract|defmac|setbus|sigbus|chrent)\b`)
 	reEldoParam       = regexp.MustCompile(`(?mi)^\s*\.subckt\b.*\bparam:`)
 	reHspiceDollar    = regexp.MustCompile(`(?m)\s\$\s`)
@@ -80,16 +80,28 @@ func Detect(head []byte, path string) Result {
 	count(reSpectreComment, ir.Spectre, 1, 3)
 	count(reSpectreMisc, ir.Spectre, 3, 2)
 	count(reCDLDirective, ir.CDL, 4, 3)
-	count(reCDLDollar, ir.CDL, 3, 3)
+	count(reCDLDollar, ir.CDL, 5, 3)
+	count(reCDLSize, ir.CDL, 3, 3)
 	count(reCDLSlash, ir.CDL, 3, 3)
-	count(reEldoBang, ir.Eldo, 1, 5)
+	if n := bangRemarks(head, 5); n > 0 {
+		// No other SPICE dialect reads a "!" remark. Without any mark of
+		// Spectre, where "!" is an operator, one settles the dialect.
+		s[ir.Eldo] += n
+		if s[ir.Spectre] == 0 {
+			s[ir.Eldo] += 7
+		}
+	}
 	count(reEldoCmd, ir.Eldo, 3, 3)
 	count(reEldoParam, ir.Eldo, 4, 2)
-	count(reHspiceDollar, ir.HSpice, 1, 5)
+	if !reCDLDollar.Match(head) {
+		// CDL has "$ remarks" and quotes too: they say nothing in a file
+		// with $[model] or $SUB=, which HSPICE would take for remarks.
+		count(reHspiceDollar, ir.HSpice, 1, 5)
+		count(reHspiceQuoted, ir.HSpice, 1, 3)
+	}
 	count(reHspiceOption, ir.HSpice, 3, 2)
 	count(reHspiceCmd, ir.HSpice, 3, 2)
 	count(reHspiceLib, ir.HSpice, 3, 2)
-	count(reHspiceQuoted, ir.HSpice, 1, 3)
 	count(reSpiceBraces, ir.Spice, 1, 3)
 	count(reSpiceCmd, ir.Spice, 3, 2)
 	count(reSpiceParams, ir.Spice, 3, 1)
@@ -130,6 +142,50 @@ func Detect(head []byte, path string) Result {
 		return Result{Dialect: ir.Spice, Confidence: ir.Detected, Scores: scores}
 	}
 	return Result{Dialect: ir.Spice, Confidence: ir.Assumed, Scores: scores}
+}
+
+// bangRemarks counts, up to limit, the lines with an Eldo "!" remark: at
+// the start of the line or after white space, outside comments of other
+// kinds, quotes, braces and parentheses (where "!" is an operator).
+func bangRemarks(head []byte, limit int) int {
+	n := 0
+	for first := true; len(head) > 0 && n < limit; first = false {
+		line := head
+		if i := bytes.IndexByte(head, '\n'); i >= 0 {
+			line, head = head[:i], head[i+1:]
+		} else {
+			head = nil
+		}
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 || line[0] == '*' || first && line[0] != '.' {
+			continue // the first line may be a title
+		}
+		var quote byte
+		depth := 0
+	scan:
+		for i, c := range line {
+			start := i == 0 || line[i-1] == ' ' || line[i-1] == '\t'
+			switch {
+			case quote != 0:
+				if c == quote {
+					quote = 0
+				}
+			case c == '\'' || c == '"':
+				quote = c
+			case c == '(' || c == '{':
+				depth++
+			case c == ')' || c == '}':
+				depth--
+			case depth > 0 || !start:
+			case c == '$' || c == ';' || c == '/' && i+1 < len(line) && line[i+1] == '/':
+				break scan
+			case c == '!' && (i+1 == len(line) || line[i+1] != '='):
+				n++
+				break scan
+			}
+		}
+	}
+	return n
 }
 
 // decisive looks for markers that settle the dialect: "*SPEF" as the
@@ -259,6 +315,12 @@ func leadingComments(head []byte) []byte {
 // reExtraction matches the extraction tools named in leading comments
 // (REQ-PAR-035): their R, C and L elements without a model are parasitic.
 var reExtraction = regexp.MustCompile(`(?i)\b(calibre|star-?rc\w*|quantus|ngspice file created from)\b`)
+
+var reMagic = regexp.MustCompile(`(?i)\bngspice file created from\b`)
+
+// MagicBanner reports whether the leading comments of a file are those of
+// Magic.
+func MagicBanner(head []byte) bool { return reMagic.Match(leadingComments(head)) }
 
 // ExtractionBanner reports whether the leading comments of a file name an
 // extraction tool (Calibre, StarRC, Quantus, Magic's "NGSPICE file created

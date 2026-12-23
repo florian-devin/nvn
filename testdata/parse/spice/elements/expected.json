@@ -334,9 +334,9 @@
           "a",
           "b",
           "c",
-          "d",
-          "swmod"
+          "d"
         ],
+        "master": "swmod",
         "kind": "other",
         "loc": "0:24:1"
       },

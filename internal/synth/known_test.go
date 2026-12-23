@@ -1,6 +1,8 @@
 package synth_test
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +23,7 @@ const knownDir = "testdata/known-defects"
 // same or different.
 func TestKnownDefects(t *testing.T) {
 	entries, err := os.ReadDir(knownDir)
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) { // no folder: no known defect
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}

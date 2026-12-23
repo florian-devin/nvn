@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/florian-devin/nvn/internal/classify"
@@ -93,6 +94,10 @@ type Device struct {
 	// parameter names are case-sensitive).
 	Spectre   bool
 	Parasitic bool
+	// Opaque is set for the instance of a cell that its ports do not
+	// describe: it has devices on other nets, so that the instance is
+	// not shorted when all its ports are on one net (REQ-CMP-036).
+	Opaque bool
 	// Merges records how reduction merged other devices into this one
 	// (specs/comparison/reduction.md), for the Σ of the summary.
 	Merges MergeKind
@@ -176,6 +181,16 @@ type CapPair struct {
 	Top   []ir.Contributor
 }
 
+// SymCap is a parasitic capacitor whose value cannot be evaluated: Coef
+// times Factor (REQ-CMP-066).
+type SymCap struct {
+	Nets   [2]NetID
+	Coef   float64
+	Factor string
+	Name   string
+	Loc    ir.Loc
+}
+
 // Instance is one expanded subcircuit instance.
 type Instance struct {
 	Path string `json:"path"`
@@ -201,6 +216,8 @@ type Design struct {
 	Nets      []Net
 	Devices   []Device
 	Caps      []CapPair
+	// SymCaps are the parasitic capacitors that Caps cannot hold.
+	SymCaps   []SymCap
 	Instances []Instance
 	// SpiceFamily is set when a file of the side is in a SPICE family
 	// dialect (case-insensitive names).
@@ -241,8 +258,13 @@ type Options struct {
 	// CapHook, when set, is called for every parasitic capacitance pair of
 	// a cell body as it is placed: the cell, the instance path ("" at the
 	// top), the pair's local net names and the keys of the flat nets they
-	// land on. It is called from several workers (capacitance re-scan).
-	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string)
+	// land on, and the multiplier of the instance. It is called from
+	// several workers (capacitance re-scan).
+	CapHook func(cell *ir.Subckt, prefix string, local [2]string, flat [2]string, mult float64)
+	// ExprHook is called likewise for every parasitic capacitor whose
+	// value depends on the parameters of its cell, with the factor of a
+	// value that cannot be evaluated.
+	ExprHook func(flat [2]string, c ir.Contributor, factor string)
 	// AllCells makes Cells list every definition, walked from
 	// every root, instead of the cells below one top cell (REQ-CMP-022).
 	AllCells bool
@@ -311,6 +333,9 @@ type elaborator struct {
 	// selection; -1 while being counted (recursion).
 	counts map[*ir.Subckt]int
 	stop   atomic.Bool // cancelled
+	// opaqueCells memoises opaque.
+	opaqueMu    sync.Mutex
+	opaqueCells map[*ir.Subckt]bool
 }
 
 // cancelCheck is the number of elements a shard expands between two
@@ -707,6 +732,8 @@ type shard struct {
 	caps      map[[2]int32]int
 	capList   []CapPair
 	instances []Instance
+	symCaps   []SymCap
+	couplings []coupling
 	stats     Stats
 	diags     ir.Diags
 	work      int // elements expanded, for cancellation polls
@@ -900,13 +927,18 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	}
 	stimulus := el.Kind == ir.KindVSrc || el.Kind == ir.KindISrc || el.Kind == ir.KindCtrl || el.Kind == ir.KindOther
 	hasMult := false
+	var coils []string // of a mutual inductance
 	for _, p := range el.Params {
 		v := p.Value
-		if !stimulus {
+		if !stimulus && (el.Kind != ir.KindMutual || !isCoil(p.Name)) {
 			// A parameter that names itself (w={2*w}) refers to the scope.
 			env.visiting = map[string]bool{strings.ToLower(p.Name): true}
 			v = sh.eval(v, env, p.Loc, el.Name+" parameter "+p.Name)
 			env.visiting = nil
+		}
+		if el.Kind == ir.KindMutual && isCoil(p.Name) {
+			coils = append(coils, p.Value.Raw)
+			continue
 		}
 		if isMult(p.Name) && f.mult != 1 && v.IsNum {
 			v.Num *= f.mult
@@ -915,7 +947,7 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		}
 		dev.Params = append(dev.Params, Param{Name: p.Name, Value: v})
 	}
-	if f.mult != 1 && !hasMult {
+	if f.mult != 1 && !hasMult && el.Kind != ir.KindMutual {
 		dev.Params = append(dev.Params, Param{Name: "m", Value: ir.Value{Raw: strconv.FormatFloat(f.mult, 'g', -1, 64), Num: f.mult, IsNum: true}})
 	}
 	if classify.IsMOS(dev.Kind) && sh.e.o.ApplyScale && sh.e.scale != 1 {
@@ -930,7 +962,10 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	}
 	nodes := el.Nodes
 	if el.Kind == ir.KindMutual {
-		nodes = nil // names the coupled inductors, not nets
+		// They name the coupled inductors, not nets.
+		coils = append(coils, nodes...)
+		nodes = nil
+		sh.couplings = append(sh.couplings, coupling{dev: len(sh.devices), prefix: f.prefix, coils: coils})
 	}
 	roles := Roles(dev.Kind, len(nodes), ports)
 	for i, n := range nodes {
@@ -959,9 +994,15 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 		// Two cells of the same name nested in different cells, or one
 		// nested and one not, are different cells.
 		dev.Model = cell
+		dev.Opaque = sh.e.opaque(sh.e.child(f.cell, el))
 	}
-	if el.Sub != "" && el.Kind == ir.KindBJT && len(nodes) == 3 {
-		dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})
+	if el.Sub != "" {
+		switch {
+		case el.Kind == ir.KindBJT && len(nodes) == 3:
+			dev.Pins = append(dev.Pins, Pin{Role: "s", Net: sh.net(f, el.Sub, el.Spectre)})
+		case el.Kind == ir.KindRes || el.Kind == ir.KindCap || el.Kind == ir.KindInd || el.Kind == ir.KindDiode:
+			dev.Pins = append(dev.Pins, Pin{Role: RoleSub, Net: sh.net(f, el.Sub, el.Spectre)})
+		}
 	}
 	if classify.IsMOS(dev.Kind) && len(nodes) == 3 {
 		// REQ-PAR-034: an implicit bulk on a placeholder net of its own.
@@ -971,6 +1012,71 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	}
 	sh.devices = append(sh.devices, dev)
 	sh.stats.Devices++
+}
+
+// isCoil reports whether a parameter of a Spectre mutual_inductor names
+// an inductor.
+func isCoil(name string) bool { return name == "coil1" || name == "coil2" }
+
+// coupling is a mutual inductance: the inductors it names, in the cell
+// instance prefix.
+type coupling struct {
+	dev    int
+	prefix string
+	coils  []string
+}
+
+// couple gives every mutual inductance one pin per inductor it names. The
+// pin and a pin of the inductor share a placeholder net, so that matching
+// tells which inductors are coupled (REQ-CMP-047). A name that finds no
+// inductor is kept as a parameter.
+func (d *Design) couple(cs []coupling) {
+	key := func(p string) string { return strings.ToLower(strings.ReplaceAll(p, "/", ".")) }
+	want := map[string]int{}
+	for _, c := range cs {
+		for _, n := range c.coils {
+			want[key(join(c.prefix, n))] = -1
+		}
+	}
+	if len(want) == 0 {
+		return
+	}
+	for i := range d.Devices {
+		if k := d.Devices[i].Kind; k != ir.KindInd && k != ir.KindBlackBox {
+			continue
+		}
+		k := key(d.Devices[i].Path)
+		if j, ok := want[k]; ok && j < 0 {
+			want[k] = i
+		}
+	}
+	nets := map[int]NetID{}
+	for _, c := range cs {
+		dev := &d.Devices[c.dev]
+		for i, n := range c.coils {
+			li := want[key(join(c.prefix, n))]
+			if li < 0 {
+				dev.Params = append(dev.Params, Param{Name: "inductor" + strconv.Itoa(i+1), Value: ir.Value{Raw: n, Str: n}})
+				continue
+			}
+			id, ok := nets[li]
+			if !ok {
+				l := &d.Devices[li]
+				id = NetID(len(d.Nets))
+				nets[li] = id
+				d.Nets = append(d.Nets, Net{Name: l.Path, Key: "\x02" + l.Path, Placeholder: true})
+				l.Pins = append(l.Pins, Pin{Role: RoleCoupled, Net: id})
+			}
+			dev.Pins = append(dev.Pins, Pin{Role: "l" + strconv.Itoa(i+1), Net: id})
+		}
+	}
+}
+
+func join(prefix, name string) string {
+	if prefix == "" {
+		return name
+	}
+	return prefix + "." + name
 }
 
 // scaleGeometry applies the scale option to MOS geometry (REQ-PAR-021).
@@ -989,6 +1095,66 @@ func scaleGeometry(ps []Param, s float64) {
 			ps[i].Value.Num *= f
 		}
 	}
+}
+
+// opaque reports whether a cell holds something that would remain if all
+// its ports were on one net: a device on an internal or global net, or a
+// device that is never shorted. A black box shows nothing but its ports.
+func (e *elaborator) opaque(c *ir.Subckt) bool {
+	e.opaqueMu.Lock()
+	defer e.opaqueMu.Unlock()
+	if e.opaqueCells == nil {
+		e.opaqueCells = map[*ir.Subckt]bool{}
+	}
+	return e.opaqueCell(c)
+}
+
+func (e *elaborator) opaqueCell(c *ir.Subckt) bool {
+	if v, ok := e.opaqueCells[c]; ok {
+		return v
+	}
+	if c == nil || e.blackbox(c) {
+		return false
+	}
+	e.opaqueCells[c] = true // a cell that instantiates itself
+	ports := make(map[string]bool, len(c.Ports))
+	for _, p := range c.Ports {
+		ports[nodeKey(p, c.Spectre)] = true
+	}
+	out := false
+	for i := range c.Elements {
+		if e.opaqueElement(c, &c.Elements[i], ports) {
+			out = true
+			break
+		}
+	}
+	if p := c.Parasitics; p != nil && !out {
+		for _, cp := range p.CapPairs {
+			out = out || !ports[nodeKey(cp.Nets[0], c.Spectre)] || !ports[nodeKey(cp.Nets[1], c.Spectre)]
+		}
+		for i := range p.Exprs {
+			n := p.Exprs[i].Nets
+			out = out || !p.Exprs[i].Res && (!ports[nodeKey(n[0], c.Spectre)] || !ports[nodeKey(n[1], c.Spectre)])
+		}
+	}
+	e.opaqueCells[c] = out
+	return out
+}
+
+func (e *elaborator) opaqueElement(c *ir.Subckt, el *ir.Element, ports map[string]bool) bool {
+	if isSource(el.Kind) && e.o.ExcludeSources {
+		return false
+	}
+	if el.Kind == ir.KindMutual || len(el.Nodes) < 2 && el.Kind != ir.KindInstance ||
+		classify.IsMOS(el.Kind) && len(el.Nodes) == 3 {
+		return true
+	}
+	for _, n := range el.Nodes {
+		if !ports[nodeKey(n, el.Spectre)] {
+			return true
+		}
+	}
+	return el.Kind == ir.KindInstance && e.opaqueCell(e.child(c, el))
 }
 
 func (sh *shard) instance(f *frame, el *ir.Element, depth int) {
@@ -1094,8 +1260,13 @@ func (sh *shard) parasitics(f *frame) {
 	if p == nil {
 		return
 	}
+	// An instance with m = k stands for k copies in parallel.
+	mult := f.mult
 	for _, nr := range p.NetRes {
 		n := &sh.nets[sh.net(f, nr.Net, f.cell.Spectre)]
+		if mult > 0 {
+			nr.Sum = nr.Sum.Times(1 / mult)
+		}
 		n.Res.AddSum(nr.Sum)
 		n.ResCount += nr.Count
 	}
@@ -1103,17 +1274,86 @@ func (sh *shard) parasitics(f *frame) {
 		a := sh.net(f, cp.Nets[0], f.cell.Spectre)
 		b := sh.net(f, cp.Nets[1], f.cell.Spectre)
 		if h := sh.e.o.CapHook; h != nil {
-			h(f.cell, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key})
+			h(f.cell, f.prefix, cp.Nets, [2]string{sh.nets[a].Key, sh.nets[b].Key}, mult)
 		}
 		top := make([]ir.Contributor, len(cp.Top))
 		for i, c := range cp.Top {
-			if f.prefix != "" {
-				c.Name = f.prefix + "." + c.Name
-			}
+			c.Name = join(f.prefix, c.Name)
+			c.Value *= mult
 			top[i] = c
 		}
-		sh.addCap(a, b, cp.Sum, cp.Count, top)
+		sh.addCap(a, b, cp.Sum.Times(mult), cp.Count, top)
 	}
+	for i := range p.Exprs {
+		sh.paraExpr(f, &p.Exprs[i])
+	}
+}
+
+// paraExpr adds a parasitic element whose value depends on the
+// parameters of its cell (REQ-PAR-022, REQ-CMP-060).
+func (sh *shard) paraExpr(f *frame, x *ir.ParaExpr) {
+	name := join(f.prefix, x.Name)
+	v := &expr.Node{Op: expr.OpMul, Args: []*expr.Node{valueNode(x.Value), {Op: expr.OpNum, Num: f.mult}}}
+	if x.HasM {
+		v = &expr.Node{Op: expr.OpMul, Args: []*expr.Node{v, valueNode(x.M)}}
+	}
+	if x.Res {
+		r, err := expr.Eval(valueNode(x.Value), f.scope)
+		m := 1.0
+		if err == nil && x.HasM {
+			m, err = expr.Eval(valueNode(x.M), f.scope)
+		}
+		if err != nil {
+			l := x.Loc
+			if x.Reported {
+				return
+			}
+			sh.diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic resistor %s: %v; left out of the net's total resistance", name, err)
+			return
+		}
+		if m *= f.mult; m > 0 {
+			r /= m
+		}
+		n := &sh.nets[sh.net(f, x.Nets[0], f.cell.Spectre)]
+		n.Res.Add(r)
+		n.ResCount++
+		return
+	}
+	a, b := sh.net(f, x.Nets[0], f.cell.Spectre), sh.net(f, x.Nets[1], f.cell.Spectre)
+	if a == b {
+		return
+	}
+	factor := ""
+	c, err := expr.Eval(v, f.scope)
+	if err != nil {
+		l := x.Loc
+		folded, _ := expr.Fold(v, f.scope)
+		var ok bool
+		if c, factor, ok = expr.Factor(folded); !ok {
+			sh.diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic capacitor %s: %v; capacitor ignored", name, err)
+			return
+		}
+		if !x.Reported {
+			sh.diags.Addf("EXPR-W-UNDEFINED", &l, "parasitic capacitor %s: %v; compared as a multiple of what is undefined", name, err)
+		}
+	}
+	contrib := ir.Contributor{Name: name, Value: c, Loc: x.Loc}
+	if h := sh.e.o.ExprHook; h != nil {
+		h([2]string{sh.nets[a].Key, sh.nets[b].Key}, contrib, factor)
+	}
+	if factor != "" {
+		sh.symCaps = append(sh.symCaps, SymCap{Nets: [2]NetID{a, b}, Coef: c, Factor: factor, Name: name, Loc: x.Loc})
+		return
+	}
+	sh.addCap(a, b, ir.CapUnits(c), 1, []ir.Contributor{contrib})
+}
+
+// valueNode is a value as an expression.
+func valueNode(v ir.Value) *expr.Node {
+	if v.IsNum || v.Expr == nil {
+		return &expr.Node{Op: expr.OpNum, Num: v.Num}
+	}
+	return v.Expr
 }
 
 func (sh *shard) addCap(a, b int32, sum ir.CapSum, count int64, top []ir.Contributor) {
@@ -1169,6 +1409,7 @@ func (e *elaborator) merge(outs []*shard) {
 	idx := map[string]NetID{}
 	caps := map[[2]NetID]int{}
 	swapSeen := map[unusedSwap]bool{}
+	var couplings []coupling
 	for _, sh := range outs {
 		for _, k := range sh.swapOrder {
 			if swapSeen[k] {
@@ -1195,6 +1436,14 @@ func (e *elaborator) merge(outs []*shard) {
 				d.Nets[id].ResCount += n.ResCount
 			}
 			remap[i] = id
+		}
+		for _, c := range sh.couplings {
+			c.dev += len(d.Devices)
+			couplings = append(couplings, c)
+		}
+		for _, c := range sh.symCaps {
+			c.Nets = [2]NetID{remap[c.Nets[0]], remap[c.Nets[1]]}
+			d.SymCaps = append(d.SymCaps, c)
 		}
 		for _, dev := range sh.devices {
 			for i := range dev.Pins {
@@ -1230,6 +1479,7 @@ func (e *elaborator) merge(outs []*shard) {
 		d.Caps[i].Top = TrimTop(d.Caps[i].Top, e.o.TopContrib)
 	}
 	SortCaps(d.Caps)
+	d.couple(couplings)
 }
 
 // SortCaps orders capacitance pairs by net IDs.

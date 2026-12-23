@@ -1,11 +1,13 @@
 package para
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"regexp"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
 )
 
@@ -21,6 +23,29 @@ func TestDefaultSubnodeMatchesPattern(t *testing.T) {
 		got, ok := defaultSubnode(s)
 		if got != want || ok != (want != "") {
 			t.Errorf("%q: got %q %v, want %q", s, got, ok, want)
+		}
+	}
+}
+
+// A.n2 is a sub-node of A only in a file of Magic, and only when the user
+// chose no pattern.
+//
+// Covers: REQ-PAR-035
+func TestMagicSubnodes(t *testing.T) {
+	rules := DefaultRules()
+	own := rules
+	own.Magic = false
+	for _, x := range []struct {
+		f     File
+		rules *Rules
+		node  string
+		want  string
+	}{
+		{File{Magic: true}, &rules, "x1.n2", "x1"}, {File{}, &rules, "x1.n2", "x1.n2"}, {File{Magic: true}, &own, "x1.n2", "x1.n2"},
+		{File{Magic: true}, &rules, "x1.n2b", "x1.n2b"}, {File{Magic: true}, &rules, ".n2", ".n2"}, {File{Magic: true}, &rules, "BL#3", "BL"},
+	} {
+		if got, _ := x.f.Candidate(x.node, x.rules); got != x.want || x.f.IsSubnode(x.node, x.rules) != (x.want != x.node) {
+			t.Errorf("%+v, %s: got %s, want %s", x.f, x.node, got, x.want)
 		}
 	}
 }
@@ -149,15 +174,15 @@ func TestFoldResistance(t *testing.T) {
 	r5 := elem("R5", 'r', "b", "b:1", 3, 5)
 	r5.M, r5.HasM = ir.Value{Num: 3, IsNum: true}, true
 	rd.Add(r, r5)
-	rd.Add(r, &Element{Name: "R6", Kind: 'r', Nodes: [2]string{"b:1", "b:2"}, Value: ir.Value{Raw: "rv"}, Loc: ir.Loc{Line: 6}})
-	rd.Add(r, &Element{Name: "R7", Kind: 'r', Nodes: [2]string{"x", "x:1"}, Value: ir.Value{Raw: "undef"}, Loc: ir.Loc{Line: 7}})
+	rd.Add(r, &Element{Name: "R6", Kind: 'r', Nodes: [2]string{"b:1", "b:2"}, Value: ir.Value{Raw: "rv", Expr: &expr.Node{Op: expr.OpIdent, Name: "rv"}}, Loc: ir.Loc{Line: 6}})
+	rd.Add(r, &Element{Name: "R7", Kind: 'r', Nodes: [2]string{"x", "x:1"}, Value: ir.Value{Raw: "undef", Expr: &expr.Node{Op: expr.OpIdent, Name: "undef"}}, Loc: ir.Loc{Line: 7}})
 	rd.Add(r, elem("L1", 'l', "a", "a:2", 1e-9, 8))
 	rd.Add(r, elem("C1", 'c', "a:1", "b:1", 1e-15, 9))
-	sc := &Scope{Ports: []string{"a", "b", "x"}, Runs: []*Run{r}, Eval: func(v ir.Value) (float64, bool) {
+	sc := &Scope{Ports: []string{"a", "b", "x"}, Runs: []*Run{r}, Eval: func(v ir.Value) (float64, error) {
 		if v.Raw == "rv" {
-			return 5, true
+			return 5, nil
 		}
-		return 0, false
+		return 0, errors.New("undefined")
 	}}
 	f := Fold(sc, &rules, func(yield func(string)) { yield("m1:d") })
 	got := ""

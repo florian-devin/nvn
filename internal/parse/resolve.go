@@ -107,7 +107,7 @@ func (a *assembler) resolve() {
 			if a.o.CDLBangIsGlobal {
 				e := &ref.s.Elements[ref.i]
 				if a.dialectOf(e.Loc.File) == ir.CDL {
-					for _, n := range e.Nodes {
+					for _, n := range append(e.Nodes[:len(e.Nodes):len(e.Nodes)], e.Sub) {
 						if strings.HasSuffix(n, "!") && len(n) > 1 {
 							bangs[si] = append(bangs[si], n)
 						}
@@ -143,26 +143,30 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 	if a.nl.DSPF != nil && a.nl.DSPF.GroundNet != "" {
 		ground = ir.Key(a.nl.DSPF.GroundNet)
 	}
-	eval := func(v ir.Value) (float64, bool) {
-		if v.IsNum {
-			return v.Num, true
+	// A parameter of the cell hides a global one: the value is then left
+	// to elaboration.
+	eval := func(s *ir.Subckt) func(ir.Value) (float64, error) {
+		return func(v ir.Value) (float64, error) {
+			n, err := expr.Eval(v.Expr, &elemEnv{scope: s, global: a.global})
+			if errors.Is(err, errDeferred) {
+				err = para.ErrLocal
+			}
+			return n, err
 		}
-		if v.Expr == nil {
-			return 0, false
-		}
-		n, err := expr.Eval(v.Expr, a.global)
-		return n, err == nil
 	}
 	out := make([]ir.Diags, len(todo))
 	a.o.Pool.For(len(todo), func(i int) {
 		s := todo[i]
 		sc := &para.Scope{Name: s.Name, Runs: a.paras[s], Ports: s.Ports, Globals: a.nl.Globals, Spectre: s.Spectre,
-			Pins: a.dspf.pins, Nets: a.dspf.nets, Ground: ground, Eval: eval}
+			Pins: a.dspf.pins, Nets: a.dspf.nets, Ground: ground, Eval: eval(s)}
 		designed := func(yield func(string)) {
 			for j := range s.Elements {
 				if e := &s.Elements[j]; e.Kind != ir.KindMutual {
 					for _, n := range e.Nodes {
 						yield(n)
+					}
+					if e.Sub != "" {
+						yield(e.Sub)
 					}
 				}
 			}
@@ -185,6 +189,11 @@ func (a *assembler) fold(scopes []*ir.Subckt) {
 			}
 			if file == nil {
 				continue
+			}
+			if e.Sub != "" {
+				if net, ok := fd.Net(e.Sub, file); ok {
+					e.Sub = net
+				}
 			}
 			var nodes []string
 			for k, n := range e.Nodes {
@@ -454,9 +463,66 @@ func (r *resolver) element(s *ir.Subckt, e *ir.Element) {
 		r.eval(env, &e.Params[i].Value, e.Params[i].Loc, e.Name, e.Params[i].Name, true)
 	}
 	e.Kind = r.kind(s, e)
-	if classify.IsMOS(e.Kind) {
+	switch {
+	case classify.IsMOS(e.Kind):
 		r.geometry(e)
+	case e.Kind == ir.KindOther:
+		r.otherModel(s, e)
 	}
+}
+
+// otherModel takes the model of a switch, a line or a MESFET out of its
+// nodes (REQ-PAR-039): the last word when a model of that name is known,
+// else the word that follows the nodes of the element.
+func (r *resolver) otherModel(s *ir.Subckt, e *ir.Element) {
+	n := len(e.Nodes)
+	if e.Master != "" || n < 3 {
+		return
+	}
+	nodes := 0 // of the element, when it has a model
+	switch e.Prefix {
+	case "s", "o", "t":
+		nodes = 4
+	case "w", "z":
+		nodes = 3
+	case "u":
+		nodes = max(3, n-1)
+	default:
+		return
+	}
+	for _, p := range e.Params {
+		switch strings.ToLower(p.Name) {
+		case "mname", "fqmodel", "rlgcmodel", "tablemodel", "umodel", "smodel", "rlgcfile":
+			return // HSPICE S and W elements: every word is a node
+		}
+	}
+	at := -1
+	for i := n - 1; i >= 2 && i >= n-2; i-- {
+		if r.model(s, e.Nodes[i]) != nil {
+			at = i
+			break
+		}
+	}
+	if at < 0 && n > nodes && (e.Prefix != "w" || len(e.Params) == 0) {
+		at = nodes
+	}
+	if at < 0 || at < n-2 {
+		return
+	}
+	if at == n-2 {
+		// The initial state of a switch, or the area of a MESFET.
+		raw := e.Nodes[n-1]
+		name := "state"
+		if e.Prefix != "s" && e.Prefix != "w" {
+			name = "area"
+		}
+		v, _ := spice.MakeValue(raw, spice.Family(r.a.dialectOf(e.Loc.File)))
+		if name == "state" {
+			v = ir.Value{Raw: strings.ToLower(raw), Str: strings.ToLower(raw)}
+		}
+		e.Params = append(e.Params, ir.Param{Name: name, Value: v, Loc: e.Loc})
+	}
+	e.Master, e.Nodes = e.Nodes[at], e.Nodes[:at:at]
 }
 
 // spectreElement resolves the master of a Spectre instance: a subcircuit,

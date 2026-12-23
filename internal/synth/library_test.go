@@ -17,14 +17,8 @@ func libraries(r *rand.Rand, a, b *synth.Library) *comparison {
 		s.Comments = false // the included files are detected one by one
 		return s
 	}
-	force := func(d synth.Dialect) string {
-		if d == synth.Eldo && synth.Avoid("eldo-lib-section") {
-			return "auto"
-		}
-		return string(d)
-	}
 	return &comparison{a: synth.WriteLibrary(a, da, style()), b: synth.WriteLibrary(b, db, style()),
-		args: append(workers(r), "--libraries", "--dialect-a", force(da), "--dialect-b", force(db)),
+		args: append(workers(r), "--libraries", "--dialect-a", string(da), "--dialect-b", string(db)),
 		want: func(o *outcome) string {
 			if o.Library == nil {
 				return "mode: not a library comparison"

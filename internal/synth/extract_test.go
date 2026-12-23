@@ -187,9 +187,6 @@ func TestExtractionChanges(t *testing.T) {
 					if strings.HasPrefix(m.Name, "device") && synth.SameNamed(x.Netlist(), y.Netlist(), synth.PostLayout) {
 						return nil
 					}
-					if synth.Avoid("cap-one-sided-net") && oneSided(x, y, fa) {
-						return nil
-					}
 					y.Rebuild(r, smallest)
 					return &comparison{a: synth.WriteExtraction(x, fa, "top", synth.Style{}), b: synth.WriteExtraction(y, fb, "top", synth.Style{}),
 						args: pexArgs(r, fa, fb), about: fmt.Sprintf("%s and %s: %s", fa, fb, what), want: func(o *outcome) string {
@@ -201,34 +198,6 @@ func TestExtractionChanges(t *testing.T) {
 				}})
 		})
 	}
-}
-
-// oneSided reports whether a net with capacitance is on one side only.
-func oneSided(a, b *synth.Extraction, f synth.Format) bool {
-	nets := func(x *synth.Extraction) map[string]bool {
-		m := x.NetNames()
-		if f == synth.SPEF {
-			// A net without a listed pin only exists through its
-			// capacitors, the ground above all.
-			m = map[string]bool{}
-			for _, n := range x.Nets {
-				if len(n.Pins) > 0 {
-					m[n.Name] = true
-				}
-			}
-		}
-		for p := range x.Caps() {
-			m[p[0]], m[p[1]] = true, true
-		}
-		return m
-	}
-	x, y := nets(a), nets(b)
-	for n := range x {
-		if !y[n] {
-			return true
-		}
-	}
-	return len(x) != len(y)
 }
 
 // totalsMoved reports whether a total moves well outside the tolerances

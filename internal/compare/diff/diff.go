@@ -166,7 +166,9 @@ func (o *Options) ignored(name string, models ...string) bool {
 	return false
 }
 
-func (o *Options) def(k ir.DeviceKind, name string) (float64, bool) {
+// Default is the value of a parameter that a device of kind k does not
+// have (param_defaults).
+func (o *Options) Default(k ir.DeviceKind, name string) (float64, bool) {
 	if v, ok := o.Defaults[normalize.KindGroup(k)][name]; ok {
 		return v, true
 	}
@@ -235,7 +237,7 @@ func (o *Options) Params(a, b *elab.Device) []Param {
 		}
 		kind := a.Kind
 		if !oka || !okb {
-			if d, ok := o.def(kind, n); ok {
+			if d, ok := o.Default(kind, n); ok {
 				p.Default = true
 				if !oka {
 					va, oka = ir.Value{Num: d, IsNum: true}, true
@@ -318,14 +320,14 @@ func (c *Context) Device(ia, ib int32) Row {
 	switch {
 	case a == nil:
 		r.Status, r.Summary = BOnly, "Not found in A"
-		for _, p := range b.Pins {
+		for _, p := range b.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, B: netName(c.B, p.Net)})
 		}
 		r.Explanation = "Only in B"
 		return r
 	case b == nil:
 		r.Status, r.Summary = AOnly, "Not found in B"
-		for _, p := range a.Pins {
+		for _, p := range a.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, A: netName(c.A, p.Net)})
 		}
 		r.Explanation = "Only in A"
@@ -334,7 +336,8 @@ func (c *Context) Device(ia, ib int32) Row {
 	corr := match.Correspondence(a, b, c.partnerA)
 	okPins := 0
 	var badRoles []string
-	for i, p := range a.Pins {
+	pa, pb := a.Terminals(), b.Terminals()
+	for i, p := range pa {
 		t := Terminal{Role: p.Role, A: netName(c.A, p.Net)}
 		if j := corr[i]; j >= 0 {
 			q := b.Pins[j]
@@ -351,9 +354,9 @@ func (c *Context) Device(ia, ib int32) Row {
 		}
 		r.Terminals = append(r.Terminals, t)
 	}
-	if len(b.Pins) != len(a.Pins) {
-		for j := len(a.Pins); j < len(b.Pins); j++ {
-			badRoles = append(badRoles, b.Pins[j].Role)
+	if len(pb) != len(pa) {
+		for j := len(pa); j < len(pb); j++ {
+			badRoles = append(badRoles, pb[j].Role)
 		}
 	}
 	type ch struct {
@@ -471,7 +474,7 @@ func explain(c *Context, ia int32, a, b *elab.Device, okPins int) string {
 	if meth == match.TieBreak {
 		s = fmt.Sprintf("Chosen among %d symmetric candidates", c.M.DevClass[ia])
 	}
-	s += fmt.Sprintf(" — %d/%d terminals", okPins, max(len(a.Pins), len(b.Pins)))
+	s += fmt.Sprintf(" — %d/%d terminals", okPins, max(len(a.Terminals()), len(b.Terminals())))
 	if a.ModelKey == b.ModelKey {
 		s += ", same model."
 	} else {

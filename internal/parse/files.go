@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -154,6 +155,7 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.err = err
 		return r
 	}
+	defer func() { bareLibs(r.chunks) }()
 	det := detect.Detect(head, k.path)
 	r.scores = det.Scores
 	switch {
@@ -238,6 +240,46 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.err = err
 	}
 	return r
+}
+
+// bareLibs turns the Eldo ".lib name" statements that an .endl closes
+// into section definitions; the others include a file. The .endl closes
+// the last such statement with its name, or, without a name, the last one
+// that does not look like a path.
+func bareLibs(chunks []chunkResult) {
+	var open []*item.Item // bare .lib statements since the last section
+	for i := range chunks {
+		for _, it := range chunks[i].items {
+			switch {
+			case it.Kind == item.Include && it.BareLib:
+				open = append(open, it)
+			case it.Kind == item.LibDef:
+				open = open[:0]
+			case it.Kind == item.Endl:
+				if def := closedBy(open, it.Name); def != nil {
+					def.Kind, def.Name, def.Path, def.Dialect = item.LibDef, def.Path, "", ""
+				}
+				open = open[:0]
+			}
+		}
+	}
+}
+
+func closedBy(open []*item.Item, name string) *item.Item {
+	for i := len(open) - 1; i >= 0 && name != ""; i-- {
+		if strings.EqualFold(open[i].Path, name) {
+			return open[i]
+		}
+	}
+	for i := len(open) - 1; i >= 0; i-- {
+		if !strings.ContainsAny(open[i].Path, "./") {
+			return open[i]
+		}
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	return open[len(open)-1]
 }
 
 // chunkBuffers recycles chunk buffers between chunks and files.

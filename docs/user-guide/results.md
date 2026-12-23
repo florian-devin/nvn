@@ -51,7 +51,8 @@ queries you use often; *Settings* lists them.
 Each row is a net pair with its total capacitance on A and B, the number
 of capacitors aggregated, and the difference. A pair is outside tolerance
 when the difference exceeds both `cap_tolerance` (relative) and
-`cap_abs_tolerance` (absolute, `0.01f` by default).
+`cap_abs_tolerance` (absolute, `0.01f` by default). The capacitance to a
+net that the other side does not have (*unmatched*) is compared with 0.
 Capacitors whose value uses an undefined parameter are compared by the
 number in front of it: `3*number` against `5*number` shows
 `3 × number`, `5 × number` and +67 %. They have rows of their own and are

@@ -1,3 +1,0 @@
---set hierarchy=per_subckt
-a.sp
-b.sp

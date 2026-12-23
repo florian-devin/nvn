@@ -360,7 +360,7 @@ func (c *Compare) onlyParasitics() bool {
 		return false
 	}
 	for _, d := range []*elab.Design{c.A.Design, c.B.Design} {
-		if len(d.Caps) > 0 {
+		if len(d.Caps)+len(d.SymCaps) > 0 {
 			return true
 		}
 		for i := range d.Nets {
@@ -536,6 +536,11 @@ func appendDesign(d, x *elab.Design, cell string) {
 		}
 		cp.Top = top
 		d.Caps = append(d.Caps, cp)
+	}
+	for _, c := range x.SymCaps {
+		c.Nets = [2]elab.NetID{c.Nets[0] + offN, c.Nets[1] + offN}
+		c.Name = pre + c.Name
+		d.SymCaps = append(d.SymCaps, c)
 	}
 	if cell != "" {
 		d.Instances = append(d.Instances, elab.Instance{Path: cell, Cell: cell})

@@ -114,7 +114,7 @@ func MoveParams(r *rand.Rand, n *Netlist) {
 func WriteDefaults(r *rand.Rand, n *Netlist) {
 	n.Walk(func(c *Cell) {
 		for _, d := range c.Devs {
-			if !Avoid("default-in-tie") && r.Intn(2) == 0 {
+			if r.Intn(2) == 0 {
 				continue
 			}
 			if _, ok := d.Get("m"); !ok && !d.Kind.fixed() {

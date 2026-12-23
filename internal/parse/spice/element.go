@@ -38,6 +38,11 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			}
 		}
 	}
+	if p.o.Dialect == ir.CDL {
+		// $[model] may follow name=value parameters: it is not a part of
+		// the value before it.
+		body, e.Master = dollarModel(body)
+	}
 	pos, ps := Params(st.Text, body, p.fam, loc, diags)
 
 	// CDL '$' extension parameters.
@@ -114,12 +119,14 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 
 	switch prefix {
 	case 'm', 'x', 'd', 'q', 'j':
-		// REQ-PAR-030: nodes, then the master. A trailing number on D, Q
-		// and J is the area.
-		if (prefix == 'd' || prefix == 'q' || prefix == 'j') && len(words) > 1 && isNumberLike(words[len(words)-1], p.fam) {
-			v, _ := MakeValue(words[len(words)-1].Text, p.fam)
-			e.Params = append(e.Params, ir.Param{Name: "area", Value: v, Loc: loc})
-			words = words[:len(words)-1]
+		// REQ-PAR-030: nodes, then the master.
+		if prefix == 'd' || prefix == 'q' || prefix == 'j' {
+			n := p.junctionNumbers(prefix, words, e.Master != "")
+			for i, w := range words[len(words)-n:] {
+				v, _ := MakeValue(w.Text, p.fam)
+				e.Params = append(e.Params, ir.Param{Name: [...]string{"area", "pj"}[i], Value: v, Loc: loc})
+			}
+			words = words[:len(words)-n]
 		}
 		switch {
 		case slash >= 0:
@@ -177,12 +184,27 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 			e.Pending = pending
 		}
 	case 'k':
-		if len(words) < 3 {
+		// The inductors, two or more, then the coupling, which may be
+		// written k=.
+		named := false
+		for _, pr := range e.Params {
+			named = named || strings.EqualFold(pr.Name, "k") || strings.EqualFold(pr.Name, "coupling")
+		}
+		n := 2
+		for n < len(words) && !isNumberLike(words[n], p.fam) {
+			n++
+		}
+		if n == len(words) && !named {
+			n = 2 // the coupling is a parameter name
+		}
+		if len(words) < 2 || n == len(words) && !named {
 			return fail("mutual inductance needs two inductors and a coupling")
 		}
-		e.Nodes = nodes(words[:2])
-		v, _ := MakeValue(st.Text[words[2].Off:words[len(words)-1].End], p.fam)
-		e.Value = &v
+		e.Nodes = nodes(words[:n])
+		if n < len(words) {
+			v, _ := MakeValue(st.Text[words[n].Off:words[len(words)-1].End], p.fam)
+			e.Value = &v
+		}
 	case 'v', 'i':
 		if len(words) < 2 {
 			return fail("too few nodes")
@@ -244,6 +266,43 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		e.Nodes = nodes(ns)
 	}
 	return e, true
+}
+
+// junctionNumbers is how many of the last words of a D, Q or J element are
+// numbers after its model (REQ-PAR-041): the area and, for a diode, the
+// perimeter. The nodes and the model may look like numbers too (nets 1 and
+// 2, model 1n4148): the element keeps enough words for them.
+func (p *chunkParser) junctionNumbers(prefix byte, words []lex.Token, hasModel bool) int {
+	keep := 3
+	if prefix == 'd' {
+		keep = 2
+	}
+	if !hasModel {
+		keep++
+	}
+	number := func(back int) bool {
+		return len(words)-back >= keep && isNumberLike(words[len(words)-back], p.fam)
+	}
+	switch {
+	case !number(1):
+		return 0
+	case prefix != 'd' || !number(2):
+		return 1
+	}
+	return 2
+}
+
+// dollarModel takes the CDL $[model] out of the tokens of an element.
+func dollarModel(toks []lex.Token) (rest []lex.Token, model string) {
+	rest = toks[:0]
+	for _, t := range toks {
+		if t.Kind == lex.Word && strings.HasPrefix(t.Text, "$[") && strings.HasSuffix(t.Text, "]") {
+			model = t.Text[2 : len(t.Text)-1]
+			continue
+		}
+		rest = append(rest, t)
+	}
+	return rest, model
 }
 
 // prefixes holds the lower-case one-letter prefix strings, so that

@@ -15,7 +15,7 @@ read them all.
 | SPICE family | `.include path` / `.inc path` (any case; path quoted with `'` or `"` or bare) | Insert the whole file here. |
 | SPICE family | `.lib path section` | Insert only `section` of `path`. |
 | SPICE family | `.lib section` … `.endl [section]` | Defines a section (inside a library file). |
-| Eldo | `.lib path` (no section) | Insert the whole file. In the other SPICE dialects a single quoted argument (`.lib 'file'`) is also read as a file; a single bare name defines a section. |
+| Eldo | `.lib path` (no section) | Insert the whole file, unless a matching `.endl` follows: `.lib tt` … `.endl` defines a section. In the other SPICE dialects a single quoted argument (`.lib 'file'`) is also read as a file; a single bare name defines a section. |
 | HSPICE | `.option search='dir'` / `.options search=dir` | Adds an include search directory. |
 | Spectre | `include "path"` | Insert the whole file. |
 | Spectre | `include "path" section=name` | Insert only `section name` of the library in `path`. |

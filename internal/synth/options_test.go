@@ -37,21 +37,7 @@ func flat(n *synth.Netlist) bool {
 // cellModes are the ways to compare cell by cell.
 var cellModes = []string{"per_subckt", "all-cells"}
 
-// shortedInstance reports an instance whose pins are all on one net.
-func shortedInstance(n *synth.Netlist) bool {
-	found := false
-	n.Walk(func(c *synth.Cell) {
-		for _, d := range c.Devs {
-			found = found || d.Kind == synth.Inst && len(d.Nets) > 1 && synth.ShortedDev(d)
-		}
-	})
-	return found
-}
-
 func cellByCell(r *rand.Rand, mode string, a, b *synth.Netlist, view *synth.View) *comparison {
-	if synth.Avoid("shorted-instance") && (shortedInstance(a) || shortedInstance(b)) {
-		return nil
-	}
 	p := presets[r.Intn(len(presets))]
 	*view = p.view
 	args := append(workers(r), "--preset", p.name)
@@ -132,7 +118,7 @@ func TestSidesExchanged(t *testing.T) {
 		derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
 			rename := r.Intn(2) == 0
 			c := mutated(r, n, anyMutation(r), rename)
-			if c == nil || rename && synth.Avoid("tie-break") && synth.Symmetric(n, synth.PostLayout, func(x string) bool { return x == "0" }) {
+			if c == nil {
 				return nil
 			}
 			var first *outcome
@@ -273,7 +259,7 @@ func TestResistorMerges(t *testing.T) {
 		t.Run(how, func(t *testing.T) {
 			check(t, property{name: "resistors/" + how, seeds: 1000, gen: anyNetlist,
 				derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
-					if synth.Multiplied(n, synth.Res) && (how == "series" || synth.Avoid("cap-mult-merge")) {
+					if synth.Multiplied(n, synth.Res) && how == "series" {
 						return nil
 					}
 					pins, others := map[string]int{}, map[string]bool{"0": true}
@@ -349,11 +335,6 @@ func TestDetectedInputs(t *testing.T) {
 				derive: func(r *rand.Rand, n *synth.Netlist) *comparison {
 					da, db := dialect(r), dialect(r)
 					sa, sb := synth.RandomStyle(r), synth.RandomStyle(r)
-					if synth.Avoid("comment-detection") {
-						// "!" and "$" remarks are read as text in a file that is
-						// taken for another dialect.
-						sa.Comments, sb.Comments = false, false
-					}
 					p := presets[r.Intn(len(presets))]
 					c := &comparison{args: append(workers(r), "--preset", p.name, "--netlists"), want: same,
 						about: fmt.Sprintf("%s and %s", da, db)}

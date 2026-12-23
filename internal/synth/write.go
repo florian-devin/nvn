@@ -133,12 +133,6 @@ func Write(n *Netlist, d Dialect, base string, s Style) Files {
 		// the top cell with the name of a global one.
 		s.Implicit = false
 	}
-	if d == CDL && Avoid("cdl-detection") {
-		s.Split = false // the dialect of an included file is detected again
-	}
-	if d == Eldo && s.Comments && Avoid("comment-detection") {
-		s.Split = false
-	}
 	params := n.Params
 	if s.Implicit {
 		params = append(append([]Param{}, params...), n.Top.Params...)
@@ -227,11 +221,6 @@ func boxes(n *Netlist) []*Cell {
 }
 
 func (w *writer) cell(c *Cell) {
-	if len(c.Devs) == 0 && Avoid("blackbox-port-case") {
-		// The ports of a black box are the pins of a device.
-		defer func(s Style) { w.s = s }(w.s)
-		w.s.Case = false
-	}
 	kw := ".subckt"
 	if w.spectre() {
 		kw = "subckt"
@@ -279,7 +268,7 @@ func (w *writer) params(ps []Param, element bool) []string {
 	out := make([]string, len(ps))
 	for i, p := range ps {
 		eq := "="
-		if w.on(w.s.Spaces) && (p.Name[0] != '$' || !Avoid("cdl-dollar-spaces")) {
+		if w.on(w.s.Spaces) {
 			eq = " = "
 		}
 		out[i] = p.Name + eq + w.value(p.Val)
@@ -432,7 +421,7 @@ func (w *writer) dev(d *Dev) {
 		name := d.Kind.ValueParam()
 		v, _ := take(name)
 		val := w.value(v)
-		if w.on(w.s.Named) && (w.d != CDL || master == "" || !Avoid("cdl-model-after-param")) {
+		if w.on(w.s.Named) {
 			val = name + "=" + val
 		}
 		switch {
@@ -451,7 +440,7 @@ func (w *writer) dev(d *Dev) {
 					t = append(t, "area="+w.value(v))
 				} else {
 					t = append(t, w.value(v))
-					if pj, ok := d.Get("pj"); ok && !Avoid("diode-perimeter") {
+					if pj, ok := d.Get("pj"); ok {
 						take("pj")
 						t = append(t, w.value(pj))
 					}

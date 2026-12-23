@@ -20,7 +20,7 @@ import (
 
 // parseKey identifies the comparison options that act while reading.
 func parseKey(o *compare.Options) string {
-	return fmt.Sprintf("%s|%g|%d", o.ParasiticResistors, o.MinCap, o.TopContributors)
+	return fmt.Sprintf("%s|%d", o.ParasiticResistors, o.TopContributors)
 }
 
 // readOptions are the reading options of a side, s.mu held.

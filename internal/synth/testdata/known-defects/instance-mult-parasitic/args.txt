@@ -1,3 +1,0 @@
---netlists
-a.sp
-b.sp

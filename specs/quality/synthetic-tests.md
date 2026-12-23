@@ -76,11 +76,6 @@ Each defect found, until it is fixed, has:
   inputs, `args.txt` (one argument per line, the inputs last) and
   `want.txt` (`same` or `different`).
 
-A circuit is left out only where the defect shows. In a symmetric circuit,
-for example, one rewrite alone is tested in full; only a change of names
-combined with a change of order lets the tie-break defect show, and the
-test then still wants as many devices left alone on both sides.
-
 `TestKnownDefects` runs the cases. One that still fails is reported as
 skipped, with the answer of nvn, so that it blocks nothing and stays
 visible; `go test ./internal/synth -run TestKnownDefects -v` lists them,
@@ -93,9 +88,12 @@ when nvn answers "0 differences" for circuits that differ.
 To reproduce a case by hand:
 
 ```sh
-cd internal/synth/testdata/known-defects/tie-break
+cd internal/synth/testdata/known-defects/<id>
 nvn compare $(cat args.txt)
 ```
+
+No defect is known at the moment: `Known` is empty and the folder
+`known-defects` does not exist.
 
 ## Running
 

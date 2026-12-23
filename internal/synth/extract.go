@@ -91,7 +91,6 @@ func (n *PexNet) nodes() int { return 1 + len(n.Pins) + n.Subs }
 // diodes and bipolars get nodes of their own: in a flat file, a resistor
 // or a capacitor on a sub-node is a parasitic one, whatever its model.
 func Extract(r *rand.Rand, n *Netlist, smallest int64, passives bool) *Extraction {
-	passives = passives && !Avoid("passive-on-sub-node")
 	x := &Extraction{Ports: n.Top.Ports}
 	pins := map[string][]PexPin{}
 	var order []string
@@ -246,25 +245,6 @@ func (x *Extraction) DesignedCaps() map[Pair]int64 {
 			v *= m.Float()
 		}
 		out[MakePair(d.Nets[0], d.Nets[1])] += int64(math.Round(v * 1e18))
-	}
-	return out
-}
-
-// NetNames lists the nets that any element of the extraction touches.
-func (x *Extraction) NetNames() map[string]bool {
-	out := map[string]bool{}
-	for _, p := range x.Ports {
-		out[p] = true
-	}
-	for _, d := range x.Devs {
-		for _, n := range d.Nets {
-			out[n] = true
-		}
-	}
-	for _, n := range x.Nets {
-		if len(n.Rs) > 0 {
-			out[n.Name] = true
-		}
 	}
 	return out
 }

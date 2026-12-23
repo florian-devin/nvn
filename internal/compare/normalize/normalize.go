@@ -261,6 +261,10 @@ func Nets(d *elab.Design, o *Options) NetStats {
 	}
 	elab.SortCaps(caps)
 	d.Caps = caps
+	for i := range d.SymCaps {
+		a, b := remap(d.SymCaps[i].Nets[0]), remap(d.SymCaps[i].Nets[1])
+		d.SymCaps[i].Nets = [2]elab.NetID{min(a, b), max(a, b)}
+	}
 	d.Nets = nets
 
 	seen := map[string]elab.NetID{}
@@ -300,6 +304,9 @@ var builtinAliases = map[string]map[string]string{
 	"cap":   {"value": "c", "cap": "c", "capacitance": "c"},
 	"ind":   {"value": "l", "ind": "l", "inductance": "l"},
 	"diode": {"perim": "pj"},
+	// The coupling of a K element is positional; the parameter k and the
+	// one of a Spectre mutual_inductor have a name.
+	"mutual": {"k": "value", "coupling": "value"},
 }
 
 // KindGroup is the parameter alias group of a kind.
@@ -346,11 +353,32 @@ func Devices(d *elab.Design, o *Options) {
 			if o.Card != nil && dev.Model != "" && dev.Card == elab.CardNone {
 				dev.Card = o.Card(d, dev, classify.IsMOS(dev.Kind) && perFinger(dev.Model, o))
 			}
+			if o.Fold && dev.Kind == ir.KindBlackBox {
+				foldRoles(dev)
+			}
 			if o.MOSTotals && classify.IsMOS(dev.Kind) {
 				Totals(dev, perFinger(dev.Model, o))
 			}
 		}
 	})
+}
+
+// foldRoles matches the pins of a black box by their port names without
+// case, unless two of its ports differ only by case.
+func foldRoles(dev *elab.Device) {
+	seen := make(map[string]bool, len(dev.Pins))
+	for i := range dev.Pins {
+		k := strings.ToLower(dev.Pins[i].Role)
+		if seen[k] {
+			return
+		}
+		seen[k] = true
+	}
+	for i := range dev.Pins {
+		if p := &dev.Pins[i]; p.Class == "" {
+			p.Class = strings.ToLower(p.Role)
+		}
+	}
 }
 
 func params(dev *elab.Device, o *Options) []elab.Param {
