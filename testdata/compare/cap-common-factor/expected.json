@@ -152,13 +152,13 @@
   },
   "summary": {
     "topology": "matches",
-    "differences": 10,
+    "differences": 9,
     "devices": {
       "total": 14,
       "matched": 14,
       "by_status": {
-        "identical": 4,
-        "mismatch": 10
+        "identical": 5,
+        "mismatch": 9
       },
       "devices_a": 14,
       "devices_b": 14,
@@ -197,7 +197,7 @@
       "total_b": 0
     },
     "matching": {
-      "rounds": 5,
+      "rounds": 7,
       "tie_breaks": 2,
       "partial": 0,
       "votes": 0,
@@ -793,7 +793,7 @@
     },
     {
       "id": 2,
-      "underlying_status": "mismatch",
+      "underlying_status": "identical",
       "kind": "cap",
       "a": {
         "path": "C4",
@@ -819,43 +819,24 @@
       },
       "method": "topology",
       "class_size": 2,
-      "status": "mismatch",
-      "changed": [
-        "c",
-        "m"
-      ],
+      "status": "identical",
       "delta_max": 0,
-      "summary": "c 1p → '2p*number' F, m '2*number' → —",
+      "summary": "",
       "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "c",
-          "a": 1e-12,
+          "a": "2p*number",
           "b": "'2p*number'",
-          "equal": false
+          "equal": true
         },
         {
           "name": "m",
-          "a": "'2*number'",
+          "a": 1,
           "b": null,
-          "equal": false,
-          "default": true
-        }
-      ],
-      "terminals": [
-        {
-          "role": "p",
-          "a": "a",
-          "b": "a",
-          "paired": true,
-          "method": "anchor-port"
-        },
-        {
-          "role": "n",
-          "a": "d",
-          "b": "d",
-          "paired": true,
-          "method": "anchor-port"
+          "equal": true,
+          "default": true,
+          "delta": 0
         }
       ]
     },
@@ -885,7 +866,7 @@
           "0:10:1"
         ]
       },
-      "method": "tie-break",
+      "method": "topology",
       "class_size": 2,
       "status": "mismatch",
       "changed": [
@@ -893,7 +874,7 @@
       ],
       "delta_max": 0,
       "summary": "c '2p*other' → '2p*third' F",
-      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "c",
@@ -945,12 +926,12 @@
           "0:11:1"
         ]
       },
-      "method": "topology",
+      "method": "tie-break",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "c",
@@ -987,7 +968,7 @@
           "0:13:1"
         ]
       },
-      "method": "tie-break",
+      "method": "topology",
       "class_size": 2,
       "status": "mismatch",
       "changed": [
@@ -995,7 +976,7 @@
       ],
       "delta_max": 0.6666666666666667,
       "summary": "c '3*number' → '5*number' F",
-      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "c",
@@ -1048,12 +1029,12 @@
           "0:12:1"
         ]
       },
-      "method": "topology",
+      "method": "tie-break",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
+      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "c",

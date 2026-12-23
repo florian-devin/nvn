@@ -1,3 +1,0 @@
---set net_names=ports
-a.sp
-b.sp

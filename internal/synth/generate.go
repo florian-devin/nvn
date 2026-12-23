@@ -72,9 +72,6 @@ func RandomConfig(r *rand.Rand) Config {
 
 // localNet names an internal net of a cell.
 func localNet(i int) string {
-	if Avoid("flat-net-n-suffix") {
-		return fmt.Sprintf("k%d", i)
-	}
 	return fmt.Sprintf("n%d", i)
 }
 

@@ -3,7 +3,6 @@ package synth
 import (
 	"fmt"
 	"math/rand"
-	"slices"
 )
 
 // AddParasitics puts parasitic capacitors in the cells of a netlist, and
@@ -15,9 +14,6 @@ func AddParasitics(r *rand.Rand, n *Netlist) {
 		var out []*Dev
 		for _, d := range c.Devs {
 			out = append(out, d)
-			if d.Kind == Inst && Avoid("instance-mult-parasitic") {
-				d.Params = slices.DeleteFunc(d.Params, func(p Param) bool { return p.Name == "m" })
-			}
 			if d.Kind == Inst && r.Intn(2) == 0 {
 				e := *d
 				e.Name = d.Name + "p"
@@ -34,7 +30,7 @@ func AddParasitics(r *rand.Rand, n *Netlist) {
 			continue
 		}
 		mult := ""
-		if !Avoid("parasitic-cap-args") && r.Intn(2) == 0 {
+		if r.Intn(2) == 0 {
 			mult = "mm"
 			c.Params = append(c.Params, Param{mult, Num(int64(1+r.Intn(4)), 0)})
 		}
@@ -46,7 +42,7 @@ func AddParasitics(r *rand.Rand, n *Netlist) {
 			k++
 			d := &Dev{Name: fmt.Sprintf("c_par%d", k), Kind: Par, Nets: []string{x, y}}
 			d.Set("c", Num(int64(1+r.Intn(900)), -17))
-			if !Avoid("min-cap-per-element") && r.Intn(4) == 0 {
+			if r.Intn(4) == 0 {
 				d.Set("c", Num(int64(1+r.Intn(9)), -18))
 			}
 			switch {

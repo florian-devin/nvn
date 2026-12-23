@@ -472,7 +472,7 @@ func TestSwapDuringComparisonReload(t *testing.T) {
 		load(t, s, "a", filepath.Join(fixtures, "param-tolerance/a/top.cir"))
 		load(t, s, "b", filepath.Join(fixtures, "schematic-vs-dspf/b"))
 		o := s.InitialOptions()
-		o.MinCap = 1e-15 // a reading option: the comparison re-reads both sides
+		o.Values["top_contributors"] = "7" // a reading option: the comparison re-reads both sides
 		started, err := s.Run(api.RunRequest{Options: o})
 		if err != nil {
 			t.Fatal(err)

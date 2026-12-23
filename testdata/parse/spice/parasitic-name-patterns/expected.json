@@ -132,6 +132,23 @@
               }
             ]
           }
+        ],
+        "exprs": [
+          {
+            "name": "c_1186",
+            "nets": [
+              "in",
+              "vss"
+            ],
+            "value": {
+              "raw": "'nosuch*2'",
+              "expr": "(nosuch*2)"
+            },
+            "m": {
+              "raw": ""
+            },
+            "loc": "0:9:1"
+          }
         ]
       },
       "loc": "0:3:1"
@@ -163,7 +180,7 @@
       "code": "EXPR-W-UNDEFINED",
       "severity": "warning",
       "side": "A",
-      "message": "parasitic capacitor c_1186: value \"'nosuch*2'\" could not be evaluated; capacitor ignored",
+      "message": "parasitic capacitor c_1186: undefined parameter nosuch; compared as a multiple of what is undefined",
       "loc": "0:9:1"
     }
   ]

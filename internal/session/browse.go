@@ -172,7 +172,7 @@ func (sb *sideBrowse) row(i int) api.SideDevice {
 	dev := &d.Devices[i]
 	out := api.SideDevice{ID: i, Path: dev.Path, Type: query.DeviceType(string(dev.Kind)), Model: dev.Model,
 		Pins: []api.SidePin{}, Params: []api.SideParam{}}
-	for _, p := range dev.Pins {
+	for _, p := range dev.Terminals() {
 		net := ""
 		if p.Net >= 0 {
 			net = d.Nets[p.Net].Name

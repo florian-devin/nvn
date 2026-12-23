@@ -131,6 +131,7 @@ type occurrence struct {
 	cell   string
 	prefix string
 	local  [2]string
+	mult   float64 // of the instance
 }
 
 // runRescan runs the three steps on side k for the flat pairs named
@@ -194,6 +195,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 	j.stage("locating")
 	var mu sync.Mutex
 	var occ []occurrence
+	var exprs []ir.Contributor
 	probe := map[string]map[string]bool{}
 	elaborate := func(cell string, ti []int) {
 		eo := compare.ElabOptions(co, s.cfg.Pool, d.Top, &po)
@@ -204,7 +206,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 			}
 			eo.Cell, eo.Leaves = c, true
 		}
-		eo.CapHook = func(c *ir.Subckt, prefix string, local, flat [2]string) {
+		eo.CapHook = func(c *ir.Subckt, prefix string, local, flat [2]string, mult float64) {
 			if perCell(&co) && cell != "" {
 				// Per-subcircuit mode: names are prefixed with the cell.
 				prefix = cell
@@ -213,13 +215,31 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 				t := &ts[i]
 				if t.keys[0][flat[0]] && t.keys[1][flat[1]] || t.keys[0][flat[1]] && t.keys[1][flat[0]] {
 					mu.Lock()
-					occ = append(occ, occurrence{cell: c.Path(), prefix: prefix, local: local})
+					occ = append(occ, occurrence{cell: c.Path(), prefix: prefix, local: local, mult: mult})
 					if probe[c.Name] == nil {
 						probe[c.Name] = map[string]bool{}
 					}
 					probe[c.Name][ir.KeyIn(local[0], c.Spectre)] = true
 					probe[c.Name][ir.KeyIn(local[1], c.Spectre)] = true
 					mu.Unlock()
+					return
+				}
+			}
+		}
+		// The capacitors whose value depends on the parameters of their
+		// cell are known here: the scan does not list them.
+		eo.ExprHook = func(flat [2]string, c ir.Contributor, f string) {
+			if perCell(&co) && cell != "" {
+				c.Name = cell + "." + c.Name
+			}
+			for _, i := range ti {
+				t := &ts[i]
+				if t.keys[0][flat[0]] && t.keys[1][flat[1]] || t.keys[0][flat[1]] && t.keys[1][flat[0]] {
+					if reduce.SameFactor(f, factor, co.EffectiveCapTolerance()) {
+						mu.Lock()
+						exprs = append(exprs, c)
+						mu.Unlock()
+					}
 					return
 				}
 			}
@@ -234,14 +254,14 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		}
 		byCell[t.cell] = append(byCell[t.cell], i)
 	}
-	if factor != "" {
-		bodies = nil
-	}
 	for _, c := range bodies {
 		elaborate(c, byCell[c])
 		if err := j.ctx.Err(); err != nil {
 			return nil, 0, false, err
 		}
+	}
+	if factor != "" {
+		occ = nil // values in farads: no file to read
 	}
 	// scan runs passes 1 and 2 on the files of p and returns the
 	// parasitic capacitors of the located pairs.
@@ -295,6 +315,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 					if o.prefix != "" {
 						c.Name = o.prefix + "." + c.Name
 					}
+					c.Value *= o.mult
 					out = append(out, c)
 				}
 			}
@@ -342,7 +363,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 				if err != nil {
 					return nil, 0, false, err
 				}
-				if int64(len(cs)+len(designed)) >= expected {
+				if int64(len(cs)+len(designed)+len(exprs)) >= expected {
 					for i := range cs {
 						cs[i].Loc = ex.origin(cs[i].Loc)
 					}
@@ -360,7 +381,7 @@ func (s *Session) runRescan(j *job, r *run, k int, targets [][2]string, factor s
 		}
 	}
 	// Designed capacitors, from the design.
-	contribs = append(contribs, designed...)
+	contribs = append(append(contribs, designed...), exprs...)
 	sort.SliceStable(contribs, func(a, b int) bool {
 		if x, y := math.Abs(contribs[a].Value), math.Abs(contribs[b].Value); x != y {
 			return x > y
@@ -389,7 +410,7 @@ func designedCaps(d *elab.Design, factor string, rel float64, pairs func(yield f
 	var out, near []ir.Contributor
 	for di := range d.Devices {
 		dev := &d.Devices[di]
-		if dev.Kind != ir.KindCap || len(dev.Pins) != 2 {
+		if dev.Kind != ir.KindCap || !dev.TwoNodes() {
 			continue
 		}
 		a, b := dev.Pins[0].Net, dev.Pins[1].Net

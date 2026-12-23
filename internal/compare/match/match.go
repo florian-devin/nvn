@@ -14,6 +14,7 @@ package match
 import (
 	"hash/fnv"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,6 +55,11 @@ type Options struct {
 	// resolved and checked by the caller: each device appears once.
 	DevicePairs      [][2]int32
 	PartialThreshold float64
+	// Ignored reports the parameters that are not compared, for a pair of
+	// models, and Default gives the value of a parameter that a device
+	// does not have: both only break ties, and may be nil.
+	Ignored func(name, modelA, modelB string) bool
+	Default func(kind ir.DeviceKind, name string) (float64, bool)
 	// Pool runs the linear parts (graph and labels) in parallel; nil runs
 	// on one worker.
 	Pool *parallel.Pool
@@ -148,6 +154,17 @@ type matcher struct {
 
 	// deferred: the last partial pass left ambiguous pairs waiting.
 	deferred bool
+
+	// log lists the classes to look at for tie-breaking, in the order
+	// they changed; every tie phase has its cursor in it. It is kept from
+	// the first tie-break on.
+	log     []int32
+	logging bool
+	cursor  [tiePhases]int
+
+	ignored map[[3]string]bool // cache of Options.Ignored
+	// named is set per side when a net is a port or a global.
+	named [2]bool
 }
 
 func hashString(s string) uint64 {
@@ -164,11 +181,16 @@ func splitmix(x uint64) uint64 {
 }
 
 // Label is the matching label of a device: kind, model key (unless
-// match_model is off) and pin-class counts.
+// match_model is off) and pin-class counts. The substrate and coupling
+// pins of a two-node device are left out: a device that lost one is
+// compared with its counterpart.
 func Label(dev *elab.Device, matchModel bool) string {
 	var buf [8]string
 	classes := buf[:0]
 	for _, p := range dev.Pins {
+		if p.Role == elab.RoleCoupled || p.Role == elab.RoleSub && dev.Kind != ir.KindBlackBox {
+			continue
+		}
 		classes = append(classes, p.ClassOf(dev.Kind))
 	}
 	sort.Strings(classes)
@@ -221,7 +243,6 @@ func Match(a, b *elab.Design, o Options) *Result {
 	m.refine()
 	for !m.cancelled() {
 		if m.tieBreak() > 0 {
-			m.refine()
 			continue
 		}
 		// When the last partial pass left ambiguous pairs waiting, the
@@ -394,25 +415,50 @@ func (m *matcher) build() {
 			m.nameB["d\x00"+p] = m.devB(int32(i))
 		}
 	}
+	for s, d := range []*elab.Design{m.a, m.b} {
+		for i := range d.Nets {
+			if n := &d.Nets[i]; n.Port || n.Global {
+				m.named[s] = true
+				break
+			}
+		}
+	}
 	for i := range m.b.Nets {
-		if nm := m.b.Nets[i].Norm; nm != "" {
+		if nm := m.b.Nets[i].Norm; nm != "" && !m.b.Nets[i].Placeholder {
 			m.nameB["n\x00"+nm] = m.netB(int32(i))
 		}
 	}
 }
 
+// net returns a net vertex.
+func (m *matcher) net(v int32) *elab.Net {
+	if m.isA(v) {
+		return &m.a.Nets[m.local(v)]
+	}
+	return &m.b.Nets[m.local(v)]
+}
+
+// fit reports whether two vertices may be paired without the user asking
+// for it. Ground is never paired with an internal net, unless the side of
+// that net names no port and no global net (REQ-CMP-048).
+func (m *matcher) fit(va, vb int32) bool {
+	if !m.isNet(va) {
+		return true
+	}
+	x, y, side := m.net(va), m.net(vb), 1
+	if y.Ground {
+		x, y, side = y, x, 0
+	}
+	return !x.Ground || y.Ground || y.Port || y.Global || !m.named[side]
+}
+
 func (m *matcher) name(v int32) string {
 	if m.isNet(v) {
-		var nm string
-		if m.isA(v) {
-			nm = m.a.Nets[m.local(v)].Norm
-		} else {
-			nm = m.b.Nets[m.local(v)].Norm
-		}
-		if nm == "" {
+		n := m.net(v)
+		if n.Norm == "" || n.Placeholder {
 			return ""
 		}
-		return "n\x00" + nm
+		return "n\x00" + n.Norm
 	}
 	if p := m.device(v).NormPath; p != "" {
 		return "d\x00" + p
@@ -434,7 +480,7 @@ func (m *matcher) anchors() [][3]int32 {
 	}
 	byNameA := map[string]int32{}
 	for i := range m.a.Nets {
-		if nm := m.a.Nets[i].Norm; nm != "" {
+		if nm := m.a.Nets[i].Norm; nm != "" && !m.a.Nets[i].Placeholder {
 			byNameA[nm] = m.netA(int32(i))
 		}
 	}
@@ -679,6 +725,12 @@ func (m *matcher) commit() {
 			x, y = y, x
 		}
 		m.frozen[c] = true
+		if !m.fit(x, y) {
+			// The two nets have the same place in the circuit but are not
+			// the same net: both stay unpaired, and the devices around
+			// them are compared as if they were at the same place.
+			continue
+		}
 		m.pair(x, y, Topology, 2, 1)
 		m.enqueue(c)
 	}
@@ -812,6 +864,9 @@ func (m *matcher) split(c int32, t []int32) {
 	}
 	for _, p := range parts {
 		m.changed = append(m.changed, p.c)
+		if m.logging && p.size > 1 {
+			m.log = append(m.log, p.c)
+		}
 	}
 }
 
@@ -840,87 +895,232 @@ func (m *matcher) commitPair(va, vb int32, meth Method, size int32, score float6
 	m.pair(va, vb, meth, size, score)
 }
 
-// tieBreak picks one pair in every class with equal counts on both sides
-// (> 1).
+// Phases of tie-breaking, from the ties that something decides to those
+// that nothing does.
+const (
+	tieNames  = iota // equal names
+	tieParams        // devices that their parameters tell apart
+	tieDevices
+	tieNets
+	tiePhases
+)
+
+// tied reports whether class c is a tie: the same number of vertices on
+// both sides, more than one.
+func (m *matcher) tied(c int32) bool {
+	return !m.frozen[c] && m.cntA[c] > 1 && 2*m.cntA[c] == m.end[c]-m.start[c]
+}
+
+// tieBreak pairs the vertices of the classes with equal counts on both
+// sides (> 1), one pair at a time: refinement runs after each, so that
+// what the pair decides around it is not decided again, differently, by
+// another tie. It returns the number of pairs made.
 func (m *matcher) tieBreak() int {
+	if !m.logging {
+		m.logging = true
+		for c := range m.start {
+			if !m.frozen[c] && m.end[c]-m.start[c] > 1 {
+				m.log = append(m.log, int32(c))
+			}
+		}
+	}
 	n := 0
-	nc := int32(len(m.start))
-	for c := int32(0); c < nc; c++ {
-		size := m.end[c] - m.start[c]
-		if m.frozen[c] || m.cntA[c] < 2 || 2*m.cntA[c] != size {
+	for p := 0; p < tiePhases; {
+		if m.cancelled() {
+			break
+		}
+		if m.cursor[p] == len(m.log) {
+			p++
 			continue
 		}
-		var as, bs []int32
-		for i := m.start[c]; i < m.end[c]; i++ {
-			v := m.elems[i]
-			if m.isA(v) {
-				as = append(as, v)
+		c := m.log[m.cursor[p]]
+		k := 0
+		if m.tied(c) {
+			if p == tieNames {
+				k = m.tieByName(c)
 			} else {
-				bs = append(bs, v)
+				k = m.tieOne(c, p)
 			}
 		}
-		va := as[0]
-		for _, v := range as {
-			if v < va {
-				va = v
-			}
+		if k == 0 {
+			m.cursor[p]++
+			continue
 		}
-		vb := int32(-1)
-		if nm := m.name(va); nm != "" {
-			if w, ok := m.nameB[nm]; ok && m.cls[w] == c {
-				vb = w
-			}
-		}
-		if vb < 0 {
-			best := math.Inf(1)
-			for _, w := range bs {
-				d := 0.0
-				if !m.isNet(va) {
-					d = Distance(m.device(va), m.device(w))
-				}
-				if d < best || d == best && w < vb {
-					best, vb = d, w
-				}
-			}
-		}
-		m.commitPair(va, vb, TieBreak, size/2, 1)
-		n++
-		if !m.isNet(va) {
-			m.st.Heuristic++
-		}
+		n += k
+		p = 0
 	}
 	m.st.TieBreaks += n
 	return n
 }
 
-// Distance is the parameter distance of two devices: the sum of relative
-// differences of numeric parameters present on both, plus one per
-// parameter that differs otherwise.
-func Distance(a, b *elab.Device) float64 {
+// members returns the vertices of a class, per side, in source order.
+func (m *matcher) members(c int32) (as, bs []int32) {
+	for _, v := range m.elems[m.start[c]:m.end[c]] {
+		if m.isA(v) {
+			as = append(as, v)
+		} else {
+			bs = append(bs, v)
+		}
+	}
+	slices.Sort(as)
+	slices.Sort(bs)
+	return as, bs
+}
+
+// breakTie commits a pair of a tied class and refines.
+func (m *matcher) breakTie(va, vb int32) {
+	m.commitPair(va, vb, TieBreak, m.cntA[m.cls[va]], 1)
+	m.refine()
+}
+
+// tieByName pairs the vertices of a class that have the same name, as long
+// as they are tied.
+func (m *matcher) tieByName(c int32) int {
+	n := 0
+	as, _ := m.members(c)
+	for _, va := range as {
+		nm := m.name(va)
+		if nm == "" || m.partner[va] >= 0 {
+			continue
+		}
+		vb, ok := m.nameB[nm]
+		if !ok || m.partner[vb] >= 0 || m.cls[va] != m.cls[vb] || !m.tied(m.cls[va]) || !m.fit(va, vb) {
+			continue
+		}
+		m.breakTie(va, vb)
+		n++
+		if m.cancelled() {
+			break
+		}
+	}
+	return n
+}
+
+// smallTie is the number of devices per side up to which the closest pair
+// of a class is looked for among all; in a larger class, the first device
+// of A chooses.
+const smallTie = 16
+
+// tieOne pairs two vertices of a class in one of the last phases; 0 when
+// the class is for another phase.
+func (m *matcher) tieOne(c int32, phase int) int {
+	net := m.isNet(m.elems[m.start[c]])
+	if net != (phase == tieNets) {
+		return 0
+	}
+	as, bs := m.members(c)
+	if net {
+		for _, va := range as {
+			for _, vb := range bs {
+				if m.fit(va, vb) {
+					m.breakTie(va, vb)
+					return 1
+				}
+			}
+		}
+		return 0
+	}
+	differ := false
+	for _, w := range bs[1:] {
+		if m.distance(m.device(bs[0]), m.device(w)) > 0 {
+			differ = true
+			break
+		}
+	}
+	if differ != (phase == tieParams) {
+		return 0
+	}
+	va, vb := as[0], bs[0]
+	if differ {
+		from := as
+		if len(as) > smallTie {
+			from = as[:1]
+		}
+		best := math.Inf(1)
+		for _, v := range from {
+			for _, w := range bs {
+				if d := m.distance(m.device(v), m.device(w)); d < best {
+					best, va, vb = d, v, w
+				}
+			}
+		}
+	}
+	m.breakTie(va, vb)
+	return 1
+}
+
+// oneSided is the distance of a parameter that only one device has, and
+// that has no default: less than a difference of values, which says more.
+const oneSided = 0.01
+
+// distance is the parameter distance of two devices: the sum of the
+// relative differences of their compared parameters, a missing one being
+// its default.
+func (m *matcher) distance(a, b *elab.Device) float64 {
 	d := 0.0
 	i, j := 0, 0
 	for i < len(a.Params) || j < len(b.Params) {
+		var x, y *elab.Param
 		switch {
 		case j >= len(b.Params) || i < len(a.Params) && a.Params[i].Name < b.Params[j].Name:
-			d++
+			x = &a.Params[i]
 			i++
 		case i >= len(a.Params) || b.Params[j].Name < a.Params[i].Name:
-			d++
+			y = &b.Params[j]
 			j++
 		default:
-			x, y := a.Params[i].Value, b.Params[j].Value
-			if x.IsNum && y.IsNum {
-				if den := math.Max(math.Abs(x.Num), math.Abs(y.Num)); den > 0 {
-					d += math.Abs(y.Num-x.Num) / den
-				}
-			} else if !reduce.Equal(x, y, 0) {
-				d += termDistance(x, y)
-			}
+			x, y = &a.Params[i], &b.Params[j]
 			i++
 			j++
 		}
+		p := x
+		if p == nil {
+			p = y
+		}
+		if m.skipped(p.Name, a.Model, b.Model) {
+			continue
+		}
+		var vx, vy ir.Value
+		if x == nil || y == nil {
+			if m.o.Default == nil {
+				d += oneSided
+				continue
+			}
+			def, ok := m.o.Default(a.Kind, p.Name)
+			if !ok {
+				d += oneSided
+				continue
+			}
+			vx, vy = p.Value, ir.Value{Num: def, IsNum: true}
+		} else {
+			vx, vy = x.Value, y.Value
+		}
+		if vx.IsNum && vy.IsNum {
+			if den := math.Max(math.Abs(vx.Num), math.Abs(vy.Num)); den > 0 {
+				d += math.Abs(vy.Num-vx.Num) / den
+			}
+		} else if !reduce.Equal(vx, vy, 0) {
+			d += termDistance(vx, vy)
+		}
 	}
 	return d
+}
+
+// skipped reports whether a parameter is not compared.
+func (m *matcher) skipped(name, modelA, modelB string) bool {
+	if m.o.Ignored == nil {
+		return false
+	}
+	k := [3]string{name, modelA, modelB}
+	v, ok := m.ignored[k]
+	if !ok {
+		if m.ignored == nil {
+			m.ignored = map[[3]string]bool{}
+		}
+		v = m.o.Ignored(name, modelA, modelB)
+		m.ignored[k] = v
+	}
+	return v
 }
 
 // termDistance is the distance of two values that are not both numbers:
@@ -996,13 +1196,13 @@ func Correspondence(a, b *elab.Device, partner func(elab.NetID) elab.NetID) []in
 // Score is the similarity of two devices: the fraction of pins whose nets
 // are paired with each other.
 func Score(a, b *elab.Device, partner func(elab.NetID) elab.NetID) float64 {
-	n := max(len(a.Pins), len(b.Pins))
+	n := max(len(a.Terminals()), len(b.Terminals()))
 	if n == 0 {
 		return 1
 	}
 	corr := Correspondence(a, b, partner)
 	ok := 0
-	for i, j := range corr {
+	for i, j := range corr[:len(a.Terminals())] {
 		if j >= 0 && a.Pins[i].Net >= 0 && partner(a.Pins[i].Net) == b.Pins[j].Net {
 			ok++
 		}
@@ -1173,7 +1373,7 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		for _, vb := range m.candidates(va, true) {
 			s := Score(m.device(va), m.device(vb), pf)
 			if s > 0 {
-				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), Distance(m.device(va), m.device(vb)), false})
+				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), m.distance(m.device(va), m.device(vb)), false})
 			}
 		}
 	}
@@ -1228,7 +1428,7 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 		same[i] = make([]bool, nb)
 		for j, vb := range bs {
 			s := Score(m.device(va), m.device(vb), pf)
-			d := Distance(m.device(va), m.device(vb))
+			d := m.distance(m.device(va), m.device(vb))
 			sc[i][j], ds[i][j], same[i][j] = s, d, m.sameName(va, vb)
 			any = any || s > 0
 			// Lexicographic order: score, then equal names, then
@@ -1372,7 +1572,7 @@ func (m *matcher) vote(commit bool) int {
 			continue
 		}
 		vb := m.netB(best)
-		if m.partner[vb] >= 0 || !m.active[vb] {
+		if m.partner[vb] >= 0 || !m.active[vb] || !m.fit(va, vb) {
 			continue
 		}
 		if commit {
@@ -1385,6 +1585,47 @@ func (m *matcher) vote(commit bool) int {
 	return n
 }
 
+// coupledNet returns the placeholder net that stands for an inductor in
+// the mutual inductances that name it, -1 without one.
+func (m *matcher) coupledNet(v int32) int32 {
+	dev := m.device(v)
+	n := len(dev.Pins)
+	if n == 0 || dev.Pins[n-1].Role != elab.RoleCoupled {
+		return -1
+	}
+	if m.isA(v) {
+		return m.netA(dev.Pins[n-1].Net)
+	}
+	return m.netB(dev.Pins[n-1].Net)
+}
+
+// coupledNets pairs the placeholder nets of the inductors as the inductors
+// are paired, whatever matching made of them: a mutual inductance is the
+// same when it couples the same inductors (REQ-CMP-047).
+func (m *matcher) coupledNets() {
+	each := func(f func(v, net int32)) {
+		for v := int32(0); v < m.nda+m.nna+m.ndb; v++ {
+			if !m.isNet(v) {
+				if n := m.coupledNet(v); n >= 0 {
+					f(v, n)
+				}
+			}
+		}
+	}
+	each(func(_, n int32) {
+		if p := m.partner[n]; p >= 0 {
+			m.partner[n], m.partner[p] = -1, -1
+		}
+	})
+	each(func(v, n int32) {
+		if w := m.partner[v]; m.isA(v) && w >= 0 {
+			if o := m.coupledNet(w); o >= 0 {
+				m.pair(n, o, Topology, 2, 1)
+			}
+		}
+	})
+}
+
 func (m *matcher) result() *Result {
 	for pass := 0; pass < 4; pass++ {
 		k := m.vote(false)
@@ -1393,6 +1634,7 @@ func (m *matcher) result() *Result {
 			break
 		}
 	}
+	m.coupledNets()
 	// A partial pair whose terminals all landed on counterpart nets in the
 	// end is a pair by connectivity; only the others depend on the
 	// heuristic.
@@ -1478,7 +1720,7 @@ func (m *matcher) closest(base, n int32, fromA bool) []int32 {
 		best := cand{a: -1, b: -1}
 		for _, w := range m.candidates(v, fromA) {
 			s := Score(m.device(v), m.device(w), pf)
-			c := cand{a: v, b: w, score: s, dist: Distance(m.device(v), m.device(w))}
+			c := cand{a: v, b: w, score: s, dist: m.distance(m.device(v), m.device(w))}
 			if s > 0 && (best.b < 0 || c.score > best.score || c.score == best.score && (c.dist < best.dist || c.dist == best.dist && c.b < best.b)) {
 				best = c
 			}

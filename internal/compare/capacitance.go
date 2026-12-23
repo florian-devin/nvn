@@ -2,6 +2,7 @@ package compare
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -92,7 +93,7 @@ func sideCaps(d *elab.Design, top int) capPairs {
 		pairs = append(pairs, c)
 	}
 	for _, dev := range d.Devices {
-		if dev.Kind != ir.KindCap || len(dev.Pins) != 2 {
+		if dev.Kind != ir.KindCap || !dev.TwoNodes() {
 			continue
 		}
 		val, factor, ok := reduce.CapTerm(&dev)
@@ -125,6 +126,22 @@ func sideCaps(d *elab.Design, top int) capPairs {
 			pairs = append(pairs, elab.CapPair{Nets: k})
 		}
 		addCap(&pairs[i], &dev, val)
+	}
+	for _, c := range d.SymCaps {
+		if c.Nets[0] == c.Nets[1] {
+			continue
+		}
+		fk := factorKey{c.Nets, c.Factor}
+		i, ok := facIdx[fk]
+		if !ok {
+			i = len(fac)
+			facIdx[fk] = i
+			fac = append(fac, factorPair{elab.CapPair{Nets: c.Nets}, c.Factor})
+		}
+		p := &fac[i].CapPair
+		p.Sum.Add(c.Coef)
+		p.Count++
+		p.Top = append(p.Top, ir.Contributor{Name: c.Name, Value: c.Coef, Loc: c.Loc})
 	}
 	for i := range pairs {
 		pairs[i].Top = elab.TrimTop(pairs[i].Top, top)
@@ -166,7 +183,7 @@ func capSide(d *elab.Design, p *elab.CapPair) *CapSide {
 // capacitance compares the net pairs of both sides and returns the total
 // capacitance of every net per side.
 func (c *Compare) capacitance(r *Result) [2][]float64 {
-	a, b, m := c.A.Design, c.B.Design, c.Match
+	a, b := c.A.Design, c.B.Design
 	pool := c.pool
 	if pool == nil {
 		pool = parallel.New(1)
@@ -180,6 +197,9 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 		}
 	})
 	pa, pb, ib := ca.num, cb.num, cb.numIdx
+	// The net pairs, with those of the nets that only capacitors reach.
+	netPairs := c.capOnlyNets(&ca, &cb, pool)
+	toB, toA := netPairs[0], netPairs[1]
 	totals := [2][]float64{make([]float64, len(a.Nets)), make([]float64, len(b.Nets))}
 	var sum CapSummary
 	var ta, tb ir.CapSum
@@ -209,7 +229,7 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 	used := make([]bool, len(pb))
 	for i := range pa {
 		p := &pa[i]
-		n0, n1 := m.NetA[p.Nets[0]], m.NetA[p.Nets[1]]
+		n0, n1 := toB[p.Nets[0]], toB[p.Nets[1]]
 		if n0 < 0 || n1 < 0 {
 			jobs[i] = job{a: i, b: -1, unmatched: true}
 			continue
@@ -228,7 +248,7 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 			continue
 		}
 		p := &pb[j]
-		n0, n1 := m.NetB[p.Nets[0]], m.NetB[p.Nets[1]]
+		n0, n1 := toA[p.Nets[0]], toA[p.Nets[1]]
 		if n0 < 0 || n1 < 0 {
 			jobs = append(jobs, job{a: -1, b: j, unmatched: true})
 			continue
@@ -262,7 +282,8 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 			rows[x] = CapRowOf(ra, rb, jb.unmatched, ground, "", rel, abs)
 		}
 	})
-	rows = append(rows, c.factorRows(ca, cb, rel)...)
+	rows = c.dropBelowMin(rows)
+	rows = append(rows, c.factorRows(ca, cb, toB, toA, rel)...)
 	for _, p := range ca.fac {
 		sum.CapsA += p.Count
 	}
@@ -281,11 +302,32 @@ func (c *Compare) capacitance(r *Result) [2][]float64 {
 	return totals
 }
 
+// dropBelowMin leaves out the net pairs whose capacitance is below min_cap
+// on both sides (REQ-CMP-035); the totals keep them.
+func (c *Compare) dropBelowMin(rows []CapRow) []CapRow {
+	c.belowMin = [2]int64{}
+	lim := c.Options.MinCap
+	if lim <= 0 {
+		return rows
+	}
+	return slices.DeleteFunc(rows, func(x CapRow) bool {
+		if math.Abs(x.CA) >= lim || math.Abs(x.CB) >= lim {
+			return false
+		}
+		for i, s := range []*CapSide{x.A, x.B} {
+			if s != nil {
+				c.belowMin[i] += s.Count
+			}
+		}
+		return true
+	})
+}
+
 // factorRows compares the net pairs whose values cannot be evaluated,
 // factor by factor: the pairs of A in order, then those of B only
 // (REQ-CMP-066).
-func (c *Compare) factorRows(ca, cb capPairs, rel float64) []CapRow {
-	a, b, m := c.A.Design, c.B.Design, c.Match
+func (c *Compare) factorRows(ca, cb capPairs, toB, toA []elab.NetID, rel float64) []CapRow {
+	a, b := c.A.Design, c.B.Design
 	var rows []CapRow
 	used := make([]bool, len(cb.fac))
 	// partner returns the nets of the pair on the other side.
@@ -305,14 +347,14 @@ func (c *Compare) factorRows(ca, cb capPairs, rel float64) []CapRow {
 	pair := make([]int, len(ca.fac))
 	for i := range ca.fac {
 		pair[i] = -1
-		if k, ok := partner(ca.fac[i].Nets, m.NetA); ok {
+		if k, ok := partner(ca.fac[i].Nets, toB); ok {
 			if j, found := cb.facIdx[factorKey{k, ca.fac[i].factor}]; found {
 				pair[i], used[j] = j, true
 			}
 		}
 	}
 	for i := range ca.fac {
-		k, ok := partner(ca.fac[i].Nets, m.NetA)
+		k, ok := partner(ca.fac[i].Nets, toB)
 		if pair[i] >= 0 || !ok {
 			continue
 		}
@@ -326,7 +368,7 @@ func (c *Compare) factorRows(ca, cb capPairs, rel float64) []CapRow {
 	for i := range ca.fac {
 		p := &ca.fac[i]
 		var rb *CapSide
-		k, ok := partner(p.Nets, m.NetA)
+		k, ok := partner(p.Nets, toB)
 		if ok {
 			if j := pair[i]; j >= 0 {
 				rb = capSide(b, &cb.fac[j].CapPair)
@@ -342,7 +384,7 @@ func (c *Compare) factorRows(ca, cb capPairs, rel float64) []CapRow {
 		}
 		p := &cb.fac[j]
 		var ra *CapSide
-		k, ok := partner(p.Nets, m.NetB)
+		k, ok := partner(p.Nets, toA)
 		if ok {
 			ra = empty(a, k)
 		}
@@ -385,8 +427,6 @@ func CapRowOf(ra, rb *CapSide, unmatched, ground bool, factor string, rel, abs f
 	if factor != "" && rb != nil && rb.Count > 0 {
 		x.Removed = false // 3*number → 0*number
 	}
-	if !unmatched {
-		x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
-	}
+	x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
 	return x
 }

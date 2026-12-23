@@ -178,7 +178,7 @@
     },
     "capacitance": {
       "pairs": 1,
-      "outside": 0,
+      "outside": 1,
       "caps_a": 1,
       "caps_b": 0,
       "total_a": 1e-12,
@@ -449,7 +449,7 @@
       "c_a": 1e-12,
       "c_b": 0,
       "delta": -1,
-      "outside": false,
+      "outside": true,
       "unmatched": true
     }
   ],

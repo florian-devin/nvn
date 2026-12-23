@@ -50,6 +50,7 @@ func Run(d *elab.Design, o Options) Stats {
 		o.Pool = parallel.New(1)
 	}
 	var st Stats
+	foldMultipliers(d, o)
 	if o.DropShorted {
 		st.Shorted = dropShorted(d)
 	}
@@ -81,11 +82,37 @@ func Run(d *elab.Design, o Options) Stats {
 	return st
 }
 
+// foldMultipliers writes the multiplier of the devices that merging would
+// fold into the value of one device, so that a capacitor with m = 2 is
+// equal to the two capacitors it stands for even when only one side has
+// something to merge: c × m, r / m (REQ-CMP-030, REQ-CMP-031).
+func foldMultipliers(d *elab.Design, o Options) {
+	shards := parallel.Shards(len(d.Devices), 4096)
+	o.Pool.For(len(shards), func(si int) {
+		for i := shards[si][0]; i < shards[si][1]; i++ {
+			dev := &d.Devices[i]
+			if dev.Parasitic {
+				continue
+			}
+			switch dev.Kind {
+			case ir.KindCap:
+				if v, ok := normalize.Get(dev, "m"); o.MergeCaps && ok && !(v.IsNum && v.Num == 1) {
+					mergeCaps([]*elab.Device{dev})
+				}
+			case ir.KindRes:
+				if m, ok := mult(dev); (o.MergeSeriesR || o.MergeParallelR) && ok && m != 1 && m != 0 {
+					mergeRes([]*elab.Device{dev})
+				}
+			}
+		}
+	})
+}
+
 func dropShorted(d *elab.Design) int {
 	kept := d.Devices[:0]
 	n := 0
 	for _, dev := range d.Devices {
-		if len(dev.Pins) >= 2 && allSame(dev.Pins) {
+		if allSame(&dev) {
 			n++
 			continue
 		}
@@ -95,13 +122,26 @@ func dropShorted(d *elab.Design) int {
 	return n
 }
 
-func allSame(ps []elab.Pin) bool {
-	for _, p := range ps[1:] {
-		if p.Net != ps[0].Net || p.Net < 0 {
+// allSame reports whether the terminals of a device are all on one net.
+// The substrate and coupling pins of a two-node device do not count, and
+// a black box that holds more than what its ports show is not shorted
+// (REQ-CMP-027).
+func allSame(dev *elab.Device) bool {
+	if dev.Opaque {
+		return false
+	}
+	n, net := 0, elab.NoNet
+	for _, p := range dev.Pins {
+		if p.Role == elab.RoleCoupled || p.Role == elab.RoleSub && dev.Kind != ir.KindBlackBox {
+			continue
+		}
+		if p.Net < 0 || n > 0 && p.Net != net {
 			return false
 		}
+		net = p.Net
+		n++
 	}
-	return true
+	return n >= 2
 }
 
 func netPair(dev *elab.Device) [2]elab.NetID {
@@ -114,7 +154,7 @@ func netPair(dev *elab.Device) [2]elab.NetID {
 
 func pairKey(dev *elab.Device) string {
 	p := netPair(dev)
-	return dev.ModelKey + "\x00" + strconv.Itoa(int(p[0])) + "," + strconv.Itoa(int(p[1]))
+	return dev.ModelKey + "\x00" + strconv.Itoa(int(p[0])) + "," + strconv.Itoa(int(p[1])) + "," + strconv.Itoa(int(dev.Sub()))
 }
 
 func value(dev *elab.Device, name string) (float64, bool) {
@@ -138,7 +178,7 @@ func mergeParallel(d *elab.Design, sel func(*elab.Device) (string, bool), merge 
 	var order []string
 	for i := range d.Devices {
 		dev := &d.Devices[i]
-		if len(dev.Pins) != 2 {
+		if !dev.TwoNodes() {
 			continue
 		}
 		group, ok := sel(dev)
@@ -317,7 +357,7 @@ func mergeSeries(d *elab.Design) int {
 	}
 	isR := func(i int) bool {
 		dev := &d.Devices[i]
-		return dev.Kind == ir.KindRes && !dev.Parasitic && len(dev.Pins) == 2
+		return dev.Kind == ir.KindRes && !dev.Parasitic && dev.TwoNodes()
 	}
 	for id, u := range uses {
 		nt := &d.Nets[id]
@@ -325,7 +365,7 @@ func mergeSeries(d *elab.Design) int {
 			continue
 		}
 		a, b := u[0], u[1]
-		if !isR(a) || !isR(b) || d.Devices[a].ModelKey != d.Devices[b].ModelKey {
+		if !isR(a) || !isR(b) || d.Devices[a].ModelKey != d.Devices[b].ModelKey || d.Devices[a].Sub() != d.Devices[b].Sub() {
 			continue
 		}
 		ra, rb := find(a), find(b)
@@ -364,7 +404,7 @@ func mergeSeries(d *elab.Design) int {
 				break
 			}
 			sum += rv / m
-			for _, p := range d.Devices[i].Pins {
+			for _, p := range d.Devices[i].Pins[:2] {
 				if count[p.Net] == 0 {
 					seen = append(seen, p.Net)
 				}
