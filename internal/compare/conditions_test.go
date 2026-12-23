@@ -276,6 +276,27 @@ func TestConditionOnParameterItSets(t *testing.T) {
 	for k, w := range map[string]string{"1": "3u", "5": "5u", "9": "8u"} {
 		checkPair(t, "clamp "+k, src("k="+k, clamp, ""), flat(w), 0, 0, "")
 	}
+	// Whatever the order in which the block sets them, or the branch.
+	two := func(then, elseif, end string) string {
+		return header + ".subckt cell a b w=0.5u nf=9 z='w*nf'\n.if (w<1u && z<100u)\n" + then + "\n.elseif (w<3u)\n" + elseif + "\n.else\n" + end +
+			"\n.endif\nM1 a b 0 0 nch w='w*nf' l=1u\n.ends\nX1 p q cell\nX2 q r cell w=2u\nX3 r s cell w=4u\n"
+	}
+	three := func(w1, w2, w3 string) string {
+		return header + "M1 p q 0 0 nch w=" + w1 + " l=1u\nM2 q r 0 0 nch w=" + w2 + " l=1u\nM3 r s 0 0 nch w=" + w3 + " l=1u\n"
+	}
+	for _, then := range []string{".param nf=3\n.param w=1u", ".param w=1u\n.param nf=3", ".param nf=3 w=1u"} {
+		// An instance that sets w keeps its value.
+		checkPair(t, "two parameters", two(then, ".param nf=5", ".param nf=2"), three("3u", "10u", "8u"), 0, 0, "")
+		checkPair(t, "two parameters, changed", two(then, ".param nf=5", ".param nf=2"), two(strings.Replace(then, "nf=3", "nf=4", 1), ".param nf=5", ".param nf=2"), 1, 0, "")
+	}
+	checkPair(t, "later branch", two(".param nf=3", ".param w=7u", ".param w=8u nf=2"), three("1.5u", "18u", "8u"), 0, 0, "")
+	// The value without the block follows what another branch sets.
+	follows := func(def string) string {
+		return header + ".subckt cell a b m=2 w=1u nf='w*3e6'\n.if (m==1)\n.param nf=7\n.elseif (nf<4)\n.param w=2u\n.endif\n" + def + "M1 a b 0 0 nch w='nf*1u' l=1u\n.ends\nX1 p q cell\n"
+	}
+	checkPair(t, "follows", follows(""), flat("6u"), 0, 0, "")
+	bare := ".if (k)\n.param j=3\n.param k=0\n.endif\n.if (j==3)\n.param k=6\n.endif\n"
+	checkPair(t, "bare name", src("k=1 j=0", bare, ""), flat("6u"), 0, 0, "")
 	// Many branches, and many blocks that set the same parameter.
 	var elseifs, blocks strings.Builder
 	elseifs.WriteString(".if (k==0)\n.param k=1\n")

@@ -219,21 +219,25 @@ func (n *Node) Calls(fn func(name string)) {
 }
 
 // Replace returns n with each identifier for which fn gives a node replaced
-// by that node. n is not changed.
+// by that node. n is not changed, and what holds no such identifier is
+// shared with it, not copied.
 func (n *Node) Replace(fn func(name string) *Node) *Node {
 	if n.Op == OpIdent {
 		if x := fn(n.Name); x != nil {
 			return x
 		}
 	}
-	if len(n.Args) == 0 {
+	args := make([]*Node, len(n.Args))
+	changed := false
+	for i, a := range n.Args {
+		args[i] = a.Replace(fn)
+		changed = changed || args[i] != a
+	}
+	if !changed {
 		return n
 	}
 	m := *n
-	m.Args = make([]*Node, len(n.Args))
-	for i, a := range n.Args {
-		m.Args[i] = a.Replace(fn)
-	}
+	m.Args = args
 	return &m
 }
 

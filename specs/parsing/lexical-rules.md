@@ -94,7 +94,9 @@ rules (REQ-PAR-027):
   block, also through other parameters: with `w='k*1u'`, the block
   `.if (w<1u)` / `.param k=2` / `.endif` tests the first `w`. Limit: a
   condition that reaches the parameter through one defined after the block,
-  or through a function, is a cycle, reported with `LEX-W-CONDITION`.
+  through a function, or through an expression that an earlier branch
+  replaced, can be a cycle, reported with `LEX-W-CONDITION`. The order in
+  which a branch sets its parameters does not matter.
 - Limit: a model, a function, a nested subcircuit, a global net, a
   connection or a `scale` option defined in such a branch is used by every
   instance, whatever its branch, and the last definition of a name wins.

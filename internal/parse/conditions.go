@@ -192,10 +192,10 @@ func (a *assembler) inBranch(it *item.Item, what string) {
 	}
 }
 
-// dependents adds to set the parameters of the cell that are defined from
-// those it holds, with the values these had: in w='k*1u', w too is what it
-// was before k was set. Those of done already have theirs.
-func dependents(s *ir.Subckt, set, done map[string]*expr.Node) {
+// dependents adds to the values before a block those of the parameters of
+// the cell defined from the ones it holds: in w='k*1u', w too is what it
+// was before k was set.
+func dependents(s *ir.Subckt, before map[string]*expr.Node) {
 	last := map[string]ir.ParamDef{}
 	for _, q := range s.Params {
 		last[ir.KeyIn(q.Name, s.Spectre)] = q
@@ -204,19 +204,17 @@ func dependents(s *ir.Subckt, set, done map[string]*expr.Node) {
 		more = false
 		for _, k := range sortedKeys(last) {
 			q := last[k]
-			if set[k] != nil || done[k] != nil || q.Default.IsNum || q.Default.Expr == nil {
+			if before[k] != nil || q.Default.IsNum || q.Default.Expr == nil {
 				continue
 			}
-			if q.Default.Expr.Uses(func(name string) bool { return set[ir.KeyIn(name, s.Spectre)] != nil }) {
-				set[k] = &expr.Node{Op: expr.OpBefore, Name: q.Name}
+			if q.Default.Expr.Uses(func(name string) bool { return before[ir.KeyIn(name, s.Spectre)] != nil }) {
+				before[k] = &expr.Node{Op: expr.OpBefore, Name: q.Name, Prev: q.Default.Expr}
 				more = true
 			}
 		}
 	}
-	for k, n := range set {
-		if n.Prev == nil {
-			n.Prev = valuesBefore(last[k].Default.Expr, set, s.Spectre)
-		}
+	for _, n := range before {
+		n.Prev = valuesBefore(n.Prev, before, s.Spectre)
 	}
 }
 
@@ -324,22 +322,27 @@ func (a *assembler) guard(s *ir.Subckt, p ir.ParamDef) ir.ParamDef {
 			}
 		}
 	}
-	before := &expr.Node{Op: expr.OpBefore, Name: p.Name, Prev: prev}
 	var conds []*expr.Node
 	for _, o := range a.conds {
 		if o.scope != s {
 			continue
 		}
 		if o.before[key] == nil {
-			set := map[string]*expr.Node{key: before}
-			dependents(s, set, o.before)
+			o.before[key] = &expr.Node{Op: expr.OpBefore, Name: p.Name, Prev: prev}
+			dependents(s, o.before)
 			for _, br := range o.block.Branches {
-				if br.Expr != nil {
-					br.Expr = valuesBefore(br.Expr, set, s.Spectre)
+				if br.Expr == nil {
+					continue
 				}
-			}
-			for k, n := range set {
-				o.before[k] = n
+				// Changed in place: the parameters already set in the block
+				// are defined with this node.
+				switch n := valuesBefore(br.Expr, o.before, s.Spectre); {
+				case n == br.Expr:
+				case n.Op == expr.OpBefore:
+					*br.Expr = expr.Node{Op: expr.OpPlus, Args: []*expr.Node{n}}
+				default:
+					*br.Expr = *n
+				}
 			}
 		}
 		last := len(o.block.Branches) - 1
@@ -355,9 +358,9 @@ func (a *assembler) guard(s *ir.Subckt, p ir.ParamDef) ir.ParamDef {
 	if len(conds) == 0 {
 		return p
 	}
-	other := before
-	if prev.Op == expr.OpNum {
-		other = prev
+	other := prev
+	if prev.Op != expr.OpNum {
+		other = &expr.Node{Op: expr.OpBefore, Name: p.Name, Prev: prev}
 	}
 	n := &expr.Node{Op: expr.OpCond, Args: []*expr.Node{all(conds), node(p.Default), other}}
 	p.Default = ir.Value{Raw: n.Short(), Expr: n}
