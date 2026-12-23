@@ -27,6 +27,7 @@ var Known = map[string]string{
 	"ground-renamed":      "ground without a counterpart is paired with any net that has the same devices",
 	// Differences that nvn reports between equal circuits.
 	"tie-break":             "ties of devices and of their nets are broken independently in symmetric circuits",
+	"default-in-tie":        "a default written on one device (m=1) outweighs w, l or the value when parallel devices are paired",
 	"cap-mult-merge":        "a capacitor or resistor with m is not equal to the same value in two",
 	"blackbox-port-case":    "black boxes whose port names differ in case do not match",
 	"cdl-model-after-param": "CDL: $[model] after name=value is read as part of the value",

@@ -3,6 +3,7 @@ package synth
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 	"strings"
 )
 
@@ -111,7 +112,7 @@ func MoveParams(r *rand.Rand, n *Netlist) {
 func WriteDefaults(r *rand.Rand, n *Netlist) {
 	n.Walk(func(c *Cell) {
 		for _, d := range c.Devs {
-			if r.Intn(2) == 0 {
+			if !Avoid("default-in-tie") && r.Intn(2) == 0 {
 				continue
 			}
 			if _, ok := d.Get("m"); !ok && !d.Kind.fixed() {
@@ -314,6 +315,9 @@ func Wrap(r *rand.Rand, n *Netlist) {
 		return
 	}
 	id := len(n.Cells)
+	for slices.ContainsFunc(n.Cells, func(c *Cell) bool { return c.Name == fmt.Sprintf("wrapped%d", id) }) {
+		id++
+	}
 	w := &Cell{Name: fmt.Sprintf("wrapped%d", id), Devs: in, Params: append([]Param{}, c.Params...)}
 	outside := map[string]bool{}
 	for _, p := range c.Ports {
