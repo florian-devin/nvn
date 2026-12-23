@@ -97,7 +97,7 @@
 | `mos_width_convention` | `total` \| `per_finger` (+ per-model overrides in `per_finger_models`, a list of model globs) | `total` | [normalisation](../comparison/normalization.md#effective-mos-size) |
 | `apply_scale` | bool | `true` | [values](../parsing/values-units-expressions.md#geometry-scaling) |
 | `parasitic_resistors` | `fold` \| `keep` | `fold` | [reduction](../comparison/reduction.md) |
-| `min_cap` | value | `0` | reduction |
+| `min_cap` | value | `0` | [capacitance](../comparison/capacitance.md#small-net-pairs) |
 | `drop_shorted_devices` | bool | `true` | reduction |
 | `merge_caps` | bool | `true` | reduction |
 | `merge_series_r`, `merge_parallel_r` | bool | `false` | reduction |

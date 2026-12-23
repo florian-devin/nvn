@@ -68,9 +68,10 @@ C2 BL:2 BLB:3 0.11f
 
 After the net sections, element lines describe devices and instances. The
 instance section starts at a comment line `* Instance Section` (any case)
-or at the first `M`, `X`, `D`, `Q` or `J` element after a net section;
-R, C and L elements after that are designed unless another parasitic rule
-applies. Their
+or at the first `M`, `X`, `D`, `Q` or `J` element after a net section, or at
+an `R`, `C` or `L` element on its own instance pins (`C1 C1:PLUS C1:MINUS`).
+`R`, `C` and `L` elements after that are designed, whatever their names and
+nodes ([REQ-PAR-035](../device-classification.md#parasitic-elements)). Their
 nodes are the instance-pin nodes declared in `*|I` records
 (`XI0/MN12:D`), so after folding each device pin lands on its net.
 

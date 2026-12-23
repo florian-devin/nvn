@@ -92,6 +92,8 @@ macro-models use the per-finger convention.
   DSPF `*|GROUND_NET`; shorts are `.connect` pairs and `shorts`, looked up
   among the top-level nets. Capacitance pairs are re-keyed after merging;
   pairs that become intra-net are dropped and counted.
+- The ports of a black box are matched without case when names are folded,
+  unless two of its ports differ only by case.
 - Parameter names are lower-cased except on Spectre devices; the
   positional value becomes `r`, `c`, `l`, `area` (diode) or `value`.
 - With `merge_parallel_mos` on, every MOS device is rewritten through its

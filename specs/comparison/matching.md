@@ -20,6 +20,9 @@ share a class too ([REQ-PAR-037](../parsing/device-classification.md#pin-roles-a
   no `model_map` exists). A pair whose models differ then lists `model` as
   a changed parameter ([parameter diff](parameter-diff.md)). The Load
   screen sets it with the *Match model names* switch.
+- The substrate pin of a resistor, capacitor, inductor or diode is not part
+  of the label either: a device that has lost it is compared with its
+  counterpart, with a connection difference.
 - Parameters are **not** part of labels: a resized device still matches its
   counterpart. They are used only to break ties.
 
@@ -39,7 +42,35 @@ the Load screen:
 | `device_map` | user pairs | Always anchors ([manual device pairs](#manual-device-pairs)). |
 
 Nets that are anchors on one side but have no counterpart are matched by
-topology like any other net and reported in the *Net mapping* view.
+topology like any other net and reported in the *Net mapping* view, except
+ground:
+
+- **REQ-CMP-048** A ground net MUST NOT be paired by topology, tie-breaking
+  or vote with an internal net of the other side: a bulk that leaves ground
+  for a floating net is a difference. Ground may be paired with a port or a
+  global net (`0` on one side, a port `vss` on the other), with any net
+  when the other side names no port and no global net, and with the net
+  that `net_map` gives. The devices around the two nets are still matched
+  as if the nets were at the same place, so that each one shows its own
+  connection difference.
+
+## Mutual inductances
+
+- **REQ-CMP-047** A mutual inductance MUST be compared by the inductors that
+  it couples, in any order, as well as by its coupling. Each inductor it
+  names is a pin (`l1`, `l2`, …), which is on the net of its counterpart
+  when the two inductors are paired. An inductor is looked up in the cell
+  instance of the mutual inductance; a name that no inductor has is
+  compared as a parameter (`inductor1`, …).
+- The inductors themselves do not change status: a coupling that one side
+  does not have is one difference, on the mutual inductance.
+
+## Substrates
+
+- **REQ-CMP-049** The substrate net of resistors, capacitors, inductors and
+  diodes (CDL `$SUB=`) MUST be compared as a pin. When a side has devices of
+  a kind and model and gives none of them a substrate, as SPICE netlists do,
+  that pin is left out on the other side, and `CMP-I-SUBSTRATE` says so.
 
 ## Manual device pairs
 
@@ -109,9 +140,11 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
 4. **Stop rule for a phase.** When a round commits nothing and the partition
    no longer splits, go to tie-breaking.
 5. **Break ties.** For classes with equal counts on both sides (> 1, i.e.
-   symmetric structures such as bit slices), pick one pair per class with the
-   ordering below, commit it, and resume step 2. Independent classes are
-   tie-broken in the same pass to bound the number of passes.
+   symmetric structures such as bit slices), pick **one** pair with the
+   ordering below, commit it, and resume step 2 before the next one: a
+   second choice made at the same time could contradict the first. The
+   classes that hold equal names come first, then the devices that their
+   parameters tell apart, then the other devices, then the nets.
 6. **Partial pairing.** When no class can be committed or tie-broken, classes
    with unequal counts are resolved by a local assignment (Hungarian algorithm
    on classes of up to 64 × 64, greedy above) using the similarity score below;
@@ -134,8 +167,10 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
 1. More already-paired neighbours in common.
 2. Equal normalised name (always allowed as a tie-breaker, even with
    `ignore_instance_names`).
-3. Smaller parameter distance (sum of relative differences of compared
-   parameters).
+3. Smaller parameter distance: the sum of the relative differences of the
+   compared parameters. A parameter that one device does not have counts as
+   its default (`param_defaults`); without a default it weighs less than any
+   real difference of values (0.01).
 4. Source order on side A, then on side B (deterministic).
 
 ### Similarity score (partial pairing and closest candidate)
@@ -195,9 +230,11 @@ both sides (A and B vertices together), so that a colour is a class and
   without pins take no part in matching and are not reported.
 - Heuristic pairs (tie-break, partial) give each vertex a frozen class of
   its own; the two classes are linked and refine as one colour.
-- Tie-breaking takes the A vertex with the smallest index, then the B
-  vertex of the class with the same normalised name, else the smallest
-  parameter distance, else the smallest index. Criterion 1 (paired
+- Tie-breaking looks at the classes that changed since it last did, one
+  cursor per kind of tie, so that its cost does not depend on the number
+  of classes. Without equal names, it takes the closest pair of a class of
+  at most 16 devices per side, else the A vertex with the smallest index
+  and its closest B vertex. Criterion 1 (paired
   neighbours in common) is not evaluated: in a stable partition every
   member of a class has the same neighbour colours, so it always ties.
 - Partial pairing groups unpaired devices by label. Groups of up to

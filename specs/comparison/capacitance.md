@@ -10,10 +10,16 @@ net pairs gained or lost capacitance?".
 ## Aggregation (per side)
 
 - Inputs: all capacitors — designed and parasitic — after
-  [folding](reduction.md#1-parasitic-folding) and small-cap removal.
+  [folding](reduction.md#1-parasitic-folding).
 - **REQ-CMP-060** For every unordered pair of distinct nets `{n1, n2}`, nvn
   MUST compute `ΣC = Σ c × m` over the capacitors between them and their count.
   Orientation is ignored (`BL–BLB` ≡ `BLB–BL`).
+  - An instance with `m = k` stands for `k` copies of its cell: the
+    capacitors of the cell count `k` times.
+  - The `c` and `m` of a parasitic capacitor may depend on the parameters
+    of its cell. They are then evaluated for each instance, during
+    elaboration (REQ-PAR-022); such capacitors are kept one by one in the
+    parsed netlist, not aggregated.
 - Capacitors to a ground net give the pair `{net, ground}`.
 - Aggregation is streamed during parsing for parasitic capacitors
   ([streaming reduction](reduction.md#streaming-reduction)); designed
@@ -61,9 +67,33 @@ net pairs gained or lost capacitance?".
   the net pairs from [matching](matching.md).
 - A pair whose nets are paired but which has capacitors on one side only is
   compared with `ΣC = 0` on the other side (shown as "new" or "removed").
-- A pair involving an unpaired net is listed with the net marked *unmatched*
-  and is not counted as "outside tolerance" (the net difference is reported
-  in the *Net mapping* view).
+- **REQ-CMP-067** A pair involving an unpaired net MUST be compared with
+  `ΣC = 0` on the other side, like any other pair, and be outside tolerance
+  accordingly: capacitance that one side alone has is a difference. It is
+  listed with the net marked *unmatched*.
+- Nets that **only capacitors reach**, such as floating fill shapes, take no
+  part in matching, which follows devices. They are paired here, for this
+  analysis only, by their capacitance to nets already paired:
+  1. nets with exactly the same capacitance to the same neighbours, up to
+     four capacitors away, those with equal names first; the neighbours
+     that go with a pair are paired with it;
+  2. then the nets whose capacitance is the closest, with at most half of
+     it different: the clear choices first, since they tell the nets around
+     them apart, then the others. Each net is compared with a bounded
+     number of candidates.
+
+  A port is only paired with a port, and ground and global nets never in
+  this way. Nets with other names thus give no difference by themselves.
+
+## Small net pairs
+
+- **REQ-CMP-035** `min_cap` (default `0`, preset *Schematic vs post-layout*:
+  `0.01f`) applies to the **sum** of a net pair: a pair whose `ΣC` is below
+  it on both sides is not listed and is no difference. Capacitors are never
+  dropped one by one, since many small ones add up. The totals (per side,
+  per net) keep every capacitor. The side summary counts the capacitors of
+  the pairs left out (`caps_below_min_cap`). Pairs with a
+  [factor](#values-that-cannot-be-evaluated) are always listed.
 
 ## Comparison
 

@@ -19,7 +19,7 @@ Differences from [generic SPICE](spice-generic.md).
 | `.subckt name ports… PARAM: p=v…` | `PARAM:` (and `PARAMS:`) introduce default parameters. |
 | `X… nodes… name PARAM: p=v…` | Instance parameters after `PARAM:`; plain `p=v` also accepted. |
 | `.connect n1 n2` | Net short: `n1` and `n2` become aliases of one net. |
-| `.lib "file" [section]` | Include section, or the whole file when no section is given. `KEY=` forms are accepted and the key ignored. |
+| `.lib "file" [section]` | Include section, or the whole file when no section is given. `KEY=` forms are accepted and the key ignored. A bare name whose `.endl` follows (`.lib tt` … `.endl`) defines a section, as in the other dialects. |
 | `.include "file"` | Include. |
 | `.addlib [n] dir` | `PAR-W-UNSUPPORTED` in v1 (automatic subckt lookup by directory). |
 | `.global` | Global nets. |

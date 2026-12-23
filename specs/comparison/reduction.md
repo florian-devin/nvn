@@ -63,8 +63,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
     their values summed per candidate ([resistance per net](resistance.md));
   - `network` resistors are recorded as compact node-ID pairs for the
     union-find that runs once parsing is complete;
-  - capacitors at or above `min_cap` are added to the chunk's aggregates per
-    net pair ([capacitance](capacitance.md)).
+  - capacitors are added to the chunk's aggregates per net pair
+    ([capacitance](capacitance.md)).
 - A capacitor endpoint that cannot be resolved inside its chunk (for example
   an instance-pin node declared in a later DSPF section) is kept as a compact
   deferred record and resolved after all chunks are merged.
@@ -86,7 +86,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   Resistors whose ends share a candidate are only counted (`same_net` in
   the aggregates). A capacitor
   whose value is an expression is kept as a deferred record and evaluated
-  with the side's parameters.
+  with the side's parameters; one that depends on the parameters of its
+  cell is evaluated at elaboration, for each instance (`exprs` in the IR).
 - Folding runs once the side is read, per subcircuit body and in parallel
   over bodies: DSPF membership maps instance pins, ports and remembered
   sub-nodes to their net; resistor edges are processed in source order with
@@ -102,15 +103,24 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 
 ## 2. Small capacitors
 
-- `min_cap` (default `0`, preset *Schematic vs post-layout*: `0.01f`): parasitic
-  capacitors below this value are dropped before aggregation. Designed
-  capacitors are never dropped by this rule.
+- `min_cap` does not drop capacitors: it leaves small net pairs out of the
+  [capacitance analysis](capacitance.md#small-net-pairs) (REQ-CMP-035).
+  Up to 1.6 it dropped parasitic capacitors one by one while parsing, which
+  hid the sum of many small ones.
+- In `nvn parse`, `netlist.min_cap` leaves out the net pairs of a cell whose
+  sum is below it.
 
 ## 3. Shorted devices
 
 - `drop_shorted_devices` (default on): devices whose pins all connect to the
   same net after folding (typical layout dummies) are removed and counted in
-  the summary. They are listed in the diagnostics drawer.
+  the summary. They are listed in the diagnostics drawer. The substrate net
+  of a resistor, capacitor, inductor or diode does not count.
+- **REQ-CMP-036** In per-subcircuit modes, an instance whose ports are all on
+  one net MUST NOT be dropped when its cell holds more than its ports show:
+  a device on an internal or global net, or one that this rule never drops,
+  in the cell or in the cells below it. A black box without a definition or
+  with an empty one is a device like any other.
 
 ## 4. Merge capacitors per net pair
 
@@ -120,6 +130,9 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   they have the same [factor](capacitance.md#values-that-cannot-be-evaluated)
   (REQ-CMP-066): `3*number` and `1*number` in parallel become `4*number`.
   Capacitors with different factors stay separate devices.
+- A designed capacitor that has nothing to merge with is rewritten too:
+  `c × m`, then `m = 1`. One with `m = 2` is thus equal to the two
+  capacitors that the other side writes.
 - Parasitic capacitors are always aggregated per net pair in the
   [capacitance analysis](capacitance.md), independently of this option.
 
@@ -134,6 +147,8 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
 - `merge_parallel_r` (default off): designed resistors with the same model
   between the same two nets become one resistor with
   `r = 1 / Σ(m / rᵢ)`.
+- With `merge_series_r` or `merge_parallel_r` on, a resistor alone is
+  rewritten to `r / m`, then `m = 1`.
 
 ## 7. Merge parallel MOS
 

@@ -136,7 +136,7 @@ id node1 node2 value
   key) is used. When another section's sum differs from it by more than
   0.1 %, `SPEF-W-COUPLING-MISMATCH` is raised. The parasitic summary
   counts the capacitors left out as `mirrored` (also those below
-  `min_cap`: only the used listing counts toward `below_min_cap`). *show all* lists the same
+  `min_cap`: only the used listing counts). *show all* lists the same
   capacitors.
 - Reduced nets (`*R_NET`, `*R_PNET`) raise `PAR-W-UNSUPPORTED` once per
   file and are skipped up to their `*END`; so are hierarchical SPEF

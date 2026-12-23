@@ -16,7 +16,8 @@ Differences from [generic SPICE](spice-generic.md).
 - `*.` lines are **directives**, not comments (table below).
 - `$` extensions on element lines are parsed before the inline-comment rule:
   `$[name]`, `$.MODEL=name`, `$SUB=net`, `$W=…`, `$L=…`, `$X=…`, `$Y=…`,
-  `$D=…`, `$T=…`. Any other `$` (white-space preceded) starts a comment.
+  `$D=…`, `$T=…`, with or without white space around `=`. `$[name]` may
+  follow a named value (`r=1k $[rppoly]`). Any other `$` (white-space preceded) starts a comment.
 
 ## Directives
 
@@ -38,7 +39,7 @@ Differences from [generic SPICE](spice-generic.md).
 | `C0 a b 10f $[cmom]` | Capacitor with model. |
 | `D0 a k ndio 1p` / `D0 a k $[ndio]` | Diode; the number is the area. |
 | `MM0 d g s b nch W=1u L=100n M=1` | MOSFET. |
-| `$SUB=vss` | Substrate connection, stored as an extra pin `sub` of R/C/D devices. |
+| `$SUB=vss` | Substrate connection, stored as an extra pin `sub` of R/C/L/D devices and [compared](../../comparison/matching.md#substrates). |
 
 - Names ending in `!` are global nets when `cdl.bang_is_global` is true
   (default), as written by Virtuoso.
