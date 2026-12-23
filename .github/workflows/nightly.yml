@@ -118,7 +118,7 @@ jobs:
           {
             echo "### Known defects ($(grep -c -e '--- SKIP: TestKnownDefects/' known.txt))"
             echo
-            grep -e 'known defect:' known.txt | sed 's/.*known defect: /- /' | sort -u
+            sed -n 's/.*known defect: /- /p' known.txt | sort -u
           } >> "$GITHUB_STEP_SUMMARY"
 
   scaling:

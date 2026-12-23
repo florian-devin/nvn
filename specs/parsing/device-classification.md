@@ -16,9 +16,9 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 | `C` | capacitor | 2 | optional model | capacitance | `cap` |
 | `L` | inductor | 2 | optional model | inductance | `ind` |
 | `K` | mutual inductance | — (two or more `L` names, [compared](../comparison/matching.md#mutual-inductances)) | — | coupling | `mutual` |
-| `D` | diode | 2 | model | — | `diode` |
-| `Q` | BJT | 3–4 | model | — | `bjt` |
-| `J` | JFET | 3 | model | — | `jfet` |
+| `D` | diode | 2 | model | area, then perimeter | `diode` |
+| `Q` | BJT | 3–4 | model | area | `bjt` |
+| `J` | JFET | 3 | model | area | `jfet` |
 | `V`, `I` | independent source | 2 | — | DC/transient spec | `vsrc`, `isrc` |
 | `E`, `F`, `G`, `H` | controlled source | 2 + control | — | gain | `ctrl` |
 | `X` | subcircuit instance | n | subckt name | — | instance or `blackbox` |
@@ -49,7 +49,11 @@ its **pins with roles**, which pins are **permutable**, and whether it is
 - Because models and parameters may be defined after the element or in
   another file, this decision is taken once every file of the side is
   merged ([chunked parsing](chunked-parsing.md#phase-4--merge-ordered)).
-- A trailing number on `D`, `Q` and `J` is the area (parameter `area`).
+- **REQ-PAR-041** A number after the model of a `D`, `Q` or `J` element is
+  the area (parameter `area`), and a second one on a `D` is the perimeter
+  (parameter `pj`): `D1 a k ndio 1p 4u` is `D1 a k ndio area=1p pj=4u`. The
+  nodes and the model come first even when they look like numbers
+  (`D1 1 2 1n4148`).
 - `V`, `I`, `B` and controlled sources keep their specification and
   behavioural expressions as written (they use node voltages); `E`/`G` with
   four nodes and a number, and `F`/`H` with a controlling source and a

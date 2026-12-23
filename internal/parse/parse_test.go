@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -426,5 +427,49 @@ func TestUndefinedParameterAndInvalidDefine(t *testing.T) {
 	}
 	if _, ok := got["EXPR-E-UNDEFINED"]; ok {
 		t.Error("EXPR-E-UNDEFINED is no longer raised")
+	}
+}
+
+// The numbers after the model of a junction device are its area and, for a
+// diode, its perimeter; nets and models may look like numbers.
+//
+// Covers: REQ-PAR-041
+func TestJunctionNumbers(t *testing.T) {
+	for _, x := range []struct{ line, nodes, master, params string }{
+		{"D1 a k dn", "a k", "dn", ""},
+		{"D1 a k dn 1p", "a k", "dn", "area=1p"},
+		{"D1 a k dn 1p 4u", "a k", "dn", "area=1p pj=4u"},
+		{"D1 a k dn '2*x' '3*x' m=2", "a k", "dn", "area=2*x pj=3*x m=2"},
+		{"D1 a k sub dn 1p 4u", "a k sub", "dn", "area=1p pj=4u"},
+		{"D1 1 2 1n4148", "1 2", "1n4148", ""},
+		{"D1 1 2 1n4148 1p 4u", "1 2", "1n4148", "area=1p pj=4u"},
+		{"D1 1 2 $[dn]", "1 2", "dn", ""},
+		{"D1 1 2 1p 4u $[dn]", "1 2", "dn", "area=1p pj=4u"},
+		{"Q1 1 2 3 npn 2", "1 2 3", "npn", "area=2"},
+		{"Q1 1 2 3 0 npn 2", "1 2 3 0", "npn", "area=2"},
+		{"J1 1 2 3 nj 2", "1 2 3", "nj", "area=2"},
+	} {
+		o := DefaultOptions()
+		o.Entries, o.Pool = []string{filepath.Join(t.TempDir(), "a.cir")}, parallel.New(1)
+		if strings.Contains(x.line, "$[") {
+			o.Dialect = ir.CDL
+		}
+		writeFile(t, o.Entries[0], []byte("* junctions\n.subckt t a k\n"+x.line+"\n.ends\n"))
+		nl := Load(o)
+		if len(nl.Subckts["t"].Elements) != 1 {
+			t.Errorf("%s: not read", x.line)
+			continue
+		}
+		e := nl.Subckts["t"].Elements[0]
+		var ps []string
+		for _, p := range e.Params {
+			ps = append(ps, p.Name+"="+p.Value.Raw)
+		}
+		slices.Sort(ps)
+		want := strings.Fields(x.params)
+		slices.Sort(want)
+		if strings.Join(e.Nodes, " ") != x.nodes || e.Master != x.master || !slices.Equal(ps, want) {
+			t.Errorf("%s: nodes %v, model %s, %v", x.line, e.Nodes, e.Master, ps)
+		}
 	}
 }

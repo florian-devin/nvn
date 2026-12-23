@@ -50,7 +50,7 @@ Original names and values are always kept for display.
   | `res` | `r` ← positional value, `value`, `res`, `resistance` |
   | `cap` | `c` ← positional value, `value`, `cap`, `capacitance` |
   | `ind` | `l` ← positional value, `value`, `ind`, `inductance` |
-  | `diode` | `area` ← positional area; `pj` ← `perim` |
+  | `diode` | `area` ← positional area; `pj` ← positional perimeter, `perim` |
 
   Users add aliases with `param_aliases` (per kind).
 - **Defaults** — a parameter absent on one side compares against its default

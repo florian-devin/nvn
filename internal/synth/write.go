@@ -440,7 +440,7 @@ func (w *writer) dev(d *Dev) {
 					t = append(t, "area="+w.value(v))
 				} else {
 					t = append(t, w.value(v))
-					if pj, ok := d.Get("pj"); ok && !Avoid("diode-perimeter") {
+					if pj, ok := d.Get("pj"); ok {
 						take("pj")
 						t = append(t, w.value(pj))
 					}

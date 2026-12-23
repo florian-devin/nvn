@@ -12,9 +12,7 @@ import "os"
 //
 // NVN_SYNTH_KNOWN=1 generates the constructs anyway, and
 // NVN_SYNTH_KNOWN=<id> those of one defect.
-var Known = map[string]string{
-	"diode-perimeter": "the area and the perimeter of a diode, by position, are read as model and area",
-}
+var Known = map[string]string{}
 
 // CaseOnly lists the known defects whose construct the generator never
 // draws: their case is their only test, before and after they are fixed.

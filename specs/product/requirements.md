@@ -158,6 +158,7 @@ The initial request, and where each point is addressed:
 | REQ-PAR-038 | User lists of MOS names (`nmos_cells`, `pmos_cells`) and exclusions (`not_mos_cells`); wider built-in detection. | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
 | REQ-PAR-039 | The model of a switch, a line or a MESFET is its master, not a node. | [device classification](../parsing/device-classification.md) | after 1.6 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
+| REQ-PAR-041 | Numbers after the model of a D, Q or J: area, then the perimeter of a diode. | [device classification](../parsing/device-classification.md) | after 1.6 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |

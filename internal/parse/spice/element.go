@@ -119,12 +119,14 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 
 	switch prefix {
 	case 'm', 'x', 'd', 'q', 'j':
-		// REQ-PAR-030: nodes, then the master. A trailing number on D, Q
-		// and J is the area.
-		if (prefix == 'd' || prefix == 'q' || prefix == 'j') && len(words) > 1 && isNumberLike(words[len(words)-1], p.fam) {
-			v, _ := MakeValue(words[len(words)-1].Text, p.fam)
-			e.Params = append(e.Params, ir.Param{Name: "area", Value: v, Loc: loc})
-			words = words[:len(words)-1]
+		// REQ-PAR-030: nodes, then the master.
+		if prefix == 'd' || prefix == 'q' || prefix == 'j' {
+			n := p.junctionNumbers(prefix, words, e.Master != "")
+			for i, w := range words[len(words)-n:] {
+				v, _ := MakeValue(w.Text, p.fam)
+				e.Params = append(e.Params, ir.Param{Name: [...]string{"area", "pj"}[i], Value: v, Loc: loc})
+			}
+			words = words[:len(words)-n]
 		}
 		switch {
 		case slash >= 0:
@@ -264,6 +266,30 @@ func (p *chunkParser) element(st lex.Statement, diags *ir.Diags) (ir.Element, bo
 		e.Nodes = nodes(ns)
 	}
 	return e, true
+}
+
+// junctionNumbers is how many of the last words of a D, Q or J element are
+// numbers after its model (REQ-PAR-041): the area and, for a diode, the
+// perimeter. The nodes and the model may look like numbers too (nets 1 and
+// 2, model 1n4148): the element keeps enough words for them.
+func (p *chunkParser) junctionNumbers(prefix byte, words []lex.Token, hasModel bool) int {
+	keep := 3
+	if prefix == 'd' {
+		keep = 2
+	}
+	if !hasModel {
+		keep++
+	}
+	number := func(back int) bool {
+		return len(words)-back >= keep && isNumberLike(words[len(words)-back], p.fam)
+	}
+	switch {
+	case !number(1):
+		return 0
+	case prefix != 'd' || !number(2):
+		return 1
+	}
+	return 2
 }
 
 // dollarModel takes the CDL $[model] out of the tokens of an element.

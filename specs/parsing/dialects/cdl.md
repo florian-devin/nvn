@@ -37,7 +37,7 @@ Differences from [generic SPICE](spice-generic.md).
 | `XI0 a b c inv` | Same, without separator. |
 | `R0 a b 1k $[rppoly] $W=0.4u $L=2u` | Resistor with model `rppoly` and geometry. |
 | `C0 a b 10f $[cmom]` | Capacitor with model. |
-| `D0 a k ndio 1p` / `D0 a k $[ndio]` | Diode; the number is the area. |
+| `D0 a k ndio 1p 4u` / `D0 a k $[ndio]` | Diode; the numbers are the area and the perimeter. |
 | `MM0 d g s b nch W=1u L=100n M=1` | MOSFET. |
 | `$SUB=vss` | Substrate connection, stored as an extra pin `sub` of R/C/L/D devices and [compared](../../comparison/matching.md#substrates). |
 

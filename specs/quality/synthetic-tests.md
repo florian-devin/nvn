@@ -88,13 +88,12 @@ when nvn answers "0 differences" for circuits that differ.
 To reproduce a case by hand:
 
 ```sh
-cd internal/synth/testdata/known-defects/diode-perimeter
+cd internal/synth/testdata/known-defects/<id>
 nvn compare $(cat args.txt)
 ```
 
-One defect is known: `diode-perimeter`. The specification reads the number
-after the model of a diode as its area and says nothing of the perimeter
-that may follow.
+No defect is known at the moment: `Known` is empty and the folder
+`known-defects` does not exist.
 
 ## Running
 
