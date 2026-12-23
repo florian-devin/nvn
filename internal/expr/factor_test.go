@@ -60,17 +60,27 @@ func (e foldEnv) Param(n string) (float64, error) {
 	}
 	return 0, errors.New("undefined")
 }
-func (foldEnv) Func(string) (*Func, bool) { return nil, false }
+func (foldEnv) Func(n string) (*Func, bool) {
+	if n != "f" {
+		return nil, false
+	}
+	body, _ := Parse("x*2+k", units.SPICE)
+	return &Func{Name: "f", Args: []string{"x"}, Body: body}, true
+}
 
 // Covers: REQ-PAR-025
 func TestFold(t *testing.T) {
 	for in, want := range map[string]string{
-		"k*number":         "(3*number)",
-		"(k+1)*number":     "(4*number)",
-		"number*sqrt(k+1)": "(number*2)",
-		"number":           "number",
-		"k*2":              "6",
-		"v(k)*k":           "(v(k)*3)",
+		"k*number":          "(3*number)",
+		"(k+1)*number":      "(4*number)",
+		"number*sqrt(k+1)":  "(number*2)",
+		"number":            "number",
+		"k*2":               "6",
+		"v(k)*k":            "(v(k)*3)",
+		"f(number)":         "((number*2)+3)",
+		"f(f(number))":      "((((number*2)+3)*2)+3)",
+		"k>2 ? number : 1":  "number",
+		"valif(k,number,1)": "number",
 	} {
 		n, err := Parse(in, units.SPICE)
 		if err != nil {

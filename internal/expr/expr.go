@@ -43,6 +43,9 @@ const (
 	OpAnd
 	OpOr
 	OpCond
+	// OpOuter is the value a name has outside the scope that defines it:
+	// what a parameter set in a branch not taken falls back to.
+	OpOuter
 )
 
 var opText = [...]string{
@@ -73,7 +76,7 @@ func (n *Node) Short() string { return n.short(0) }
 // prec is the precedence of an operator, higher binds tighter.
 func (n *Node) prec() int {
 	switch n.Op {
-	case OpNum, OpIdent, OpCall:
+	case OpNum, OpIdent, OpCall, OpOuter:
 		return 10
 	case OpPow:
 		return 9
@@ -95,7 +98,7 @@ func (n *Node) short(outer int) string {
 		if n.Num < 0 && outer > 0 {
 			return "(" + s + ")"
 		}
-	case OpIdent:
+	case OpIdent, OpOuter:
 		return n.Name
 	case OpCall:
 		args := make([]string, len(n.Args))
@@ -140,7 +143,7 @@ func (n *Node) write(b *strings.Builder, fold bool) {
 	switch n.Op {
 	case OpNum:
 		b.WriteString(strconv.FormatFloat(n.Num, 'g', -1, 64))
-	case OpIdent:
+	case OpIdent, OpOuter:
 		b.WriteString(name(n.Name))
 	case OpCall:
 		b.WriteString(name(n.Name))
@@ -173,7 +176,7 @@ func (n *Node) write(b *strings.Builder, fold bool) {
 }
 
 func (n *Node) writeOperand(b *strings.Builder, fold bool) {
-	if n.Op == OpNum || n.Op == OpIdent || n.Op == OpCall {
+	if n.Op == OpNum || n.Op == OpIdent || n.Op == OpCall || n.Op == OpOuter {
 		n.write(b, fold)
 		return
 	}

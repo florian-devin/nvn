@@ -122,6 +122,14 @@ func (s *Scope) Param(name string) (float64, error) {
 	return 0, &UndefinedError{Name: name}
 }
 
+// Outer returns the value of name in the enclosing scopes only (OpOuter).
+func (s *Scope) Outer(name string) (float64, error) {
+	if s.parent == nil {
+		return 0, &UndefinedError{Name: name}
+	}
+	return s.parent.Param(name)
+}
+
 // Definition implements Definer.
 func (s *Scope) Definition(name string) (*Node, Env, bool) {
 	for c := s; c != nil; c = c.parent {
