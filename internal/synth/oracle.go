@@ -48,6 +48,8 @@ type unit struct {
 	label string
 	class []string
 	nets  []string
+	// vals are the parameters compared, summed over the merged devices.
+	vals map[string]float64
 }
 
 func (u *unit) sig() string {
@@ -123,7 +125,7 @@ func (v View) reduce(devs []FlatDev) []unit {
 			u.class = append(u.class, roles(d.Kind, i))
 		}
 		rest := string(d.Kind) + ":" + strings.ToLower(d.Model) + paramText(p)
-		u.label = rest
+		u.label, u.vals = rest, p
 		if merge {
 			key := u.sig()
 			i, ok := groups[key]
@@ -135,6 +137,7 @@ func (v View) reduce(devs []FlatDev) []unit {
 			}
 			for k, x := range sums {
 				totals[i].sums[k] += x
+				out[i].vals[k] = totals[i].sums[k]
 			}
 			continue
 		}
@@ -179,26 +182,27 @@ func SameNamed(a, b *Netlist, v View) bool {
 	return true
 }
 
-// Moved is the largest relative change of a parameter between devices of
-// the same path; missing devices and new parameters count as 1.
-func Moved(a, b *Netlist) float64 {
-	x := map[string]FlatDev{}
-	for _, d := range a.Flatten() {
-		x[d.Path] = d
+// Moved is the largest relative change of a parameter between the devices
+// of the same path once reduced, so that a small part of a merged device
+// counts for its share; missing devices and new parameters count as 1.
+func Moved(a, b *Netlist, v View) float64 {
+	x := map[string]unit{}
+	for _, u := range v.reduce(a.Flatten()) {
+		x[u.path] = u
 	}
 	worst := 0.0
-	for _, d := range b.Flatten() {
-		e, ok := x[d.Path]
-		if !ok || len(e.Params) != len(d.Params) {
+	for _, u := range v.reduce(b.Flatten()) {
+		e, ok := x[u.path]
+		if !ok || len(e.vals) != len(u.vals) {
 			return 1
 		}
-		for k, v := range d.Params {
-			w, ok := e.Params[k]
+		for k, now := range u.vals {
+			was, ok := e.vals[k]
 			if !ok {
 				return 1
 			}
-			if big := math.Max(math.Abs(v), math.Abs(w)); big > 0 {
-				worst = math.Max(worst, math.Abs(v-w)/big)
+			if big := math.Max(math.Abs(now), math.Abs(was)); big > 0 {
+				worst = math.Max(worst, math.Abs(now-was)/big)
 			}
 		}
 	}

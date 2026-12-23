@@ -201,12 +201,12 @@ func mutated(r *rand.Rand, n *synth.Netlist, m synth.Mutation, rename bool) *com
 		}
 		synth.Rename(r, b, true)
 		synth.Shuffle(r, b)
-		if !m.Topology && synth.Moved(n, before) < 0.03 {
+		if !m.Topology && synth.Moved(n, before, p.view) < 0.03 {
 			return nil // within the tolerance
 		}
 		c.want = changed
 	} else {
-		if synth.SameNamed(n, b, p.view) || !m.Topology && synth.Moved(n, b) < 0.03 {
+		if synth.SameNamed(n, b, p.view) || !m.Topology && synth.Moved(n, b, p.view) < 0.03 {
 			return nil // equal, or within the tolerance
 		}
 		if shared := sharedNets(n, b); m.Topology && synth.Hash(n, p.view, shared) == synth.Hash(b, p.view, shared) {

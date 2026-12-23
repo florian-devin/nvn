@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/synth"
@@ -27,9 +28,10 @@ func secondTop(n *synth.Netlist) {
 		Devs: []*synth.Dev{{Name: "r1", Kind: synth.Res, Nets: []string{"a", "b"}, Params: []synth.Param{{Name: "r", Val: synth.Num(1, 3)}}}}})
 }
 
-// flat reports whether the top cell instantiates nothing.
+// flat reports whether the top cell instantiates no definition, which
+// nvn refuses to compare cell by cell.
 func flat(n *synth.Netlist) bool {
-	return len(n.Cells) == 1 && len(n.Top.Cells) == 0
+	return !slices.ContainsFunc(n.Top.Devs, func(d *synth.Dev) bool { return d.Kind == synth.Inst })
 }
 
 // cellModes are the ways to compare cell by cell.
@@ -112,7 +114,7 @@ func TestCellByCellChanges(t *testing.T) {
 					if c == nil || synth.SameNamed(n0, b0, v) {
 						return nil
 					}
-					if m.Topology && !synth.CellsDiffer(n0, b0, v) || !m.Topology && synth.Moved(n0, b0) < 0.03 {
+					if m.Topology && !synth.CellsDiffer(n0, b0, v) || !m.Topology && synth.Moved(n0, b0, v) < 0.03 {
 						return nil
 					}
 					c.want, c.about = changed, m.Name+": "+what
@@ -364,7 +366,7 @@ func TestDetectedInputs(t *testing.T) {
 							return nil
 						}
 						shared := sharedNets(n, b)
-						if synth.Hash(n, p.view, shared) == synth.Hash(b, p.view, shared) || !m.Topology && synth.Moved(n, b) < 0.03 {
+						if synth.Hash(n, p.view, shared) == synth.Hash(b, p.view, shared) || !m.Topology && synth.Moved(n, b, p.view) < 0.03 {
 							return nil
 						}
 						c.want = changed

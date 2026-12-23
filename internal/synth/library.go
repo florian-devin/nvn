@@ -208,7 +208,7 @@ var LibraryMutations = []struct {
 				continue // models that the library does not have
 			}
 			before := n.Clone()
-			if s := m.Apply(r, n); s != "" && !SameNamed(before, n, PostLayout) && (m.Topology || Moved(before, n) > 0.03) {
+			if s := m.Apply(r, n); s != "" && !SameNamed(before, n, PostLayout) && (m.Topology || Moved(before, n, Exact) > 0.03) {
 				if h := func(x string) bool { return x != "nopen" }; m.Topology && Hash(before, PostLayout, h) == Hash(n, PostLayout, h) {
 					return ""
 				}
