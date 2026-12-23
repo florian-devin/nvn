@@ -69,7 +69,7 @@ func (m *matcher) namesake(v int32) (int32, bool) {
 func compareParams(x, y *elab.Device) int {
 	return slices.CompareFunc(x.Params, y.Params, func(p, q elab.Param) int {
 		c := cmp.Or(strings.Compare(p.Name, q.Name), cmp.Compare(p.Value.Num, q.Value.Num))
-		if c == 0 && !(p.Value.IsNum && q.Value.IsNum) {
+		if c == 0 && (!p.Value.IsNum || !q.Value.IsNum) {
 			c = strings.Compare(p.Value.Raw, q.Value.Raw)
 		}
 		return c
