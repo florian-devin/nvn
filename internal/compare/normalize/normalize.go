@@ -467,6 +467,38 @@ func Get(dev *elab.Device, name string) (ir.Value, bool) {
 	return ir.Value{}, false
 }
 
+// otherEnd maps the parameters of the drain of a MOS device to those of
+// its source, and the reverse.
+var otherEnd = map[string]string{"ad": "as", "as": "ad", "pd": "ps", "ps": "pd", "nrd": "nrs", "nrs": "nrd"}
+
+// SwapEnds returns the name that a parameter of a MOS device has once the
+// drain and the source are exchanged: as for ad. Other names are unchanged.
+func SwapEnds(name string) string {
+	if o, ok := otherEnd[name]; ok {
+		return o
+	}
+	return name
+}
+
+// EndsSwapped returns dev with the parameters of the drain and of the
+// source exchanged. dev itself is not changed.
+func EndsSwapped(dev *elab.Device) *elab.Device {
+	found := false
+	for _, p := range dev.Params {
+		found = found || otherEnd[p.Name] != ""
+	}
+	if !found {
+		return dev
+	}
+	out := *dev
+	out.Params = append([]elab.Param(nil), dev.Params...)
+	for i := range out.Params {
+		out.Params[i].Name = SwapEnds(out.Params[i].Name)
+	}
+	sort.Slice(out.Params, func(i, j int) bool { return out.Params[i].Name < out.Params[j].Name })
+	return &out
+}
+
 // Set sets a numeric parameter, keeping the list sorted.
 func Set(dev *elab.Device, name string, v float64) {
 	SetValue(dev, name, ir.Value{Raw: strconv.FormatFloat(v, 'g', -1, 64), Num: v, IsNum: true})

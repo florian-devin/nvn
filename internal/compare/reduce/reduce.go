@@ -587,10 +587,20 @@ func mergeMOS(d *elab.Design, o Options) int {
 	return n
 }
 
-// sumMOS writes the merged totals into the first device of c.
+// sumMOS writes the merged totals into the first device of c. The drain
+// and source parameters of a finger drawn the other way round are
+// exchanged, so that they are added per net (REQ-CMP-032).
 func sumMOS(d *elab.Design, c []int, rel float64) bool {
 	sums := map[string]float64{}
 	present := map[string]int{}
+	drain := pinNet(&d.Devices[c[0]], "d")
+	// name is what a parameter of the finger dev is on the merged device.
+	name := func(dev *elab.Device, p string) string {
+		if pinNet(dev, "d") != drain {
+			return normalize.SwapEnds(p)
+		}
+		return p
+	}
 	for _, i := range c {
 		dev := &d.Devices[i]
 		m, ok := mult(dev)
@@ -615,8 +625,9 @@ func sumMOS(d *elab.Design, c []int, rel float64) bool {
 				if !v.IsNum {
 					return false
 				}
-				sums[p] += v.Num * m
-				present[p]++
+				q := name(dev, p)
+				sums[q] += v.Num * m
+				present[q]++
 			}
 		}
 	}
@@ -635,7 +646,8 @@ func sumMOS(d *elab.Design, c []int, rel float64) bool {
 		v, ok := normalize.Get(head, p)
 		same := true
 		for _, i := range c[1:] {
-			w, okw := normalize.Get(&d.Devices[i], p)
+			dev := &d.Devices[i]
+			w, okw := normalize.Get(dev, name(dev, p))
 			same = same && ok == okw && (!ok || Equal(v, w, rel))
 		}
 		if !same {

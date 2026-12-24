@@ -216,6 +216,41 @@ func TestFingerSplit(t *testing.T) {
 	}
 }
 
+// The drain and source parameters follow the nets when a device is drawn
+// the other way round, merged or not.
+//
+// Covers: REQ-CMP-032, REQ-CMP-053
+func TestReversedFingers(t *testing.T) {
+	wrap := func(cards ...string) string {
+		return header + ".subckt top d g s\n" + strings.Join(cards, "\n") + "\n.ends\n"
+	}
+	const (
+		one      = "M1 d g s 0 nch w=3u l=0.1u nf=3 ad=3p as=6p pd=3u ps=6u"
+		forward  = "%s d g s 0 nch w=1u l=0.1u ad=1p as=2p pd=1u ps=2u nrd=0.1 nrs=0.2"
+		reversed = "%s s g d 0 nch w=1u l=0.1u ad=2p as=1p pd=2u ps=1u nrd=0.2 nrs=0.1"
+	)
+	f := func(format, name string) string { return strings.Replace(format, "%s", name, 1) }
+	whole := one + " nrd=0.1 nrs=0.2"
+	cases := []struct {
+		name, a, b string
+		set        []string
+		want       string // in the only difference; "" for none
+	}{
+		{"reversed second", wrap(whole), wrap(f(forward, "M1"), f(reversed, "M1@2"), f(forward, "M1@3")), nil, ""},
+		{"reversed first", wrap(whole), wrap(f(reversed, "M1"), f(forward, "M1@2"), f(forward, "M1@3")), nil, ""},
+		{"reversed on both sides", wrap(f(reversed, "M1"), f(forward, "M1@2")), wrap(f(forward, "M1"), f(reversed, "M1@2")), nil, ""},
+		{"one device, not merged", wrap(f(forward, "M1")), wrap(f(reversed, "M1")), []string{"merge_parallel_mos=false"}, ""},
+		// The pins alone are exchanged: the areas are on the other nets.
+		{"values not exchanged", wrap(one), wrap(strings.Replace(one, "d g s", "s g d", 1)), nil, "ad 3p → 6p"},
+	}
+	for _, c := range cases {
+		d := differences(run(t, c.a, c.b, 1, append(c.set, "ignore_params=[]")...))
+		if c.want == "" && len(d) > 0 || c.want != "" && (len(d) != 1 || !strings.Contains(d[0], c.want)) {
+			t.Errorf("%s: %v, want %q", c.name, d, c.want)
+		}
+	}
+}
+
 // Covers: REQ-CMP-001, REQ-GEN-038, REQ-CLI-006
 func TestWorkersDeterminism(t *testing.T) {
 	c := newCircuit(5, 3000, 900)

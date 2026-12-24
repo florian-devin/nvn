@@ -49,6 +49,8 @@ type unit struct {
 	class []string
 	nets  []string
 	// vals are the parameters compared, summed over the merged devices.
+	// Those of one end of a transistor are named after its net: "ad@net"
+	// and "pd@net", for the drain as for the source.
 	vals map[string]float64
 }
 
@@ -92,6 +94,15 @@ func (v View) reduce(devs []FlatDev) []unit {
 			}
 			p[k] = x
 		}
+		if d.Kind.MOS() && d.Nets[0] != d.Nets[2] {
+			for k, to := range map[string]string{"ad": "ad@" + d.Nets[0], "pd": "pd@" + d.Nets[0],
+				"as": "ad@" + d.Nets[2], "ps": "pd@" + d.Nets[2]} {
+				if x, ok := p[k]; ok {
+					p[to] = x
+					delete(p, k)
+				}
+			}
+		}
 		m := 1.0
 		if !v.IgnoreParams {
 			if x, ok := p["m"]; ok {
@@ -110,8 +121,9 @@ func (v View) reduce(devs []FlatDev) []unit {
 		case v.IgnoreParams:
 		case v.MergeMOS && d.Kind.MOS():
 			merge = true
-			for _, k := range []string{"w", "nf", "ad", "as", "pd", "ps"} {
-				if x, ok := p[k]; ok {
+			for k, x := range p {
+				switch end, _, _ := strings.Cut(k, "@"); end {
+				case "w", "nf", "ad", "as", "pd", "ps":
 					sums[k] = x * m
 					delete(p, k)
 				}
@@ -149,13 +161,30 @@ func (v View) reduce(devs []FlatDev) []unit {
 	for i, t := range totals {
 		out[i].label = t.rest + " sum" + paramText(t.sums)
 	}
+	// The parameters of an end belong to its pin.
+	for i := range out {
+		u := &out[i]
+		if !strings.HasPrefix(u.class[0], "sd") {
+			continue
+		}
+		for j, x := range u.nets {
+			for _, k := range []string{"ad", "pd"} {
+				if val, ok := u.vals[k+"@"+x]; ok && u.class[j] != "g" && u.class[j] != "b" {
+					u.class[j] += " " + k + "=" + round(val)
+				}
+			}
+		}
+	}
 	return out
 }
 
+// paramText lists parameters, but those of one end of a transistor.
 func paramText(p map[string]float64) string {
 	keys := make([]string, 0, len(p))
 	for k := range p {
-		keys = append(keys, k)
+		if !strings.Contains(k, "@") {
+			keys = append(keys, k)
+		}
 	}
 	sort.Strings(keys)
 	var b strings.Builder

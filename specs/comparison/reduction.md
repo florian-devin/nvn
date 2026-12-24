@@ -159,7 +159,10 @@ Option `parasitic_resistors = "fold"` (default) or `"keep"`.
   - `w` = Σ `w_total` ([effective size](normalization.md#effective-mos-size)),
     `m` = 1;
   - `nf` = Σ `nf × m`;
-  - `ad`, `as`, `pd`, `ps` are summed;
+  - `ad`, `as`, `pd`, `ps` are summed per net: the merged device has the
+    `d` and `s` nets of the first one, and a finger drawn the other way
+    round (its `d` on the `s` net) adds its `as` to `ad`, its `ps` to `pd`
+    and the reverse. Its `nrd` and `nrs` are exchanged likewise;
   - any other parameter must be equal (within tolerance) on all merged
     devices, otherwise they are not merged. The per-finger extraction
     parameters `nrd`, `nrs`, `sa`, `sb`, `sd` are not checked, whatever
