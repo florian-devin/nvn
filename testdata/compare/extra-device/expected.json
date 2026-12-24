@@ -197,7 +197,7 @@
       "total_b": 0
     },
     "matching": {
-      "rounds": 5,
+      "rounds": 4,
       "tie_breaks": 0,
       "partial": 5,
       "votes": 1,

@@ -152,6 +152,14 @@ type matcher struct {
 	st    Stats
 	stop  bool // cancelled
 
+	// ext is the state of the extension stage, nil until it starts.
+	ext *extension
+
+	// near lists the unpaired devices of a side and label by parameters,
+	// for nearest; it is dropped before each partial pass.
+	near      map[sideLabel][]sized
+	nearNames map[uint64][]string
+
 	// deferred: the last partial pass left ambiguous pairs waiting.
 	deferred bool
 
@@ -245,6 +253,9 @@ func Match(a, b *elab.Design, o Options) *Result {
 		if m.tieBreak() > 0 {
 			continue
 		}
+		if m.extend() > 0 {
+			continue
+		}
 		// When the last partial pass left ambiguous pairs waiting, the
 		// nets its pairs reach are paired by vote first, so that those
 		// pairs can be told apart.
@@ -265,6 +276,10 @@ func Match(a, b *elab.Design, o Options) *Result {
 		// resume from them.
 		if k := m.vote(true); k > 0 {
 			m.st.Votes += k
+			m.refine()
+			continue
+		}
+		if m.ext != nil && m.seed(seedClosest) > 0 {
 			m.refine()
 			continue
 		}
@@ -650,6 +665,9 @@ func (m *matcher) pair(va, vb int32, meth Method, size int32, score float64) {
 	m.method[va], m.method[vb] = meth, meth
 	m.csize[va], m.csize[vb] = size, size
 	m.score[va], m.score[vb] = score, score
+	if m.ext != nil {
+		m.ext.log = append(m.ext.log, va)
+	}
 }
 
 // refine runs rounds until no class splits; after each round, every
@@ -997,8 +1015,9 @@ func (m *matcher) tieByName(c int32) int {
 }
 
 // smallTie is the number of devices per side up to which the closest pair
-// of a class is looked for among all; in a larger class, the first device
-// of A chooses.
+// of a class is looked for among all; in a larger class, the first devices
+// of A choose. A device whose counterpart was resized thus does not take
+// that of another one.
 const smallTie = 16
 
 // tieOne pairs two vertices of a class in one of the last phases; 0 when
@@ -1034,10 +1053,13 @@ func (m *matcher) tieOne(c int32, phase int) int {
 	if differ {
 		from := as
 		if len(as) > smallTie {
-			from = as[:1]
+			from = as[:smallTie]
 		}
 		best := math.Inf(1)
 		for _, v := range from {
+			if best == 0 {
+				break
+			}
 			for _, w := range bs {
 				if d := m.distance(m.device(v), m.device(w)); d < best {
 					best, va, vb = d, v, w
@@ -1267,6 +1289,15 @@ func (m *matcher) candidates(va int32, fromA bool) []int32 {
 		if k == 2 {
 			break
 		}
+		if x.deg > localNet {
+			for _, w := range m.nearest(va) {
+				if !seen[w] {
+					seen[w] = true
+					out = append(out, w)
+				}
+			}
+			continue
+		}
 		for _, e := range m.adj[m.adjStart[x.v]:m.adjStart[x.v+1]] {
 			w := e.to
 			if m.partner[w] < 0 && m.label[w] == m.label[va] && !seen[w] {
@@ -1295,6 +1326,7 @@ func (m *matcher) partnerFn(fromA bool) func(elab.NetID) elab.NetID {
 // partialPass pairs unpaired devices of equal labels by similarity: an
 // optimal assignment for groups of up to 64 × 64, greedy above.
 func (m *matcher) partialPass() int {
+	m.near = nil
 	groupsA := map[uint64][]int32{}
 	groupsB := map[uint64][]int32{}
 	var order []uint64
@@ -1701,6 +1733,7 @@ func (m *matcher) result() *Result {
 			r.NetB[i] = m.local(p)
 		}
 	}
+	m.near = nil
 	r.ClosestA = m.closest(0, m.nda, true)
 	r.ClosestB = m.closest(m.nda+m.nna, m.ndb, false)
 	return r
