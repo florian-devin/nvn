@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/florian-devin/nvn/internal/classify"
+	"github.com/florian-devin/nvn/internal/compare/normalize"
 	"github.com/florian-devin/nvn/internal/compare/reduce"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -1041,7 +1043,7 @@ func (m *matcher) tieOne(c int32, phase int) int {
 	}
 	differ := false
 	for _, w := range bs[1:] {
-		if m.distance(m.device(bs[0]), m.device(w)) > 0 {
+		if m.gap(bs[0], w) > 0 {
 			differ = true
 			break
 		}
@@ -1061,7 +1063,7 @@ func (m *matcher) tieOne(c int32, phase int) int {
 				break
 			}
 			for _, w := range bs {
-				if d := m.distance(m.device(v), m.device(w)); d < best {
+				if d := m.gap(v, w); d < best {
 					best, va, vb = d, v, w
 				}
 			}
@@ -1075,11 +1077,70 @@ func (m *matcher) tieOne(c int32, phase int) int {
 // that has no default: less than a difference of values, which says more.
 const oneSided = 0.01
 
+// gap is the parameter distance of two device vertices, of either side,
+// drain and source parameters being compared per net.
+func (m *matcher) gap(v, w int32) float64 {
+	return m.distance(m.device(v), m.device(w), func() bool { return m.crossed(v, w) })
+}
+
+// crossed reports whether two MOS devices are drawn in opposite
+// directions: the drain of one corresponds to the source of the other, as
+// far as the nets paired or refined so far tell.
+func (m *matcher) crossed(v, w int32) bool {
+	if !classify.IsMOS(m.device(v).Kind) || !classify.IsMOS(m.device(w).Kind) {
+		return false
+	}
+	dv, sv := m.ends(v)
+	dw, sw := m.ends(w)
+	return (m.sameNet(dv, sw) || m.sameNet(sv, dw)) && !m.sameNet(dv, dw) && !m.sameNet(sv, sw)
+}
+
+// ends returns the net vertices of the drain and of the source of a MOS
+// device, -1 for an unconnected pin.
+func (m *matcher) ends(v int32) (d, s int32) {
+	d, s = -1, -1
+	for _, p := range m.device(v).Pins {
+		if p.Net < 0 || p.Role != "d" && p.Role != "s" {
+			continue
+		}
+		n := m.netB(p.Net)
+		if m.isA(v) {
+			n = m.netA(p.Net)
+		}
+		if p.Role == "d" {
+			d = n
+		} else {
+			s = n
+		}
+	}
+	return d, s
+}
+
+// sameNet reports whether two net vertices are the same net, paired with
+// each other (for the walk under way too) or, both unpaired, of one class.
+func (m *matcher) sameNet(x, y int32) bool {
+	if x < 0 || y < 0 {
+		return false
+	}
+	partner := m.paired
+	if m.ext != nil && m.ext.walk.partner != nil {
+		partner = m.tentative
+	}
+	p, q := partner(x), partner(y)
+	return x == y || p == y || p < 0 && q < 0 && m.cls[x] == m.cls[y]
+}
+
+// endParams are the parameters of one end of a MOS device.
+var endParams = [...]string{"ad", "as", "nrd", "nrs", "pd", "ps"}
+
 // distance is the parameter distance of two devices: the sum of the
 // relative differences of their compared parameters, a missing one being
-// its default.
-func (m *matcher) distance(a, b *elab.Device) float64 {
+// its default. When crossed says so, the drain parameters of a are compared
+// with the source parameters of b, and the reverse; it is only called for
+// devices that have such parameters.
+func (m *matcher) distance(a, b *elab.Device, crossed func() bool) float64 {
 	d := 0.0
+	asked, cross := false, false
 	i, j := 0, 0
 	for i < len(a.Params) || j < len(b.Params) {
 		var x, y *elab.Param
@@ -1102,30 +1163,70 @@ func (m *matcher) distance(a, b *elab.Device) float64 {
 		if m.skipped(p.Name, a.Model, b.Model) {
 			continue
 		}
-		var vx, vy ir.Value
-		if x == nil || y == nil {
-			if m.o.Default == nil {
-				d += oneSided
-				continue
+		if normalize.SwapEnds(p.Name) != p.Name {
+			if !asked {
+				asked, cross = true, crossed()
 			}
-			def, ok := m.o.Default(a.Kind, p.Name)
-			if !ok {
-				d += oneSided
-				continue
+			if cross {
+				continue // below
 			}
-			vx, vy = p.Value, ir.Value{Num: def, IsNum: true}
-		} else {
-			vx, vy = x.Value, y.Value
 		}
-		if vx.IsNum && vy.IsNum {
-			if den := math.Max(math.Abs(vx.Num), math.Abs(vy.Num)); den > 0 {
-				d += math.Abs(vy.Num-vx.Num) / den
-			}
-		} else if !reduce.Equal(vx, vy, 0) {
-			d += termDistance(vx, vy)
+		var vx, vy *ir.Value
+		if x != nil {
+			vx = &x.Value
+		}
+		if y != nil {
+			vy = &y.Value
+		}
+		d += m.valueDistance(a.Kind, p.Name, vx, vy)
+	}
+	if !cross {
+		return d
+	}
+	for _, n := range endParams {
+		if m.skipped(n, a.Model, b.Model) {
+			continue
+		}
+		var vx, vy *ir.Value
+		if v, ok := normalize.Get(a, n); ok {
+			vx = &v
+		}
+		if v, ok := normalize.Get(b, normalize.SwapEnds(n)); ok {
+			vy = &v
+		}
+		if vx != nil || vy != nil {
+			d += m.valueDistance(a.Kind, n, vx, vy)
 		}
 	}
 	return d
+}
+
+// valueDistance is the distance of two values of a parameter, one of them
+// nil when a device does not have it.
+func (m *matcher) valueDistance(k ir.DeviceKind, name string, x, y *ir.Value) float64 {
+	if x == nil || y == nil {
+		if m.o.Default == nil {
+			return oneSided
+		}
+		def, ok := m.o.Default(k, name)
+		if !ok {
+			return oneSided
+		}
+		if x == nil {
+			x = y
+		}
+		y = &ir.Value{Num: def, IsNum: true}
+	}
+	if x.IsNum && y.IsNum {
+		if den := math.Max(math.Abs(x.Num), math.Abs(y.Num)); den > 0 {
+			return math.Abs(y.Num-x.Num) / den
+		}
+		return 0
+	}
+	if reduce.Equal(*x, *y, 0) {
+		return 0
+	}
+	return termDistance(*x, *y)
 }
 
 // skipped reports whether a parameter is not compared.
@@ -1405,7 +1506,7 @@ func (m *matcher) greedy(as []int32, pf func(elab.NetID) elab.NetID) []cand {
 		for _, vb := range m.candidates(va, true) {
 			s := Score(m.device(va), m.device(vb), pf)
 			if s > 0 {
-				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), m.distance(m.device(va), m.device(vb)), false})
+				cs = append(cs, cand{va, vb, s, m.sameName(va, vb), m.gap(va, vb), false})
 			}
 		}
 	}
@@ -1460,7 +1561,7 @@ func (m *matcher) assign(as, bs []int32, pf func(elab.NetID) elab.NetID) []cand 
 		same[i] = make([]bool, nb)
 		for j, vb := range bs {
 			s := Score(m.device(va), m.device(vb), pf)
-			d := m.distance(m.device(va), m.device(vb))
+			d := m.gap(va, vb)
 			sc[i][j], ds[i][j], same[i][j] = s, d, m.sameName(va, vb)
 			any = any || s > 0
 			// Lexicographic order: score, then equal names, then
@@ -1753,7 +1854,7 @@ func (m *matcher) closest(base, n int32, fromA bool) []int32 {
 		best := cand{a: -1, b: -1}
 		for _, w := range m.candidates(v, fromA) {
 			s := Score(m.device(v), m.device(w), pf)
-			c := cand{a: v, b: w, score: s, dist: m.distance(m.device(v), m.device(w))}
+			c := cand{a: v, b: w, score: s, dist: m.gap(v, w)}
 			if s > 0 && (best.b < 0 || c.score > best.score || c.score == best.score && (c.dist < best.dist || c.dist == best.dist && c.b < best.b)) {
 				best = c
 			}

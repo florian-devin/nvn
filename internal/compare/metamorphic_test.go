@@ -251,6 +251,42 @@ func TestReversedFingers(t *testing.T) {
 	}
 }
 
+// Parallel devices that are not merged and have other names are told apart
+// by their areas, seen from the nets.
+//
+// Covers: REQ-CMP-053
+func TestReversedParallelDevices(t *testing.T) {
+	set := []string{"merge_parallel_mos=false", "ignore_params=[]"}
+	wrap := func(cards []string) string {
+		return header + ".subckt top d g s\n" + strings.Join(cards, "\n") + "\n.ends\n"
+	}
+	// The areas are opposite: by name, M1 looks like X1.
+	a := wrap([]string{"M1 d g s 0 nch w=1u l=0.1u ad=1p as=2p", "M2 d g s 0 nch w=1u l=0.1u ad=2p as=1p"})
+	b := wrap([]string{"MX1 s g d 0 nch w=1u l=0.1u ad=1p as=2p", "MX2 s g d 0 nch w=1u l=0.1u ad=2p as=1p"})
+	if d := differences(run(t, a, b, 1, set...)); len(d) > 0 {
+		t.Errorf("opposite areas: %v", d)
+	}
+	r := rand.New(rand.NewSource(1))
+	for i := 0; i < 200; i++ {
+		var as, bs []string
+		for k, n := 0, 2+r.Intn(4); k < n; k++ {
+			ad, src := 1+r.Intn(3), 1+r.Intn(3)
+			card := func(name string) string {
+				if r.Intn(2) == 0 {
+					return fmt.Sprintf("%s s g d 0 nch w=1u l=0.1u ad=%dp as=%dp", name, src, ad)
+				}
+				return fmt.Sprintf("%s d g s 0 nch w=1u l=0.1u ad=%dp as=%dp", name, ad, src)
+			}
+			as = append(as, card(fmt.Sprintf("M%d", k)))
+			bs = append(bs, card(fmt.Sprintf("MX%d", k)))
+		}
+		r.Shuffle(len(bs), func(x, y int) { bs[x], bs[y] = bs[y], bs[x] })
+		if d := differences(run(t, wrap(as), wrap(bs), 1, set...)); len(d) > 0 {
+			t.Fatalf("%v\n%s\n%s", d, wrap(as), wrap(bs))
+		}
+	}
+}
+
 // Covers: REQ-CMP-001, REQ-GEN-038, REQ-CLI-006
 func TestWorkersDeterminism(t *testing.T) {
 	c := newCircuit(5, 3000, 900)

@@ -70,7 +70,7 @@ func (m *matcher) explore(v, w int32, most int) float64 {
 		a, b := k.queue[i][0], k.queue[i][1]
 		if !m.isNet(a) {
 			pairs++
-			dist += math.Min(1, m.distance(m.device(min(a, b)), m.device(max(a, b))))
+			dist += math.Min(1, m.gap(min(a, b), max(a, b)))
 			clashes += m.walkDevice(a, b, set)
 		} else if m.degree(a) <= exploreNet && m.degree(b) <= exploreNet {
 			clashes += m.walkNet(a, b, set)
