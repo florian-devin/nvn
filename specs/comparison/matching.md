@@ -173,7 +173,7 @@ missing device changes the colours of everything that no pair separates from
 it, so refinement stops there. Pairing the rest by similarity alone would
 shift the whole structure.
 
-- **REQ-CMP-053** A device removed, added or rewired in a regular structure
+- **REQ-CMP-054** A device removed, added or rewired in a regular structure
   whose names all differ between the sides MUST be reported as one
   difference. Several such changes MUST stay local: the number of
   differences grows with the number of changes, not with the size of the

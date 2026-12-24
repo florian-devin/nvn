@@ -44,7 +44,8 @@ func Shuffle(r *rand.Rand, n *Netlist) {
 	})
 }
 
-// SwapPins swaps permutable pins: d and s, p and n.
+// SwapPins swaps permutable pins: d and s with their areas and
+// perimeters, p and n.
 func SwapPins(r *rand.Rand, n *Netlist) {
 	n.Walk(func(c *Cell) {
 		for _, d := range c.Devs {
@@ -53,16 +54,30 @@ func SwapPins(r *rand.Rand, n *Netlist) {
 			}
 			switch {
 			case d.Kind.MOS():
-				// ad and pd follow the drain.
+				// An instance may tie two nets from outside the cell together:
+				// then nothing tells the ends of the transistor apart, and
+				// nvn compares ad with ad.
 				_, layout := d.Get("ad")
-				if !layout {
-					d.Nets[0], d.Nets[2] = d.Nets[2], d.Nets[0]
+				if layout && c != n.Top && outside(n, c, d.Nets[0]) && outside(n, c, d.Nets[2]) || d.Nets[0] == d.Nets[2] {
+					continue
+				}
+				d.Nets[0], d.Nets[2] = d.Nets[2], d.Nets[0]
+				other := map[string]string{"ad": "as", "as": "ad", "pd": "ps", "ps": "pd"}
+				for i := range d.Params {
+					if o, ok := other[d.Params[i].Name]; ok {
+						d.Params[i].Name = o
+					}
 				}
 			case d.Kind.ValueParam() != "":
 				d.Nets[0], d.Nets[1] = d.Nets[1], d.Nets[0]
 			}
 		}
 	})
+}
+
+// outside reports whether a net of c may be a net of its parent.
+func outside(n *Netlist, c *Cell, net string) bool {
+	return net == "0" || slices.Contains(c.Ports, net) || slices.Contains(n.Globals, net)
 }
 
 // MoveParams rewrites numbers as parameters: a new global parameter, a

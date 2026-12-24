@@ -151,7 +151,7 @@ func (c *circuit) mutate(kind string, count int, seed int64) *circuit {
 	return out
 }
 
-// Covers: REQ-CMP-053
+// Covers: REQ-CMP-054
 //
 // Changes in regular circuits compared with a renamed, shuffled copy stay
 // local, although every device looks like its neighbours. Before extension
@@ -187,7 +187,7 @@ func TestChangesInRegularCircuitsStayLocal(t *testing.T) {
 	}
 }
 
-// Covers: REQ-CMP-053, REQ-CMP-043
+// Covers: REQ-CMP-054, REQ-CMP-043
 //
 // Comparing large regular circuits takes a time that grows with their size,
 // not with its square: these cases took minutes. The limit is generous, to
