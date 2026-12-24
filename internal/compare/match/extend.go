@@ -308,7 +308,7 @@ func (m *matcher) choose(v int32, buf []int32) (choice, []int32) {
 		if !m.isA(v) {
 			va, vb = w, v
 		}
-		l := likeness{shared: shared, radius: m.agree(v, w), same: m.sameName(va, vb), dist: m.distance(m.device(va), m.device(vb))}
+		l := likeness{shared: shared, radius: m.agree(v, w), same: m.sameName(va, vb), dist: m.gap(va, vb)}
 		switch k := l.compare(c.like); {
 		case c.w < 0 || k > 0:
 			c.w, c.like, c.equal = w, l, 1

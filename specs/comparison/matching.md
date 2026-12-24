@@ -221,6 +221,9 @@ another device of the same structure may be exchanged with it.
    compared parameters. A parameter that one device does not have counts as
    its default (`param_defaults`); without a default it weighs less than any
    real difference of values (0.01).
+   The drain and source parameters of a MOS device are compared per net
+   ([REQ-CMP-053](parameter-diff.md#drain-and-source-parameters)) as far as
+   the nets paired or refined so far tell its direction, else by name.
 4. Source order on side A, then on side B (deterministic).
 
 ### Similarity score (partial pairing and closest candidate)

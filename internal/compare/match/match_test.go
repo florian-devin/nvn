@@ -97,11 +97,11 @@ func TestCorrespondenceAndScore(t *testing.T) {
 func TestDistance(t *testing.T) {
 	a := design(ir.SideA, []dev{nmos("M1", "x", "g", "y", 1)}).Devices[0]
 	b := design(ir.SideB, []dev{nmos("M1", "x", "g", "y", 1.5)}).Devices[0]
-	if d := (&matcher{}).distance(&a, &b); math.Abs(d-1.0/3) > 1e-12 {
+	if d := (&matcher{}).distance(&a, &b, nil); math.Abs(d-1.0/3) > 1e-12 {
 		t.Errorf("distance %g", d)
 	}
 	b.Params = b.Params[:1] // only l
-	if d := (&matcher{}).distance(&a, &b); d != oneSided {
+	if d := (&matcher{}).distance(&a, &b, nil); d != oneSided {
 		t.Errorf("distance with a missing parameter %g", d)
 	}
 }
@@ -119,7 +119,7 @@ func TestDistanceCommonFactor(t *testing.T) {
 		a, b string
 		want float64
 	}{{"3*n", "n*3", 0}, {"3*n", "4*n", 0.25}, {"3*n", "3*k", 1}} {
-		if d := (&matcher{}).distance(c(x.a), c(x.b)); math.Abs(d-x.want) > 1e-12 {
+		if d := (&matcher{}).distance(c(x.a), c(x.b), nil); math.Abs(d-x.want) > 1e-12 {
 			t.Errorf("%s, %s: distance %g, want %g", x.a, x.b, d, x.want)
 		}
 	}
