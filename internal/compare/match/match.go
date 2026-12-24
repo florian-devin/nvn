@@ -157,7 +157,8 @@ type matcher struct {
 
 	// near lists the unpaired devices of a side and label by parameters,
 	// for nearest; it is dropped before each partial pass.
-	near map[sideLabel][]int32
+	near      map[sideLabel][]sized
+	nearNames map[uint64][]string
 
 	// deferred: the last partial pass left ambiguous pairs waiting.
 	deferred bool
@@ -275,6 +276,10 @@ func Match(a, b *elab.Design, o Options) *Result {
 		// resume from them.
 		if k := m.vote(true); k > 0 {
 			m.st.Votes += k
+			m.refine()
+			continue
+		}
+		if m.ext != nil && m.seed(seedClosest) > 0 {
 			m.refine()
 			continue
 		}
@@ -1010,8 +1015,9 @@ func (m *matcher) tieByName(c int32) int {
 }
 
 // smallTie is the number of devices per side up to which the closest pair
-// of a class is looked for among all; in a larger class, the first device
-// of A chooses.
+// of a class is looked for among all; in a larger class, the first devices
+// of A choose. A device whose counterpart was resized thus does not take
+// that of another one.
 const smallTie = 16
 
 // tieOne pairs two vertices of a class in one of the last phases; 0 when
@@ -1047,10 +1053,13 @@ func (m *matcher) tieOne(c int32, phase int) int {
 	if differ {
 		from := as
 		if len(as) > smallTie {
-			from = as[:1]
+			from = as[:smallTie]
 		}
 		best := math.Inf(1)
 		for _, v := range from {
+			if best == 0 {
+				break
+			}
 			for _, w := range bs {
 				if d := m.distance(m.device(v), m.device(w)); d < best {
 					best, va, vb = d, v, w

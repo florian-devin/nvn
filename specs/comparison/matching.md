@@ -196,15 +196,21 @@ and starts again:
 4. The candidates of an undecided net or device are **explored**: each one is
    followed on both sides, without pairing anything, until the sides have
    contradicted each other a few times. The candidate that goes furthest
-   wins. Two such choices are made together only when their explorations do
-   not meet.
+   wins; differences of parameters count against it. Two such choices are
+   made together only when their explorations do not meet.
 5. In a part of the circuit that no pair reaches (a ring oscillator, a part
-   between two differences), two nets with the same neighbourhood are paired,
-   the rarest neighbourhoods first, after an exploration.
+   between two differences), two nets with the same neighbourhood are paired
+   after an exploration, the rarest neighbourhoods first: first the nets
+   whose exploration meets no difference at all, then those with devices of
+   the same sizes around them. Blocks that only differ by their sizes MUST
+   NOT be exchanged when each has its counterpart. Nets with other sizes are
+   only paired once partial pairing and votes make no pair, the closest sizes
+   first.
 
 Limits: when a part of a regular structure is cut off at both ends, nothing
 gives its position but its length and its own differences, and its devices may
-be paired with a neighbouring part.
+be paired with a neighbouring part. A device resized to exactly the size of
+another device of the same structure may be exchanged with it.
 
 ### Tie-breaking order
 
@@ -277,8 +283,9 @@ both sides (A and B vertices together), so that a colour is a class and
 - Tie-breaking looks at the classes that changed since it last did, one
   cursor per kind of tie, so that its cost does not depend on the number
   of classes. Without equal names, it takes the closest pair of a class of
-  at most 16 devices per side, else the A vertex with the smallest index
-  and its closest B vertex. Criterion 1 (paired
+  at most 16 devices per side, else the closest pair of the first 16 A
+  devices, so that a resized device does not take the counterpart of
+  another one. Criterion 1 (paired
   neighbours in common) is not evaluated: in a stable partition every
   member of a class has the same neighbour colours, so it always ties.
 - Partial pairing groups unpaired devices by label. Groups of up to
@@ -306,11 +313,17 @@ both sides (A and B vertices together), so that a colour is a class and
   radius 1 to 6, computed once in parallel for the vertices still unpaired.
   A net with more than 1024 pins does not tell where a device is. A device
   with more than 16 equal candidates waits until another of its nets is
-  paired. An exploration stops after 512 device pairs or 4 contradictions.
+  paired. An exploration stops after 512 device pairs or 4 contradictions;
+  those that must meet no difference have a total budget proportional to the
+  circuit.
 - In partial pairing and for the closest candidates, the devices of a net
   with more than 1024 pins are not all compared: only the 64 with the closest
-  parameters, and the one of the same name. Two unrelated circuits of 16,000
-  MOS take 2 s; the time was quadratic before.
+  sizes, and the one of the same name. Sizes are up to four compared numeric
+  parameters that both sides have, `w` and `l` first; ignored parameters and
+  junction areas and perimeters (`ad`, `ps`, …) have no part in them. A few are also taken by rank among all, so
+  that devices larger than all of the other side do not compete for the same
+  ones. Two unrelated circuits of 8,000 MOS take 1 to 2 s; the time was
+  quadratic before.
 - When extension and tie-breaking make no pair and the last partial pass left
   ambiguous pairs waiting, unpaired nets are first paired by vote
   (step 9) and frozen into the partition. Otherwise partial pairing runs

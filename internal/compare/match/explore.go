@@ -2,6 +2,7 @@ package match
 
 import (
 	"cmp"
+	"math"
 	"slices"
 )
 
@@ -25,7 +26,9 @@ type walk struct {
 	partner []int32
 	touched []int32
 	// open is set when the last walk left something undecided.
-	open   bool
+	open bool
+	// exact is set when it left nothing undecided and found no difference.
+	exact  bool
 	queue  [][2]int32
 	ga, gb []end
 }
@@ -44,9 +47,10 @@ func (m *matcher) tentative(v int32) int32 {
 }
 
 // explore follows the pair (v, w) and returns how well the two sides agree
-// around it. The vertices it went through are in m.ext.walk.touched until
+// around it: the device pairs, less the differences of their parameters and
+// the contradictions, of which it accepts most. The vertices it went through are in m.ext.walk.touched until
 // the next exploration.
-func (m *matcher) explore(v, w int32) int {
+func (m *matcher) explore(v, w int32, most int) float64 {
 	k := &m.ext.walk
 	if k.partner == nil {
 		k.partner = make([]int32, len(m.cls))
@@ -61,11 +65,12 @@ func (m *matcher) explore(v, w int32) int {
 	}
 	k.queue, k.touched, k.open = k.queue[:0], k.touched[:0], false
 	set(v, w)
-	pairs, clashes := 0, 0
-	for i := 0; i < len(k.queue) && pairs < exploreDevices && clashes < exploreClashes; i++ {
+	pairs, clashes, dist := 0, 0, 0.0
+	for i := 0; i < len(k.queue) && pairs < exploreDevices && clashes < most; i++ {
 		a, b := k.queue[i][0], k.queue[i][1]
 		if !m.isNet(a) {
 			pairs++
+			dist += math.Min(1, m.distance(m.device(min(a, b)), m.device(max(a, b))))
 			clashes += m.walkDevice(a, b, set)
 		} else if m.degree(a) <= exploreNet && m.degree(b) <= exploreNet {
 			clashes += m.walkNet(a, b, set)
@@ -74,7 +79,8 @@ func (m *matcher) explore(v, w int32) int {
 	for _, t := range k.touched {
 		k.partner[t] = -1
 	}
-	return pairs - clashCost*clashes
+	k.exact = clashes == 0 && dist < 1e-6 && !k.open
+	return float64(pairs-clashCost*clashes) - dist
 }
 
 // walkDevice follows the pins of a tentative device pair: a class with one
@@ -207,19 +213,20 @@ type question struct {
 func (m *matcher) decide(qs []question) int {
 	type answer struct {
 		question
-		values        []int
-		margin, value int
+		values        []float64
+		margin, value float64
+		exact         bool
 	}
 	var out []answer
 	for _, q := range qs {
-		an := answer{question: q}
-		second := 0
-		for i, w := range q.options {
-			s := m.explore(q.v, w)
+		an := answer{question: q, value: math.Inf(-1)}
+		second := math.Inf(-1)
+		for _, w := range q.options {
+			s := m.explore(q.v, w, exploreClashes)
 			an.values = append(an.values, s)
-			if i == 0 || s > an.value {
-				an.value, second = s, an.value
-			} else if i == 1 || s > second {
+			if s > an.value {
+				an.value, second, an.exact = s, an.value, m.ext.walk.exact
+			} else if s > second {
 				second = s
 			}
 		}
@@ -228,7 +235,15 @@ func (m *matcher) decide(qs []question) int {
 		}
 		out = append(out, an)
 	}
+	// Exact answers first: a vertex whose counterpart is missing must not
+	// take that of another one.
 	slices.SortStableFunc(out, func(p, q answer) int {
+		if p.exact != q.exact {
+			if p.exact {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(-cmp.Compare(p.margin, q.margin), -cmp.Compare(p.value, q.value), cmp.Compare(p.v, q.v))
 	})
 	n := 0
@@ -244,7 +259,7 @@ func (m *matcher) decide(qs []question) int {
 			if p.values[i] < p.value || seen[w] || seen[p.v] {
 				continue
 			}
-			m.explore(p.v, w)
+			m.explore(p.v, w, exploreClashes)
 			for _, t := range m.ext.walk.touched {
 				if seen[t] {
 					continue options
@@ -257,7 +272,7 @@ func (m *matcher) decide(qs []question) int {
 			continue
 		}
 		// A choice that nothing supports is made alone.
-		if m.ext.walk.open && p.margin == 0 && len(p.options) > 1 {
+		if (m.ext.walk.open || !p.exact) && p.margin == 0 && len(p.options) > 1 {
 			if n > 0 {
 				continue
 			}
@@ -279,57 +294,79 @@ func (m *matcher) decide(qs []question) int {
 	return n
 }
 
+// Walks of seedExact may go through exactFree vertices, and through every
+// vertex of the circuit exactWork times on average; then the next stage
+// starts, so that the time stays linear.
+const (
+	exactFree = 1 << 22
+	exactWork = 4
+)
+
+// seedStage says what two nets need in common to be paired by seed.
+type seedStage int
+
+const (
+	// seedExact: the walks from them meet no difference.
+	seedExact seedStage = iota
+	// seedSized: the devices around them have the same sizes.
+	seedSized
+	// seedClosest: any sizes, the closest first.
+	seedClosest
+)
+
 // islands are the unpaired nets of both sides by profile, for the parts of
 // the circuit that no pair reaches.
 type islands struct {
-	level int // radius of the profiles of list, profileRounds at first
-	list  []int32
-	at    int
-	built bool
+	stage  seedStage
+	level  int // radius of the profiles of the groups, profileRounds at first
+	size   []float64
+	groups []island
+	at     int
+	built  bool
+	walked int // vertices that the walks of seedExact went through
 }
 
-// seed pairs two nets of a part of the circuit that no pair reaches, with
-// the same neighbourhood, so that extension can go on from there. Nets
-// with rare neighbourhoods come first.
-func (m *matcher) seed() int {
+// island is a group of unpaired nets with the same profile: the A nets to
+// ask about, the most certain first, and the B nets by size.
+type island struct {
+	a, b []int32
+}
+
+// seed pairs nets of parts of the circuit that no pair reaches, with the
+// same neighbourhood, so that extension can go on from there. The stages go
+// from the most certain to last, and rare neighbourhoods come first in each.
+func (m *matcher) seed(last seedStage) int {
 	s := &m.ext.isl
-	for !m.cancelled() {
+	for s.stage <= last && !m.cancelled() {
+		if s.stage == seedExact && m.exactDone() {
+			s.stage, s.level, s.built = seedSized, profileRounds, false
+		}
 		if !s.built {
 			if s.level < 2 {
-				return 0
+				s.stage++
+				s.level = profileRounds
+				continue
 			}
 			m.buildIslands(s)
 		}
-		for s.at < len(s.list) {
-			// One group of nets with the same profile.
-			key := m.profileAt(s.list[s.at], s.level)
-			i := s.at
-			var v int32 = -1
-			var options []int32
-			for ; i < len(s.list) && m.profileAt(s.list[i], s.level) == key; i++ {
-				w := s.list[i]
-				if m.partner[w] >= 0 {
+		for ; s.at < len(s.groups); s.at++ {
+			// One net at a time: its choice decides around it what the
+			// next one would have to guess.
+			g := &s.groups[s.at]
+			for len(g.a) > 0 {
+				v := g.a[0]
+				g.a = g.a[1:]
+				if m.partner[v] >= 0 {
 					continue
 				}
-				if m.isA(w) {
-					if v < 0 {
-						v = w
-					}
-				} else if v < 0 {
-					break
-				} else if len(options) < maxOptions && m.fit(v, w) {
-					options = append(options, w)
+				options := m.sameSize(v, g.b, s)
+				if s.stage == seedExact {
+					options = m.exactOnly(v, options)
+				}
+				if len(options) > 0 {
+					return m.decide([]question{{v, options, 0}})
 				}
 			}
-			if v >= 0 && len(options) > 0 {
-				if n := m.decide([]question{{v, options, 0}}); n > 0 {
-					return n
-				}
-			}
-			for i < len(s.list) && m.profileAt(s.list[i], s.level) == key {
-				i++
-			}
-			s.at = i
 		}
 		s.level--
 		s.built = false
@@ -337,23 +374,101 @@ func (m *matcher) seed() int {
 	return 0
 }
 
+// exactDone reports whether the walks of seedExact have gone far enough.
+func (m *matcher) exactDone() bool {
+	return m.ext.isl.walked > exactWork*len(m.cls)+exactFree
+}
+
+// exactOnly keeps the first net from which a walk meets no difference.
+func (m *matcher) exactOnly(v int32, options []int32) []int32 {
+	for i, w := range options {
+		if m.exactDone() {
+			break
+		}
+		m.explore(v, w, 1)
+		m.ext.isl.walked += len(m.ext.walk.touched)
+		if m.ext.walk.exact {
+			return options[i : i+1]
+		}
+	}
+	return nil
+}
+
+// sameTolerance is the difference of size of two nets that have the same
+// devices around them.
+const sameTolerance = 1e-4
+
+// sameSize returns the unpaired B nets of a group, which is ordered by size,
+// that come closest to A net v; only those of its size before seedClosest.
+func (m *matcher) sameSize(v int32, b []int32, s *islands) []int32 {
+	hi, _ := slices.BinarySearchFunc(b, s.size[v], func(w int32, x float64) int { return cmp.Compare(s.size[w], x) })
+	lo := hi - 1
+	gap := func(i int) float64 { return math.Abs(s.size[b[i]] - s.size[v]) }
+	var out []int32
+	for len(out) < maxOptions && (lo >= 0 || hi < len(b)) {
+		i := hi
+		if hi == len(b) || lo >= 0 && gap(lo) <= gap(hi) {
+			i = lo
+			lo--
+		} else {
+			hi++
+		}
+		if s.stage != seedClosest && gap(i) > sameTolerance {
+			break
+		}
+		if w := b[i]; m.partner[w] < 0 && m.fit(v, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 func (m *matcher) profileAt(v int32, level int) uint64 {
 	return m.ext.profile[int(m.ext.row[v])*profileRounds+level-1]
 }
 
-// buildIslands lists the unpaired nets by profile, the rarest first, A
-// nets before B nets.
+// buildIslands groups the unpaired nets by profile, the rarest first.
 func (m *matcher) buildIslands(s *islands) {
-	s.built, s.at, s.list = true, 0, s.list[:0]
-	size := map[uint64]int{}
+	if s.size == nil {
+		s.size = m.netSizes()
+	}
+	s.built, s.at, s.groups = true, 0, nil
+	index := map[uint64]int{}
 	for v := int32(0); v < int32(len(m.cls)); v++ {
-		if m.isNet(v) && m.active[v] && m.partner[v] < 0 {
-			s.list = append(s.list, v)
-			size[m.profileAt(v, s.level)]++
+		if !m.isNet(v) || !m.active[v] || m.partner[v] >= 0 {
+			continue
+		}
+		key := m.profileAt(v, s.level)
+		i, ok := index[key]
+		if !ok {
+			i = len(s.groups)
+			index[key] = i
+			s.groups = append(s.groups, island{})
+		}
+		if g := &s.groups[i]; m.isA(v) {
+			g.a = append(g.a, v)
+		} else {
+			g.b = append(g.b, v)
 		}
 	}
-	slices.SortFunc(s.list, func(v, w int32) int {
-		p, q := m.profileAt(v, s.level), m.profileAt(w, s.level)
-		return cmp.Or(cmp.Compare(size[p], size[q]), cmp.Compare(p, q), cmp.Compare(v, w))
+	s.groups = slices.DeleteFunc(s.groups, func(g island) bool { return len(g.a) == 0 || len(g.b) == 0 })
+	slices.SortStableFunc(s.groups, func(g, h island) int {
+		return cmp.Compare(len(g.a)+len(g.b), len(h.a)+len(h.b))
 	})
+	for _, g := range s.groups {
+		slices.SortFunc(g.b, func(v, w int32) int {
+			return cmp.Or(cmp.Compare(s.size[v], s.size[w]), cmp.Compare(v, w))
+		})
+		gap := make(map[int32]float64, len(g.a))
+		for _, v := range g.a {
+			gap[v] = math.Inf(1)
+			i, _ := slices.BinarySearchFunc(g.b, s.size[v], func(w int32, x float64) int { return cmp.Compare(s.size[w], x) })
+			for _, j := range []int{i - 1, i} {
+				if j >= 0 && j < len(g.b) {
+					gap[v] = min(gap[v], math.Round(math.Abs(s.size[g.b[j]]-s.size[v])/sameTolerance))
+				}
+			}
+		}
+		slices.SortFunc(g.a, func(v, w int32) int { return cmp.Or(cmp.Compare(gap[v], gap[w]), cmp.Compare(v, w)) })
+	}
 }

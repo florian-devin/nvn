@@ -47,17 +47,22 @@ type extension struct {
 	devs, nets []int32
 	queued     []bool
 	// stalled are the devices with several candidates that were not looked
-	// at more closely yet, asked those that stayed undecided, and open the
-	// nets on which the devices around them do not agree.
-	stalled, asked, open []int32
-	walk                 walk
-	isl                  islands
+	// at more closely yet, asked those that stayed undecided.
+	stalled, asked []int32
+	// open are the nets on which the devices around them do not all agree,
+	// before a majority is looked for, split those without one.
+	open, split []int32
+	// heard counts, for the unpaired nets with more than localNet pins, how
+	// often a device on them was paired.
+	heard map[int32]int
+	walk  walk
+	isl   islands
 }
 
 // startExtension computes the profiles and queues what touches a pair.
 func (m *matcher) startExtension() {
 	n := len(m.cls)
-	x := &extension{queued: make([]bool, n)}
+	x := &extension{queued: make([]bool, n), heard: map[int32]int{}}
 	m.profiles(x)
 	x.isl.level = profileRounds
 	m.ext = x
@@ -151,9 +156,18 @@ func (m *matcher) absorb() {
 	x := m.ext
 	nets := func(d int32) {
 		for _, e := range m.adj[m.adjStart[d]:m.adjStart[d+1]] {
-			if m.partner[e.to] < 0 && m.active[e.to] {
-				x.queue(&x.nets, e.to)
+			if m.partner[e.to] >= 0 || !m.active[e.to] {
+				continue
 			}
+			if m.degree(e.to) > localNet {
+				// Counting the votes of a large net after every pair
+				// would be quadratic: it is done after 1, 2, 4… pairs.
+				x.heard[e.to]++
+				if n := x.heard[e.to]; n&(n-1) != 0 {
+					continue
+				}
+			}
+			x.queue(&x.nets, e.to)
 		}
 	}
 	for _, v := range x.log {
@@ -342,7 +356,7 @@ func (m *matcher) extend() int {
 			if n = m.extendNets(true); n == 0 {
 				if n = m.extendDevices(true); n == 0 {
 					if n = m.decide(m.questions()); n == 0 {
-						n = m.seed()
+						n = m.seed(seedSized)
 					}
 				}
 			}
@@ -544,7 +558,11 @@ func (m *matcher) extendNets(weak bool) int {
 		if m.partner[v] >= 0 {
 			continue
 		}
-		x.open = append(x.open, v)
+		if weak {
+			x.split = append(x.split, v)
+		} else {
+			x.open = append(x.open, v)
+		}
 		w, votes, second, total := m.ballot(v)
 		if w < 0 || !m.fit(v, w) || !m.active[w] {
 			continue
@@ -572,7 +590,8 @@ func (m *matcher) extendNets(weak bool) int {
 	n := 0
 	for _, p := range out {
 		if n == limit {
-			break
+			x.open = append(x.open, p.a)
+			continue
 		}
 		if m.partner[p.a] >= 0 || m.partner[p.b] >= 0 {
 			continue
@@ -589,8 +608,15 @@ func (m *matcher) extendNets(weak bool) int {
 func (m *matcher) questions() []question {
 	x := m.ext
 	var out []question
-	for _, v := range x.open {
-		if m.partner[v] >= 0 {
+	slices.Sort(x.split)
+	nets := slices.Compact(x.split)
+	x.split = nil
+	for i, v := range nets {
+		if len(out) == maxQuestions {
+			x.split = append(x.split, nets[i:]...)
+			break
+		}
+		if m.partner[v] >= 0 || m.degree(v) > localNet {
 			continue
 		}
 		var options []int32
@@ -609,9 +635,7 @@ func (m *matcher) questions() []question {
 		}
 		if len(options) > 0 {
 			out = append(out, question{v, options, 1 / float64(total)})
-		}
-		if len(out) == maxQuestions {
-			break
+			x.split = append(x.split, v)
 		}
 	}
 	if len(out) > 0 {

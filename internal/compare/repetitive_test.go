@@ -108,6 +108,19 @@ func repetitive(family string, n int) *circuit {
 			inv(o, nn)
 			p = nn
 		}
+	case "mirror": // branches of a current mirror, each of its own size
+		for i := 0; i < n/2; i++ {
+			mos(fmt.Sprintf("nm%d", i), "in0", "0", false, 1+0.1*float64(i))
+			mos(fmt.Sprintf("no%d", i), "in1", fmt.Sprintf("nm%d", i), false, 2+0.1*float64(i))
+		}
+	case "buffers": // two stages from the same input, each of its own size
+		for i := 0; i < n/4; i++ {
+			x, y, w := fmt.Sprintf("nx%d", i), fmt.Sprintf("ny%d", i), 0.2+0.01*float64(i)
+			mos(x, "in0", "vdd", true, 2*w)
+			mos(x, "in0", "0", false, w)
+			mos(y, x, "vdd", true, 4*w)
+			mos(y, x, "0", false, 2*w)
+		}
 	case "resistors": // stacked devices: a long series of switches
 		p := "in0"
 		for i := 0; i < n; i++ {
@@ -120,7 +133,7 @@ func repetitive(family string, n int) *circuit {
 	return c
 }
 
-var families = []string{"chain", "slices", "rings", "sram", "nands", "shift", "resistors"}
+var families = []string{"chain", "slices", "rings", "sram", "nands", "shift", "resistors", "mirror", "buffers"}
 
 func (c *circuit) mutate(kind string, count int, seed int64) *circuit {
 	r := rand.New(rand.NewSource(seed))
@@ -138,7 +151,7 @@ func (c *circuit) mutate(kind string, count int, seed int64) *circuit {
 			f[1+r.Intn(3)] = c.nets[r.Intn(len(c.nets))]
 			lines = append(lines, strings.Join(f, " "))
 		case "resize":
-			f[6] = "w=3u"
+			f[6] = "w=77u" // the size of no other device, which would be a tie
 			lines[k] = strings.Join(f, " ")
 		}
 	}
@@ -183,6 +196,34 @@ func TestChangesInRegularCircuitsStayLocal(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// Covers: REQ-CMP-054
+//
+// Among the many devices of a supply net, the candidates are those with the
+// closest sizes; ignored parameters (ad and as, that only one side has or
+// that differ) have no part in it.
+func TestIgnoredParametersDoNotHideCandidates(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	junction := func() string { return fmt.Sprintf(" ad=%.3fp as=%.3fp", 0.05+r.Float64(), 0.05+r.Float64()) }
+	for _, both := range []bool{false, true} {
+		a, b := &circuit{nets: []string{"0"}}, &circuit{nets: []string{"0"}}
+		for i := 0; i < 1100; i++ {
+			d, g := fmt.Sprintf("nd%d", i), fmt.Sprintf("ng%d", i)
+			a.nets, b.nets = append(a.nets, d, g), append(b.nets, d, g)
+			l := fmt.Sprintf("M%d %s %s 0 0 nch w=%.2fu l=0.1u", i, d, g, 0.2+0.01*float64(i))
+			if i%300 != 7 {
+				b.lines = append(b.lines, l+junction())
+			}
+			if both {
+				l += junction()
+			}
+			a.lines = append(a.lines, l)
+		}
+		if d := differences(run(t, a.text(), b.renamed(1), 1)); len(d) != 4 {
+			t.Errorf("4 devices removed, junctions on both sides %v: %d differences: %v", both, len(d), d[:min(6, len(d))])
 		}
 	}
 }
