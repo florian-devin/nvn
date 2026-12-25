@@ -203,6 +203,54 @@ func (g *graph) nameSupplies(pool *parallel.Pool, supply, ground, not []elab.Net
 	}
 }
 
+// pins reports whether a net drives a gate, and whether NMOS and PMOS
+// channels are on it.
+func (g *graph) pins(n elab.NetID) (gate, nmos, pmos bool) {
+	for _, i := range g.on(n) {
+		dev := &g.d.Devices[i]
+		if !isMOS(dev.Kind) {
+			continue
+		}
+		d, gt, s := mos(dev)
+		gate = gate || gt == n
+		if (d == n || s == n) && d != s {
+			nmos, pmos = nmos || dev.Kind != ir.KindPMOS, pmos || dev.Kind != ir.KindNMOS
+		}
+	}
+	return gate, nmos, pmos
+}
+
+// signalLike reports whether a net drives a gate and has no channel, as an
+// input, or channels of both polarities, as the output of a gate.
+func (g *graph) signalLike(n elab.NetID) bool {
+	gate, nmos, pmos := g.pins(n)
+	return gate && nmos == pmos
+}
+
+// output reports whether an NMOS and a PMOS with the same gate net have a
+// channel on a net. A gate tied to a supply does not count: such
+// transistors are clamps or always on.
+func (g *graph) output(n elab.NetID) bool {
+	kinds := map[elab.NetID]ir.DeviceKind{}
+	for _, i := range g.on(n) {
+		dev := &g.d.Devices[i]
+		if dev.Kind != ir.KindNMOS && dev.Kind != ir.KindPMOS {
+			continue
+		}
+		d, gt, s := mos(dev)
+		if d == s || d != n && s != n || gt < 0 || gt == n {
+			continue
+		}
+		k, ok := kinds[gt]
+		if !ok {
+			kinds[gt] = dev.Kind
+		} else if k != dev.Kind && (g.named[gt] == signal || !g.forced[gt] && g.bulks[gt] == 0 && g.signalLike(gt)) {
+			return true
+		}
+	}
+	return false
+}
+
 // side says whether a net is a supply.
 func (g *graph) side(n elab.NetID) side {
 	if n < 0 {
@@ -215,30 +263,13 @@ func (g *graph) side(n elab.NetID) side {
 	if c, ok := g.checked[n]; ok {
 		return c
 	}
-	gate, nmos, pmos := false, false, false
-	kinds := map[elab.NetID]ir.DeviceKind{} // of the channels on n, by gate
-	output := false                         // an NMOS and a PMOS have the same gate
-	if !g.forced[n] && (s != signal && g.bulks[n] == 0 || s == signal && g.wells[n] > 1) {
-		for _, i := range g.on(n) {
-			dev := &g.d.Devices[i]
-			if !isMOS(dev.Kind) {
-				continue
-			}
-			d, gt, sr := mos(dev)
-			gate = gate || gt == n
-			if (d == n || sr == n) && d != sr {
-				nmos, pmos = nmos || dev.Kind != ir.KindPMOS, pmos || dev.Kind != ir.KindNMOS
-				if k, ok := kinds[gt]; ok && k != dev.Kind && gt != n {
-					output = true
-				}
-				kinds[gt] = dev.Kind
-			}
-		}
-		switch {
-		case s != signal && (gate && nmos == pmos || output):
-			s = signal
-			g.warned[n] = "TRC-W-SUPPLY-NAME"
-		case s == signal && !gate:
+	switch {
+	case g.forced[n]:
+	case s != signal && g.bulks[n] == 0 && (g.signalLike(n) || g.output(n)):
+		s = signal
+		g.warned[n] = "TRC-W-SUPPLY-NAME"
+	case s == signal && g.wells[n] > 1:
+		if gate, _, _ := g.pins(n); !gate {
 			g.warned[n] = "TRC-W-SUPPLY-MISSED"
 		}
 	}

@@ -1,7 +1,7 @@
 supplies: vdd | vss
 
-y3 = !a3    INV
-not expanded: a3
+y3 = !a3    INV, through switched rail vv
+not expanded: a3, vv
 
 vv:
   one-sided

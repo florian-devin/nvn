@@ -49,6 +49,8 @@ type Driver struct {
 	Conflict string      `json:"both_when,omitempty"`
 	Assuming []string    `json:"assuming,omitempty"`
 	Inputs   []string    `json:"inputs,omitempty"`
+	// Rails are the switched rails the net is connected to.
+	Rails []string `json:"switched_rails,omitempty"`
 	// Nets are the other nets of a device, a black box or a transistor of
 	// unknown polarity.
 	Nets []string `json:"nets,omitempty"`
@@ -58,7 +60,7 @@ type Driver struct {
 	Direction string   `json:"direction,omitempty"`
 	Devices   []Device `json:"devices,omitempty"`
 
-	inputs []elab.NetID
+	inputs, rails []elab.NetID
 }
 
 // Control is a gate net and the level that closes its transistor.
@@ -159,6 +161,10 @@ func (t *tracer) done(d Driver) Driver {
 	for _, x := range d.inputs {
 		d.Inputs = append(d.Inputs, t.g.name(x))
 	}
+	for _, x := range d.rails {
+		d.Rails = append(d.Rails, t.g.name(x))
+	}
+	sort.Strings(d.Rails)
 	return d
 }
 
@@ -377,6 +383,9 @@ next:
 			}
 		}
 		k := supply{ps[i].end, ps[i].side}
+		if g.side(k.net) == signal && !slices.Contains(d.rails, k.net) {
+			d.rails = append(d.rails, k.net)
+		}
 		by[k] = append(by[k], p)
 		if k.side == high {
 			up = append(up, p)

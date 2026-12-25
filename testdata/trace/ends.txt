@@ -14,6 +14,6 @@ r:
   pass <-> top when a=1 (N)
 not expanded: a, top
 
-w = !a    INV
-not expanded: a
+w = !a    INV, through switched rail vsw
+not expanded: a, vsw
 exit 0

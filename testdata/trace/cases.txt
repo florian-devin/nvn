@@ -27,3 +27,4 @@ pg: pg.sp --node vdd_ok
 rail: rail.sp --node y
 rail2: rail2.sp --node y
 sh: sh.sp --node q --node c
+clamp: clamp.sp --node y --node k

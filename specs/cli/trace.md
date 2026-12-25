@@ -64,7 +64,8 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
   it has either no channel (an input) or channels of both polarities (the
   output of a gate). It is also a signal, whether it drives a gate or not,
   when no bulk is on it and an NMOS and a PMOS with the same gate have a
-  channel on it: the output of a stage, such as a power-good `vdd_ok`. A
+  channel on it: the output of a stage, such as a power-good `vdd_ok`.
+  Gates tied to a supply do not count here (clamp, always-on switch). A
   supply that a gate input is tied to keeps its sources of one polarity, and
   stays a supply.
 - A net that is not a supply raises `TRC-W-SUPPLY-MISSED` when it looks like
@@ -94,7 +95,9 @@ is no catalogue of gates, and cell and instance names are not used.
 - A stack net that reaches a supply and has more than 8 channels, parallel
   fingers counted once, is a **switched rail** (header or footer of a power
   domain). Paths stop there and name it: it counts as a high supply for
-  PMOS and a low one for NMOS, and can be traced as a node. Up to that
+  PMOS and a low one for NMOS, and can be traced as a node. A gate says it on
+  its line (`y3 = !a3    INV, through switched rail vv`), and the rail is in
+  the list of nets not expanded, since it leads to its whole domain. Up to that
   limit the switch is part of the stack (`up = !a & !slp`). The stacks of
   the circuits measured for this rule (SAR converter, OpenRAM, Caravel, IHP
   cells) have at most 6. A stack net with more than 8 channels that reaches no supply

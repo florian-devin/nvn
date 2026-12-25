@@ -348,6 +348,9 @@ func gateText(d trace.Driver) string {
 	if len(d.Assuming) > 0 {
 		s += ", assuming " + some(d.Assuming)
 	}
+	if len(d.Rails) > 0 {
+		s += ", through switched rail " + some(d.Rails)
+	}
 	return s
 }
 

@@ -225,12 +225,14 @@ func keys(m map[string]bool) []string {
 
 // sources lists the nets to explain after a stage: the inputs of its
 // logic, then the controls and other nets of its pass paths. The pass
-// paths beside a gate are listed only: they often lead downstream.
+// paths beside a gate are listed only: they often lead downstream. So are
+// switched rails, which lead to all the gates of their domain.
 func (t *tracer) sources(s *Stage) (follow, listed []elab.NetID) {
 	seen := map[elab.NetID]bool{}
 	gate := false
 	for i := range s.Drivers {
 		gate = gate || s.Drivers[i].Kind == KindGate
+		listed = append(listed, s.Drivers[i].rails...)
 		for _, x := range s.Drivers[i].inputs {
 			if !seen[x] {
 				seen[x] = true
@@ -248,9 +250,9 @@ func (t *tracer) sources(s *Stage) (follow, listed []elab.NetID) {
 		}
 	}
 	if gate {
-		return follow, pass
+		return follow, append(listed, pass...)
 	}
-	return append(follow, pass...), nil
+	return append(follow, pass...), listed
 }
 
 // find gives the net of each name (key: the normalised name), -1 without
