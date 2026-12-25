@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -62,6 +63,46 @@ type keptNetlist struct {
 	seen map[string]stamp
 	// read is set when the last request read a netlist.
 	read bool
+	// now is time.Now (tests).
+	now func() time.Time
+}
+
+// fresh reports whether a file may change again without a new date.
+func (k *keptNetlist) fresh(st fs.FileInfo) bool {
+	now := time.Now()
+	if k.now != nil {
+		now = k.now()
+	}
+	return now.Sub(st.ModTime()) < freshFile || now.Sub(time.Unix(0, changeTime(st))) < freshFile
+}
+
+// look returns what is at path now, nil for nothing. On NFS, os.Stat may
+// answer for a minute from what this host knew, while opening a file asks
+// the server, as reading the netlist again would. So files and folders are
+// opened, and the folder of a missing path; opening another type, such as a
+// named pipe, could block.
+func look(path string) fs.FileInfo {
+	st, err := os.Stat(path)
+	if err != nil {
+		if d, err := os.Open(filepath.Dir(path)); err == nil {
+			_ = d.Close()
+		}
+		if st, err = os.Stat(path); err != nil {
+			return nil
+		}
+	}
+	if !st.Mode().IsRegular() && !st.IsDir() {
+		return st
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return st // not readable, as when it was looked up
+	}
+	defer func() { _ = f.Close() }()
+	if fst, err := f.Stat(); err == nil {
+		return fst
+	}
+	return st
 }
 
 // keepKey names what the options of a netlist make nvn read.
@@ -80,11 +121,7 @@ func (k *keptNetlist) get(key string) (*ir.Netlist, *compare.Browse) {
 		return nil, nil
 	}
 	for p, s := range k.seen {
-		st, err := os.Stat(p)
-		if err != nil {
-			st = nil
-		}
-		if s.unsure || !s.same(st) {
+		if s.unsure || !s.same(look(p)) {
 			return nil, nil
 		}
 	}
@@ -109,7 +146,7 @@ func (k *keptNetlist) start(po *parse.Options) {
 			k.seen[p] = s
 			return
 		}
-		k.seen[p] = stamp{info: st, unsure: st != nil && time.Since(st.ModTime()) < freshFile}
+		k.seen[p] = stamp{info: st, unsure: st != nil && k.fresh(st)}
 	}
 }
 
@@ -123,6 +160,7 @@ func (k *keptNetlist) put(key string, nl *ir.Netlist, b *compare.Browse) {
 func serveTrace(env Env) int {
 	dec, enc := json.NewDecoder(env.Stdin), json.NewEncoder(env.Stdout)
 	kept := &keptNetlist{}
+	limit := debug.SetMemoryLimit(-1)
 	for {
 		var r keepRequest
 		if err := dec.Decode(&r); err != nil {
@@ -132,6 +170,7 @@ func serveTrace(env Env) int {
 		e := env
 		e.Args, e.Stdin, e.Stdout, e.Stderr, e.kept = r.Args, nil, &out, &errb, kept
 		kept.read = false
+		debug.SetMemoryLimit(limit) // a request may set its own
 		code := Main(e)
 		if err := enc.Encode(keepAnswer{Code: code, Stdout: out.String(), Stderr: errb.String()}); err != nil {
 			return ExitInternal

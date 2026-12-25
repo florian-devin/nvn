@@ -50,7 +50,8 @@ func TestKeptNetlist(t *testing.T) {
 	writeOld(t, filepath.Join(folder, "a.sp"), "* t\n"+keepInv+"x1 in out vdd vss inv\n", 0)
 	old(t, folder, 0)
 
-	kept := &keptNetlist{}
+	// An hour later, so that the files written here are not recent.
+	kept := &keptNetlist{now: func() time.Time { return time.Now().Add(time.Hour) }}
 	ask := func(name string, reads bool, want string, args ...string) {
 		t.Helper()
 		run := func(k *keptNetlist) (int, string, string) {
@@ -100,8 +101,16 @@ func TestKeptNetlist(t *testing.T) {
 	if err := os.WriteFile(top, []byte("* t\n.include \"inv.sp\"\nx2 n3 out vdd vss inv\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	later := kept.now
+	kept.now = nil
 	ask("just written", true, "out = !n3", with("--node", "out")...)
 	ask("still recent when read", true, "out = !n3", with("--node", "out")...)
+	old(t, top, 0)
+	ask("recent, with an old date", true, "out = !n3", with("--node", "out")...)
+	ask("still recent, with an old date", true, "out = !n3", with("--node", "out")...)
+	kept.now = later
+	ask("no longer recent", true, "out = !n3", with("--node", "out")...)
+	ask("kept again", false, "out = !n3", with("--node", "out")...)
 
 	ask("folder", true, "out = !in", folder, "--node", "out")
 	ask("same folder", false, "out = !in", folder, "--node", "out")

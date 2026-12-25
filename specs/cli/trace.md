@@ -260,14 +260,18 @@ XSAR.XD0.m1:
   answer exactly as if it read it again:
   - One child process (`nvn trace --keep`, not for users) holds the
     netlist and answers the calls one after the other. Nothing is written
-    on disk.
+    on disk. Only `--progress` differs: there is no reading stage when the
+    netlist is not read.
   - The netlist is read again when the reading options, the top cell or
     the number of workers differ, or when anything looked up while reading
     changed: a file, a folder, or a place where an include was searched,
     even without success. A change is a different file, size, mode,
-    modification time or (on Linux) inode change time. A file modified less
-    than 2 s before it was read is read again: it may have changed since
-    without a new date. One netlist is kept, never two.
+    modification time or (on Linux) inode change time. Files and folders
+    are opened to compare them, not only looked up, because an NFS client
+    asks the server again when a file is opened: a file changed from
+    another host is seen as soon as a new `nvn trace` would see it. A file
+    whose modification or inode change time is less than 2 s before it was
+    read is read again: it may have changed since without a new date. One netlist is kept, never two.
   - The process is stopped, and its memory freed, after 5 minutes without
     a `trace` call, before a `compare` or a `parse`, when a `trace` call is
     cancelled, and at the end of the session. A process that died between
