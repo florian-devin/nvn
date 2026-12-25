@@ -12,14 +12,15 @@ import (
 // (specs/comparison/parameter-diff.md#expressions-that-cannot-be-evaluated):
 // 1p*number against 2p*number is +100 % whatever number is. Both
 // expressions are evaluated with every name replaced by the same sample
-// value on both sides, positive, negative, near zero and large; when the
-// ratio B / A is the same for every sampling, it does not depend on the
-// names and gives the difference. Negative and near-zero samples catch
+// value on both sides, positive, negative, near zero, large and tiny;
+// when the ratio B / A is the same for every sampling, it does not depend
+// on the names and gives the difference. Negative and near-zero samples catch
 // abs(), max() and conditions, whose ratio only looks constant for
-// positive names.
+// positive names. Tiny samples let a small term show next to a name:
+// cpar+1f against cpar+2f, whose ratio is 1 to 1e-15 for the others.
 
 // samplings is the number of name assignments tried.
-const samplings = 5
+const samplings = 6
 
 // sampleEnv gives every name a value from its hash and the sampling, the
 // same on both sides.
@@ -38,6 +39,8 @@ func (e sampleEnv) Param(name string) (float64, error) {
 		return 1e-3 * x, nil
 	case 3:
 		return -1e-3 * x, nil
+	case 4:
+		return 1e-30 * x, nil
 	}
 	return 3 + 5*x, nil
 }

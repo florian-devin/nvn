@@ -39,6 +39,8 @@ func TestSymbolicRatio(t *testing.T) {
 		{"1p*number", "1p*other", 0, 0, false}, // depends on the names
 		{"1p*number", "1p*number+1f", 0, 0, false},
 		{"1p*number", "2p", 0, 0, false}, // depends on number
+		{"cpar+1f", "cpar+2f", 0, 0, false},
+		{"0.6u*k+1.1u*k", "1.2u*k+0.5u*k", 1, 0, true},
 		{"1p*number", "unknownfunc(2)", 0, 0, false},
 		// Only constant for positive names: caught by negative samples.
 		{"abs(number)", "2*abs(number)", 2, 1, true}, // abs is evaluated
@@ -59,7 +61,7 @@ func TestSymbolicRatio(t *testing.T) {
 // Expressions in a full parameter comparison: delta, its sign, the
 // tolerance and the Equal flag.
 //
-// Covers: REQ-CMP-052
+// Covers: REQ-CMP-052, REQ-CMP-056
 func TestParamsOfExpressions(t *testing.T) {
 	param := func(t *testing.T, a, b string, tol float64) Param {
 		t.Helper()
@@ -94,6 +96,14 @@ func TestParamsOfExpressions(t *testing.T) {
 		{"1p*number", "2p", 0.005, "none", false},                  // a number against an expression
 		{"2p", "1p*number", 0.005, "none", false},
 		{"1p*number", "abs(1p*number)", 0.005, "none", false},
+		// A small term next to a name is not a rounding (REQ-CMP-056).
+		{"cpar+1f", "cpar+2f", 0, "none", false},
+		{"cpar+1f", "cpar+2f", 0.005, "none", false},
+		{"cpar+10f", "cpar+20f", 0, "none", false},
+		{"cpar+1a", "cpar+1.001a", 0, "none", false},
+		{"cpar+1f", "cpar+1.001f", 0.005, "none", true},
+		{"cpar+1f", "1f+cpar", 0, "0", true},
+		{"0.6u*k+1.1u*k", "1.2u*k+0.5u*k", 0, "0", true},
 	}
 	for _, c := range cases {
 		p := param(t, c.a, c.b, c.tol)

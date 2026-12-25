@@ -59,9 +59,11 @@ are still shown, struck through, in the detail panel.
   evaluated (an undefined name, `1p*number` against `2p*number`), their
   relative difference MUST be computed when it does not depend on the
   undefined names: both expressions are evaluated with every name given
-  the same sample value on both sides, for five samplings (positive,
+  the same sample value on both sides, for six samplings (positive,
   negative, near zero on both sides of 0, and large, so that `abs()`,
-  `max()` and conditions on a name are not taken for a constant ratio);
+  `max()` and conditions on a name are not taken for a constant ratio; and
+  tiny, about 10⁻³⁰, so that a small term next to a name counts:
+  `cpar+1f` and `cpar+2f` differ, REQ-CMP-056);
   when the ratio B / A is the same for all of them, the difference is
   `(b − a) / |a|` as for numbers when the sign of A is the same for all
   samplings too, and `B / A − 1` (the difference for a positive A) when
