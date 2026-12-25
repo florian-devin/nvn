@@ -52,7 +52,7 @@ type chunkResult struct {
 
 	// assumed is the context the chunk was parsed with. The chunk sets
 	// endLang (endNet) when it changes the language (the DSPF section);
-	// netDependent is set when its result depends on the DSPF section in
+	// sectionDependent is set when its result depends on the DSPF section in
 	// effect at its start.
 	assumed          chunkCtx
 	langFixed        bool
