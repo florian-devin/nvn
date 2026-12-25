@@ -1,6 +1,6 @@
 # Finding what drives a net: `nvn trace`
 
-> Status: Draft
+> Status: Implemented
 > Related: [command line](nvn-command.md), [reduction](../comparison/reduction.md#1-parasitic-folding),
 > [device classification](../parsing/device-classification.md), [IR](../parsing/intermediate-representation.md)
 
@@ -12,8 +12,8 @@ drives those. `nvn trace` answers this on **one** netlist, stage by stage.
 $ nvn trace sar8_core.cdl --node "ctlp<3>" --depth 2
 supplies: vdd | vss
 
-ctlp<3> = !XSAR.ctlpb<3>                      INV
-XSAR.ctlpb<3> = !(XSAR.seq<4> & dout<3>)      NAND2
+ctlp<3> = !XSAR.ctlpb<3>    INV
+XSAR.ctlpb<3> = !(XSAR.seq<4> & dout<3>)    NAND2
 not expanded: XSAR.seq<4>, dout<3>
 ```
 
@@ -46,8 +46,7 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 
 - An unknown net is an input error (`TRC-E-NODE`, exit code 3) that
   suggests the closest names. The other nodes are still answered.
-- The `TRC-…` codes join the [catalogue](../parsing/diagnostics.md) with the
-  implementation.
+- The `TRC-…` codes are in the [catalogue](../parsing/diagnostics.md).
 - Exit codes: 0, 2 for a usage error, 3 for an input error. What drives a
   net never changes the exit code.
 
@@ -68,10 +67,10 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 - A net that is not a supply raises `TRC-W-SUPPLY-MISSED` when it looks like
   one: no transistor gate on it, and the bulk of at least two transistors
   whose own source and drain are elsewhere. No high or no low supply raises
-  `TRC-W-NO-SUPPLY`. These warnings name the option to use, and only
-  concern nets met by the trace. A domain in which every bulk is tied to its
+  `TRC-W-NO-SUPPLY`. These warnings name the option to use; the first two
+  only concern nets met by the trace. A domain in which every bulk is tied to its
   own source shows nothing unusual and raises no warning.
-- The answer MUST list the supplies used, since every result depends on
+- The answer MUST list the supplies the trace met, since every result depends on
   them.
 - References (`vrefp`) and regulated rails are signals unless the user names
   them: a switch to `vrefp` is then a pass gate.
@@ -95,8 +94,14 @@ is no catalogue of gates, and cell and instance names are not used.
   PMOS and a low one for NMOS, and can be traced as a node. Up to that
   limit the switch is part of the stack (`up = !a & !slp`). The stacks of
   the circuits measured for this rule (SAR converter, OpenRAM, Caravel, IHP
-  cells) have at most 6. A bus of pass gates reaches no supply, so it is
-  never a rail.
+  cells) have at most 6. A stack net with more than 8 channels that reaches no supply
+  is a **bus** of pass gates: paths end there, as at a signal, and it can be
+  traced as a node.
+- Two limits of these rules: a bus of more than 8 NMOS pass gates with a
+  transistor that discharges it reaches the ground, so it reads as a low
+  rail; a supply without a bulk that drives a gate and has channels of both
+  polarities (clamp, follower) is refused, with its warning. `--supply` and
+  `--not-supply` settle the second one.
 - **REQ-CLI-035** A MOS MUST be a **pass gate** when neither its drain nor
   its source is a supply or a stack net that reaches a supply. Otherwise it
   is a **logic transistor**. Two consequences:
@@ -117,9 +122,9 @@ is no catalogue of gates, and cell and instance names are not used.
     so that it shows the output it belongs to.
 
 ```
-XSAR.XD0.m1    2 pass paths
-  from compp         when XSAR.XD0.ckb=1 (N), XSAR.XD0.ckbb=0 (P)
-  from XSAR.XD0.m3   when XSAR.XD0.ckbb=1 (N), XSAR.XD0.ckb=0 (P)
+XSAR.XD0.m1:
+  pass <-> XSAR.XD0.m3 when XSAR.XD0.ckbb=1 (N) or XSAR.XD0.ckb=0 (P)
+  pass <-> compp when XSAR.XD0.ckb=1 (N) or XSAR.XD0.ckbb=0 (P)
 ```
 
 - A pass gate conducts both ways, so nvn does not state a direction. Pass
@@ -157,7 +162,7 @@ XSAR.XD0.m1    2 pass paths
   parallel. A complementary gate without a usual name gives its equation:
 
   ```
-  y = !((a & b) | (d & e) | (a & c & e) | (b & c & d))      custom gate, 5 inputs
+  y = !((a & b) | (d & e) | (a & c & e) | (b & c & d))      complex gate, 5 inputs
   ```
 
 - **Independent branches** of a net, which share no transistor or stack net,
@@ -169,12 +174,14 @@ XSAR.XD0.m1    2 pass paths
   `up` and `down` have no input in common, stays one driver.
 - An input that is the output of an inverter whose input is also an input
   of the stage counts as its complement, so that a gate that uses `s` and
-  `sb` is not called `ratioed` for `s = sb`. This holds only when the
+  `sb` is not called `ratioed` for `s = sb`. It is used only when the stage
+  is not a `gate` without it. This holds only when the
   inverter is the sole driver of `sb`, and the answer states it
   (`assuming sb = !s`), since a fault there may be what the user looks for.
 - Up to 16 inputs for a driver, `up` and `down` are compared for every
   combination. Beyond, or above 10,000 paths, nvn gives the inputs with the
-  kind `large` and says that the function was not computed.
+  kind `large` and says that the function was not computed. A `one-sided`
+  driver has no such limit, since nothing is compared.
 - An AND or OR gate shows as two stages (NAND then INV), as it is drawn.
 
 ## Other drivers
@@ -226,6 +233,9 @@ XSAR.XD0.m1    2 pass paths
   since each call reads the netlist again.
 
 ## Tests
+
+The engine is `internal/trace`; `testdata/trace` holds the fixtures
+(`cases.txt`) with their expected text.
 
 - The combinational cells of the IHP standard-cell library in
   `testdata/external`: the function computed back to the ports equals the

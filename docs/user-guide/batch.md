@@ -90,7 +90,8 @@ the rows.
 - `nvn mcp` serves nvn to an agent that speaks the Model Context
   Protocol: register `{"command": "nvn", "args": ["mcp"]}` as a server;
   its tools are `compare`, `query`, `parse` (one netlist: a short report,
-  or its options and parameters), `estimate` and `help`.
+  or its options and parameters), `trace` (what drives a net),
+  `estimate` and `help`.
 - In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
   without a command does not open the interface; use `nvn compare`.
 
@@ -120,6 +121,38 @@ unless `--library` is given. With `--json FILE` the same is written as a
 nvn parse --settings pex.scs
 nvn parse --settings params --library top.sp
 ```
+
+## Finding what drives a net
+
+`nvn trace PATH --node NET` finds what drives a net of one netlist, from
+the way its transistors are connected. It needs no cell names, so custom
+gates work too. `--depth N` walks back through the inputs:
+
+```bash
+nvn trace top.cdl --node "ctlp<3>" --depth 2
+nvn trace pex.dspf --node XI3/out --node XI4/out --devices
+```
+
+```
+supplies: vdd | vss
+
+ctlp<3> = !XSAR.ctlpb<3>    INV
+XSAR.ctlpb<3> = !(XSAR.seq<4> & dout<3>)    NAND2
+not expanded: XSAR.seq<4>, dout<3>
+```
+
+- A pass gate is shown with its controls and the net on its other side:
+  `pass <-> d when ck=1 (N) or ckb=0 (P)`. It conducts both ways, so the
+  other net may be the source or a load.
+- A tri-state, dynamic or ratioed stage shows when it pulls up and down.
+- Check the `supplies` line: they are found by name. `--supply`,
+  `--ground` and `--not-supply` correct it, for example for a reference
+  (`--supply vrefp`).
+- nvn does not simulate: it says what can drive the net, not its value.
+- `--json FILE` writes everything, `--devices` lists the transistors with
+  their line.
+
+## Model library sections
 
 `nvn parse --sections models.lib` reads a SPICE or Spectre model library
 the way a library comparison does: it lists every section (`.lib tt` …
