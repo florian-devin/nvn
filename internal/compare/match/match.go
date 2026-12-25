@@ -154,6 +154,9 @@ type matcher struct {
 	st    Stats
 	stop  bool // cancelled
 
+	ties ties // see splitTie and settle
+	walk walk // see explore
+
 	// ext is the state of the extension stage, nil until it starts.
 	ext *extension
 
@@ -918,7 +921,10 @@ func (m *matcher) commitPair(va, vb int32, meth Method, size int32, score float6
 // Phases of tie-breaking, from the ties that something decides to those
 // that nothing does.
 const (
-	tieNames  = iota // equal names
+	tieShapes = iota // devices with other pins on one net
+	tieNames         // equal names
+	tieCoarse        // sizes that as many vertices of each side have
+	tieFine          // the same, for close sizes
 	tieParams        // devices that their parameters tell apart
 	tieDevices
 	tieNets
@@ -934,7 +940,7 @@ func (m *matcher) tied(c int32) bool {
 // tieBreak pairs the vertices of the classes with equal counts on both
 // sides (> 1), one pair at a time: refinement runs after each, so that
 // what the pair decides around it is not decided again, differently, by
-// another tie. It returns the number of pairs made.
+// another tie. It returns the number of pairs made and of classes split.
 func (m *matcher) tieBreak() int {
 	if !m.logging {
 		m.logging = true
@@ -944,7 +950,7 @@ func (m *matcher) tieBreak() int {
 			}
 		}
 	}
-	n := 0
+	n, pairs := 0, 0
 	for p := 0; p < tiePhases; {
 		if m.cancelled() {
 			break
@@ -956,10 +962,15 @@ func (m *matcher) tieBreak() int {
 		c := m.log[m.cursor[p]]
 		k := 0
 		if m.tied(c) {
-			if p == tieNames {
+			switch p {
+			case tieNames:
 				k = m.tieByName(c)
-			} else {
+				pairs += k
+			case tieShapes, tieCoarse, tieFine:
+				k = m.splitTie(c, p)
+			default:
 				k = m.tieOne(c, p)
+				pairs += k
 			}
 		}
 		if k == 0 {
@@ -969,7 +980,7 @@ func (m *matcher) tieBreak() int {
 		n += k
 		p = 0
 	}
-	m.st.TieBreaks += n
+	m.st.TieBreaks += pairs
 	return n
 }
 
@@ -1031,15 +1042,19 @@ func (m *matcher) tieOne(c int32, phase int) int {
 	}
 	as, bs := m.members(c)
 	if net {
-		for _, va := range as {
-			for _, vb := range bs {
-				if m.fit(va, vb) {
-					m.breakTie(va, vb)
-					return 1
+		va, vb, ok := m.settle(as, func(v int32) (out []int32) {
+			for _, w := range bs {
+				if len(out) < tieOptions && m.fit(v, w) {
+					out = append(out, w)
 				}
 			}
+			return out
+		})
+		if !ok {
+			return 0
 		}
-		return 0
+		m.breakTie(va, vb)
+		return 1
 	}
 	differ := false
 	for _, w := range bs[1:] {
@@ -1051,24 +1066,32 @@ func (m *matcher) tieOne(c int32, phase int) int {
 	if differ != (phase == tieParams) {
 		return 0
 	}
-	va, vb := as[0], bs[0]
+	from := as
 	if differ {
-		from := as
-		if len(as) > smallTie {
-			from = as[:smallTie]
-		}
+		va := as[0]
 		best := math.Inf(1)
-		for _, v := range from {
+		for _, v := range as[:min(len(as), smallTie)] {
 			if best == 0 {
 				break
 			}
 			for _, w := range bs {
 				if d := m.gap(v, w); d < best {
-					best, va, vb = d, v, w
+					best, va = d, v
 				}
 			}
 		}
+		// The devices as close as the closest one are told apart by what
+		// is around them.
+		from = []int32{va}
+		var closest []int32
+		for _, w := range bs {
+			if m.gap(va, w) <= best+1e-9 {
+				closest = append(closest, w)
+			}
+		}
+		bs = closest
 	}
+	va, vb, _ := m.settle(from, func(int32) []int32 { return bs })
 	m.breakTie(va, vb)
 	return 1
 }
@@ -1123,7 +1146,7 @@ func (m *matcher) sameNet(x, y int32) bool {
 		return false
 	}
 	partner := m.paired
-	if m.ext != nil && m.ext.walk.partner != nil {
+	if m.walk.partner != nil {
 		partner = m.tentative
 	}
 	p, q := partner(x), partner(y)

@@ -163,8 +163,7 @@
       "devices_b": 3,
       "by_method": {
         "anchor-name": 1,
-        "tie-break": 1,
-        "topology": 1
+        "topology": 2
       }
     },
     "nets": {
@@ -197,11 +196,11 @@
     },
     "matching": {
       "rounds": 3,
-      "tie_breaks": 1,
+      "tie_breaks": 0,
       "partial": 0,
       "votes": 0,
-      "heuristic_pairs": 1,
-      "edge_visits": 32
+      "heuristic_pairs": 0,
+      "edge_visits": 36
     },
     "scope": [],
     "a": {
@@ -264,12 +263,6 @@
   },
   "diagnostics": [
     {
-      "code": "CMP-W-PARTIAL-MATCH",
-      "severity": "warning",
-      "side": "",
-      "message": "1 device pairs depend on tie-breaking or partial matching"
-    },
-    {
       "code": "LIB-I-MODE",
       "severity": "info",
       "side": "",
@@ -303,12 +296,12 @@
           "0:3:1"
         ]
       },
-      "method": "tie-break",
+      "method": "topology",
       "class_size": 2,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Chosen among 2 symmetric candidates — 2/2 terminals, same model. Names differ.",
+      "explanation": "Matched by connectivity — 2/2 terminals, same model. Names differ.",
       "params": [
         {
           "name": "l",

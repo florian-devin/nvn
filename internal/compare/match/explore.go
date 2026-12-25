@@ -28,9 +28,14 @@ type walk struct {
 	// open is set when the last walk left something undecided.
 	open bool
 	// exact is set when it left nothing undecided and found no difference.
-	exact  bool
-	queue  [][2]int32
-	ga, gb []end
+	exact bool
+	// clean is set when it found no difference, undecided or not.
+	clean bool
+	// classes: a walk of tie-breaking, where the classes say which vertices
+	// may correspond, instead of the profiles of extension.
+	classes bool
+	queue   [][2]int32
+	ga, gb  []end
 }
 
 // end is a device around a net, with the key of its label and pin class.
@@ -43,15 +48,15 @@ func (m *matcher) tentative(v int32) int32 {
 	if p := m.partner[v]; p >= 0 {
 		return p
 	}
-	return m.ext.walk.partner[v]
+	return m.walk.partner[v]
 }
 
 // explore follows the pair (v, w) and returns how well the two sides agree
 // around it: the device pairs, less the differences of their parameters and
-// the contradictions, of which it accepts most. The vertices it went through are in m.ext.walk.touched until
+// the contradictions, of which it accepts most. The vertices it went through are in m.walk.touched until
 // the next exploration.
 func (m *matcher) explore(v, w int32, most int) float64 {
-	k := &m.ext.walk
+	k := &m.walk
 	if k.partner == nil {
 		k.partner = make([]int32, len(m.cls))
 		for i := range k.partner {
@@ -80,6 +85,7 @@ func (m *matcher) explore(v, w int32, most int) float64 {
 		k.partner[t] = -1
 	}
 	k.exact = clashes == 0 && dist < 1e-6 && !k.open
+	k.clean = clashes == 0 && dist <= tieDrift*float64(pairs)
 	return float64(pairs-clashCost*clashes) - dist
 }
 
@@ -97,12 +103,16 @@ func (m *matcher) walkDevice(a, b int32, set func(a, b int32)) int {
 			continue
 		}
 		na, nb, n, open, uneven := m.landing(a, b, e.mix, m.tentative)
-		m.ext.walk.open = m.ext.walk.open || open
+		m.walk.open = m.walk.open || open
 		if uneven {
 			clashes++
 		}
 		for j := 0; j < n; j++ {
-			if x, y := na[j], nb[j]; m.fit(min(x, y), max(x, y)) {
+			x, y := na[j], nb[j]
+			switch {
+			case m.walk.classes && m.cls[x] != m.cls[y]:
+				clashes++
+			case m.fit(min(x, y), max(x, y)):
 				set(x, y)
 			}
 		}
@@ -114,7 +124,7 @@ func (m *matcher) walkDevice(a, b int32, set func(a, b int32)) int {
 // alone of their kind on each side, or that their other nets tell apart,
 // are paired. It returns the contradictions.
 func (m *matcher) walkNet(a, b int32, set func(a, b int32)) int {
-	k := &m.ext.walk
+	k := &m.walk
 	clashes := 0
 	list := func(net, other int32, out []end) []end {
 		for _, e := range m.adj[m.adjStart[net]:m.adjStart[net+1]] {
@@ -171,7 +181,7 @@ func (m *matcher) walkGroup(ga, gb []end, set func(a, b int32)) {
 	best := func(v int32, others []end) int32 {
 		at, most, tied := int32(-1), likeness{shared: -1}, false
 		for _, o := range others {
-			if m.tentative(o.v) >= 0 {
+			if m.tentative(o.v) >= 0 || m.walk.classes && m.cls[v] != m.cls[o.v] {
 				continue
 			}
 			s, clash := m.linkBy(v, o.v, m.tentative)
@@ -187,7 +197,7 @@ func (m *matcher) walkGroup(ga, gb []end, set func(a, b int32)) {
 			}
 		}
 		if tied {
-			m.ext.walk.open = true
+			m.walk.open = true
 			return -1
 		}
 		return at
@@ -225,7 +235,7 @@ func (m *matcher) decide(qs []question) int {
 			s := m.explore(q.v, w, exploreClashes)
 			an.values = append(an.values, s)
 			if s > an.value {
-				an.value, second, an.exact = s, an.value, m.ext.walk.exact
+				an.value, second, an.exact = s, an.value, m.walk.exact
 			} else if s > second {
 				second = s
 			}
@@ -260,7 +270,7 @@ func (m *matcher) decide(qs []question) int {
 				continue
 			}
 			m.explore(p.v, w, exploreClashes)
-			for _, t := range m.ext.walk.touched {
+			for _, t := range m.walk.touched {
 				if seen[t] {
 					continue options
 				}
@@ -272,13 +282,13 @@ func (m *matcher) decide(qs []question) int {
 			continue
 		}
 		// A choice that nothing supports is made alone.
-		if (m.ext.walk.open || !p.exact) && p.margin == 0 && len(p.options) > 1 {
+		if (m.walk.open || !p.exact) && p.margin == 0 && len(p.options) > 1 {
 			if n > 0 {
 				continue
 			}
 			blind = true
 		}
-		for _, t := range m.ext.walk.touched {
+		for _, t := range m.walk.touched {
 			seen[t] = true
 		}
 		meth := Partial
@@ -386,8 +396,8 @@ func (m *matcher) exactOnly(v int32, options []int32) []int32 {
 			break
 		}
 		m.explore(v, w, 1)
-		m.ext.isl.walked += len(m.ext.walk.touched)
-		if m.ext.walk.exact {
+		m.ext.isl.walked += len(m.walk.touched)
+		if m.walk.exact {
 			return options[i : i+1]
 		}
 	}

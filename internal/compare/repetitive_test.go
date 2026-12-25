@@ -250,3 +250,55 @@ func TestLargeRegularCircuits(t *testing.T) {
 		t.Errorf("%v for %d devices", took, n)
 	}
 }
+
+// Loops of equal inverters between the same supplies are paired by their
+// length, which refinement does not see.
+//
+// Covers: REQ-CMP-041, REQ-CMP-055
+func TestLoopsOfDifferentLengths(t *testing.T) {
+	c := &circuit{nets: []string{"0", "vdd"}}
+	k := 0
+	for i := 0; i < 40; i++ {
+		n := 5 + 2*(i/20)
+		net := func(j int) string { return fmt.Sprintf("nr%d_%d", i, j%n) }
+		for j := 0; j < n; j++ {
+			c.nets = append(c.nets, net(j))
+			c.lines = append(c.lines,
+				fmt.Sprintf("M%d %s %s vdd vdd pch w=1u l=0.1u", k, net(j+1), net(j)),
+				fmt.Sprintf("M%d %s %s 0 0 nch w=1u l=0.1u", k+1, net(j+1), net(j)))
+			k += 2
+		}
+	}
+	for seed := int64(1); seed <= 5; seed++ {
+		if d := differences(run(t, c.text(), c.renamed(seed), 1, "net_names=ports")); len(d) > 0 {
+			t.Errorf("seed %d: %d differences: %v", seed, len(d), d[:min(len(d), 5)])
+		}
+	}
+}
+
+// Equal devices in parallel in front of devices of different sizes: the
+// sizes behind them decide, rounded on one side or not.
+//
+// Covers: REQ-CMP-041, REQ-CMP-055
+func TestSizesBehindEqualDevices(t *testing.T) {
+	for _, scale := range []float64{1, 1.0004, 1.01} {
+		sides := [2]*circuit{}
+		for s, f := range []float64{1, scale} {
+			c := &circuit{nets: []string{"in0", "0"}}
+			for i := 0; i < 12; i++ {
+				x := fmt.Sprintf("nx%d", i)
+				c.nets = append(c.nets, x)
+				c.lines = append(c.lines,
+					fmt.Sprintf("R%d in0 %s 51k", i, x),
+					fmt.Sprintf("M%d %s %s 0 0 nch w=%.6gu l=0.1u", i, x, x, f*(1+0.2*float64(i))))
+			}
+			sides[s] = c
+		}
+		for seed := int64(1); seed <= 5; seed++ {
+			d := differences(run(t, sides[0].text(), sides[1].renamed(seed), 1, "net_names=ports", "tolerance=2%"))
+			if len(d) > 0 {
+				t.Errorf("scale %g, seed %d: %v", scale, seed, d)
+			}
+		}
+	}
+}

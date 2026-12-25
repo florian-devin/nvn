@@ -239,14 +239,22 @@ func TestTieBreakPrefersNameThenDistance(t *testing.T) {
 	if r.DevA[0] != 1 || r.DevMethod[0] != TieBreak || r.DevClass[0] != 2 {
 		t.Errorf("by name: %v %v %v", r.DevA, r.DevMethod, r.DevClass)
 	}
-	// Different names: the parameter distance decides.
+	// Different names: the sizes decide, both pairs at once.
 	r = Match(design(ir.SideA, mk("MA", "MB", 1, 2)), design(ir.SideB, mk("P", "Q", 2, 1)), o)
+	if r.DevA[0] != 1 || r.DevA[1] != 0 {
+		t.Errorf("by size: %v", r.DevA)
+	}
+	if r.Stats.Heuristic != 0 || r.DevMethod[0] != Topology {
+		t.Errorf("by size: heuristic %d, first pair %s", r.Stats.Heuristic, r.DevMethod[0])
+	}
+	// Other sizes: the parameter distance decides.
+	r = Match(design(ir.SideA, mk("MA", "MB", 1, 2)), design(ir.SideB, mk("P", "Q", 2.1, 1.1)), o)
 	if r.DevA[0] != 1 || r.DevA[1] != 0 {
 		t.Errorf("by distance: %v", r.DevA)
 	}
 	// One tie-break; the second pair is then unique.
-	if r.Stats.Heuristic != 1 || r.DevMethod[1] != Topology {
-		t.Errorf("heuristic %d, second pair %s", r.Stats.Heuristic, r.DevMethod[1])
+	if r.Stats.Heuristic != 1 || r.DevMethod[0] != Topology {
+		t.Errorf("heuristic %d, second pair %s", r.Stats.Heuristic, r.DevMethod[0])
 	}
 }
 
