@@ -1,0 +1,44 @@
+*|DSPF 1.5
+*|DESIGN "top"
+*|DIVIDER /
+*|DELIMITER :
+*|GROUND_NET 0
+.SUBCKT top d ck ckb en y vdd vss
+*|NET x 0.02PF
+*|I (mn1:s mn1 s B 0 1 1)
+*|I (mn2:g mn2 g I 0 1 1)
+*|S (x:1 1 1)
+R1 mn1:s x:1 10
+R2 x:1 mn2:g 10
+R3 x:1 mp1:s 10
+R4 x:1 mp2:g 10
+R5 x:1 mp3:d 10
+R6 x:1 mn3:d 10
+C1 x:1 0 0.02PF
+*|NET k 0.01PF
+*|I (mn4:s mn4 s B 0 1 1)
+R7 mn4:s k:1 5
+R8 k:1 mn5:d 5
+R9 k:1 mn5@2:s 5
+C2 k:1 0 0.01PF
+*|NET q 0.01PF
+*|S (q:1 1 1)
+R10 q:1 mn2:d 5
+R11 q:1 mp2:d 5
+R12 q:1 mp4:g 5
+R13 q:1 mn4:g 5
+R14 q:1 mp3:g 5
+R15 q:1 mn3:g 5
+C3 q:1 x:1 0.01PF
+mn1 d ck mn1:s vss nch w=1u l=0.1u
+mp1 d ckb mp1:s vdd pch w=1u l=0.1u
+mp2 mp2:d mp2:g vdd vdd pch w=1u l=0.1u
+mn2 mn2:d mn2:g vss vss nch w=1u l=0.1u
+mp3 mp3:d mp3:g vdd vdd pch w=0.1u l=1u
+mn3 mn3:d mn3:g vss vss nch w=0.1u l=1u
+mp4 y mp4:g vdd vdd pch w=1u l=0.1u
+mp5 y en vdd vdd pch w=1u l=0.1u
+mn4 y mn4:g mn4:s vss nch w=1u l=0.1u
+mn5 mn5:d en vss vss nch w=0.5u l=0.1u
+mn5@2 vss en mn5@2:s vss nch w=0.5u l=0.1u
+.ENDS

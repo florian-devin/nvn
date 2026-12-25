@@ -1,0 +1,22 @@
+# Golden cases of nvn trace: NAME: arguments (paths are in this folder).
+# The expected text is NAME.txt. Rewrite: go test ./internal/cli -run TestTraceGolden -update
+avdd: avdd.sp --node y --node w
+blackbox: blackbox.cdl --top top --node out --depth 3 --node n1 --node n2 --node nope
+bulk: bulk.sp --node y
+dom20: dom20.sp --node y3 --node vv
+fan: fan.sp --node y --depth 3
+flat_dspf: flat_dspf.dspf --node y --depth 3
+flat_sch: flat_sch.sp --node y --depth 3
+gates: gates.sp --node y1 --node y2 --node y3 --node y4 --node y5 --node n2
+gates_devices: gates.sp --node y4 --devices
+hdr: hdr.sp --node y
+latch: latch.sp --node X --depth 3
+mux70: mux70.sp --node k3 --node bus
+not_supply: tie.sp --node y --not-supply vdda
+pass: pass.sp --node out --node q --node op --node bus --node t1 --depth 2 --max-stages 4
+pseudo: pseudo.sp --node y --node d --node q --node t
+src: src.sp --node in --node vdd
+tie: tie.sp --node y
+tied: tied.sp --node y --node w
+tsw: tsw.sp --node out --node x
+unknown: unknown.sp --node y

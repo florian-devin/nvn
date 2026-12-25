@@ -1,0 +1,9 @@
+nvn: warning: vdd_ok has the name of a supply but is used as a signal; if it is a supply, use --supply or --ground [TRC-W-SUPPLY-NAME]
+supplies: avdd, vdd | avss, vss
+
+y = !a    INV
+not expanded: a
+
+w = !(c & vdd_ok)    NAND2
+not expanded: c, vdd_ok
+exit 0

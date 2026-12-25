@@ -1,0 +1,15 @@
+supplies: none | vss
+
+out:
+  one-sided
+    down to vss when en & enb
+  pass <-> in when en=1 (N)
+not expanded: en, enb, in
+
+x:
+  one-sided
+    down to vss when enb
+  pass <-> in when en=1 (N)
+  pass <-> out when en=1 (N)
+not expanded: en, enb, in, out
+exit 0

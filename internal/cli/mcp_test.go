@@ -129,7 +129,7 @@ func TestMCPServer(t *testing.T) {
 	for _, tool := range a["3"]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "compare,query,parse,estimate,help" {
+	if strings.Join(names, ",") != "compare,query,parse,trace,estimate,help" {
 		t.Errorf("tools: %v", names)
 	}
 	text, isErr := toolText(t, a["4"])
@@ -248,6 +248,31 @@ func TestMCPConcurrentAndCancelled(t *testing.T) {
 	}
 	if d := time.Since(start); d > 20*time.Second {
 		t.Errorf("the cancelled comparison was not stopped (%v)", d)
+	}
+}
+
+// The trace tool answers as the command line, several nets at once.
+// Covers: REQ-CLI-041
+func TestMCPTrace(t *testing.T) {
+	f := filepath.Join("..", "..", "testdata", "trace", "avdd.sp")
+	a := mcpSession(t, 4,
+		toolCall(1, "trace", map[string]any{"a": f, "nodes": []string{"w", "z"}, "depth": 2, "args": []string{"-j", "1"}}),
+		toolCall(2, "trace", map[string]any{"a": f, "nodes": []string{"w", "nope"}}),
+		toolCall(3, "trace", map[string]any{"a": f}),
+		toolCall(4, "trace", map[string]any{"a": f, "nodes": []string{"w"}, "args": []string{"--json", "x"}}),
+	)
+	text, isErr := toolText(t, a["1"])
+	if isErr || !strings.Contains(text, "w = !(c & vdd_ok)    NAND2") || !strings.Contains(text, "y = !a    INV") || !strings.Contains(text, "TRC-W-SUPPLY-NAME") {
+		t.Errorf("trace: %v\n%s", isErr, text)
+	}
+	if text, isErr := toolText(t, a["2"]); !isErr || !strings.Contains(text, "TRC-E-NODE") || !strings.Contains(text, "NAND2") {
+		t.Errorf("unknown net: %v\n%s", isErr, text)
+	}
+	if e, ok := a["3"]["error"].(map[string]any); !ok || e["code"] != float64(rpcInvalidParams) {
+		t.Errorf("no nodes: %v", a["3"])
+	}
+	if text, isErr := toolText(t, a["4"]); !isErr || !strings.Contains(text, "--json") {
+		t.Errorf("--json: %v %s", isErr, text)
 	}
 }
 

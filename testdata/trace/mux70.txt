@@ -1,0 +1,18 @@
+supplies: vdd | vss
+
+k3 = !s3    INV
+  pass <-> bus when e3=1 (N)
+not expanded: bus, e3, s3
+
+bus:
+  pass <-> k0 when e0=1 (N)
+  pass <-> k1 when e1=1 (N)
+  pass <-> k10 when e10=1 (N)
+  pass <-> k11 when e11=1 (N)
+  pass <-> k12 when e12=1 (N)
+  pass <-> k13 when e13=1 (N)
+  pass <-> k14 when e14=1 (N)
+  pass <-> k15 when e15=1 (N)
+  … 63 more drivers (--json - lists them)
+not expanded: e0, e1, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e2, e20, e21, e22, … 126 more
+exit 0

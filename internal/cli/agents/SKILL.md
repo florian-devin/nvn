@@ -31,12 +31,14 @@ default: ask for details only when you need them.
    `--id N`.
 4. One netlist only: `nvn parse A --brief` (files, top cells, counts);
    `nvn parse A --settings` lists its options and parameters.
+   What drives a net, to debug: `nvn trace A --node NET --depth 3`
+   (repeat `--node`: each run reads the netlist again).
 5. On an error, the code is in brackets: `nvn help codes CODE` gives its
    meaning, and often a fix.
 
 Add `--error-format json` to read errors as JSON lines, and
 `--format json` to `nvn query` for JSON rows. With MCP, `nvn mcp` serves
-the same steps as tools (compare, query, parse, estimate, help).
+the same steps as tools (compare, query, parse, trace, estimate, help).
 
 ## Frequent options of nvn compare
 - `-p "Schematic vs schematic"` (default: Schematic vs post-layout; also

@@ -1,0 +1,31 @@
+supplies: vdd | vss
+
+y1 = !(a & b & c & d)    NAND4
+  port of the top cell
+not expanded: a, b, c, d
+
+y2 = !(a | b | c | d)    NOR4
+  port of the top cell
+not expanded: a, b, c, d
+
+y3 = !((a & b) | (a & c & e) | (b & c & d) | (d & e))    complex gate, 5 inputs
+  port of the top cell
+not expanded: a, b, c, d, e
+
+y4 = !((a | b) & c)    OAI21
+  port of the top cell
+  coupled by designed capacitors to y5 (10f)
+  1 transistor always off
+not expanded: a, b, c
+
+y5 = !y4    INV
+  port of the top cell
+  coupled by designed capacitors to y4 (10f)
+not expanded: y4
+
+n2:
+  one-sided
+    down to vss when c & d
+  pass <-> y1 when b=1 (N) and a=1 (N)
+not expanded: a, b, c, d, y1
+exit 0
