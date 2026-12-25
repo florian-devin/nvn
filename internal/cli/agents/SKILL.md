@@ -32,7 +32,8 @@ default: ask for details only when you need them.
 4. One netlist only: `nvn parse A --brief` (files, top cells, counts);
    `nvn parse A --settings` lists its options and parameters.
    What drives a net, to debug: `nvn trace A --node NET --depth 3`
-   (repeat `--node`: each run reads the netlist again).
+   (repeat `--node`: each run reads the netlist again; the MCP tool
+   `trace` keeps it a few minutes).
 5. On an error, the code is in brackets: `nvn help codes CODE` gives its
    meaning, and often a fix.
 

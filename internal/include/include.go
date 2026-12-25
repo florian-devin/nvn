@@ -127,6 +127,9 @@ type Context struct {
 	Cwd          string   // "" for uploaded inputs
 	NetlistPaths []string // .option search, in order of declaration
 	UserPaths    []string // side-specific, common, NVN_INCLUDE_PATH, config
+	// Seen, when set, is told each path tried and what was found there
+	// (nil: nothing). It may be called concurrently.
+	Seen func(path string, st fs.FileInfo)
 }
 
 // Candidate is a path tried by one rule.
@@ -193,6 +196,12 @@ func (c Context) Resolve(p string) (Result, error) {
 	var notRegular string
 	for _, cand := range c.Candidates(p) {
 		st, err := Stat(cand.Path)
+		if err != nil {
+			st = nil
+		}
+		if c.Seen != nil {
+			c.Seen(cand.Path, st)
+		}
 		if err != nil {
 			continue
 		}

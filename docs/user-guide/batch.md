@@ -91,7 +91,10 @@ the rows.
   Protocol: register `{"command": "nvn", "args": ["mcp"]}` as a server;
   its tools are `compare`, `query`, `parse` (one netlist: a short report,
   or its options and parameters), `trace` (what drives a net),
-  `estimate` and `help`.
+  `estimate` and `help`. The last netlist traced stays in memory for 5
+  minutes, so the next `trace` calls answer without reading it again
+  (about 1.4 GB for a 100 MB netlist with 1 million transistors); it is
+  read again when a file changes.
 - In CI or an agent (`CI`, `CLAUDECODE` or `NVN_NONINTERACTIVE=1`), `nvn`
   without a command does not open the interface; use `nvn compare`.
 

@@ -252,7 +252,7 @@ func (a *assembler) collectEntries() (entries, all []string) {
 		}
 		if st, err := os.Stat(abs); err == nil && st.IsDir() {
 			res := discover.Folder(abs, discover.Options{Recursive: o.Recursive, Expander: o.Expander,
-				IncludePaths: o.IncludePaths, Cwd: o.Cwd, Pool: o.Pool})
+				IncludePaths: o.IncludePaths, Cwd: o.Cwd, Pool: o.Pool, Seen: o.Seen})
 			a.nl.Folders = append(a.nl.Folders, res.Folder)
 			a.diags.Append(&res.Diags)
 			entries = append(entries, res.Entries...)
@@ -1149,6 +1149,7 @@ func (a *assembler) context(f *frame) include.Context {
 		Cwd:          a.o.Cwd,
 		NetlistPaths: a.search,
 		UserPaths:    a.o.IncludePaths,
+		Seen:         a.o.Seen,
 	}
 }
 

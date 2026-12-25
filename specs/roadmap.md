@@ -268,7 +268,7 @@ circuit ([`nvn trace`](cli/trace.md)).
 | --- | --- | --- |
 | 1 | (done) This specification. | Reviewed and merged. |
 | 2 | (done) `nvn trace`: supplies, pass gates, function of a stage, walk back, text and JSON (REQ-CLI-033…040). | Tests listed in the specification. |
-| 3 | (done) `nvn mcp` tool `trace` and agent skill (REQ-CLI-041). | MCP end-to-end test, skill test. |
+| 3 | (done) `nvn mcp` tool `trace` and agent skill (REQ-CLI-041), netlist kept between calls (REQ-CLI-042). | MCP end-to-end test, skill test, kept netlist against new reads. |
 
 Later: naming latches and flip-flops, and node values given by the user to
 keep only the active path.

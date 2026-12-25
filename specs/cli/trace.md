@@ -253,8 +253,28 @@ XSAR.XD0.m1:
 
 - **REQ-CLI-041** `nvn mcp` MUST serve the tool `trace` {`a`, `nodes`,
   `depth`, `args`}, which runs `nvn trace` and answers as the command line.
-  The agent skill says when to use it: pass several nodes in one call,
-  since each call reads the netlist again.
+  The agent skill says when to use it. On the command line, pass several
+  nodes at once: each run reads the netlist again.
+- **REQ-CLI-042** `nvn mcp` MUST keep the last netlist its `trace` tool
+  read in memory, so that the next calls on it only search it, and MUST
+  answer exactly as if it read it again:
+  - One child process (`nvn trace --keep`, not for users) holds the
+    netlist and answers the calls one after the other. Nothing is written
+    on disk.
+  - The netlist is read again when the reading options, the top cell or
+    the number of workers differ, or when anything looked up while reading
+    changed: a file, a folder, or a place where an include was searched,
+    even without success. A change is a different file, size, mode,
+    modification time or (on Linux) inode change time. A file modified less
+    than 2 s before it was read is read again: it may have changed since
+    without a new date. One netlist is kept, never two.
+  - The process is stopped, and its memory freed, after 5 minutes without
+    a `trace` call, before a `compare` or a `parse`, when a `trace` call is
+    cancelled, and at the end of the session. A process that died between
+    two calls is replaced without an error.
+  - On a 100 MB SPICE netlist with 1 million transistors and 4 cores, the
+    first call takes 7 s, the next ones about 0.5 s, and 1.4 GB stay in
+    memory (peak while reading: 3 GB).
 
 ## Tests
 
@@ -278,3 +298,6 @@ The engine is `internal/trace`; `testdata/trace` holds the fixtures
   recognised, sample and hold, bus with a dummy transistor, power-good output
   named `vdd_ok`, names ending with `!`, dead ends and rings of stack nets.
 - A schematic and its DSPF extraction give the same stages.
+- `nvn mcp`: the netlist kept gives the text, errors and exit code of a new
+  `nvn trace`, and is read again after each kind of change; the process is
+  stopped when idle, cancelled, or before another large command.

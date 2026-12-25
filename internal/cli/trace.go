@@ -81,6 +81,12 @@ func traceTop(o options, l *layers) (string, error) {
 
 // runTrace implements nvn trace (specs/cli/trace.md).
 func runTrace(env Env, o options) (code int) {
+	if o.keep {
+		if env.kept != nil || len(o.nodes)+len(o.a)+len(o.args) > 0 {
+			return usageFail(env, usagef("--keep is for nvn mcp"))
+		}
+		return serveTrace(env)
+	}
 	if len(o.nodes) == 0 {
 		return usageFail(env, usagef("nvn trace needs at least one --node NET"))
 	}
@@ -119,35 +125,20 @@ func runTrace(env Env, o options) (code int) {
 	}
 	po.NetsOnly = true // the values of parasitics are not used
 	prog := newProgress(env, o)
-	po.Progress = &parse.Progress{}
-	prog.Stage("read", po.Progress)
 	defer func() { prog.Stop(code) }()
-	nl := parse.Load(po)
-	for _, d := range nl.Diags {
-		if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
-			fmt.Fprintf(env.Stderr, "nvn: %s [%s]\n", d.Message, d.Code)
+	pool := parallel.New(alloc.CPU.Workers)
+	key := keepKey(po, top)
+	nl, b := env.kept.get(key)
+	if b == nil {
+		env.kept.start(&po)
+		po.Progress = &parse.Progress{}
+		prog.Stage("read", po.Progress)
+		if nl, b = readTrace(env, po, top, pool, prog); b == nil {
 			return ExitInput
 		}
-	}
-	if len(nl.Files) == 0 {
-		fmt.Fprintf(env.Stderr, "nvn: no netlist found in %s [IN-E-NOT-FOUND]\n", strings.Join(po.Entries, ", "))
-		return ExitInput
-	}
-
-	prog.Stage("trace", nil)
-	co := compare.Defaults()
-	co.ExcludeSources = false // a source is a driver (REQ-CLI-033)
-	pool := parallel.New(alloc.CPU.Workers)
-	b := compare.BrowseSide(nl, co, pool, top, &po, 0)
-	if b.Design.Fatal {
-		msg := "no top cell could be chosen"
-		for _, d := range b.Design.Diags.List {
-			if d.Severity == ir.SevError {
-				msg = d.Message
-			}
-		}
-		fmt.Fprintf(env.Stderr, "nvn: %s; name it with --top CELL [ELAB-E-NO-TOP]\n", msg)
-		return ExitInput
+		env.kept.put(key, nl, b)
+	} else {
+		prog.Stage("trace", nil)
 	}
 	r := trace.Run(b.Design, o.nodes, trace.Options{
 		Depth: o.depth, MaxStages: o.maxStages, Supply: o.supplies, Ground: o.grounds, NotSupply: o.notSupplies,
@@ -189,6 +180,38 @@ func runTrace(env Env, o options) (code int) {
 		return ExitInput
 	}
 	return code
+}
+
+// readTrace reads and elaborates the netlist of nvn trace; the Browse is
+// nil after an error, printed.
+func readTrace(env Env, po parse.Options, top string, pool *parallel.Pool, prog *progressReporter) (*ir.Netlist, *compare.Browse) {
+	nl := parse.Load(po)
+	for _, d := range nl.Diags {
+		if d.Code == "IN-E-NOT-FOUND" || d.Code == "IN-E-BINARY" {
+			fmt.Fprintf(env.Stderr, "nvn: %s [%s]\n", d.Message, d.Code)
+			return nil, nil
+		}
+	}
+	if len(nl.Files) == 0 {
+		fmt.Fprintf(env.Stderr, "nvn: no netlist found in %s [IN-E-NOT-FOUND]\n", strings.Join(po.Entries, ", "))
+		return nil, nil
+	}
+
+	prog.Stage("trace", nil)
+	co := compare.Defaults()
+	co.ExcludeSources = false // a source is a driver (REQ-CLI-033)
+	b := compare.BrowseSide(nl, co, pool, top, &po, 0)
+	if b.Design.Fatal {
+		msg := "no top cell could be chosen"
+		for _, d := range b.Design.Diags.List {
+			if d.Severity == ir.SevError {
+				msg = d.Message
+			}
+		}
+		fmt.Fprintf(env.Stderr, "nvn: %s; name it with --top CELL [ELAB-E-NO-TOP]\n", msg)
+		return nil, nil
+	}
+	return nl, b
 }
 
 func topName(top string) string {

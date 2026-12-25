@@ -119,6 +119,7 @@ The initial request, and where each point is addressed:
 | REQ-CLI-039 | Every driver is listed when it is not clear; ports, devices, black boxes and loops are named. | [trace](../cli/trace.md#other-drivers) | 1.7 | Implemented |
 | REQ-CLI-040 | Bounded text and `nvn.trace/1` JSON, deterministic. | [trace](../cli/trace.md#output) | 1.7 | Implemented |
 | REQ-CLI-041 | `nvn mcp` tool `trace`. | [trace](../cli/trace.md#mcp-and-agent-skill) | 1.7 | Implemented |
+| REQ-CLI-042 | `nvn mcp` keeps the last netlist traced in memory, with the answers of a new read. | [trace](../cli/trace.md#mcp-and-agent-skill) | 1.7 | Implemented |
 
 ### Inputs and includes
 

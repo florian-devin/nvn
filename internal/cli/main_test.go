@@ -17,7 +17,7 @@ func TestMain(m *testing.M) {
 			_ = p.Signal(syscall.SIGKILL)
 			select {}
 		}
-		os.Exit(Main(Env{Args: os.Args[1:], Version: "1.0.0", Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, NoApply: true}))
+		os.Exit(Main(Env{Args: os.Args[1:], Version: "1.0.0", Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, NoApply: true}))
 	}
 	os.Exit(m.Run())
 }

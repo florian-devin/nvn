@@ -349,7 +349,8 @@ tools, without a shell:
   process (the same executable, `NVN_NONINTERACTIVE=1`, text errors) and
   returns what it prints: the answers are those of the command line,
   bounded the same way, and each process has its own memory limit and
-  cores. Tool calls run concurrently and the server keeps answering
+  cores. The process of `trace` is kept for a few minutes with the netlist
+  it read ([REQ-CLI-042](trace.md#mcp-and-agent-skill)). Tool calls run concurrently and the server keeps answering
   (`ping`, `tools/list`) meanwhile; one `compare`, `parse`, `trace` or
   `estimate` runs at a time, since each uses every core of the job. `notifications/cancelled`
   kills the process of the call, which then gets no answer; so does the

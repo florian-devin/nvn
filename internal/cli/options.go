@@ -89,7 +89,7 @@ type options struct {
 	// nvn trace (REQ-CLI-033).
 	nodes, supplies, grounds, notSupplies []string
 	depth, maxStages                      int
-	traceDevices                          bool
+	traceDevices, keep                    bool
 	top                                   string
 	// progress is the --progress format ("" or "json").
 	progress string
@@ -365,6 +365,8 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.recursive = true; return nil }},
 	{long: "strict", command: "parse,trace,compare", help: "Treat warnings as input errors (exit code 3).",
 		set: func(o *options, _ string) error { o.strict = true; return nil }},
+	{long: "keep", command: "trace", hidden: true, help: "Answer the requests of nvn mcp on standard input, keeping the netlist.",
+		set: func(o *options, _ string) error { o.keep = true; return nil }},
 	{long: "chunk-size", arg: "BYTES", command: "parse,trace,compare", hidden: true, help: "Nominal chunk size (tests only).",
 		set: func(o *options, v string) error {
 			n, err := strconv.ParseInt(v, 10, 64)
