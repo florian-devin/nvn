@@ -59,17 +59,22 @@ are still shown, struck through, in the detail panel.
   evaluated (an undefined name, `1p*number` against `2p*number`), their
   relative difference MUST be computed when it does not depend on the
   undefined names: both expressions are evaluated with every name given
-  the same sample value on both sides, for six samplings (positive,
+  the same sample value on both sides, for five samplings (positive,
   negative, near zero on both sides of 0, and large, so that `abs()`,
-  `max()` and conditions on a name are not taken for a constant ratio; and
-  tiny, about 10⁻³⁰, so that a small term next to a name counts:
-  `cpar+1f` and `cpar+2f` differ, REQ-CMP-056);
+  `max()` and conditions on a name are not taken for a constant ratio),
+  then once for each term of each sum, to see that term alone: the names
+  of the other terms are near 0 (a name that is only divided by is very
+  large) and all other names near 1. In `k*1f + cpar`, `cpar` is added to
+  a capacitance and `k` multiplies one: with `cpar` near 0 and `k` near 1,
+  `k*1f + cpar` and `k*2f + cpar` differ, as do `cpar+1f` and `cpar+2f`
+  (REQ-CMP-056);
   when the ratio B / A is the same for all of them, the difference is
   `(b − a) / |a|` as for numbers when the sign of A is the same for all
   samplings too, and `B / A − 1` (the difference for a positive A) when
   that sign depends on the names (`1p*number` → `2p*number` is +100 %).
   It is shown and filtered like a numeric delta and compared with the
   relative tolerance (`number*1p` and `1p*number` are then equal).
+  No ratio is computed for an expression with more than 64 terms.
   Otherwise expressions that are the same but for numbers within the
   relative tolerance (`3+number` and `3.003+number`) are equal, and other
   values stay a text difference without a percentage. A

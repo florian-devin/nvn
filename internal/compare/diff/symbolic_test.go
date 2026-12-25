@@ -41,6 +41,20 @@ func TestSymbolicRatio(t *testing.T) {
 		{"1p*number", "2p", 0, 0, false}, // depends on number
 		{"cpar+1f", "cpar+2f", 0, 0, false},
 		{"0.6u*k+1.1u*k", "1.2u*k+0.5u*k", 1, 0, true},
+		// Each term is seen alone, its own names near 1.
+		{"k*1f+cpar", "k*2f+cpar", 0, 0, false},
+		{"cpar+1f*k", "cpar+2f*k", 0, 0, false},
+		{"2*cpar+k*j*1f", "2*cpar+k*j*2f", 0, 0, false},
+		{"cpar+other+k*1f", "cpar+other+k*2f", 0, 0, false},
+		{"m*(cpar+k*1f)", "m*(cpar+k*2f)", 0, 0, false},
+		{"d+m*(cpar+k*1f)", "d+m*(cpar+k*2f)", 0, 0, false},
+		{"abs(cpar)+1f", "abs(cpar)+2f", 0, 0, false},
+		{"cpar/l+1f", "cpar/l+2f", 0, 0, false},
+		{"1/l+1f", "1/l+2f", 0, 0, false},
+		{"cpar-1f", "cpar-2f", 0, 0, false},
+		{"k*1f+cpar", "cpar+1f*k", 1, 0, true},
+		{"k*1f+cpar", "2*cpar+2f*k", 2, 0, true},
+		{"k**12*2", "2*k**12", 1, 1, true}, // no sum: no name near 0
 		{"1p*number", "unknownfunc(2)", 0, 0, false},
 		// Only constant for positive names: caught by negative samples.
 		{"abs(number)", "2*abs(number)", 2, 1, true}, // abs is evaluated
@@ -103,6 +117,9 @@ func TestParamsOfExpressions(t *testing.T) {
 		{"cpar+1a", "cpar+1.001a", 0, "none", false},
 		{"cpar+1f", "cpar+1.001f", 0.005, "none", true},
 		{"cpar+1f", "1f+cpar", 0, "0", true},
+		{"k*1f+cpar", "k*2f+cpar", 0, "none", false},
+		{"k*1f+cpar", "k*2f+cpar", 0.005, "none", false},
+		{"k*1f+cpar", "k*1.001f+cpar", 0.005, "none", true},
 		{"0.6u*k+1.1u*k", "1.2u*k+0.5u*k", 0, "0", true},
 	}
 	for _, c := range cases {
