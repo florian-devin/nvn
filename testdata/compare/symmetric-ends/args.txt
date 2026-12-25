@@ -1,0 +1,2 @@
+--set net_names=ports
+--set ignore_params=[]

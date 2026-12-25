@@ -210,6 +210,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-052 | Relative difference of expressions that cannot be evaluated, when independent of the undefined names. | [parameter diff](../comparison/parameter-diff.md#expressions-that-cannot-be-evaluated) | 1.1 | Implemented |
 | REQ-CMP-053 | Drain and source parameters compared per net when `d` and `s` are exchanged. | [parameter diff](../comparison/parameter-diff.md#drain-and-source-parameters) | after 1.6 | Implemented |
 | REQ-CMP-054 | Changes in regular structures stay local when all names differ. | [matching](../comparison/matching.md#extension-around-a-difference) | after 1.6 | Implemented |
+| REQ-CMP-055 | Blocks that only sizes or loops tell apart are not paired crosswise. | [matching](../comparison/matching.md#telling-ties-apart) | after 1.6 | Implemented |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Implemented (the re-scan reads the side twice; on a DSPF side, only the header and the two nets' sections since M8) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |

@@ -55,7 +55,6 @@ type extension struct {
 	// heard counts, for the unpaired nets with more than localNet pins, how
 	// often a device on them was paired.
 	heard map[int32]int
-	walk  walk
 	isl   islands
 }
 
@@ -128,8 +127,14 @@ func (m *matcher) leftover() bool {
 }
 
 // agree is the radius up to which the neighbourhoods of two vertices are
-// the same.
+// the same; for the walks of tie-breaking, whether they are in one class.
 func (m *matcher) agree(v, w int32) int {
+	if m.walk.classes {
+		if m.cls[v] == m.cls[w] {
+			return 1
+		}
+		return 0
+	}
 	a := m.ext.profile[int(m.ext.row[v])*profileRounds:][:profileRounds]
 	b := m.ext.profile[int(m.ext.row[w])*profileRounds:][:profileRounds]
 	r := 0

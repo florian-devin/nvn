@@ -142,9 +142,11 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
 5. **Break ties.** For classes with equal counts on both sides (> 1, i.e.
    symmetric structures such as bit slices), pick **one** pair with the
    ordering below, commit it, and resume step 2 before the next one: a
-   second choice made at the same time could contradict the first. The
-   classes that hold equal names come first, then the devices that their
-   parameters tell apart, then the other devices, then the nets.
+   second choice made at the same time could contradict the first. Before
+   that, what tells the vertices of a class apart splits it
+   ([telling ties apart](#telling-ties-apart)). The classes that hold equal
+   names come first, then the devices that their parameters tell apart, then
+   the other devices, then the nets.
 6. **Extension.** When no class can be committed or tie-broken, matching goes
    on step by step from the pairs already made
    ([extension](#extension-around-a-difference)).
@@ -164,6 +166,34 @@ device_map = [["MN12", "XI3.M0"], ["XBUF.MP1", "XBUF.MP1_2"]]
 9. **Nets by vote.** Unpaired nets are paired when the pins of paired devices
    that touch an A net land, on side B, on a single B net for at least half of
    those pins (method `vote`).
+
+### Telling ties apart
+
+Refinement sees neither parameters nor loops: two blocks of different sizes
+between the same nets, or two rings of different lengths, look the same to it.
+
+- **REQ-CMP-055** Blocks that connectivity alone does not tell apart MUST NOT
+  be paired crosswise when their parameters or the circuit around them say
+  which is which, whatever their names, order and hierarchy.
+
+1. **Shapes.** A class is split by the pins that a device has on one net (a
+   gate on its own drain).
+2. **Sizes.** Without equal names, a class of devices is split by the values
+   of the compared parameters, and a class of nets by the values of `ad`,
+   `pd`, `nrd` and `as`, `ps`, `nrs` of the MOS ends on them: values within
+   0.1 % of each other count as one, then values within 1e-6. Only
+   values that as many vertices of each side have are set apart, and only
+   when that is at least half of the class: the others are next to a
+   difference. Refinement resumes after each split and carries it to the
+   devices and nets around. Pairs made this way have the method `topology`:
+   nothing was chosen.
+3. **Walks.** What is left needs a choice. Up to four A vertices, taken all
+   over the class, are followed step by step on both sides, as in
+   [extension](#extension-around-a-difference), with each of up to 64 B
+   vertices. The first pair whose surroundings show no difference is taken,
+   else the one that goes furthest, else the first in source order. All the
+   walks of a comparison together go through four times the circuit and 2^20
+   vertices at most; after that, source order decides.
 
 ### Extension around a difference
 
@@ -224,7 +254,9 @@ another device of the same structure may be exchanged with it.
    The drain and source parameters of a MOS device are compared per net
    ([REQ-CMP-053](parameter-diff.md#drain-and-source-parameters)) as far as
    the nets paired or refined so far tell its direction, else by name.
-4. Source order on side A, then on side B (deterministic).
+4. The walk that goes furthest without a difference
+   ([telling ties apart](#telling-ties-apart)).
+5. Source order on side A, then on side B (deterministic).
 
 ### Similarity score (partial pairing and closest candidate)
 
@@ -243,7 +275,7 @@ Every device pair and net pair records **how** it was made, shown in the UI
 | `anchor-port` | Anchored as port or global. |
 | `anchor-user` | Nets only: from `net_map`. |
 | `manual` | Devices only: from `device_map` ([manual device pairs](#manual-device-pairs)). |
-| `topology` | Unique after refinement. |
+| `topology` | Unique after refinement, or after a split by shapes or sizes. |
 | `tie-break` | Chosen within a symmetric class (class size recorded). |
 | `partial` | Local assignment with score < 1 (some terminals differ). |
 | `vote` | Nets only: majority of paired pins. |
