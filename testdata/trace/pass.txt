@@ -1,0 +1,66 @@
+supplies: vdd | vss
+
+out:
+  pass <-> in when g2=1 (N) and g1=1 (N)
+g2:
+  port of the top cell: driven from outside
+g1:
+  port of the top cell: driven from outside
+in:
+  port of the top cell: driven from outside
+  1 load through pass gates
+
+q = !qb    INV
+  pass <-> bl when wl=1 (N)
+qb = !q    INV
+  pass <-> blb when wl=1 (N)
+  loop to q
+not expanded: bl, blb, wl
+
+op:
+  released when clk & !inp & on
+    up to vdd when !clk | !on
+    down to vss when clk & inp & on
+  pass <-> on when on=1 (N) and inp=1 (N) and inn=1 (N) and op=1 (N)
+  loop to op
+clk:
+  port of the top cell: driven from outside
+inp:
+  port of the top cell: driven from outside
+on:
+  released when clk & !inn & op
+    up to vdd when !clk | !op
+    down to vss when clk & inn & op
+  pass <-> op when op=1 (N) and inn=1 (N) and inp=1 (N) and on=1 (N)
+  loop to on, op
+  see clk, inn, inp
+not expanded: inn
+
+bus:
+  released when !ena, assuming enab = !ena
+    up to vdd when !a & ena
+    down to vss when a & ena
+  released when !enb, assuming enbb = !enb
+    up to vdd when !b & enb
+    down to vss when b & enb
+  port of the top cell
+a:
+  port of the top cell: driven from outside
+ena:
+  port of the top cell: driven from outside
+enab = !ena    INV
+  see ena
+not expanded: b, enb, enbb
+
+t1:
+  pass <-> in when g1=1 (N)
+  pass <-> out when g2=1 (N)
+g1:
+  port of the top cell: driven from outside
+in:
+  port of the top cell: driven from outside
+  1 load through pass gates
+g2:
+  port of the top cell: driven from outside
+not expanded: out
+exit 0

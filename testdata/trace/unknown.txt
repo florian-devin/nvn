@@ -1,0 +1,8 @@
+nvn: warning: 2 errors and warnings while reading; nvn parse --brief lists them
+supplies: none | none
+
+y:
+  unknown: transistors of unknown polarity, gates a, to vdd, vss
+  port of the top cell
+not expanded: a
+exit 0

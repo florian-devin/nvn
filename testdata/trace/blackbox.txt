@@ -1,0 +1,17 @@
+nvn: warning: 1 errors and warnings while reading; nvn parse --brief lists them
+nvn: no net named nope in top cell top (closest: n1, n2, n3) [TRC-E-NODE]
+supplies: vdd | vss
+
+out = !n3    INV
+  port of the top cell
+n3:
+  device res RR1 rpoly, to n2
+
+n1:
+  blackbox buf1 Xb1, pin y (output), other nets in
+  blackbox mystery Xu1, pin 1 (direction unknown), other nets n2
+
+n2:
+  device res RR1 rpoly, to n3
+  blackbox mystery Xu1, pin 2 (direction unknown), other nets n1
+exit 3

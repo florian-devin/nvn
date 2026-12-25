@@ -1,0 +1,12 @@
+supplies: vdd | vss
+
+y = !(en & q)    NAND2
+  port of the top cell
+en:
+  port of the top cell: driven from outside
+q = !x    INV
+x = !q    INV
+  pass <-> d when ck=1 (N) or ckb=0 (P)
+  loop to q
+not expanded: ck, ckb, d
+exit 0

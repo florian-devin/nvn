@@ -1,0 +1,26 @@
+supplies: vdd, vddh | vss
+
+y:
+  ratioed, up and down both conduct when a | b
+    up to vdd always
+    down to vss when a | b
+not expanded: a, b
+
+d:
+  ratioed, released when !a & clk, up and down both conduct when a & !clk
+    up to vdd when !clk
+    down to vss when a
+not expanded: a, clk
+
+q:
+  ratioed, released when !in & qb, up and down both conduct when in & !qb
+    up to vddh when !qb
+    down to vss when in
+not expanded: in, qb
+
+t:
+  ratioed, released when !n & p, up and down both conduct when n & !p
+    up to vdd when !p
+    down to vss when n
+not expanded: n, p
+exit 0

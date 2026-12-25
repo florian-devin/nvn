@@ -1,0 +1,9 @@
+supplies: vdd | vss
+
+y:
+  released when !a & slp
+    up to vdd when !a & !slp
+    down to vss when a
+  pass <-> y2 when a=0 (P) and c=0 (P)
+not expanded: a, c, slp, y2
+exit 0

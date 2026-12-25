@@ -1,0 +1,7 @@
+supplies: vdd | none
+
+in:
+  device vsrc v1, to 0
+
+vdd is a high supply
+exit 0

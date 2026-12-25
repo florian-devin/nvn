@@ -13,7 +13,7 @@ nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
 nvn estimate [OPTIONS] A [B]          size a job: cores, memory, LSF line
-nvn trace [OPTIONS] PATH... --node N  what drives a net (planned, see trace.md)
+nvn trace [OPTIONS] PATH... --node N  what drives a net (see trace.md)
 nvn mcp                               MCP server for AI agents (stdio)
 nvn presets [list | show NAME]        list or print presets
 nvn schema                            JSON Schema of the result document
@@ -331,7 +331,7 @@ each time, so they are short and the rest is read on demand.
 
 ## MCP server: `nvn mcp`
 
-Agents that use the Model Context Protocol get nvn as a server with five
+Agents that use the Model Context Protocol get nvn as a server with six
 tools, without a shell:
 
 ```json
@@ -350,8 +350,8 @@ tools, without a shell:
   returns what it prints: the answers are those of the command line,
   bounded the same way, and each process has its own memory limit and
   cores. Tool calls run concurrently and the server keeps answering
-  (`ping`, `tools/list`) meanwhile; one `compare`, `parse` or `estimate`
-  runs at a time, since each uses every core of the job. `notifications/cancelled`
+  (`ping`, `tools/list`) meanwhile; one `compare`, `parse`, `trace` or
+  `estimate` runs at a time, since each uses every core of the job. `notifications/cancelled`
   kills the process of the call, which then gets no answer; so does the
   end of standard input, for every call still running, and the death of
   the server (`Pdeathsig` on Linux). A command killed by a signal (most
@@ -381,7 +381,9 @@ tools, without a shell:
 - **REQ-CLI-032** `nvn mcp` MUST also serve the tool `parse`, which
   describes one netlist without comparing (summary, or its settings),
   answering as `nvn parse`. The tools are listed in the order `compare`,
-  `query`, `parse`, `estimate`, `help`.
+  `query`, `parse`, `trace`, `estimate`, `help`; `trace` {`a`, `nodes`,
+  `depth`, `args`} is specified in [trace](trace.md#mcp-and-agent-skill)
+  (REQ-CLI-041).
 - The server gives short instructions (compare once, then query;
   estimate large inputs; parse to look at one netlist), the tools in a fixed order, and results with
   `resultType: "complete"` (`ttlMs` and `cacheScope` on `tools/list` and

@@ -1,0 +1,9 @@
+supplies: vdd | vss
+
+x = !q    INV
+  pass <-> d when ck=1 (N) or ckb=0 (P)
+q = !x    INV
+  port of the top cell
+  loop to x
+not expanded: ck, ckb, d
+exit 0

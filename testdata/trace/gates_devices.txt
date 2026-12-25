@@ -1,0 +1,15 @@
+supplies: vdd | vss
+
+y4 = !((a | b) & c)    OAI21
+      md1 nch gates.sp:31
+      md2 nch gates.sp:32
+      md3 nch gates.sp:33
+      md4 nch gates.sp:34
+      md5 pch gates.sp:35
+      md6 pch gates.sp:36
+      md7 pch gates.sp:37
+  port of the top cell
+  coupled by designed capacitors to y5 (10f)
+  1 transistor always off
+not expanded: a, b, c
+exit 0

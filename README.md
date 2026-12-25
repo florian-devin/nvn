@@ -51,6 +51,9 @@ Available in the latest release (v1.6.0):
   dialects and Spectre; a difference makes `nvn compare` exit with 1
   ([spec](specs/comparison/options-and-parameters.md),
   [release note](docs/release/notes/v1.6.0.md)).
+- **Finding what drives a net (1.7, not released yet)**: `nvn trace` walks
+  back from a net through gates, custom ones included, and pass gates
+  ([spec](specs/cli/trace.md)).
 - **Model library comparison**: two SPICE model libraries compared
   section by section, model by model and bin by bin
   (`nvn compare --libraries`).

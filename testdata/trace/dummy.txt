@@ -1,0 +1,6 @@
+supplies: vdd | vss
+
+k3 = !s3    INV
+  pass <-> bus when e3=1 (N)
+not expanded: bus, e3, s3
+exit 0

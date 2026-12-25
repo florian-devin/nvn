@@ -14,8 +14,8 @@ import (
 
 // subcommands are the sub-subcommands, and the help topics.
 var (
-	subcommands = []string{"compare", "parse", "presets", "query", "estimate", "mcp", "schema", "version", "help"}
-	helpTopics  = []string{"compare", "parse", "presets", "query", "estimate", "mcp", "version", "resources", "fields", "codes", "agents"}
+	subcommands = []string{"compare", "parse", "presets", "query", "trace", "estimate", "mcp", "schema", "version", "help"}
+	helpTopics  = []string{"compare", "parse", "presets", "query", "trace", "estimate", "mcp", "version", "resources", "fields", "codes", "agents"}
 	dialects    = []string{"auto", "spice", "hspice", "eldo", "cdl", "spectre", "dspf", "spef"}
 )
 
@@ -92,6 +92,7 @@ func ManPage(version, date string) string {
 		`\fBnvn\fR [\fIOPTIONS\fR] [\fIA\fR [\fIB\fR]]`,
 		`\fBnvn compare\fR [\fIOPTIONS\fR] \fIA\fR \fIB\fR`,
 		`\fBnvn parse\fR [\fIOPTIONS\fR] \fIPATH\fR...`,
+		`\fBnvn trace\fR [\fIOPTIONS\fR] \fIPATH\fR... \fB\-\-node\fR \fINET\fR`,
 		`\fBnvn presets\fR [\fBlist\fR | \fBshow\fR \fINAME\fR]`,
 		`\fBnvn version\fR`,
 		`\fBnvn help\fR [\fICOMMAND\fR | \fBresources\fR]`,
@@ -110,8 +111,9 @@ func ManPage(version, date string) string {
 		{"parse", "Read the netlist of one side and print its files, dialects, include tree, subcircuits, device counts and diagnostics."},
 		{"presets", "List the built-in and user presets, or print one with every option it sets."},
 		{"query", "Read paged rows of a result written by nvn compare --json (devices, nets, caps, subckts, settings, library, diagnostics), filtered by a query, without comparing again."},
+		{"trace", "Find what drives a net of one netlist: the gate and its inputs, the pass gates and their controls, or other devices, and walk back stage by stage."},
 		{"estimate", "Estimate the cores, memory and read time of a job on A [and B] from file sizes and sampled heads, without parsing, and print an LSF job line."},
-		{"mcp", "Serve nvn to an AI agent: a Model Context Protocol server on standard input and output, with the tools compare, query, estimate and help, each run in a child nvn process."},
+		{"mcp", "Serve nvn to an AI agent: a Model Context Protocol server on standard input and output, with the tools compare, query, parse, trace, estimate and help, each run in a child nvn process."},
 		{"schema", "Print the JSON Schema of the result document written by nvn compare --json."},
 		{"version", "Print the version."},
 		{"help", "Print the usage of nvn or of a command; help resources explains how CPU cores and memory are chosen."},
@@ -145,7 +147,8 @@ func ManPage(version, date string) string {
 		return o.command != "" && o.command != "interactive" && (o.validIn("interactive") || o.validIn("compare") && o.validIn("parse"))
 	})
 	section("COMPARE OPTIONS", func(o option) bool { return o.command == "compare" })
-	section("PARSE OPTIONS", func(o option) bool { return o.command == "parse" })
+	section("PARSE OPTIONS", func(o option) bool { return o.command == "parse" || o.command == "parse,trace" })
+	section("TRACE OPTIONS", func(o option) bool { return o.command == "trace" })
 	section("QUERY, ESTIMATE, PRESETS AND VERSION OPTIONS", func(o option) bool { return o.validIn("query") && !o.validIn("compare") })
 	p(".PP")
 	p("%s", roff("Comparison options for --set KEY=VALUE: "+strings.Join(compare.Keys(), ", ")+"."))
@@ -286,6 +289,7 @@ func bashFunction() string {
     case "$cmd" in
     compare) opts="%s" ;;
     parse) opts="%s" ;;
+    trace) opts="%s" ;;
     query) opts="%s" ;;
     estimate) opts="%s" ;;
     presets)
@@ -304,7 +308,7 @@ func bashFunction() string {
     fi
 }
 complete -o filenames -F _nvn nvn
-`, optsFor("compare"), optsFor("parse"), optsFor("query"), optsFor("estimate"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
+`, optsFor("compare"), optsFor("parse"), optsFor("trace"), optsFor("query"), optsFor("estimate"), strings.Join(helpTopics, " "), optsFor("interactive"), strings.Join(subcommands, " "))
 	return b.String()
 }
 

@@ -1,0 +1,5 @@
+supplies: vdd | vss
+
+y = !(a & b)    NAND2
+not expanded: a, b
+exit 0

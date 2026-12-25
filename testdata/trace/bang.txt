@@ -1,0 +1,6 @@
+supplies: vpwr! | vgnd!
+
+y = !a    INV
+  port of the top cell
+not expanded: a
+exit 0

@@ -127,6 +127,8 @@ func Main(env Env) (code int) {
 		return printHelp(env, o.args)
 	case "parse":
 		return runParse(env, o)
+	case "trace":
+		return runTrace(env, o)
 	case "compare":
 		return runCompare(env, o)
 	case "presets":
@@ -196,6 +198,8 @@ func printHelp(env Env, topic []string) int {
 		fmt.Fprint(env.Stdout, "Usage: nvn version\n\nPrint the version of nvn.\n")
 	case "parse":
 		fmt.Fprint(env.Stdout, parseUsage())
+	case "trace":
+		fmt.Fprint(env.Stdout, traceUsage())
 	case "compare":
 		fmt.Fprint(env.Stdout, compareUsage())
 	case "presets":
@@ -227,6 +231,7 @@ func usageText() string {
   nvn compare [OPTIONS] A B   compare two netlists and write the result
   nvn parse [OPTIONS] PATH... parse one netlist and print what was read
   nvn query [OPTIONS] RESULT [VIEW [QUERY]]  read rows of a saved result
+  nvn trace [OPTIONS] PATH... --node NET  find what drives a net
   nvn estimate [OPTIONS] A [B]  cores, memory and LSF line for a job
   nvn mcp                     serve nvn to an AI agent (MCP over stdio)
   nvn presets [list | show NAME]  list presets, or print one as TOML

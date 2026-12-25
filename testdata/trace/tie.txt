@@ -1,0 +1,8 @@
+supplies: vdda, vddb | none
+
+y:
+  one-sided
+    up to vdda when !s
+    up to vddb when !sb
+not expanded: s, sb
+exit 0

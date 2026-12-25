@@ -1,0 +1,19 @@
+supplies: vdd | vss
+
+y = !(a & b)    NAND2
+  port of the top cell
+  pass <-> n2 when a=1 (N) and c=1 (N)
+not expanded: a, b, c, n2
+
+q:
+  port of the top cell: driven from outside
+  2 loads through pass gates
+
+r:
+  port of the top cell
+  pass <-> top when a=1 (N)
+not expanded: a, top
+
+w = !a    INV, through switched rail vsw
+not expanded: a, vsw
+exit 0

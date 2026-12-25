@@ -1,0 +1,7 @@
+nvn: warning: vdd_ok has the name of a supply but is used as a signal; if it is a supply, use --supply or --ground [TRC-W-SUPPLY-NAME]
+supplies: vdd | vss
+
+vdd_ok = !y    INV
+  port of the top cell
+not expanded: y
+exit 0

@@ -1,0 +1,11 @@
+supplies: vdd | vss
+
+y = !a    INV
+  port of the top cell
+not expanded: a
+
+k:
+  one-sided
+    up to vdd always
+  port of the top cell
+exit 0

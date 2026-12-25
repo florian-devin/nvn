@@ -1,0 +1,8 @@
+supplies: none | vss
+
+y:
+  one-sided
+    down to vss when a
+  pass <-> vana when a=0 (P)
+not expanded: a, vana
+exit 0

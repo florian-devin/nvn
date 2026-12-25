@@ -18,7 +18,11 @@ type Browse struct {
 	side   int
 	schema *query.Schema
 	binder *scopeBinder
+	names  normalize.Options
 }
+
+// Name normalises a name as the names of the side were.
+func (b *Browse) Name(s string) string { return normalize.Name(s, &b.names) }
 
 // BrowseSide elaborates and normalises the netlist of one side (0 = A,
 // 1 = B).
@@ -30,6 +34,7 @@ func BrowseSide(nl *ir.Netlist, o Options, pool *parallel.Pool, top string, po *
 		return b
 	}
 	no := o.normalizeOptions(fold, pool)
+	b.names = no
 	normalize.Nets(d, &no)
 	normalize.Devices(d, &no)
 	b.schema = query.ScopeSchema(scopeParams(d))

@@ -266,9 +266,9 @@ circuit ([`nvn trace`](cli/trace.md)).
 
 | Step | Content | Exit criteria |
 | --- | --- | --- |
-| 1 | This specification. | Reviewed and merged. |
-| 2 | `nvn trace`: supplies, pass gates, function of a stage, walk back, text and JSON (REQ-CLI-033…040). | Tests listed in the specification. |
-| 3 | `nvn mcp` tool `trace` and agent skill (REQ-CLI-041). | MCP end-to-end test, skill test. |
+| 1 | (done) This specification. | Reviewed and merged. |
+| 2 | (done) `nvn trace`: supplies, pass gates, function of a stage, walk back, text and JSON (REQ-CLI-033…040). | Tests listed in the specification. |
+| 3 | (done) `nvn mcp` tool `trace` and agent skill (REQ-CLI-041). | MCP end-to-end test, skill test. |
 
 Later: naming latches and flip-flops, and node values given by the user to
 keep only the active path.

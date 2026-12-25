@@ -73,7 +73,7 @@ type options struct {
 	maxSettings   int
 	library       bool
 	brief         bool
-	dialect       string // parse: --dialect
+	dialect       string // parse, trace: --dialect
 	dialectA      string
 	dialectB      string
 	includePaths  []string // both sides
@@ -86,6 +86,11 @@ type options struct {
 	strict        bool
 	chunkSize     int64
 	recursive     bool
+	// nvn trace (REQ-CLI-033).
+	nodes, supplies, grounds, notSupplies []string
+	depth, maxStages                      int
+	traceDevices                          bool
+	top                                   string
 	// progress is the --progress format ("" or "json").
 	progress string
 	// interactiveFlags is set when an interactive-only option is given
@@ -112,7 +117,8 @@ type options struct {
 
 func defaultOptions() options {
 	return options{logLevel: "warn", host: "127.0.0.1", idleTimeout: 15 * time.Minute,
-		maxDifferences: defaultSummaryLimit, maxDiagnostics: defaultSummaryLimit, maxSettings: defaultSettingsLimit}
+		maxDifferences: defaultSummaryLimit, maxDiagnostics: defaultSummaryLimit, maxSettings: defaultSettingsLimit,
+		depth: 1, maxStages: defaultMaxStages}
 }
 
 var optionTable = []option{
@@ -196,7 +202,7 @@ var parseOptions = []option{
 			}
 			return nil
 		}},
-	{long: "json", arg: "FILE", command: "parse,compare", help: "Write the parsed netlist (parse) or the comparison result (compare) as JSON to FILE (- for standard output).",
+	{long: "json", arg: "FILE", command: "parse,trace,compare", help: "Write the parsed netlist (parse), the drivers (trace) or the comparison result (compare) as JSON to FILE (- for standard output).",
 		set: func(o *options, v string) error { o.jsonOut = v; return nil }},
 	{long: "json-detail", arg: "DETAIL", command: "parse,compare", help: "What --json writes: all (default), differences (compare: only the rows that differ) or summary (counts, no rows).",
 		set: func(o *options, v string) error {
@@ -204,7 +210,7 @@ var parseOptions = []option{
 			o.jsonDetail = d
 			return err
 		}},
-	{long: "progress", arg: "FORMAT", command: "parse,compare", help: "Report progress on standard error: json (one line per stage and every 5 s).",
+	{long: "progress", arg: "FORMAT", command: "parse,trace,compare", help: "Report progress on standard error: json (one line per stage and every 5 s).",
 		set: func(o *options, v string) error {
 			if v != "json" {
 				return fmt.Errorf("invalid --progress %q (expected json)", v)
@@ -239,9 +245,36 @@ var parseOptions = []option{
 		set: func(o *options, _ string) error { o.library = true; return nil }},
 	{long: "brief", command: "parse", help: "Print a short report whose size does not grow with the inputs.",
 		set: func(o *options, _ string) error { o.brief = true; return nil }},
-	{long: "dialect", arg: "D", command: "parse", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf, spef.",
+	{long: "node", arg: "NET", command: "trace", help: "Net to explain, by its hierarchical name (repeatable).",
+		set: func(o *options, v string) error { o.nodes = append(o.nodes, v); return nil }},
+	{long: "depth", arg: "N", command: "trace", help: "Stages to walk back (default 1).",
+		set: func(o *options, v string) error {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 {
+				return fmt.Errorf("invalid --depth %q (expected a number >= 1)", v)
+			}
+			o.depth = n
+			return nil
+		}},
+	{long: "max-stages", arg: "N", command: "trace", help: "Print at most N stages for each node (default 50; 0 prints them all).",
+		set: func(o *options, v string) error {
+			n, err := parseLimit("--max-stages", v)
+			o.maxStages = n
+			return err
+		}},
+	{long: "supply", arg: "NET", command: "trace", help: "This net is a high supply (repeatable).",
+		set: func(o *options, v string) error { o.supplies = append(o.supplies, v); return nil }},
+	{long: "ground", arg: "NET", command: "trace", help: "This net is a low supply (repeatable).",
+		set: func(o *options, v string) error { o.grounds = append(o.grounds, v); return nil }},
+	{long: "not-supply", arg: "NET", command: "trace", help: "This net is a signal, whatever its name (repeatable).",
+		set: func(o *options, v string) error { o.notSupplies = append(o.notSupplies, v); return nil }},
+	{long: "devices", command: "trace", help: "List the transistors of each stage with file:line, and the loads.",
+		set: func(o *options, _ string) error { o.traceDevices = true; return nil }},
+	{long: "top", arg: "CELL", command: "trace", help: "Top cell (default: automatic).",
+		set: func(o *options, v string) error { o.top = v; return nil }},
+	{long: "dialect", arg: "D", command: "parse,trace", help: "Force the dialect: auto, spice, hspice, eldo, cdl, spectre, dspf, spef.",
 		set: func(o *options, v string) error { o.dialect = v; return nil }},
-	{long: "dialect-a", arg: "D", command: "parse,compare,interactive,estimate", help: "Force the dialect of side A (nvn parse: same as --dialect).",
+	{long: "dialect-a", arg: "D", command: "parse,trace,compare,interactive,estimate", help: "Force the dialect of side A (nvn parse: same as --dialect).",
 		set: func(o *options, v string) error { o.dialectA = v; return nil }},
 	{long: "dialect-b", arg: "D", command: "compare,interactive,estimate", help: "Force the dialect of side B.",
 		set: func(o *options, v string) error { o.dialectB = v; return nil }},
@@ -249,23 +282,23 @@ var parseOptions = []option{
 		set: func(o *options, v string) error { o.topA = v; return nil }},
 	{long: "top-b", arg: "CELL", command: "compare,interactive", help: "Top cell of side B (default: automatic).",
 		set: func(o *options, v string) error { o.topB = v; return nil }},
-	{long: "include-path", short: 'I', arg: "DIR", command: "parse,compare,interactive,estimate", help: "Extra include search directory, for both sides (repeatable).",
+	{long: "include-path", short: 'I', arg: "DIR", command: "parse,trace,compare,interactive,estimate", help: "Extra include search directory, for both sides (repeatable).",
 		set: func(o *options, v string) error { o.includePaths = append(o.includePaths, v); return nil }},
-	{long: "include-path-a", arg: "DIR", command: "parse,compare,interactive,estimate", help: "Extra include search directory for side A.",
+	{long: "include-path-a", arg: "DIR", command: "parse,trace,compare,interactive,estimate", help: "Extra include search directory for side A.",
 		set: func(o *options, v string) error { o.includePathsA = append(o.includePathsA, v); return nil }},
 	{long: "include-path-b", arg: "DIR", command: "compare,interactive,estimate", help: "Extra include search directory for side B.",
 		set: func(o *options, v string) error { o.includePathsB = append(o.includePathsB, v); return nil }},
-	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse,compare,interactive,estimate", help: "Override a top-level parameter, on both sides (repeatable).",
+	{long: "define", short: 'D', arg: "NAME=VALUE", command: "parse,trace,compare,interactive,estimate", help: "Override a top-level parameter, on both sides (repeatable).",
 		set: func(o *options, v string) error { return addDefine(&o.defines, v) }},
-	{long: "define-a", arg: "NAME=VALUE", command: "parse,compare,interactive,estimate", help: "Override a top-level parameter of side A.",
+	{long: "define-a", arg: "NAME=VALUE", command: "parse,trace,compare,interactive,estimate", help: "Override a top-level parameter of side A.",
 		set: func(o *options, v string) error { return addDefine(&o.definesA, v) }},
 	{long: "define-b", arg: "NAME=VALUE", command: "compare,interactive,estimate", help: "Override a top-level parameter of side B.",
 		set: func(o *options, v string) error { return addDefine(&o.definesB, v) }},
-	{long: "set", arg: "KEY=VALUE", command: "parse,compare,interactive,estimate", help: "Override an option, e.g. --set netlist.scale=1e-6 or --set tolerance=1% (repeatable).",
+	{long: "set", arg: "KEY=VALUE", command: "parse,trace,compare,interactive,estimate", help: "Override an option, e.g. --set netlist.scale=1e-6 or --set tolerance=1% (repeatable).",
 		set: func(o *options, v string) error { o.sets = append(o.sets, v); return nil }},
 	{long: "scope", arg: "QUERY", command: "compare,interactive", help: "Exclude what QUERY matches from the comparison (repeatable).",
 		set: func(o *options, v string) error { o.scope = append(o.scope, v); return nil }},
-	{long: "options", arg: "FILE", command: "parse,compare,interactive,estimate", help: "Read options from this TOML file instead of ./nvn.toml.",
+	{long: "options", arg: "FILE", command: "parse,trace,compare,interactive,estimate", help: "Read options from this TOML file instead of ./nvn.toml.",
 		set: func(o *options, v string) error { o.optionsFile = v; return nil }},
 	{long: "waivers", arg: "FILE", command: "compare,interactive", help: "Waiver file: differences marked as expected (interactive default: ~/.local/nvn/waivers/<A>-vs-<B>.toml).",
 		set: func(o *options, v string) error { o.waivers = v; return nil }},
@@ -328,11 +361,11 @@ var parseOptions = []option{
 			o.sectionMap = append(o.sectionMap, v)
 			return nil
 		}},
-	{long: "recursive", short: 'r', command: "parse,compare,interactive,estimate", help: "Scan folder paths recursively.",
+	{long: "recursive", short: 'r', command: "parse,trace,compare,interactive,estimate", help: "Scan folder paths recursively.",
 		set: func(o *options, _ string) error { o.recursive = true; return nil }},
-	{long: "strict", command: "parse,compare", help: "Treat warnings as input errors (exit code 3).",
+	{long: "strict", command: "parse,trace,compare", help: "Treat warnings as input errors (exit code 3).",
 		set: func(o *options, _ string) error { o.strict = true; return nil }},
-	{long: "chunk-size", arg: "BYTES", command: "parse,compare", hidden: true, help: "Nominal chunk size (tests only).",
+	{long: "chunk-size", arg: "BYTES", command: "parse,trace,compare", hidden: true, help: "Nominal chunk size (tests only).",
 		set: func(o *options, v string) error {
 			n, err := strconv.ParseInt(v, 10, 64)
 			if err != nil || n < 1 {
@@ -401,7 +434,7 @@ func init() { optionTable = append(optionTable, parseOptions...) }
 // commands known to the parser. Commands of later milestones are listed so
 // that they get a clear message instead of being taken as input paths.
 var commands = map[string]bool{
-	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true, "schema": true, "estimate": true, "mcp": true,
+	"version": true, "help": true, "compare": true, "parse": true, "presets": true, "query": true, "schema": true, "estimate": true, "mcp": true, "trace": true,
 }
 
 // usageError is a usage error (exit code 2) with its code

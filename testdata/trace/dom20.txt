@@ -1,0 +1,18 @@
+supplies: vdd | vss
+
+y3 = !a3    INV, through switched rail vv
+not expanded: a3, vv
+
+vv:
+  one-sided
+    up to vdd when !slp
+  pass <-> y0 when a0=0 (P)
+  pass <-> y1 when a1=0 (P)
+  pass <-> y10 when a10=0 (P)
+  pass <-> y11 when a11=0 (P)
+  pass <-> y12 when a12=0 (P)
+  pass <-> y13 when a13=0 (P)
+  pass <-> y14 when a14=0 (P)
+  … 13 more drivers (--json - lists them)
+not expanded: a0, a1, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a2, a3, a4, a5, … 25 more
+exit 0

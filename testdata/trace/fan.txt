@@ -1,0 +1,10 @@
+supplies: vdd | vss
+
+y = !(b & c)    NAND2
+  port of the top cell
+b = !a    INV
+c = !a    INV
+  see a
+a:
+  port of the top cell: driven from outside
+exit 0

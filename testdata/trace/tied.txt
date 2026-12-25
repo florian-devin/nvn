@@ -1,0 +1,11 @@
+supplies: vdd | vss
+
+y = !a    INV
+  port of the top cell
+  1 transistor always off
+not expanded: a
+
+w = !c    INV
+  port of the top cell
+not expanded: c
+exit 0

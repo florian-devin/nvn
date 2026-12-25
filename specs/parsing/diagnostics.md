@@ -116,6 +116,10 @@ New codes are added here in the pull request that introduces them.
 | `FLT-E-QUERY` | error | A query does not parse or check: a scope filter (`exclude`, `--scope`; the comparison does not run) or the query of `nvn query`. |
 | `IN-E-STRICT` | error | `--strict`: the inputs have errors or warnings (exit code 3); the message counts them. |
 | `IN-E-RESULT` | error | `nvn query`: the file is not a result document written by `nvn compare --json`. |
+| `TRC-E-NODE` | error | `nvn trace`: no net has the name given with `--node`, `--supply`, `--ground` or `--not-supply`; the closest names are listed (exit code 3). |
+| `TRC-W-NO-SUPPLY` | warning | `nvn trace`: no net is recognised as a high or a low supply; name it with `--supply` or `--ground` (REQ-CLI-034). |
+| `TRC-W-SUPPLY-NAME` | warning | `nvn trace`: a net has the name of a supply but is used as a signal (`vdd_ok`), and is read as one (REQ-CLI-034). |
+| `TRC-W-SUPPLY-MISSED` | warning | `nvn trace`: a net that is read as a signal looks like a supply: the bulk of several transistors and no gate (REQ-CLI-034). |
 | `CLI-E-USAGE` | error | Usage error (exit code 2): a wrong argument, combination of options or value. |
 | `CLI-E-UNKNOWN-OPTION` | error | Unknown option; the closest option is suggested. |
 | `CLI-E-MISSING-VALUE` | error | An option that takes a value is the last argument. |
