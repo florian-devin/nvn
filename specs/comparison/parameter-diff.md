@@ -67,14 +67,18 @@ are still shown, struck through, in the detail panel.
   large) and all other names near 1. In `k*1f + cpar`, `cpar` is added to
   a capacitance and `k` multiplies one: with `cpar` near 0 and `k` near 1,
   `k*1f + cpar` and `k*2f + cpar` differ, as do `cpar+1f` and `cpar+2f`
-  (REQ-CMP-056);
+  (REQ-CMP-056). The arguments of `max()` are seen alone in the same way,
+  and those of `min()` also with the names of the others very large:
+  `max(w*l,1f)` and `max(w*l,2f)` differ. A term for which both
+  expressions are 0 tells nothing and is left out;
   when the ratio B / A is the same for all of them, the difference is
   `(b − a) / |a|` as for numbers when the sign of A is the same for all
   samplings too, and `B / A − 1` (the difference for a positive A) when
   that sign depends on the names (`1p*number` → `2p*number` is +100 %).
   It is shown and filtered like a numeric delta and compared with the
   relative tolerance (`number*1p` and `1p*number` are then equal).
-  No ratio is computed for an expression with more than 64 terms.
+  No ratio is computed for an expression with more than 64 terms
+  or arguments of `max()` and `min()`.
   Otherwise expressions that are the same but for numbers within the
   relative tolerance (`3+number` and `3.003+number`) are equal, and other
   values stay a text difference without a percentage. A
