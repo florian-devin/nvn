@@ -258,6 +258,21 @@ in the [release note](../docs/release/notes/v1.6.0.md#before-you-upgrade).
 | 5 | `feat/ui-options` (done) | *Options* tab, `GET /runs/{run}/settings`, detail panel, *Mark as expected*, user guide (REQ-UI-024). | End-to-end tests in Firefox and the window. |
 | 6 | `docs/agents-settings` (done) | Agent skill (`share/nvn/agents/`, `nvn help agents`): the `settings` view, `nvn help fields settings`, `nvn parse --brief` and `--settings`, the MCP `parse` tool and its instructions, the exit code on differing settings. | Skill test green (size, valid commands and topics); `tools/gendocs` output updated. |
 
+## 1.7 — Tracing what drives a net
+
+Requested by the product owner on 2026-12-25: from a net, find the gate
+that drives it and its inputs, and walk back, for AI agents that debug a
+circuit ([`nvn trace`](cli/trace.md)).
+
+| Step | Content | Exit criteria |
+| --- | --- | --- |
+| 1 | This specification. | Reviewed and merged. |
+| 2 | `nvn trace`: supplies, pass gates, function of a stage, walk back, text and JSON (REQ-CLI-033…040). | Tests listed in the specification. |
+| 3 | `nvn mcp` tool `trace` and agent skill (REQ-CLI-041). | MCP end-to-end test, skill test. |
+
+Later: naming latches and flip-flops, and node values given by the user to
+keep only the active path.
+
 ## After 1.0 (candidates)
 
 - ~~Manual pairing of devices in the UI ("pair these two").~~ Done:
