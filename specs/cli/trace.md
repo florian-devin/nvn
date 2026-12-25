@@ -62,8 +62,11 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 - A name is not enough (`vdd_ok`, `vss_en`). The net is a signal, with the
   warning `TRC-W-SUPPLY-NAME`, when no bulk is on it, it drives a gate, and
   it has either no channel (an input) or channels of both polarities (the
-  output of a gate). A supply that a gate input is tied to keeps its
-  sources of one polarity, and stays a supply.
+  output of a gate). It is also a signal, whether it drives a gate or not,
+  when no bulk is on it and an NMOS and a PMOS with the same gate have a
+  channel on it: the output of a stage, such as a power-good `vdd_ok`. A
+  supply that a gate input is tied to keeps its sources of one polarity, and
+  stays a supply.
 - A net that is not a supply raises `TRC-W-SUPPLY-MISSED` when it looks like
   one: no transistor gate on it, and the bulk of at least two transistors
   whose own source and drain are elsewhere. No high or no low supply raises
@@ -97,6 +100,14 @@ is no catalogue of gates, and cell and instance names are not used.
   cells) have at most 6. A stack net with more than 8 channels that reaches no supply
   is a **bus** of pass gates: paths end there, as at a signal, and it can be
   traced as a node.
+- Whatever its number of channels, a **global** stack net is treated the same
+  way: a switched rail when it reaches a supply, the end of a pass path
+  otherwise (a rail that is not recognised). So is a stack net with a
+  designed capacitor that reaches no supply (storage node). A stack net that
+  reaches a supply stays in its stack with such a capacitor: a schematic may
+  put one on the inner net of a gate.
+- Transistors that are always off do not count in these rules: a dummy with
+  its gate at `vss` does not make a bus reach the ground.
 - Two limits of these rules: a bus of more than 8 NMOS pass gates with a
   transistor that discharges it reaches the ground, so it reads as a low
   rail; a supply without a bulk that drives a gate and has channels of both
@@ -112,7 +123,9 @@ is no catalogue of gates, and cell and instance names are not used.
     transistor from it to another signal is a pass gate.
 - **REQ-CLI-036** A **pass path** is a path of channels from the net,
   through stack nets only, to a net that is neither a stack net nor a
-  supply. For each pass path the answer MUST give the net of every gate on
+  supply, to a bus, a global net or a storage node (above), or to a dead end:
+  a stack net with channels to one net only, or that only leads back to the
+  start. No path disappears without being given. For each pass path the answer MUST give the net of every gate on
   it, with the level that closes it, **and** the net at its other end.
   - This covers a pass gate alone, pass gates in series, and a path whose
     stack also reaches a supply, such as the input of a T-switch.
@@ -132,7 +145,8 @@ XSAR.XD0.m1:
   of a latch arrives through one, next to the inverter that holds it. The
   logic stage always comes first.
 - A path is put aside as a **load** only when this is certain: its other net
-  is not a port and has no driver but this path. Loads are counted on one
+  is not a port, a global net nor on a designed capacitor, and has no driver
+  but this path. Loads are counted on one
   line and listed with `--devices` and in JSON.
 - A MOS whose gate is tied to a supply is always on or always off. One that
   is always off is left out of the drivers and counted.
@@ -250,4 +264,7 @@ The engine is `internal/trace`; `testdata/trace` holds the fixtures
   power switch, fan-out that reconverges, pseudo-NMOS and footless domino
   gates, supply with a tied gate input, bus of 70 pass gates, power domain
   of 20 inverters.
+- Fixtures from the review of the code: inverter on a global rail that is not
+  recognised, sample and hold, bus with a dummy transistor, power-good output
+  named `vdd_ok`, names ending with `!`, dead ends and rings of stack nets.
 - A schematic and its DSPF extraction give the same stages.

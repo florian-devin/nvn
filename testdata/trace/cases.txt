@@ -20,3 +20,10 @@ tie: tie.sp --node y
 tied: tied.sp --node y --node w
 tsw: tsw.sp --node out --node x
 unknown: unknown.sp --node y
+bang: bang.sp --node y
+dummy: dummy.sp --node k3
+ends: ends.sp --node y --node q --node r --node w
+pg: pg.sp --node vdd_ok
+rail: rail.sp --node y
+rail2: rail2.sp --node y
+sh: sh.sp --node q --node c

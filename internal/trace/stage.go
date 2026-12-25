@@ -496,7 +496,7 @@ func (t *tracer) passes(w *walk) []Pass {
 // is certainly driven through it: it has no other driver.
 func (t *tracer) load(n, o elab.NetID) bool {
 	g := t.g
-	if g.d.Nets[o].Port {
+	if g.d.Nets[o].Port || g.d.Nets[o].Global || g.stores(o) {
 		return false
 	}
 	w := g.walkFrom(o)

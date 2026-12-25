@@ -1,0 +1,10 @@
+supplies: none | none
+
+q:
+  pass <-> c when en=1 (N)
+not expanded: c, en
+
+c: undriven
+  1 load through pass gates
+  coupled by designed capacitors to d (1p)
+exit 0

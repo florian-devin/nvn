@@ -1,0 +1,8 @@
+nvn: warning: no net is recognised as a supply (--supply NET, --ground NET) [TRC-W-NO-SUPPLY]
+supplies: none | none
+
+y:
+  pass <-> gana when a=1 (N)
+  pass <-> vana when a=0 (P)
+not expanded: a, gana, vana
+exit 0

@@ -34,8 +34,8 @@ const (
 )
 
 var (
-	highName = regexp.MustCompile(`(?i)^((vdd|vcc|avdd|dvdd|avcc|dvcc).*|vpwr|vpb)$`)
-	lowName  = regexp.MustCompile(`(?i)^((vss|gnd|avss|dvss|agnd|dgnd).*|vgnd|vnb)$`)
+	highName = regexp.MustCompile(`(?i)^((vdd|vcc|avdd|dvdd|avcc|dvcc).*|(vpwr|vpb)!?)$`)
+	lowName  = regexp.MustCompile(`(?i)^((vss|gnd|avss|dvss|agnd|dgnd).*|(vgnd|vnb)!?)$`)
 )
 
 // graph gives the devices on each net of a design and caches what the
@@ -169,8 +169,7 @@ func (g *graph) name(n elab.NetID) string {
 }
 
 // nameSupplies marks the supplies: ground, the names of the built-in
-// patterns, then the nets of the options (REQ-CLI-034). norm gives the
-// name of a net without its final "!".
+// patterns, then the nets of the options (REQ-CLI-034).
 func (g *graph) nameSupplies(pool *parallel.Pool, supply, ground, not []elab.NetID) {
 	n := len(g.d.Nets)
 	g.named, g.forced = make([]side, n), make([]bool, n)
@@ -217,6 +216,8 @@ func (g *graph) side(n elab.NetID) side {
 		return c
 	}
 	gate, nmos, pmos := false, false, false
+	kinds := map[elab.NetID]ir.DeviceKind{} // of the channels on n, by gate
+	output := false                         // an NMOS and a PMOS have the same gate
 	if !g.forced[n] && (s != signal && g.bulks[n] == 0 || s == signal && g.wells[n] > 1) {
 		for _, i := range g.on(n) {
 			dev := &g.d.Devices[i]
@@ -227,10 +228,14 @@ func (g *graph) side(n elab.NetID) side {
 			gate = gate || gt == n
 			if (d == n || sr == n) && d != sr {
 				nmos, pmos = nmos || dev.Kind != ir.KindPMOS, pmos || dev.Kind != ir.KindNMOS
+				if k, ok := kinds[gt]; ok && k != dev.Kind && gt != n {
+					output = true
+				}
+				kinds[gt] = dev.Kind
 			}
 		}
 		switch {
-		case s != signal && gate && nmos == pmos:
+		case s != signal && (gate && nmos == pmos || output):
 			s = signal
 			g.warned[n] = "TRC-W-SUPPLY-NAME"
 		case s == signal && !gate:
@@ -352,6 +357,7 @@ func (g *graph) reaches(n elab.NetID) bool {
 	for i := 0; i < len(region); i++ {
 		for _, e := range g.edges(region[i]) {
 			switch {
+			case e.state < 0:
 			case g.side(e.to) != signal:
 				found = true
 			case !seen[e.to] && g.stack(e.to):
@@ -366,15 +372,46 @@ func (g *graph) reaches(n elab.NetID) bool {
 	return found
 }
 
-// rail reports whether a stack net is a switched rail.
-func (g *graph) rail(n elab.NetID) bool {
-	return g.stack(n) && len(g.edges(n)) > railEdges && g.reaches(n)
+// deadEnd reports whether the channels of a stack net lead to one net only.
+// Transistors that are always off do not count, here and in stop.
+func (g *graph) deadEnd(n elab.NetID) bool {
+	to := elab.NoNet
+	for _, e := range g.edges(n) {
+		if e.state < 0 || e.to == to {
+			continue
+		}
+		if to != elab.NoNet {
+			return false
+		}
+		to = e.to
+	}
+	return g.stack(n)
 }
 
-// bus reports whether a stack net joins many pass gates and no supply:
-// paths end there, as at a signal.
-func (g *graph) bus(n elab.NetID) bool {
-	return g.stack(n) && len(g.edges(n)) > railEdges && !g.reaches(n)
+// stop reports whether paths stop at a stack net and name it: it has many
+// channels or is global, or it stores a charge on a designed capacitor and
+// reaches no supply.
+func (g *graph) stop(n elab.NetID) bool {
+	if !g.stack(n) {
+		return false
+	}
+	live := 0
+	for _, e := range g.edges(n) {
+		if e.state >= 0 {
+			live++
+		}
+	}
+	return live > railEdges || g.d.Nets[n].Global || g.stores(n) && !g.reaches(n)
+}
+
+// stores reports whether a designed capacitor is on a net.
+func (g *graph) stores(n elab.NetID) bool {
+	for _, i := range g.on(n) {
+		if dev := &g.d.Devices[i]; dev.Kind == ir.KindCap && !dev.Parasitic {
+			return true
+		}
+	}
+	return false
 }
 
 // lit is the level a gate net needs for a transistor to conduct.
@@ -467,23 +504,27 @@ func (g *graph) walkFrom(n elab.NetID) *walk {
 				w.large = true
 			}
 			series = append(series, e)
+			before := len(w.supply) + len(w.pass)
 			switch s := g.side(e.to); {
 			case s != signal:
 				add(e, s)
-			case g.rail(e.to):
+			case !g.stack(e.to) || g.deadEnd(e.to) || g.stop(e.to) && !g.reaches(e.to):
+				add(e, signal)
+			case g.stop(e.to): // a switched rail
 				s = low
 				if e.kind == ir.KindPMOS {
 					s = high
 				}
 				add(e, s)
-			case g.stack(e.to) && !g.bus(e.to):
+			default:
 				on[e.to] = true
 				via = append(via, e.to)
 				visit(e.to)
 				via = via[:len(via)-1]
 				delete(on, e.to)
-			default:
-				add(e, signal)
+				if x == n && !w.large && len(w.supply)+len(w.pass) == before {
+					add(e, signal) // only leads back to n
+				}
 			}
 			series = series[:len(series)-1]
 			if e.state == 0 && !had {
