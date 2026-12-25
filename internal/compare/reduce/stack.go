@@ -228,7 +228,7 @@ func walkStack(d *elab.Design, head int, uses [][]pinUse, stackNet []bool) ([]in
 // mergeStack writes the merged stack into its first device chain[0].
 func mergeStack(d *elab.Design, chain []int, ends [2]stackEnd, rel float64) bool {
 	head := &d.Devices[chain[0]]
-	sum := 0.0
+	var sum ir.FloatSum
 	for _, i := range chain {
 		dev := &d.Devices[i]
 		if i != chain[0] && !compatibleSkip(head, dev, rel, stackSkip) {
@@ -238,7 +238,7 @@ func mergeStack(d *elab.Design, chain []int, ends [2]stackEnd, rel float64) bool
 		if !ok {
 			return false
 		}
-		sum += l
+		sum.Add(l)
 	}
 	// Diffusion parameters of the end pins, read before head changes.
 	type diff struct {
@@ -267,7 +267,7 @@ func mergeStack(d *elab.Design, chain []int, ends [2]stackEnd, rel float64) bool
 	}
 	setPin(head, "d", ends[0].net)
 	setPin(head, "s", ends[1].net)
-	normalize.Set(head, "l", sum)
+	normalize.Set(head, "l", sum.Float64())
 	for _, df := range diffs {
 		if df.ok {
 			setValue(head, df.name, df.v)

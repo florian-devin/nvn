@@ -1,0 +1,17 @@
+* the same circuit, cut in other fingers
+.model nch nmos level=1
+.subckt top a b c d vss
+M1 a b vss vss nch w=1.2u l=0.1u ad=1.2p as=1.2p
+M2 a b vss vss nch w=0.5u l=0.1u ad=0.5p as=0.5p
+M3a b c vss vss nch w=0.1u l=0.1u
+M3b b c vss vss nch w=0.1u l=0.1u
+M3c b c vss vss nch w=0.1u l=0.1u
+M4 c d vss vss nch w=0.3u l=0.1u
+MD d a vss vss nch w=1.700001u l=0.1u
+C1 a c 1.2u
+C2 a c 0.5u
+R1 b x 1.2k
+R2 x d 0.5k
+R3 a d 1.1k
+R4 a d 0.7k
+.ends

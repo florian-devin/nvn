@@ -1241,10 +1241,10 @@ func (m *matcher) valueDistance(k ir.DeviceKind, name string, x, y *ir.Value) fl
 		y = &ir.Value{Num: def, IsNum: true}
 	}
 	if x.IsNum && y.IsNum {
-		if den := math.Max(math.Abs(x.Num), math.Abs(y.Num)); den > 0 {
-			return math.Abs(y.Num-x.Num) / den
+		if ir.Within(x.Num, y.Num, 0, 0) {
+			return 0
 		}
-		return 0
+		return math.Abs(y.Num-x.Num) / math.Max(math.Abs(x.Num), math.Abs(y.Num))
 	}
 	if reduce.Equal(*x, *y, 0) {
 		return 0

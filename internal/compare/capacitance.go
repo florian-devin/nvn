@@ -419,7 +419,7 @@ func CapRowOf(ra, rb *CapSide, unmatched, ground bool, factor string, rel, abs f
 	}
 	switch {
 	case x.CA != 0:
-		x.Delta = (x.CB - x.CA) / math.Abs(x.CA)
+		x.Delta = ir.Delta(x.CA, x.CB)
 	default:
 		x.Delta, x.New = x.CB, x.CB != 0
 	}
@@ -427,6 +427,6 @@ func CapRowOf(ra, rb *CapSide, unmatched, ground bool, factor string, rel, abs f
 	if factor != "" && rb != nil && rb.Count > 0 {
 		x.Removed = false // 3*number → 0*number
 	}
-	x.Outside = math.Abs(x.CB-x.CA) > math.Max(rel*math.Max(math.Abs(x.CA), math.Abs(x.CB)), abs)
+	x.Outside = !ir.Within(x.CA, x.CB, rel, abs)
 	return x
 }

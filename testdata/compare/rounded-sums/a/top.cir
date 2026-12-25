@@ -1,0 +1,15 @@
+* reference
+.model nch nmos level=1
+.subckt top a b c d vss
+M1 a b vss vss nch w=0.6u l=0.1u ad=0.6p as=0.6p
+M2 a b vss vss nch w=1.1u l=0.1u ad=1.1p as=1.1p
+M3 b c vss vss nch w=0.1u l=0.1u m=3
+M4 c d vss vss nch w='3*0.1u' l=0.1u
+MD d a vss vss nch w=1.7u l=0.1u
+C1 a c 0.6u
+C2 a c 1.1u
+R1 b x 0.6k
+R2 x d 1.1k
+R3 a d 0.7k
+R4 a d 1.1k
+.ends

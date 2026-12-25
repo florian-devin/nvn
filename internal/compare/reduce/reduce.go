@@ -6,7 +6,6 @@
 package reduce
 
 import (
-	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -233,19 +232,20 @@ func compact(d *elab.Design, drop []bool) {
 // mergeCaps: c = Σ c × m, m = 1. The values of devs are numbers, or
 // multiples of the same factor: 3*number and 2*number give 5*number.
 func mergeCaps(devs []*elab.Device) bool {
-	sum, factor := 0.0, ""
+	var sum ir.FloatSum
+	factor := ""
 	for _, dev := range devs {
 		c, f, ok := CapTerm(dev)
 		if !ok {
 			return false
 		}
-		sum += c
+		sum.Add(c)
 		if f != "" {
 			factor = f
 		}
 	}
 	if factor == "" {
-		normalize.Set(devs[0], "c", sum)
+		normalize.Set(devs[0], "c", sum.Float64())
 	} else {
 		x, err := expr.Parse("1*"+factor, units.SPICE)
 		if err != nil {
@@ -256,7 +256,7 @@ func mergeCaps(devs []*elab.Device) bool {
 		for len(one.Args) > 0 {
 			one = one.Args[0]
 		}
-		one.Num = sum
+		one.Num = sum.Float64()
 		normalize.SetValue(devs[0], "c", ir.Value{Raw: x.Short(), Expr: x})
 	}
 	normalize.Set(devs[0], "m", 1)
@@ -286,7 +286,7 @@ func SameFactor(a, b string, rel float64) bool {
 	}
 	x, errX := expr.Parse(a, units.SPICE)
 	y, errY := expr.Parse(b, units.SPICE)
-	return errX == nil && errY == nil && expr.Close(x, y, rel)
+	return errX == nil && errY == nil && expr.Close(x, y, max(rel, ir.RoundOff))
 }
 
 // CapTerm is c × m of a capacitor as a number and a factor. ok is false
@@ -318,16 +318,16 @@ func CapTerm(dev *elab.Device) (coef float64, factor string, ok bool) {
 
 // mergeRes: r = 1 / Σ(m / rᵢ), m = 1.
 func mergeRes(devs []*elab.Device) bool {
-	g := 0.0
+	var g ir.FloatSum
 	for _, dev := range devs {
 		r, ok := value(dev, "r")
 		m, okm := mult(dev)
 		if !ok || !okm || r == 0 {
 			return false
 		}
-		g += m / r
+		g.Add(m / r)
 	}
-	normalize.Set(devs[0], "r", 1/g)
+	normalize.Set(devs[0], "r", 1/g.Float64())
 	normalize.Set(devs[0], "m", 1)
 	return true
 }
@@ -394,7 +394,7 @@ func mergeSeries(d *elab.Design) int {
 		sort.Ints(all)
 		count := map[elab.NetID]int{}
 		var seen []elab.NetID
-		sum := 0.0
+		var sum ir.FloatSum
 		ok := true
 		for _, i := range all {
 			rv, okr := value(&d.Devices[i], "r")
@@ -403,7 +403,7 @@ func mergeSeries(d *elab.Design) int {
 				ok = false
 				break
 			}
-			sum += rv / m
+			sum.Add(rv / m)
 			for _, p := range d.Devices[i].Pins[:2] {
 				if count[p.Net] == 0 {
 					seen = append(seen, p.Net)
@@ -422,7 +422,7 @@ func mergeSeries(d *elab.Design) int {
 		}
 		head := &d.Devices[r]
 		head.Pins[0].Net, head.Pins[1].Net = ends[0], ends[1]
-		normalize.Set(head, "r", sum)
+		normalize.Set(head, "r", sum.Float64())
 		normalize.Set(head, "m", 1)
 		for _, i := range all[1:] {
 			head.Origin = append(head.Origin, d.Devices[i].Origin...)
@@ -481,7 +481,7 @@ func mosKey(dev *elab.Device) (string, bool) {
 // tolerance; non-numeric values compare by normalised text.
 func Equal(a, b ir.Value, rel float64) bool {
 	if a.IsNum && b.IsNum {
-		return math.Abs(b.Num-a.Num) <= rel*math.Max(math.Abs(a.Num), math.Abs(b.Num))
+		return ir.Within(a.Num, b.Num, rel, 0)
 	}
 	if a.IsNum != b.IsNum {
 		return false
@@ -591,7 +591,8 @@ func mergeMOS(d *elab.Design, o Options) int {
 // and source parameters of a finger drawn the other way round are
 // exchanged, so that they are added per net (REQ-CMP-032).
 func sumMOS(d *elab.Design, c []int, rel float64) bool {
-	sums := map[string]float64{}
+	var w, nf ir.FloatSum
+	ends := map[string]*ir.FloatSum{"ad": {}, "as": {}, "pd": {}, "ps": {}}
 	present := map[string]int{}
 	drain := pinNet(&d.Devices[c[0]], "d")
 	// name is what a parameter of the finger dev is on the merged device.
@@ -607,37 +608,37 @@ func sumMOS(d *elab.Design, c []int, rel float64) bool {
 		if !ok {
 			return false
 		}
-		w, okw := value(dev, "w")
+		wi, okw := value(dev, "w")
 		if !okw {
 			return false
 		}
-		nf := 1.0
+		nfi := 1.0
 		if v, ok := normalize.Get(dev, "nf"); ok {
 			if !v.IsNum {
 				return false
 			}
-			nf = v.Num
+			nfi = v.Num
 		}
-		sums["w"] += w * m
-		sums["nf"] += nf * m
+		w.Add(wi * m)
+		nf.Add(nfi * m)
 		for _, p := range []string{"ad", "as", "pd", "ps"} {
 			if v, ok := normalize.Get(dev, p); ok {
 				if !v.IsNum {
 					return false
 				}
 				q := name(dev, p)
-				sums[q] += v.Num * m
+				ends[q].Add(v.Num * m)
 				present[q]++
 			}
 		}
 	}
 	head := &d.Devices[c[0]]
-	normalize.Set(head, "w", sums["w"])
-	normalize.Set(head, "nf", sums["nf"])
+	normalize.Set(head, "w", w.Float64())
+	normalize.Set(head, "nf", nf.Float64())
 	normalize.Set(head, "m", 1)
 	for _, p := range []string{"ad", "as", "pd", "ps"} {
 		if present[p] == len(c) {
-			normalize.Set(head, p, sums[p])
+			normalize.Set(head, p, ends[p].Float64())
 		}
 	}
 	// A layout parameter stays only when all fingers agree, so that the

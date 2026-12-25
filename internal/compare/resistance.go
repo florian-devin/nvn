@@ -74,7 +74,7 @@ func (c *Compare) resistance(r *Result) {
 // ResOutside reports whether two total resistances differ by more than
 // max(rel × max(|a|, |b|), abs).
 func ResOutside(a, b, rel, abs float64) bool {
-	return math.Abs(b-a) > math.Max(rel*math.Max(math.Abs(a), math.Abs(b)), abs)
+	return !ir.Within(a, b, rel, abs)
 }
 
 // ResDelta is the relative change of a net's total resistance, or +Inf
@@ -82,7 +82,7 @@ func ResOutside(a, b, rel, abs float64) bool {
 func ResDelta(a, b float64) float64 {
 	switch {
 	case a != 0:
-		return (b - a) / math.Abs(a)
+		return ir.Delta(a, b)
 	case b != 0:
 		return math.Inf(1)
 	}

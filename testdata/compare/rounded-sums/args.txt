@@ -1,0 +1,6 @@
+--set tolerance=0
+--set cap_tolerance=0
+--set cap_abs_tolerance=0
+--set ignore_params=[]
+--set merge_series_r=true
+--set merge_parallel_r=true
