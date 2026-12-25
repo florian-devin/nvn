@@ -178,15 +178,17 @@ func (o *Options) Default(k ir.DeviceKind, name string) (float64, bool) {
 
 // Equal implements REQ-CMP-050.
 func Equal(a, b, rel, abs float64) bool {
-	return math.Abs(b-a) <= math.Max(rel*math.Max(math.Abs(a), math.Abs(b)), abs)
+	return ir.Within(a, b, rel, abs)
 }
 
+// tol returns the relative tolerance of a parameter, never less than what
+// rounding explains (REQ-CMP-056), and its absolute tolerance.
 func (o *Options) tol(name string) (float64, float64) {
 	rel := o.Tolerance
 	if v, ok := o.TolerancePerParam[name]; ok {
 		rel = v
 	}
-	return rel, o.AbsPerParam[name]
+	return math.Max(rel, ir.RoundOff), o.AbsPerParam[name]
 }
 
 // Params compares the parameters of a pair (one of a, b may be nil).
@@ -274,7 +276,7 @@ func (o *Options) CompareValues(p *Param, va, vb ir.Value, oka, okb bool) {
 		rel, abs := o.tol(n)
 		p.Equal = Equal(va.Num, vb.Num, rel, abs)
 		if va.Num != 0 {
-			p.Delta = ptr((vb.Num - va.Num) / math.Abs(va.Num))
+			p.Delta = ptr(ir.Delta(va.Num, vb.Num))
 		} else if vb.Num != 0 {
 			p.Delta, p.New = ptr(vb.Num), true
 		} else {
@@ -290,7 +292,7 @@ func (o *Options) CompareValues(p *Param, va, vb ir.Value, oka, okb bool) {
 		// (b − a) / |a| as for numbers when the sign of A does not
 		// depend on the names either; else B / A − 1 (for a positive A).
 		if r, sign, ok := symbolicRatio(va, vb); ok && !p.Equal {
-			d := r - 1
+			d := ir.Delta(1, r)
 			if sign < 0 {
 				d = -d
 			}

@@ -25,6 +25,16 @@ are still shown, struck through, in the detail panel.
   tolerance for that parameter (`tolerance`, default `0.5%`, overridable per
   parameter with `tolerance_per_param`) and `abs` the absolute tolerance
   (`abs_tolerance_per_param`, default 0).
+- **REQ-CMP-056** Two values that differ by no more than 10⁻¹² in relative
+  terms MUST be equal at any tolerance, 0 included, and their delta is 0.
+  Such a gap only tells how a value was computed: the widths of parallel
+  devices `0.6u + 1.1u` and `1.2u + 0.5u` differ by 10⁻¹⁶ once added in
+  binary, and so do `3*0.1u` and `0.3u`. The same holds for the totals of
+  [capacitance pairs](capacitance.md#comparison) and of the
+  [resistance per net](resistance.md), and where a reduction requires equal
+  parameters. The sums of the [reductions](reduction.md) carry their
+  rounding errors along, so that a merge of any number of devices stays
+  below that limit.
 - The displayed delta is relative to the reference: `Δ = (b − a) / |a|`,
   shown as `+7.1 %`. When `a = 0`, the delta is shown as an absolute value
   with "(new)".
