@@ -71,6 +71,8 @@ func measure(t *testing.T, o Options) (peak, retained uint64, d time.Duration, n
 	d = time.Since(start)
 	close(stop)
 	wg.Wait()
+	// Twice: buffers in a sync.Pool survive one collection.
+	runtime.GC()
 	runtime.GC()
 	retained = read() - base
 	// The sparse line index grows with the file size, not with the
