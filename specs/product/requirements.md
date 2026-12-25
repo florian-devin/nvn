@@ -111,9 +111,9 @@ The initial request, and where each point is addressed:
 | REQ-CLI-031 | `nvn parse --settings`: options and global parameters of one side, effective and overridden, text and JSON, bounded by `--max-settings`; library parameters on request. | [options and parameters](../comparison/options-and-parameters.md#listing-one-netlist-nvn-parse---settings) | 1.6 | Implemented |
 | REQ-CLI-032 | `nvn mcp` tool `parse`: one netlist's brief report or settings, short text by default. | [CLI](../cli/nvn-command.md#mcp-server-nvn-mcp) | 1.6 | Implemented |
 | REQ-CLI-033 | `nvn trace PATH --node NET`: drivers of nets of one netlist, read like `nvn parse`, without a comparison. | [trace](../cli/trace.md#command) | 1.7 | Draft |
-| REQ-CLI-034 | Supplies from ground aliases, name patterns and options, listed in the answer. | [trace](../cli/trace.md#supplies) | 1.7 | Draft |
+| REQ-CLI-034 | Supplies from ground aliases, checked name patterns and options, listed in the answer, with warnings. | [trace](../cli/trace.md#supplies) | 1.7 | Draft |
 | REQ-CLI-035 | Pass gate: neither drain nor source reaches a supply, directly or through its stack. | [trace](../cli/trace.md#logic-transistor-or-pass-gate) | 1.7 | Draft |
-| REQ-CLI-036 | A pass gate is given with its gate net, its other net and the level that closes it. | [trace](../cli/trace.md#logic-transistor-or-pass-gate) | 1.7 | Draft |
+| REQ-CLI-036 | Every pass path is given with its gate nets, their closing level and its other net, also beside a logic stage. | [trace](../cli/trace.md#logic-transistor-or-pass-gate) | 1.7 | Draft |
 | REQ-CLI-037 | Function of a logic stage from its pull-up and pull-down conditions: gate, released, ratioed or one-sided. | [trace](../cli/trace.md#function-of-a-logic-stage) | 1.7 | Draft |
 | REQ-CLI-038 | Custom complex gates give their equation, whatever the shape of their stacks. | [trace](../cli/trace.md#function-of-a-logic-stage) | 1.7 | Draft |
 | REQ-CLI-039 | Every driver is listed when it is not clear; ports, devices, black boxes and loops are named. | [trace](../cli/trace.md#other-drivers) | 1.7 | Draft |

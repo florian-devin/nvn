@@ -28,7 +28,8 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 
 - **REQ-CLI-033** `nvn trace` MUST read one side like `nvn parse` (same
   dialects, includes and `--set netlist.…` options), elaborate it flat from
-  the top cell with the default normalisation, parasitics folded, and print
+  the top cell with the default normalisation, parasitics folded but voltage
+  and current sources kept (`exclude_sources` does not apply), and print
   the drivers of each `--node`. It MUST NOT need a second netlist or a
   comparison.
 
@@ -39,8 +40,9 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 | `--max-stages N` | Stages printed for each node (default 50, `0` = no limit). |
 | `--supply NET`, `--ground NET` | Adds a high or a low supply. Repeatable. |
 | `--not-supply NET` | The net is a signal, whatever its name. Repeatable. |
-| `--devices` | Lists the transistors of each stage with `file:line`. |
-| `--top CELL`, `--json FILE` | As in `nvn parse`. |
+| `--devices` | Lists the transistors of each stage with `file:line`, and the loads left on one line. |
+| `--top CELL` | Top cell (new option of this command; same as `--set netlist.top=CELL`). |
+| `--json FILE` | JSON document, `-` for standard output. |
 
 - An unknown net is an input error (`TRC-E-NODE`, exit code 3) that
   suggests the closest names. The other nodes are still answered.
@@ -51,15 +53,26 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
 
 ## Supplies
 
-- **REQ-CLI-034** The supplies MUST be the ground aliases, the nets whose
-  whole name matches the built-in patterns (high: `vdd…`, `vcc…`, `vpwr`,
-  `vpb`; low: `vss…`, `gnd…`, `vgnd`, `vnb`; an optional final `!`), and
-  the nets of `--supply` and `--ground`, minus those of `--not-supply`.
-  `.global` alone does not make a supply: a clock may be global. The answer
-  MUST list the supplies used, since every result depends on them. When no
-  high or no low supply is found, nvn warns (`TRC-W-NO-SUPPLY`).
-- References (`vrefp`), regulated rails and switched rails are signals
-  unless the user names them: a switch to `vrefp` is then a pass gate.
+- **REQ-CLI-034** The supplies MUST be the ground aliases, the nets of
+  `--supply` and `--ground`, and the nets accepted by name, minus those of
+  `--not-supply`. `.global` alone does not make a supply: a clock may be
+  global.
+- The whole name must match a built-in pattern, with an optional final `!`:
+  high `vdd…`, `vcc…`, `avdd…`, `dvdd…`, `avcc…`, `dvcc…`, `vpwr`, `vpb`;
+  low `vss…`, `gnd…`, `avss…`, `dvss…`, `agnd…`, `dgnd…`, `vgnd`, `vnb`.
+- A name is not enough (`vdd_ok`, `vss_en`). The net is a signal, with the
+  warning `TRC-W-SUPPLY-NAME`, when no bulk is on it and either no channel
+  is on it, or it drives the gates of an NMOS and a PMOS that share a
+  channel net, as a logic input does.
+- A net that is not a supply raises `TRC-W-SUPPLY-MISSED` when it looks like
+  one: no transistor gate on it, and the bulk of at least two transistors
+  whose own source and drain are elsewhere. No high or no low supply raises
+  `TRC-W-NO-SUPPLY`. These warnings name the option to use, and only
+  concern nets met by the trace.
+- The answer MUST list the supplies used, since every result depends on
+  them.
+- References (`vrefp`) and regulated rails are signals unless the user names
+  them: a switch to `vrefp` is then a pass gate.
 
 ## Logic transistor or pass gate
 
@@ -68,9 +81,16 @@ is no catalogue of gates, and cell and instance names are not used.
 
 - A **stack net** is an inner net of a series stack: not a supply, a port
   of the top cell nor the gate of a transistor; every channel on it has the
-  same polarity; and nothing else is on it but capacitors.
+  same polarity; and nothing else is on it but capacitors, bulk pins and
+  diodes of which the other end is a supply or a bulk net (junction and
+  antenna diodes). A bulk tied to its source in an isolated well thus
+  changes nothing.
 - A stack net **reaches a supply** when transistor channels lead from it to
   a supply through stack nets only.
+- A stack net with more than 64 channels is a **switched rail** (header or
+  footer of a power domain). Paths stop there and name it: it counts as a
+  high supply for PMOS and a low one for NMOS, and can be traced as a node.
+  Below that limit the switch is part of the stack (`up = !a & !slp`).
 - **REQ-CLI-035** A MOS MUST be a **pass gate** when neither its drain nor
   its source is a supply or a stack net that reaches a supply. Otherwise it
   is a **logic transistor**. Two consequences:
@@ -79,12 +99,16 @@ is no catalogue of gates, and cell and instance names are not used.
   - The search stops at nets that are not stack nets. The output of an
     inverter is connected to the supplies through that inverter, yet a
     transistor from it to another signal is a pass gate.
-- **REQ-CLI-036** For each pass gate on the net, the answer MUST give the
-  net of its gate **and** the net on its other side (drain or source), with
-  the level that closes it. Parallel fingers count once. An NMOS and a PMOS
-  between the same two nets are one transmission gate with two controls.
-  Pass gates in series through stack nets are one path with all their
-  controls.
+- **REQ-CLI-036** A **pass path** is a path of channels from the net,
+  through stack nets only, to a net that is neither a stack net nor a
+  supply. For each pass path the answer MUST give the net of every gate on
+  it, with the level that closes it, **and** the net at its other end.
+  - This covers a pass gate alone, pass gates in series, and a path whose
+    stack also reaches a supply, such as the input of a T-switch.
+  - Parallel fingers count once. An NMOS and a PMOS between the same two
+    nets are one transmission gate with two controls.
+  - On a stack net given with `--node`, the paths start in both directions,
+    so that it shows the output it belongs to.
 
 ```
 XSAR.XD0.m1    2 pass paths
@@ -92,18 +116,26 @@ XSAR.XD0.m1    2 pass paths
   from XSAR.XD0.m3   when XSAR.XD0.ckbb=1 (N), XSAR.XD0.ckb=0 (P)
 ```
 
-- A pass gate conducts both ways, so nvn does not state a direction. On a
-  net that a logic stage already drives, pass gates usually lead to loads:
-  they are counted on one line and listed with `--devices` or in JSON.
+- A pass gate conducts both ways, so nvn does not state a direction. Pass
+  paths MUST be listed even when a logic stage is on the same net: the data
+  of a latch arrives through one, next to the inverter that holds it.
+- A path is put aside as a **load** only when this is certain: its other net
+  is not a port and has no driver but this path. Loads are counted on one
+  line and listed with `--devices` and in JSON.
 - A MOS whose gate is tied to a supply is always on or always off. One that
   is always off is left out of the drivers and counted.
+- A MOS of unknown polarity (`PAR-W-UNKNOWN-POLARITY`) ends the analysis of
+  its stage: kind `unknown`, with the gate and the other net of each
+  transistor and no level.
 
 ## Function of a logic stage
 
 - **REQ-CLI-037** The logic transistors MUST give two conditions on the
   gate nets: when the net is connected to the high supply (`up`) and when
   it is connected to the low one (`down`), over every path from the net
-  through stack nets. The stage is then:
+  through stack nets. When a condition can reach several supplies, each one
+  is given with its own condition (`up vdda = !s`, `up vddb = !sb`). The
+  stage is then:
 
 | Kind | Condition | Answer |
 | --- | --- | --- |
@@ -121,12 +153,19 @@ XSAR.XD0.m1    2 pass paths
   y = !((a & b) | (d & e) | (a & c & e) | (b & c & d))      custom gate, 5 inputs
   ```
 
+- **Independent branches** of a net, which share no transistor or stack net,
+  are first tried as one stage. When that is not a `gate`, the branches are
+  grouped into drivers: branches with a common input net go together, and
+  each group is a driver with its own kind and conditions. A bus with many
+  tri-state drivers thus lists each of them.
 - An input that is the output of an inverter whose input is also an input
   of the stage counts as its complement, so that a gate that uses `s` and
-  `sb` is not called `ratioed` for `s = sb`.
-- Up to 16 inputs, `up` and `down` are compared for every combination.
-  Beyond, or above 10,000 paths, nvn gives the inputs with the kind `large`
-  and says that the function was not computed.
+  `sb` is not called `ratioed` for `s = sb`. This holds only when the
+  inverter is the sole driver of `sb`, and the answer states it
+  (`assuming sb = !s`), since a fault there may be what the user looks for.
+- Up to 16 inputs for a driver, `up` and `down` are compared for every
+  combination. Beyond, or above 10,000 paths, nvn gives the inputs with the
+  kind `large` and says that the function was not computed.
 - An AND or OR gate shows as two stages (NAND then INV), as it is drawn.
 
 ## Other drivers
@@ -140,8 +179,10 @@ XSAR.XD0.m1    2 pass paths
 | Port of the top cell | `port`: driven from outside, plus any driver inside |
 | Resistor, inductor, diode, BJT, source | `device`: the device, its model and its other nets. A designed resistor is not crossed |
 | Cell without a definition | `blackbox`: cell, instance and pin. The direction is given only when known (CDL `*.PININFO`); otherwise it is a possible driver |
-| Only gates and capacitors on the net | `undriven` |
-| Net already explained higher up (flip-flop, latch, oscillator) | The walk stops there with `loop to NET` |
+| Designed capacitors on the net | They do not drive it, but may move it (capacitive DAC): `coupled`, with their other nets and the sum of their values. Parasitic ones are left out |
+| Only gates and capacitors on the net | `undriven`, plus `coupled` if any |
+| The net is its own ancestor in the walk (flip-flop, latch, oscillator) | The walk stops there with `loop to NET` |
+| Net already explained on another branch | `see NET`: not a loop |
 
 - With `--depth`, nvn walks breadth first through the inputs of logic
   stages, then the controls and the other nets of pass gates. Each net is
@@ -150,9 +191,9 @@ XSAR.XD0.m1    2 pass paths
 
 ## Extracted netlists
 
-- Parasitic resistors are folded before the trace and capacitors never
-  drive a net, so a schematic and its extraction give the same stages.
-  Fingers count once. A net cut by `CMP-W-FOLD-MERGES-NETS` shows as a
+- Parasitic resistors are folded before the trace and parasitic
+  capacitors are left out, so a schematic and its extraction give the same
+  stages. Fingers count once. A net cut by `CMP-W-FOLD-MERGES-NETS` shows as a
   `device` (the resistor kept).
 
 ## Output
@@ -161,8 +202,8 @@ XSAR.XD0.m1    2 pass paths
   inputs per stage, then `… N more`) and end with the nets not expanded.
   `--json` writes `"schema": "nvn.trace/1"`: supplies, then for each node
   its stages: net, kind, name, equation, `up`, `down`, inputs, pass paths
-  (other net, controls with their level), devices with their location,
-  loops, and what was left out.
+  (other net, controls with their level), loads, coupled nets, devices with
+  their location, loops, and what was left out.
 - Order is deterministic: drivers by kind then by net name, inputs by name.
   The result does not depend on the number of workers (REQ-GEN-038).
 
@@ -182,4 +223,8 @@ XSAR.XD0.m1    2 pass paths
   NMOS pass gates in series, custom bridge gate, dynamic gate, pseudo-NMOS
   gate, tri-state bus, bit cell, cross-coupled comparator, flip-flop loop,
   black box with and without `*.PININFO`.
+- Fixtures from the review of this specification: latch written through a
+  transmission gate, T-switch, `avdd`/`avss` and a `vdd_ok` input, net
+  driven by a voltage source, bulk on a stack net, two high supplies,
+  power switch, fan-out that reconverges.
 - A schematic and its DSPF extraction give the same stages.
