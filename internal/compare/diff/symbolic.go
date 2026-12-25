@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"maps"
 	"math"
+	"strings"
 
 	"github.com/florian-devin/nvn/internal/expr"
 	"github.com/florian-devin/nvn/internal/ir"
@@ -22,7 +23,7 @@ import (
 // These samples hide a small term next to a name: cpar+1f against cpar+2f
 // has a ratio of 1 to 1e-15. Each term of a sum is thus also seen alone,
 // the names it is multiplied by near 1 and those of the other terms near 0
-// (seenAlone).
+// (seenAlone). The arguments of max() and min() hide each other likewise.
 
 // samplings is the number of assignments that treat all names alike.
 const samplings = 5
@@ -65,44 +66,68 @@ func (sampleEnv) Func(string) (*expr.Func, bool) { return nil, false }
 
 // seenAlone lists, for each term of each sum of n, the scales that make
 // the other terms vanish: in k*1f + cpar, cpar is near 0 for the first
-// term and k for the second one. ok is false with too many terms.
+// term and k for the second one. The arguments of max() are treated like
+// terms; those of min() are hidden by smaller ones, so that the others are
+// made very large too. ok is false with too many terms.
 func seenAlone(n *expr.Node) (scales []map[string]float64, ok bool) {
 	ok = true
+	seen := 0 // also counts the terms without a scale, which bounds the work
 	var visit func(n *expr.Node, outer map[string]float64)
 	visit = func(n *expr.Node, outer map[string]float64) {
 		if !ok {
 			return
 		}
-		if n.Op != expr.OpAdd && n.Op != expr.OpSub {
+		terms, aways := n.Args, []float64{vanish}
+		switch {
+		case n.Op == expr.OpAdd || n.Op == expr.OpSub:
+			terms = sumTerms(n, nil)
+		case isCall(n, "max", "dmax"):
+		case isCall(n, "min", "dmin"):
+			aways = []float64{vanish, 1 / vanish}
+		default:
 			for _, x := range n.Args {
 				visit(x, outer)
 			}
 			return
 		}
-		terms := sumTerms(n, nil)
-		if len(scales)+len(terms) > maxTerms {
+		if seen += len(terms) * len(aways); seen > maxTerms {
 			ok = false
 			return
 		}
-		for i, t := range terms {
-			scale := maps.Clone(outer)
-			if scale == nil {
-				scale = map[string]float64{}
-			}
-			for j, other := range terms {
-				if j != i {
-					vanishing(other, scale)
+		for _, away := range aways {
+			for i, t := range terms {
+				scale := maps.Clone(outer)
+				if scale == nil {
+					scale = map[string]float64{}
 				}
+				for j, other := range terms {
+					if j != i {
+						scaleTerm(other, away, scale)
+					}
+				}
+				eachName(t, func(name string) { delete(scale, name) })
+				if len(scale) > 0 {
+					scales = append(scales, scale)
+				}
+				visit(t, scale)
 			}
-			eachName(t, func(name string) { delete(scale, name) })
-			if len(scale) > 0 {
-				scales = append(scales, scale)
-			}
-			visit(t, scale)
 		}
 	}
 	visit(n, nil)
 	return scales, ok
+}
+
+// isCall reports whether n calls one of the named functions.
+func isCall(n *expr.Node, names ...string) bool {
+	if n.Op != expr.OpCall {
+		return false
+	}
+	for _, name := range names {
+		if strings.EqualFold(n.Name, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // sumTerms appends the terms of nested additions and subtractions.
@@ -117,10 +142,10 @@ func sumTerms(n *expr.Node, terms []*expr.Node) []*expr.Node {
 	return append(terms, n)
 }
 
-// vanishing sets the scales that bring a term near 0: its names near 0,
-// but for those it is divided by, or these very large when it has no
-// other name.
-func vanishing(t *expr.Node, scale map[string]float64) {
+// scaleTerm sets the scales that bring a term near 0 or make it very large,
+// as f is: its names are scaled by f, but for those it is divided by, or
+// these by 1/f when it has no other name.
+func scaleTerm(t *expr.Node, f float64, scale map[string]float64) {
 	var over []*expr.Node
 	found := false
 	var walk func(n *expr.Node)
@@ -136,13 +161,13 @@ func vanishing(t *expr.Node, scale map[string]float64) {
 				walk(x)
 			}
 		default:
-			eachName(n, func(name string) { scale[name], found = vanish, true })
+			eachName(n, func(name string) { scale[name], found = f, true })
 		}
 	}
 	walk(t)
 	if !found {
 		for _, n := range over {
-			eachName(n, func(name string) { scale[name] = 1 / vanish })
+			eachName(n, func(name string) { scale[name] = 1 / f })
 		}
 	}
 }
@@ -190,6 +215,9 @@ func symbolicRatio(a, b ir.Value) (ratio float64, sign int, ok bool) {
 	for k, env := range envs {
 		x, okA := eval(a, env)
 		y, okB := eval(b, env)
+		if k >= samplings && okA && okB && x == 0 && y == 0 {
+			continue // the terms cancel out: this sampling tells nothing
+		}
 		if !okA || !okB || x == 0 {
 			return 0, 0, false
 		}

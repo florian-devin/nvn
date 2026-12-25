@@ -3,6 +3,7 @@ package diff
 import (
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/elab"
@@ -53,6 +54,21 @@ func TestSymbolicRatio(t *testing.T) {
 		{"1/l+1f", "1/l+2f", 0, 0, false},
 		{"cpar-1f", "cpar-2f", 0, 0, false},
 		{"k*1f+cpar", "cpar+1f*k", 1, 0, true},
+		// So is each argument of max() and min().
+		{"max(w*l,1f)", "max(w*l,2f)", 0, 0, false},
+		{"MAX(1f,w*l)", "MAX(2f,w*l)", 0, 0, false},
+		{"dmax(w,l,1f*k)", "dmax(w,l,2f*k)", 0, 0, false},
+		{"max(cpar+1f,w)", "max(cpar+2f,w)", 0, 0, false},
+		{"k*max(w*l,1f)+cpar", "k*max(w*l,2f)+cpar", 0, 0, false},
+		{"min(w,100)", "min(w,200)", 0, 0, false},
+		{"min(cpar+1f,w)", "min(cpar+2f,w)", 0, 0, false},
+		{"min(1/l,100)", "min(1/l,200)", 0, 0, false},
+		{"max(w*l,1f)", "max(1f,l*w)", 1, 1, true},
+		{"max(w*l,1f)", "2*max(1f,l*w)", 2, 1, true},
+		{"min(w*l,1f)", "min(1f,l*w)", 1, 1, true},
+		// Terms that cancel out when seen alone tell nothing.
+		{"min(k,q)-(q+l)", "min(k,q)-(l+q)", 1, 0, true},
+		{"(2+l)+(q-2)", "(q-2)+(2+l)", 1, 0, true},
 		{"k*1f+cpar", "2*cpar+2f*k", 2, 0, true},
 		{"k**12*2", "2*k**12", 1, 1, true}, // no sum: no name near 0
 		{"1p*number", "unknownfunc(2)", 0, 0, false},
@@ -69,6 +85,16 @@ func TestSymbolicRatio(t *testing.T) {
 		if ok != c.ok || ok && (math.Abs(r-c.ratio) > 1e-12 || sign != c.sign) {
 			t.Errorf("%s → %s: ratio %v sign %d ok %v, want %v %d %v", c.a, c.b, r, sign, ok, c.ratio, c.sign, c.ok)
 		}
+	}
+}
+
+// Nested calls must not multiply the work, even when no name can be scaled.
+//
+// Covers: REQ-CMP-052
+func TestSymbolicRatioNested(t *testing.T) {
+	a := strings.Repeat("min(k,", 60) + "1f" + strings.Repeat(")", 60)
+	if _, _, ok := symbolicRatio(val(t, a), val(t, "2*"+a)); ok {
+		t.Error("a ratio for more terms than maxTerms")
 	}
 }
 
@@ -120,6 +146,10 @@ func TestParamsOfExpressions(t *testing.T) {
 		{"k*1f+cpar", "k*2f+cpar", 0, "none", false},
 		{"k*1f+cpar", "k*2f+cpar", 0.005, "none", false},
 		{"k*1f+cpar", "k*1.001f+cpar", 0.005, "none", true},
+		{"max(w*l,1f)", "max(w*l,2f)", 0, "none", false},
+		{"max(w*l,1f)", "max(w*l,2f)", 0.005, "none", false},
+		{"max(w*l,1f)", "max(w*l,1.001f)", 0.005, "none", true},
+		{"max(w*l,1f)", "max(1f,w*l)", 0, "0", true},
 		{"0.6u*k+1.1u*k", "1.2u*k+0.5u*k", 0, "0", true},
 	}
 	for _, c := range cases {
