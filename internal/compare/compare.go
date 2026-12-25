@@ -258,7 +258,7 @@ func elabOptions(o Options, env Env, top string, po *parse.Options) elab.Options
 	x.TopContrib = o.TopContributors
 	x.NamedCells = env.namedCells
 	if po != nil {
-		x.BlackboxCells = po.BlackboxCells
+		x.BlackboxCells, x.NetsOnly = po.BlackboxCells, po.NetsOnly
 		items, own := pinSwapItems(env, po)
 		x.PinSwap, _ = classify.ParsePinSwap(items) // validated when set
 		x.PinSwapOwn = own

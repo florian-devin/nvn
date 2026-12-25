@@ -39,6 +39,11 @@ type Rules struct {
 	// Name matches parasitic element names (parasitic_name_patterns).
 	Name func(string) bool
 
+	// NetsOnly leaves out the values of the parasitic elements that have a
+	// number: only the nets they join are kept (Parasitics.Nodes). It is
+	// for a reader of the connections alone, such as nvn trace.
+	NetsOnly bool
+
 	// Probe and Collect drive the capacitance re-scan
 	// (specs/comparison/capacitance.md#aggregation-per-side), which reads a
 	// side twice. Probe maps a scope name ("" for the top level) to the
@@ -333,7 +338,9 @@ type Run struct {
 	Mirrors map[[3]string]*Pair
 	// Res sums the resistors folded in the chunk per candidate key
 	// (REQ-CMP-063).
-	Res      map[string]*Res
+	Res map[string]*Res
+	// Folded holds the keys of Res instead, with Rules.NetsOnly.
+	Folded   map[string]bool
 	Edges    []Edge
 	Deferred []Deferred
 	// Collected are the capacitors kept for a re-scan (Rules.Collect).
@@ -447,6 +454,9 @@ func (rd *Reducer) Add(r *Run, e *Element) {
 				Value: cloneValue(e.Value), M: cloneValue(e.M), HasM: e.HasM, Loc: e.Loc})
 			return
 		}
+		if rd.Rules.NetsOnly && e.Section == "" {
+			return // SPEF sections are still checked against each other
+		}
 		c := e.Value.Num
 		if e.HasM {
 			c *= e.M.Num
@@ -488,6 +498,11 @@ func ResValue(v, m ir.Value, hasM bool) (r float64, ok bool) {
 	return r, true
 }
 
+func numeric(v, m ir.Value, hasM bool) bool {
+	_, ok := ResValue(v, m, hasM)
+	return ok
+}
+
 // addRes adds a resistor whose two ends have the candidate a to its
 // resistance sum; an expression value is deferred.
 func (rd *Reducer) addRes(r *Run, a string, e *Element) {
@@ -497,6 +512,13 @@ func (rd *Reducer) addRes(r *Run, a string, e *Element) {
 			r.Deferred = append(r.Deferred, Deferred{A: a, B: a, Name: strings.Clone(e.Name),
 				Value: cloneValue(e.Value), M: cloneValue(e.M), HasM: e.HasM, Res: true, Loc: e.Loc})
 		}
+		return
+	}
+	if rd.Rules.NetsOnly {
+		if r.Folded == nil {
+			r.Folded = map[string]bool{}
+		}
+		r.Folded[a] = true
 		return
 	}
 	if r.Res == nil {

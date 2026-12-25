@@ -117,6 +117,7 @@ func runTrace(env Env, o options) (code int) {
 			return ExitInput
 		}
 	}
+	po.NetsOnly = true // the values of parasitics are not used
 	prog := newProgress(env, o)
 	po.Progress = &parse.Progress{}
 	prog.Stage("read", po.Progress)

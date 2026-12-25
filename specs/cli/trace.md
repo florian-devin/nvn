@@ -230,6 +230,13 @@ XSAR.XD0.m1:
   capacitors are left out, so a schematic and its extraction give the same
   stages. Fingers count once. A net cut by `CMP-W-FOLD-MERGES-NETS` shows as a
   `device` (the resistor kept).
+- The trace only needs the connections: nvn does not add up the values of the
+  parasitic elements nor evaluate the parameters of the transistors. This
+  changes no stage and no warning about the netlist. The time saved depends
+  on what the netlist holds: about half on a flat extraction with two or
+  three parasitic elements per transistor, almost nothing on transistors with
+  few parameters and no parasitics. A net that only parasitic elements
+  use can still be asked for: it is `undriven`.
 
 ## Output
 

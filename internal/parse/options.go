@@ -89,6 +89,9 @@ type Options struct {
 	// re-scan (para.Rules.Probe, para.Rules.Collect).
 	CapProbe   map[string]map[string]bool
 	CapCollect map[string]bool
+	// NetsOnly does not read the values of the parasitic elements
+	// (para.Rules.NetsOnly).
+	NetsOnly bool
 	// SubnodePattern is the sub-node regular expression; "" is the
 	// default (para.DefaultSubnodePattern).
 	SubnodePattern string
@@ -232,6 +235,7 @@ func (o *Options) fill() {
 	o.rules.Fold = o.ParasiticResistors != "keep"
 	o.rules.MinCap = o.MinCap
 	o.rules.Top = o.TopContributors
+	o.rules.NetsOnly = o.NetsOnly
 	o.rules.Probe, o.rules.Collect = o.CapProbe, o.CapCollect
 	if m, err := para.SubnodeMatcher(o.SubnodePattern); err == nil {
 		o.rules.Subnode = m

@@ -10,6 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/ir"
+	"github.com/florian-devin/nvn/internal/parallel"
+	"github.com/florian-devin/nvn/internal/parse"
 	"github.com/florian-devin/nvn/internal/trace"
 )
 
@@ -251,5 +255,77 @@ func TestTraceCommand(t *testing.T) {
 	if r.Schema != trace.Schema || s.Drivers[0].Equation != "!q" || len(s.Passes) != 1 || s.Passes[0].Net != "d" ||
 		!s.Passes[0].Transmission || !reflect.DeepEqual(s.Passes[0].Controls, want) {
 		t.Errorf("%s", b)
+	}
+}
+
+// Leaving out the values of the parasitic elements and of the transistors
+// changes neither the stages nor the warnings of the netlist.
+// Covers: REQ-CLI-033
+func TestTraceNetsOnly(t *testing.T) {
+	var files []string
+	for _, g := range []string{"trace/*.sp", "trace/*.cdl", "trace/*.dspf", "parse/spef/*/top.spef"} {
+		l, _ := filepath.Glob("../../testdata/" + g)
+		files = append(files, l...)
+	}
+	if len(files) < 20 {
+		t.Fatalf("only %d netlists", len(files))
+	}
+	extracted := filepath.Join(t.TempDir(), "ext.sp")
+	text := `* extracted inverter, with nets only parasitic elements use
+.subckt top a y vdd vss
+m1 y:1 a:1 vss vss nch w=1u l=1u
+m2 y:2 a:2 vdd vdd pch w=1u l=1u
+r_1 y:1 y 1
+r_2 y:2 y 1
+r_3 a a:1 1
+r_4 a:1 a:2 1
+r_5 f:1 f:2 1
+c_1 y:1 fill 1f
+c_2 fill f:1 1f
+c_3 y:2 a:2 1f
+.ends
+`
+	if err := os.WriteFile(extracted, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var names []string // of the nets when every value is read
+	for _, f := range append(files, extracted) {
+		run := func(netsOnly bool) (string, map[ir.Severity]int, bool) {
+			pool := parallel.New(2)
+			po := parse.DefaultOptions()
+			po.Entries, po.Pool, po.NetsOnly = []string{f}, pool, netsOnly
+			nl := parse.Load(po)
+			co := compare.Defaults()
+			co.ExcludeSources = false
+			b := compare.BrowseSide(nl, co, pool, "", &po, 0)
+			if b.Design.Fatal {
+				return "", nil, false
+			}
+			if !netsOnly {
+				names = nil
+				for i := range b.Design.Nets {
+					if n := &b.Design.Nets[i]; !n.Placeholder {
+						names = append(names, n.Name)
+					}
+				}
+			}
+			r := trace.Run(b.Design, names, trace.Options{Depth: 3, Devices: true, Norm: b.Name, Pool: pool})
+			j, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(j), nl.Counts(), true
+		}
+		want, wantCounts, ok := run(false)
+		got, counts, _ := run(true)
+		if !ok {
+			continue
+		}
+		if got != want || !reflect.DeepEqual(counts, wantCounts) {
+			t.Errorf("%s: with NetsOnly %v\n%s\nwant %v\n%s", f, counts, got, wantCounts, want)
+		}
+		if f == extracted && !strings.Contains(got, `"net":"fill"`) {
+			t.Errorf("the net fill is not found: %s", got)
+		}
 	}
 }

@@ -273,6 +273,9 @@ type Parasitics struct {
 	// of the probed nets, and every kept capacitor per net pair.
 	Members   []string  `json:"-"`
 	Collected []CapPair `json:"-"`
+	// Nodes are the nets of the parasitic elements, when the values of these
+	// are not read (para.Rules.NetsOnly).
+	Nodes []string `json:"-"`
 }
 
 // ParaExpr is a parasitic capacitor between two nets, or a parasitic

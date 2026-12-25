@@ -239,6 +239,13 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		}
 	}
 	f.representatives()
+	if rules.NetsOnly {
+		keys := make([]string, len(order))
+		for i := range order {
+			keys[i] = order[i].k
+		}
+		f.nodes(keys)
+	}
 
 	// Strategy counts and unknown DSPF nodes.
 	for _, en := range order {
@@ -478,7 +485,7 @@ func (f *Folding) resistance() {
 		}
 		for ei := range r.Edges {
 			e := &r.Edges[ei]
-			if e.Inductor {
+			if e.Inductor || f.rules.NetsOnly && numeric(e.Value, e.M, e.HasM) {
 				continue
 			}
 			x, y := f.rep[f.find(f.resolve(e.A))], f.rep[f.find(f.resolve(e.B))]
@@ -505,6 +512,46 @@ func (f *Folding) resistance() {
 		t := sums[x]
 		f.P.Summed += t.Count
 		f.P.NetRes = append(f.P.NetRes, ir.NetRes{Net: f.names[x], Sum: t.Sum, Count: t.Count})
+	}
+}
+
+// nodes lists the nets of the parasitic elements, given by the keys of
+// their nodes: those of the summed resistors first, then the others, each in
+// key order, as elaboration meets them when the values are read.
+func (f *Folding) nodes(keys []string) {
+	const res, other = 2, 1
+	class := make([]uint8, len(f.keys))
+	for _, k := range keys {
+		r := f.rep[f.find(f.resolve(k))]
+		class[r] = max(class[r], other)
+	}
+	for _, r := range f.sc.Runs {
+		for k := range r.Folded {
+			class[f.rep[f.find(f.resolve(k))]] = res
+		}
+		for ei := range r.Edges {
+			if e := &r.Edges[ei]; !e.Inductor {
+				if x := f.rep[f.find(f.resolve(e.A))]; x == f.rep[f.find(f.resolve(e.B))] {
+					class[x] = res
+				}
+			}
+		}
+	}
+	var ids []int32
+	for i, c := range class {
+		if c != 0 {
+			ids = append(ids, int32(i))
+		}
+	}
+	slices.SortFunc(ids, func(a, b int32) int {
+		if class[a] != class[b] {
+			return cmp.Compare(class[b], class[a])
+		}
+		return strings.Compare(f.keys[a], f.keys[b])
+	})
+	f.P.Nodes = make([]string, len(ids))
+	for i, x := range ids {
+		f.P.Nodes[i] = f.names[x]
 	}
 }
 
