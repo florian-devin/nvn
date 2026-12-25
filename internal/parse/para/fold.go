@@ -244,7 +244,7 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		for i := range order {
 			keys[i] = order[i].k
 		}
-		f.nodes(keys, designed)
+		f.nodes(keys)
 	}
 
 	// Strategy counts and unknown DSPF nodes.
@@ -453,7 +453,7 @@ func (f *Folding) mirrorSections() map[[2]string]string {
 // components that hold different named nets, which are never merged, so
 // its ends stay apart.
 func (f *Folding) resistance() {
-	if !f.rules.Fold || f.rules.NetsOnly {
+	if !f.rules.Fold {
 		return
 	}
 	sums := map[int32]*Res{}
@@ -485,7 +485,7 @@ func (f *Folding) resistance() {
 		}
 		for ei := range r.Edges {
 			e := &r.Edges[ei]
-			if e.Inductor {
+			if e.Inductor || f.rules.NetsOnly && numeric(e.Value, e.M, e.HasM) {
 				continue
 			}
 			x, y := f.rep[f.find(f.resolve(e.A))], f.rep[f.find(f.resolve(e.B))]
@@ -515,28 +515,43 @@ func (f *Folding) resistance() {
 	}
 }
 
-// nodes lists the nets of the parasitic elements (given by the keys of
-// their nodes) that no designed element names: nothing else declares them.
-func (f *Folding) nodes(keys []string, designed func(yield func(node string))) {
-	seen := make([]bool, len(f.keys))
-	if designed != nil {
-		designed(func(node string) {
-			k := f.key(node)
-			if f.rules.Fold && f.rules.Subnode != nil {
-				if b, ok := f.rules.Subnode(k); ok {
-					k = b
+// nodes lists the nets of the parasitic elements, given by the keys of
+// their nodes: those of the summed resistors first, then the others, each in
+// key order, as elaboration meets them when the values are read.
+func (f *Folding) nodes(keys []string) {
+	const res, other = 2, 1
+	class := make([]uint8, len(f.keys))
+	for _, k := range keys {
+		r := f.rep[f.find(f.resolve(k))]
+		class[r] = max(class[r], other)
+	}
+	for _, r := range f.sc.Runs {
+		for k := range r.Folded {
+			class[f.rep[f.find(f.resolve(k))]] = res
+		}
+		for ei := range r.Edges {
+			if e := &r.Edges[ei]; !e.Inductor {
+				if x := f.rep[f.find(f.resolve(e.A))]; x == f.rep[f.find(f.resolve(e.B))] {
+					class[x] = res
 				}
 			}
-			if i, ok := f.ids[k]; ok {
-				seen[f.rep[f.find(i)]] = true
-			}
-		})
-	}
-	for _, k := range keys {
-		if r := f.rep[f.find(f.resolve(k))]; !seen[r] {
-			seen[r] = true
-			f.P.Nodes = append(f.P.Nodes, f.names[r])
 		}
+	}
+	var ids []int32
+	for i, c := range class {
+		if c != 0 {
+			ids = append(ids, int32(i))
+		}
+	}
+	slices.SortFunc(ids, func(a, b int32) int {
+		if class[a] != class[b] {
+			return cmp.Compare(class[b], class[a])
+		}
+		return strings.Compare(f.keys[a], f.keys[b])
+	})
+	f.P.Nodes = make([]string, len(ids))
+	for i, x := range ids {
+		f.P.Nodes[i] = f.names[x]
 	}
 }
 

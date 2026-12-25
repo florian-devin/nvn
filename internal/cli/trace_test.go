@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -289,6 +288,7 @@ c_3 y:2 a:2 1f
 	if err := os.WriteFile(extracted, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	var names []string // of the nets when every value is read
 	for _, f := range append(files, extracted) {
 		run := func(netsOnly bool) (string, map[ir.Severity]int, bool) {
 			pool := parallel.New(2)
@@ -301,13 +301,14 @@ c_3 y:2 a:2 1f
 			if b.Design.Fatal {
 				return "", nil, false
 			}
-			var names []string
-			for i := range b.Design.Nets {
-				if n := &b.Design.Nets[i]; !n.Placeholder {
-					names = append(names, n.Name)
+			if !netsOnly {
+				names = nil
+				for i := range b.Design.Nets {
+					if n := &b.Design.Nets[i]; !n.Placeholder {
+						names = append(names, n.Name)
+					}
 				}
 			}
-			slices.Sort(names)
 			r := trace.Run(b.Design, names, trace.Options{Depth: 3, Devices: true, Norm: b.Name, Pool: pool})
 			j, err := json.Marshal(r)
 			if err != nil {

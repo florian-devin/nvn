@@ -232,8 +232,10 @@ XSAR.XD0.m1:
   `device` (the resistor kept).
 - The trace only needs the connections: nvn does not add up the values of the
   parasitic elements nor evaluate the parameters of the transistors. This
-  halves the time on a flat netlist of 1 M transistors (100 MB: 13 s to
-  6.5 s on 4 cores) and changes no stage. A net that only parasitic elements
+  changes no stage and no warning about the netlist. The time saved depends
+  on what the netlist holds: about half on a flat extraction with two or
+  three parasitic elements per transistor, almost nothing on transistors with
+  few parameters and no parasitics. A net that only parasitic elements
   use can still be asked for: it is `undriven`.
 
 ## Output
