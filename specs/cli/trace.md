@@ -61,14 +61,16 @@ nvn trace [OPTIONS] PATH... --node NET [--node NET]...
   high `vdd…`, `vcc…`, `avdd…`, `dvdd…`, `avcc…`, `dvcc…`, `vpwr`, `vpb`;
   low `vss…`, `gnd…`, `avss…`, `dvss…`, `agnd…`, `dgnd…`, `vgnd`, `vnb`.
 - A name is not enough (`vdd_ok`, `vss_en`). The net is a signal, with the
-  warning `TRC-W-SUPPLY-NAME`, when no bulk is on it and either no channel
-  is on it, or it drives the gates of an NMOS and a PMOS that share a
-  channel net, as a logic input does.
+  warning `TRC-W-SUPPLY-NAME`, when no bulk is on it, it drives a gate, and
+  it has either no channel (an input) or channels of both polarities (the
+  output of a gate). A supply that a gate input is tied to keeps its
+  sources of one polarity, and stays a supply.
 - A net that is not a supply raises `TRC-W-SUPPLY-MISSED` when it looks like
   one: no transistor gate on it, and the bulk of at least two transistors
   whose own source and drain are elsewhere. No high or no low supply raises
   `TRC-W-NO-SUPPLY`. These warnings name the option to use, and only
-  concern nets met by the trace.
+  concern nets met by the trace. A domain in which every bulk is tied to its
+  own source shows nothing unusual and raises no warning.
 - The answer MUST list the supplies used, since every result depends on
   them.
 - References (`vrefp`) and regulated rails are signals unless the user names
@@ -87,10 +89,14 @@ is no catalogue of gates, and cell and instance names are not used.
   changes nothing.
 - A stack net **reaches a supply** when transistor channels lead from it to
   a supply through stack nets only.
-- A stack net with more than 64 channels is a **switched rail** (header or
-  footer of a power domain). Paths stop there and name it: it counts as a
-  high supply for PMOS and a low one for NMOS, and can be traced as a node.
-  Below that limit the switch is part of the stack (`up = !a & !slp`).
+- A stack net that reaches a supply and has more than 8 channels, parallel
+  fingers counted once, is a **switched rail** (header or footer of a power
+  domain). Paths stop there and name it: it counts as a high supply for
+  PMOS and a low one for NMOS, and can be traced as a node. Up to that
+  limit the switch is part of the stack (`up = !a & !slp`). The stacks of
+  the circuits measured for this rule (SAR converter, OpenRAM, Caravel, IHP
+  cells) have at most 6. A bus of pass gates reaches no supply, so it is
+  never a rail.
 - **REQ-CLI-035** A MOS MUST be a **pass gate** when neither its drain nor
   its source is a supply or a stack net that reaches a supply. Otherwise it
   is a **logic transistor**. Two consequences:
@@ -118,7 +124,8 @@ XSAR.XD0.m1    2 pass paths
 
 - A pass gate conducts both ways, so nvn does not state a direction. Pass
   paths MUST be listed even when a logic stage is on the same net: the data
-  of a latch arrives through one, next to the inverter that holds it.
+  of a latch arrives through one, next to the inverter that holds it. The
+  logic stage always comes first.
 - A path is put aside as a **load** only when this is certain: its other net
   is not a port and has no driver but this path. Loads are counted on one
   line and listed with `--devices` and in JSON.
@@ -154,10 +161,12 @@ XSAR.XD0.m1    2 pass paths
   ```
 
 - **Independent branches** of a net, which share no transistor or stack net,
-  are first tried as one stage. When that is not a `gate`, the branches are
-  grouped into drivers: branches with a common input net go together, and
-  each group is a driver with its own kind and conditions. A bus with many
-  tri-state drivers thus lists each of them.
+  are first tried as one stage. When that is not a `gate`, branches with a
+  common input net are grouped. A group that has both `up` and `down` is a
+  driver with its own kind and conditions; all the other branches together
+  form one more driver. A bus with many tri-state drivers thus lists each of
+  them, while a pseudo-NMOS gate, a domino gate or a level shifter, whose
+  `up` and `down` have no input in common, stays one driver.
 - An input that is the output of an inverter whose input is also an input
   of the stage counts as its complement, so that a gate that uses `s` and
   `sb` is not called `ratioed` for `s = sb`. This holds only when the
@@ -186,7 +195,9 @@ XSAR.XD0.m1    2 pass paths
 
 - With `--depth`, nvn walks breadth first through the inputs of logic
   stages, then the controls and the other nets of pass gates. Each net is
-  explained once.
+  explained once. The pass paths of a net driven by a `gate` are listed but
+  not followed (they often lead downstream): their nets are in the list of
+  nets not expanded.
 - Naming latches and flip-flops as such is left for later.
 
 ## Extracted netlists
@@ -226,5 +237,7 @@ XSAR.XD0.m1    2 pass paths
 - Fixtures from the review of this specification: latch written through a
   transmission gate, T-switch, `avdd`/`avss` and a `vdd_ok` input, net
   driven by a voltage source, bulk on a stack net, two high supplies,
-  power switch, fan-out that reconverges.
+  power switch, fan-out that reconverges, pseudo-NMOS and footless domino
+  gates, supply with a tied gate input, bus of 70 pass gates, power domain
+  of 20 inverters.
 - A schematic and its DSPF extraction give the same stages.
