@@ -134,7 +134,12 @@ func TestScalingFlatParasiticMemory(t *testing.T) {
 			o.Pool = parallel.New(workers)
 			// The peak is the smaller of two runs: a sampled peak includes
 			// the chunks being parsed when the collector runs.
+			o.Progress = &Progress{}
 			peak, retained, d, nl := measure(t, o)
+			if n := o.Progress.Reparsed.Load(); n > 0 {
+				// Seen at any size, unlike the memory it costs.
+				t.Errorf("%s %d MB: %d chunks parsed twice", format, mb, n)
+			}
 			if p2, _, d2, _ := measure(t, o); p2 < peak {
 				peak, d = p2, min(d, d2)
 			}

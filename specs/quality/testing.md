@@ -195,7 +195,10 @@ by measuring how cost grows on smaller inputs and checking it against the
   stay within a budget that does not depend on the input size: the result,
   plus 32 times the chunk size per worker for the chunks in flight, plus
   16 MB. Peaks are not compared between sizes: the chunks in flight when
-  the collector runs make them vary by ±20 % on CI runners. It is skipped with `-short` and
+  the collector runs make them vary by ±20 % on CI runners. No chunk may
+  be parsed twice, which costs memory that small inputs do not show
+  (`TestDSPFChunksParsedOnce` checks it on a small file, also compressed).
+  It is skipped with `-short` and
   with the race detector. The time and design-growth checks come with
   their stages (M4, M8).
 - Implementation notes (M8): `TestScalingDesignGrowth` (in
