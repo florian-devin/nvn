@@ -3,7 +3,7 @@
 > Status: Draft
 > Related: [architecture](../architecture/overview.md), [security](../architecture/security.md),
 > [input sources](../input/sources.md), [presets and config](../config/presets-and-config.md), [exports](../reports/exports.md),
-> [embedded window](embedded-window.md)
+> [embedded window](embedded-window.md), [trace](trace.md)
 
 ## Synopsis
 
@@ -13,6 +13,7 @@ nvn compare [OPTIONS] A B             batch: compare and write reports
 nvn parse [OPTIONS] PATH...           inspect: parse and print statistics
 nvn query [OPTIONS] RESULT [VIEW [Q]] query: rows of a saved result
 nvn estimate [OPTIONS] A [B]          size a job: cores, memory, LSF line
+nvn trace [OPTIONS] PATH... --node N  what drives a net (planned, see trace.md)
 nvn mcp                               MCP server for AI agents (stdio)
 nvn presets [list | show NAME]        list or print presets
 nvn schema                            JSON Schema of the result document

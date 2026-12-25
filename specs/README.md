@@ -26,7 +26,8 @@ specs/
 │   └── performance.md         size classes (up to 100 GB) and targets
 ├── cli/
 │   ├── nvn-command.md         command line, browser launch, batch mode
-│   └── embedded-window.md     nvn's own UI window (bundled CEF), Firefox fallback
+│   ├── embedded-window.md     nvn's own UI window (bundled CEF), Firefox fallback
+│   └── trace.md               `nvn trace`: what drives a net
 ├── input/
 │   ├── sources.md             files, folders, uploads, paste
 │   ├── format-detection.md    dialect detection rules
