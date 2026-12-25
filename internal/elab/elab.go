@@ -266,6 +266,9 @@ type Options struct {
 	// value depends on the parameters of its cell, with the factor of a
 	// value that cannot be evaluated.
 	ExprHook func(flat [2]string, c ir.Contributor, factor string)
+	// NetsOnly does not evaluate the parameters of the transistors, for a
+	// reader of the connections alone (nvn trace).
+	NetsOnly bool
 	// AllCells makes Cells list every definition, walked from
 	// every root, instead of the cells below one top cell (REQ-CMP-022).
 	AllCells bool
@@ -931,7 +934,11 @@ func (sh *shard) element(f *frame, el *ir.Element, depth int) {
 	stimulus := el.Kind == ir.KindVSrc || el.Kind == ir.KindISrc || el.Kind == ir.KindCtrl || el.Kind == ir.KindOther
 	hasMult := false
 	var coils []string // of a mutual inductance
-	for _, p := range el.Params {
+	params := el.Params
+	if sh.e.o.NetsOnly && classify.IsMOS(dev.Kind) {
+		params = nil
+	}
+	for _, p := range params {
 		v := p.Value
 		if !stimulus && (el.Kind != ir.KindMutual || !isCoil(p.Name)) {
 			// A parameter that names itself (w={2*w}) refers to the scope.
@@ -1261,6 +1268,9 @@ func definesParam(c *ir.Subckt, name string) bool {
 func (sh *shard) parasitics(f *frame, p *ir.Parasitics, part int) {
 	// An instance with m = k stands for k copies in parallel.
 	mult := f.mult
+	for _, n := range p.Nodes {
+		sh.net(f, n, f.cell.Spectre)
+	}
 	for _, nr := range p.NetRes {
 		n := &sh.nets[sh.net(f, nr.Net, f.cell.Spectre)]
 		if mult > 0 {

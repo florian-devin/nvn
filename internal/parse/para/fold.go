@@ -239,6 +239,13 @@ func Fold(sc *Scope, rules *Rules, designed func(yield func(node string))) *Fold
 		}
 	}
 	f.representatives()
+	if rules.NetsOnly {
+		keys := make([]string, len(order))
+		for i := range order {
+			keys[i] = order[i].k
+		}
+		f.nodes(keys, designed)
+	}
 
 	// Strategy counts and unknown DSPF nodes.
 	for _, en := range order {
@@ -446,7 +453,7 @@ func (f *Folding) mirrorSections() map[[2]string]string {
 // components that hold different named nets, which are never merged, so
 // its ends stay apart.
 func (f *Folding) resistance() {
-	if !f.rules.Fold {
+	if !f.rules.Fold || f.rules.NetsOnly {
 		return
 	}
 	sums := map[int32]*Res{}
@@ -505,6 +512,31 @@ func (f *Folding) resistance() {
 		t := sums[x]
 		f.P.Summed += t.Count
 		f.P.NetRes = append(f.P.NetRes, ir.NetRes{Net: f.names[x], Sum: t.Sum, Count: t.Count})
+	}
+}
+
+// nodes lists the nets of the parasitic elements (given by the keys of
+// their nodes) that no designed element names: nothing else declares them.
+func (f *Folding) nodes(keys []string, designed func(yield func(node string))) {
+	seen := make([]bool, len(f.keys))
+	if designed != nil {
+		designed(func(node string) {
+			k := f.key(node)
+			if f.rules.Fold && f.rules.Subnode != nil {
+				if b, ok := f.rules.Subnode(k); ok {
+					k = b
+				}
+			}
+			if i, ok := f.ids[k]; ok {
+				seen[f.rep[f.find(i)]] = true
+			}
+		})
+	}
+	for _, k := range keys {
+		if r := f.rep[f.find(f.resolve(k))]; !seen[r] {
+			seen[r] = true
+			f.P.Nodes = append(f.P.Nodes, f.names[r])
+		}
 	}
 }
 
