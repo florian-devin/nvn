@@ -120,6 +120,9 @@ type Progress struct {
 	// Bytes is the total size of the files opened and BytesDone the bytes
 	// parsed.
 	Bytes, BytesDone atomic.Int64
+	// Reparsed is the number of chunks parsed a second time because their
+	// start context was not the assumed one.
+	Reparsed atomic.Int64
 }
 
 // Cancelled reports whether loading was cancelled.
