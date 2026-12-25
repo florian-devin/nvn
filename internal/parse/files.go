@@ -189,13 +189,14 @@ func readFile(o *Options, k fileKey) *fileResult {
 	}
 
 	if sf.Gzip {
-		res, err := gzipPass(o, sf, nil, func(c source.Chunk) chunkResult { return pc.parse(c, init) })
+		res, err := gzipPass(o, sf, nil, func(c source.Chunk) chunkResult { return pc.parse(c, assumedCtx(c.Index, init)) })
 		if err != nil {
 			r.err = fmt.Errorf("decompression failed: %w", err)
 			return r
 		}
 		r.chunks = res
 		if redo := contexts(r.chunks, init); len(redo) > 0 {
+			o.Progress.Reparsed.Add(int64(len(redo)))
 			res, err := gzipPass(o, sf, redo, func(c source.Chunk) chunkResult { return pc.parse(c, redo[c.Index]) })
 			if err != nil {
 				r.err = fmt.Errorf("decompression failed: %w", err)
@@ -232,10 +233,11 @@ func readFile(o *Options, k fileKey) *fileResult {
 		r.chunks[i] = pc.parse(c, ctx)
 	}
 	o.Pool.For(n, func(i int) {
-		read(i, init)
+		read(i, assumedCtx(i, init))
 		o.Progress.BytesDone.Add(min(o.ChunkSize, sf.Size-int64(i)*o.ChunkSize))
 	})
 	if redo := contexts(r.chunks, init); len(redo) > 0 {
+		o.Progress.Reparsed.Add(int64(len(redo)))
 		idx := make([]int, 0, len(redo))
 		for i := range redo {
 			idx = append(idx, i)
@@ -291,6 +293,19 @@ func closedBy(open []*item.Item, name string) *item.Item {
 
 // chunkBuffers recycles chunk buffers between chunks and files.
 var chunkBuffers = sync.Pool{New: func() any { return new([]byte) }}
+
+// assumedCtx is the context chunk i is first parsed with, before the
+// real one is known: that of the start of the file, but inside a net
+// section for the later chunks of a DSPF file (the field has no effect in
+// the others). Nearly all of a large DSPF file is net sections, whose
+// parasitic elements must be reduced by the first parse: taken for
+// designed elements, they would all be in memory until the second one.
+func assumedCtx(i int, init chunkCtx) chunkCtx {
+	if i > 0 {
+		init.section = true
+	}
+	return init
+}
 
 // contexts computes, in chunk order, the context in effect at the start of
 // every chunk, and returns the chunks that were parsed with another

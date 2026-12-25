@@ -106,16 +106,20 @@ Each worker parses its chunk with the context of its start and produces a
 
 - The context a chunk depends on is small: the **language** in effect and,
   in DSPF files, whether a **net section** is in effect. A chunk is parsed
-  with the file's starting context; it records whether it changes the
+  with the file's starting context, except that every chunk of a DSPF file
+  but the first is assumed to start inside a net section; it records whether it changes the
   context (a `simulator lang=` statement; a `*|NET`, an instance section
   comment, a device, `.subckt` or `.ends` in DSPF) and whether its result
   depends on the DSPF section state (an R, C or L element before its first
-  marker that no other parasitic rule classifies). Once every chunk of the
+  marker). Once every chunk of the
   file is parsed, a sequential pass computes the real context at each chunk
   start and the chunks parsed with a wrong one are parsed again (read again
   with `pread`; for a gzip file, decompressed again). Extraction outputs
-  rarely need it: their parasitic elements have sub-node or instance-pin
-  nodes.
+  rarely need it: nearly all of a large DSPF file is net sections. The
+  assumption matters for memory: parasitic elements first read as designed
+  ones would all be stored until their chunk is parsed again, so that memory
+  would grow with the file (REQ-CMP-033). The scaling test checks that no
+  chunk of its files is parsed twice.
 - In Spectre, the context also tells whether an `if` or `else` at the end of
   the previous chunk waits for its body. The marks of `if`, `else` and
   function statements are joined by one sequential pass over the items of
