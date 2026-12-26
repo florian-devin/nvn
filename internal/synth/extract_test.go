@@ -184,6 +184,9 @@ func TestExtractionChanges(t *testing.T) {
 					if !strings.HasPrefix(m.Name, "device") && !totalsMoved(x, y, fa != synth.SPEF) {
 						return nil // within the tolerances
 					}
+					if !strings.HasPrefix(m.Name, "device") && synth.SameParasitics(x, y, fa != synth.SPEF) {
+						return nil // the same circuit: two floating nets exchanged
+					}
 					if strings.HasPrefix(m.Name, "device") && synth.SameNamed(x.Netlist(), y.Netlist(), synth.PostLayout) {
 						return nil
 					}
@@ -197,6 +200,54 @@ func TestExtractionChanges(t *testing.T) {
 						}}
 				}})
 		})
+	}
+}
+
+// A capacitor that moves between two nets that nothing else reaches gives
+// the same circuit with other names; it is a change as soon as one of them
+// is a port, has a pin or has another capacitor.
+//
+// Covers: REQ-CMP-067
+func TestSameParasitics(t *testing.T) {
+	const c = 1763
+	dev := &synth.Dev{Name: "m1", Kind: synth.NMOS, Nets: []string{"out", "in", "n1", "vss"}}
+	// moved gives the extraction before and after the move from n3 to n1.
+	moved := func(ground bool, edit func(x *synth.Extraction, n1 *synth.PexNet)) [2]*synth.Extraction {
+		var out [2]*synth.Extraction
+		for i := range out {
+			hub, n1, n3 := &synth.PexNet{Name: "out", Pins: []synth.PexPin{{Dev: dev}}}, &synth.PexNet{Name: "n1"}, &synth.PexNet{Name: "n3"}
+			x := &synth.Extraction{Ports: []string{"out"}, Devs: []*synth.Dev{dev}, Nets: []*synth.PexNet{hub, n1, n3}}
+			to := []*synth.PexNet{n3, n1}[i]
+			if ground {
+				to.Cs = append(to.Cs, synth.PexC{C: synth.Num(c, -18)})
+			} else {
+				x.Coup = append(x.Coup, synth.Coupling{A: hub, B: to, Value: synth.Num(c, -18)})
+			}
+			edit(x, n1)
+			out[i] = x
+		}
+		return out
+	}
+	for _, k := range []struct {
+		name    string
+		devices bool
+		edit    func(x *synth.Extraction, n1 *synth.PexNet)
+		same    bool
+	}{
+		{"floating", false, func(*synth.Extraction, *synth.PexNet) {}, true},
+		{"device listed", true, func(*synth.Extraction, *synth.PexNet) {}, false},
+		{"port", false, func(x *synth.Extraction, _ *synth.PexNet) { x.Ports = append(x.Ports, "n1") }, false},
+		{"pin", false, func(_ *synth.Extraction, n *synth.PexNet) { n.Pins = []synth.PexPin{{Dev: dev, Pin: 2}} }, false},
+		{"other capacitor", false, func(_ *synth.Extraction, n *synth.PexNet) {
+			n.Cs = append(n.Cs, synth.PexC{C: synth.Num(500, -18)})
+		}, false},
+	} {
+		for _, ground := range []bool{false, true} {
+			x := moved(ground, k.edit)
+			if got := synth.SameParasitics(x[0], x[1], k.devices); got != k.same {
+				t.Errorf("%s, to ground %v: same is %v, want %v", k.name, ground, got, k.same)
+			}
+		}
 	}
 }
 
