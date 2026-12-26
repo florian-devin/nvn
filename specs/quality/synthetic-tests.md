@@ -36,7 +36,10 @@ two circuits with different hashes are different. When an injected change
 leaves the circuit the same (two equal nets exchanged) or stays within the
 tolerance, the case is left out. For extractions, the oracle adds up the
 capacitance of every net pair and the resistance of every net in integers,
-and the totals printed by nvn must be those.
+and the totals printed by nvn must be those. A capacitor that moves between
+two internal nets that nothing else reaches gives the same circuit with
+other names ([REQ-CMP-067](../comparison/capacitance.md#cross-side-pairing)):
+the case is left out too.
 
 Tests run the command itself, in the process (`cli.Main`), as a user does.
 Every result is also checked for what holds in any comparison: no

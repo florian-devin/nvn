@@ -278,6 +278,50 @@ func (x *Extraction) Resistances() map[string]int64 {
 	return out
 }
 
+// SameParasitics reports whether two extractions have the same parasitics
+// up to the names of the internal nets that only capacitors reach: such a
+// net is known by its capacitance alone (REQ-CMP-067). With devices, the
+// file lists the devices and the nets of all their pins; without, as in
+// SPEF, only the pins that have a node of their own.
+func SameParasitics(a, b *Extraction, devices bool) bool {
+	ra, rb := a.Resistances(), b.Resistances()
+	if len(ra) != len(rb) {
+		return false
+	}
+	for n, v := range ra {
+		if w, ok := rb[n]; !ok || v != w {
+			return false
+		}
+	}
+	named := map[string]bool{Ground: true}
+	for _, x := range []*Extraction{a, b} {
+		for _, p := range x.Ports {
+			named[p] = true
+		}
+		for _, n := range x.Nets {
+			if len(n.Pins)+len(n.Rs) > 0 {
+				named[n.Name] = true
+			}
+		}
+		if devices {
+			for _, d := range x.Devs {
+				for _, n := range d.Nets {
+					named[n] = true
+				}
+			}
+		}
+	}
+	hash := func(x *Extraction) uint64 {
+		var us []unit
+		for p, v := range x.Caps() {
+			us = append(us, unit{label: fmt.Sprint(v), class: []string{"pn", "pn"}, nets: p[:]})
+		}
+		h, _ := hashUnits(us, func(n string) bool { return named[n] })
+		return h
+	}
+	return hash(a) == hash(b)
+}
+
 // Rebuild rewrites the parasitics without changing any total: values
 // split in two, nodes added and numbered again, everything shuffled.
 // Capacitors keep at least smallest × 1 aF.
