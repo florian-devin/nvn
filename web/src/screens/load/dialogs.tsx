@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import { ApiRequestError } from "../../api/client";
 import type {
@@ -68,11 +69,15 @@ export function FileBrowserDialog({
     api.fsList(p).then(
       (l) => {
         if (n !== latest.current) return;
-        setList(l);
         // Never rewrite the field under the user's cursor: a listing that
-        // arrives while they type would merge with what they type.
-        if (!editing.current && document.activeElement !== field.current) setTyped(l.path);
-        setError(null);
+        // arrives while they type would merge with what they type. The
+        // update is synchronous, so that the field cannot take the focus
+        // between this check and the new value.
+        flushSync(() => {
+          setList(l);
+          if (!editing.current && document.activeElement !== field.current) setTyped(l.path);
+          setError(null);
+        });
       },
       (e: unknown) => {
         if (n === latest.current) setError(errorMessage(e));
