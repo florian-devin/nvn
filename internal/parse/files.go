@@ -139,15 +139,21 @@ func (f *future) wait(*files, fileKey) *fileResult {
 // readFile opens, detects and parses a file in parallel chunks.
 func readFile(o *Options, k fileKey) *fileResult {
 	r := &fileResult{path: k.path}
+	st, statErr := os.Stat(k.path)
+	if statErr != nil {
+		st = nil
+	} else {
+		r.modTime = st.ModTime()
+	}
+	if o.Seen != nil {
+		o.Seen(k.path, st)
+	}
 	sf, err := source.Open(k.path)
 	if err != nil {
 		r.err = err
 		return r
 	}
 	defer func() { _ = sf.Close() }()
-	if st, err := os.Stat(k.path); err == nil {
-		r.modTime = st.ModTime()
-	}
 	r.size, r.gzip = sf.Size, sf.Gzip
 	o.Progress.Files.Add(1)
 	o.Progress.Bytes.Add(sf.Size)

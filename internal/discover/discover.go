@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -31,6 +32,10 @@ type Options struct {
 	Cwd          string
 	// Pool runs the per-file checks and pre-scans; nil means one worker.
 	Pool *parallel.Pool
+	// Seen, when set, is told each folder, file and include path looked
+	// up and what was found there (nil: nothing). It may be called
+	// concurrently.
+	Seen func(path string, st fs.FileInfo)
 }
 
 // Result of a discovery.
@@ -61,6 +66,14 @@ func Folder(dir string, o Options) Result {
 			return // unreadable, or a symbolic link loop
 		}
 		seenDirs[real] = true
+		if o.Seen != nil {
+			// The folder before its list: a file added later changes it.
+			st, err := os.Stat(d)
+			if err != nil {
+				st = nil
+			}
+			o.Seen(d, st)
+		}
 		ents, err := os.ReadDir(d)
 		if err != nil {
 			ignored[d] = "folder not readable"
@@ -77,6 +90,12 @@ func Folder(dir string, o Options) Result {
 			}
 			p := filepath.Join(d, n)
 			st, err := os.Stat(p) // follows symbolic links
+			if o.Seen != nil {
+				if err != nil {
+					st = nil
+				}
+				o.Seen(p, st)
+			}
 			switch {
 			case err != nil:
 				ignored[p] = "not readable"
@@ -141,7 +160,7 @@ func Folder(dir string, o Options) Result {
 			if err != nil {
 				continue
 			}
-			ctx := include.Context{IncludingDir: filepath.Dir(c.path), EntryDir: dir, Cwd: o.Cwd, UserPaths: o.IncludePaths}
+			ctx := include.Context{IncludingDir: filepath.Dir(c.path), EntryDir: dir, Cwd: o.Cwd, UserPaths: o.IncludePaths, Seen: o.Seen}
 			r, err := ctx.Resolve(x)
 			if err != nil {
 				continue

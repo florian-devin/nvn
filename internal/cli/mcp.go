@@ -88,6 +88,24 @@ type mcpServer struct {
 	// every core of the job.
 	heavy chan struct{}
 	wg    sync.WaitGroup
+	// tracer is the process of the trace tool, kept with the netlist it
+	// read (REQ-CLI-042); only the holder of heavy uses it.
+	tracer *traceProcess
+}
+
+// defaultTraceIdle is how long the netlist of the trace tool stays in
+// memory without being used.
+const defaultTraceIdle = 5 * time.Minute
+
+// traceProcess is a running nvn trace --keep.
+type traceProcess struct {
+	cmd  *exec.Cmd
+	kill context.CancelFunc
+	in   *json.Encoder
+	out  *json.Decoder
+	errb bytes.Buffer
+	// idle stops the process when it is no longer used.
+	idle *time.Timer
 }
 
 // runMCP implements nvn mcp (REQ-CLI-030).
@@ -100,6 +118,8 @@ func runMCP(env Env, o options) int {
 	s := &mcpServer{env: env, out: enc, calls: map[string]context.CancelFunc{}, heavy: make(chan struct{}, 1)}
 	defer func() {
 		s.wg.Wait()
+		s.heavy <- struct{}{}
+		s.release()
 		if s.dir != "" {
 			fmt.Fprintf(env.Stderr, "nvn mcp: results kept in %s\n", s.dir)
 		}
@@ -318,7 +338,7 @@ var mcpTools = []mcpTool{
 	{Name: "trace", Description: "Find what drives nets of one netlist, from its transistors: the gate (custom gates included) with its equation and inputs, pass gates with their controls and other net, or other devices; depth walks back through the inputs. It gives the structure, not the value of a net.",
 		InputSchema: schemaOf([]string{"a", "nodes"}, map[string]any{
 			"a":     str("Path of the netlist (a file or a folder)."),
-			"nodes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Nets to explain, by hierarchical name (XI3.out). Ask for several at once: each call reads the netlist again."},
+			"nodes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Nets to explain, by hierarchical name (XI3.out). Ask for several at once when you can; the netlist stays in memory a few minutes for the next calls."},
 			"depth": integer("Stages to walk back (default 1)."),
 			"args":  extraArgs,
 		}),
@@ -523,7 +543,14 @@ func (s *mcpServer) call(ctx context.Context, id json.RawMessage, name string, r
 			return // cancelled while waiting: no answer
 		}
 	}
-	code, out, errb, err := s.run(ctx, argv)
+	run := s.run
+	switch name {
+	case "compare", "parse":
+		s.release() // the memory is for this command
+	case "trace":
+		run = s.trace
+	}
+	code, out, errb, err := run(ctx, argv)
 	if ctx.Err() != nil {
 		return // cancelled: no answer (MCP cancellation)
 	}
@@ -573,16 +600,13 @@ func (s *mcpServer) toolResult(id json.RawMessage, text string, isError bool, st
 	s.send(mcpResponse{ID: id, Result: res})
 }
 
-// run runs an nvn command in a child process, as a script would: no
-// interface, plain text errors. Cancelling ctx kills it.
-func (s *mcpServer) run(ctx context.Context, argv []string) (int, string, string, error) {
+// command prepares a child nvn process.
+func (s *mcpServer) command(ctx context.Context, argv []string) (*exec.Cmd, error) {
 	exe, err := s.env.Executable()
 	if err != nil {
-		return 0, "", "", fmt.Errorf("cannot find the nvn executable: %v", err)
+		return nil, fmt.Errorf("cannot find the nvn executable: %v", err)
 	}
-	var out, errb bytes.Buffer
 	cmd := exec.CommandContext(ctx, exe, argv...)
-	cmd.Stdout, cmd.Stderr = &out, &errb
 	cmd.Dir = s.env.Cwd
 	cmd.WaitDelay = 5 * time.Second
 	for _, kv := range s.env.Environ() {
@@ -592,23 +616,144 @@ func (s *mcpServer) run(ctx context.Context, argv []string) (int, string, string
 	}
 	cmd.Env = append(cmd.Env, "NVN_NONINTERACTIVE=1")
 	killWithParent(cmd)
-	err = cmd.Run()
+	return cmd, nil
+}
+
+// exitCode reads how a child process ended: an exit code, or an error when
+// it was killed or could not run.
+func exitCode(command string, err error) (int, error) {
 	var ee *exec.ExitError
-	if errors.As(err, &ee) && ctx.Err() == nil {
-		if ee.ExitCode() < 0 {
-			// Killed by a signal: most often the kernel, out of memory.
-			why := "killed"
-			if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				why = fmt.Sprintf("killed by signal %d (%s)", int(ws.Signal()), ws.Signal())
-			}
-			return 0, "", "", fmt.Errorf("nvn %s was %s, probably out of memory: size the job with the estimate tool", argv[0], why)
-		}
-		return ee.ExitCode(), out.String(), errb.String(), nil
+	if !errors.As(err, &ee) {
+		return ExitOK, err
 	}
+	if ee.ExitCode() >= 0 {
+		return ee.ExitCode(), nil
+	}
+	// Killed by a signal: most often the kernel, out of memory.
+	why := "killed"
+	if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		why = fmt.Sprintf("killed by signal %d (%s)", int(ws.Signal()), ws.Signal())
+	}
+	return 0, fmt.Errorf("nvn %s was %s, probably out of memory: size the job with the estimate tool", command, why)
+}
+
+// run runs an nvn command in a child process, as a script would: no
+// interface, plain text errors. Cancelling ctx kills it.
+func (s *mcpServer) run(ctx context.Context, argv []string) (int, string, string, error) {
+	cmd, err := s.command(ctx, argv)
 	if err != nil {
 		return 0, "", "", err
 	}
-	return ExitOK, out.String(), errb.String(), nil
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	code, err := exitCode(argv[0], cmd.Run())
+	if err != nil {
+		return 0, "", "", err
+	}
+	return code, out.String(), errb.String(), nil
+}
+
+// trace runs an nvn trace command line in the process kept, or in a new one.
+func (s *mcpServer) trace(ctx context.Context, argv []string) (int, string, string, error) {
+	kept := s.tracer != nil
+	code, out, errb, err := s.ask(ctx, argv)
+	if kept && s.tracer == nil && ctx.Err() == nil {
+		// The process kept died, perhaps while idle: that says nothing
+		// about this call.
+		code, out, errb, err = s.ask(ctx, argv)
+	}
+	return code, out, errb, err
+}
+
+// ask sends a command line to the trace process, started if needed, and
+// waits for its answer. The process is released when it dies or ctx is
+// cancelled.
+func (s *mcpServer) ask(ctx context.Context, argv []string) (int, string, string, error) {
+	t := s.tracer
+	if t == nil {
+		var err error
+		if t, err = s.startTracer(); err != nil {
+			return 0, "", "", err
+		}
+		s.tracer = t
+	} else {
+		t.idle.Stop()
+	}
+	stop := context.AfterFunc(ctx, t.kill)
+	var a keepAnswer
+	err := t.in.Encode(keepRequest{Args: argv})
+	if err == nil {
+		err = t.out.Decode(&a)
+	}
+	if !stop() { // cancelled
+		s.release()
+		return 0, "", "", ctx.Err()
+	}
+	if err != nil {
+		// No answer: the process ended, or is of no use any more.
+		var bad *json.SyntaxError
+		if errors.As(err, &bad) {
+			t.kill() // it still runs
+		}
+		s.tracer = nil
+		code, werr := exitCode("trace", t.cmd.Wait())
+		t.kill()
+		if werr == nil && code == ExitOK {
+			werr = fmt.Errorf("nvn trace stopped without an answer: %v", err)
+		}
+		return code, "", t.errb.String(), werr
+	}
+	idle := s.env.traceIdle
+	if idle == 0 {
+		idle = defaultTraceIdle
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(idle, func() {
+		s.heavy <- struct{}{}
+		defer func() { <-s.heavy }()
+		if s.tracer == t && t.idle == timer { // not used since
+			s.release()
+		}
+	})
+	t.idle = timer
+	return a.Code, a.Stdout, a.Stderr, nil
+}
+
+func (s *mcpServer) startTracer() (*traceProcess, error) {
+	ctx, kill := context.WithCancel(context.Background())
+	t := &traceProcess{kill: kill}
+	cmd, err := s.command(ctx, []string{"trace", "--keep"})
+	if err != nil {
+		kill()
+		return nil, err
+	}
+	in, err1 := cmd.StdinPipe()
+	out, err2 := cmd.StdoutPipe()
+	cmd.Stderr = &t.errb
+	if err := errors.Join(err1, err2); err != nil {
+		kill()
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		kill()
+		return nil, err
+	}
+	t.cmd, t.in, t.out = cmd, json.NewEncoder(in), json.NewDecoder(out)
+	return t, nil
+}
+
+// release stops the trace process and frees its netlist.
+func (s *mcpServer) release() {
+	t := s.tracer
+	if t == nil {
+		return
+	}
+	s.tracer = nil
+	if t.idle != nil {
+		t.idle.Stop()
+	}
+	t.kill()
+	_ = t.cmd.Wait()
 }
 
 // newResultPath returns a new result file in a private temporary folder,

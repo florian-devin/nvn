@@ -6,6 +6,7 @@ package parse
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -111,6 +112,11 @@ type Options struct {
 	Ctx context.Context
 	// Progress, when set, counts the files and bytes read (REQ-GEN-025).
 	Progress *Progress
+	// Seen, when set, is told each file, folder and include path looked up
+	// and what was found there (nil: nothing), before it is read: the same
+	// options read the same netlist as long as none of them changes. It may
+	// be called concurrently.
+	Seen func(path string, st fs.FileInfo)
 
 	rules para.Rules
 }

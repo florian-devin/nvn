@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/florian-devin/nvn/internal/resources"
 )
@@ -55,6 +56,12 @@ type Env struct {
 	// private environment is made from.
 	Executable func() (string, error)
 	Environ    func() []string
+
+	// traceIdle is how long nvn mcp keeps an unused netlist (0:
+	// defaultTraceIdle; tests).
+	traceIdle time.Duration
+	// kept is the netlist of nvn trace --keep.
+	kept *keptNetlist
 }
 
 func (e *Env) defaults() {
