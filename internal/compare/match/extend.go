@@ -56,12 +56,18 @@ type extension struct {
 	// often a device on them was paired.
 	heard map[int32]int
 	isl   islands
+	ev    *evidence
+	// odd are the devices and nets whose only candidate leaves lopsided
+	// nets opposite each other. They wait until nothing else is left to do;
+	// lenient is set while they are looked at.
+	odd     []int32
+	lenient bool
 }
 
 // startExtension computes the profiles and queues what touches a pair.
 func (m *matcher) startExtension() {
 	n := len(m.cls)
-	x := &extension{queued: make([]bool, n), heard: map[int32]int{}}
+	x := &extension{queued: make([]bool, n), heard: map[int32]int{}, ev: newEvidence()}
 	m.profiles(x)
 	x.isl.level = profileRounds
 	m.ext = x
@@ -177,6 +183,7 @@ func (m *matcher) absorb() {
 	}
 	for _, v := range x.log {
 		if m.isNet(v) {
+			m.noteClues(v)
 			for _, e := range m.adj[m.adjStart[v]:m.adjStart[v+1]] {
 				if m.partner[e.to] < 0 {
 					x.queue(&x.devs, e.to)
@@ -357,11 +364,16 @@ func (m *matcher) extend() int {
 		n := m.extendDevices(false)
 		n += m.extendNets(false)
 		if n == 0 {
+			n = m.pairByClues()
+		}
+		if n == 0 {
 			// Weaker evidence, only once nothing else is left to do.
 			if n = m.extendNets(true); n == 0 {
 				if n = m.extendDevices(true); n == 0 {
 					if n = m.decide(m.questions()); n == 0 {
-						n = m.seed(seedSized)
+						if n = m.seed(seedSized); n == 0 {
+							n = m.extendOdd()
+						}
 					}
 				}
 			}
@@ -373,6 +385,26 @@ func (m *matcher) extend() int {
 		m.refine()
 	}
 	return total
+}
+
+// extendOdd looks at the devices and nets that waited because their only
+// candidate leaves lopsided nets opposite each other.
+func (m *matcher) extendOdd() int {
+	x := m.ext
+	for _, v := range x.odd {
+		if m.isNet(v) {
+			x.open = append(x.open, v)
+		} else {
+			x.stalled = append(x.stalled, v)
+		}
+	}
+	x.odd, x.lenient = nil, true
+	n := m.extendNets(true)
+	if n == 0 {
+		n = m.extendDevices(true)
+	}
+	x.lenient = false
+	return n
 }
 
 // extendDevices pairs the queued devices with their only candidate. With
@@ -406,6 +438,10 @@ func (m *matcher) extendDevices(stalled bool) int {
 			continue
 		}
 		mutual := d.like.compare(c.like) == 0
+		if !x.lenient && m.uneven(v, c.w) {
+			x.odd = append(x.odd, v)
+			continue
+		}
 		switch {
 		case mutual && c.ties == 1 && d.ties == 1:
 			sure = append(sure, pick{v, c.w, c.like})
@@ -572,6 +608,12 @@ func (m *matcher) extendNets(weak bool) int {
 		if w < 0 || !m.fit(v, w) || !m.active[w] {
 			continue
 		}
+		if !x.lenient && m.lopsided(v, w) {
+			if weak {
+				x.odd = append(x.odd, v)
+			}
+			continue
+		}
 		back, bv, bs, bt := m.ballot(w)
 		if back != v {
 			continue
@@ -631,7 +673,7 @@ func (m *matcher) questions() []question {
 				continue
 			}
 			w, _ := m.opposite(e.to, v, e.mix)
-			if w >= 0 && m.fit(v, w) {
+			if w >= 0 && m.fit(v, w) && !m.lopsided(v, w) {
 				total++
 				if len(options) < maxOptions && !slices.Contains(options, w) {
 					options = append(options, w)
