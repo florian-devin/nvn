@@ -13,7 +13,7 @@ import (
 // of them: each device between the net and paired nets is a clue, and two
 // nets with the same clues, or by far the most in common, are a pair.
 // Unpaired neighbours give no clue, so that a difference next to a net does
-// not hide the rest (specs/comparison/matching.md, extension, rule 2).
+// not hide the rest (specs/comparison/matching.md, REQ-CMP-057).
 
 const (
 	// clueShare is the share of the clues of two nets that must be common.

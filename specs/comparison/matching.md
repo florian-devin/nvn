@@ -208,6 +208,13 @@ shift the whole structure.
   difference. Several such changes MUST stay local: the number of
   differences grows with the number of changes, not with the size of the
   structure.
+- **REQ-CMP-057** A net that its paired neighbours tell apart together, as
+  the address bits of a memory row, MUST be paired from them before
+  anything is chosen among look-alike candidates, even when unpaired
+  neighbours differ. Two nets MUST NOT be paired from a few devices alone
+  while one has several times the pins of the other (a word line and the
+  inside of a buffer added in front of it) and something else can still be
+  paired.
 
 Extension applies the first of these rules that makes a pair, then refines
 and starts again:
@@ -218,17 +225,25 @@ and starts again:
    A contradiction is a pin on a paired net that the other device does not
    reach. A net is paired when all the paired devices around it agree, on
    both sides; a single device is enough only if the devices around the two
-   nets are of the same kinds.
-2. A net is paired by majority.
-3. A device with several candidates is paired by equal name, then by the
+   nets are of the same kinds. A net, or a device whose other nets would then
+   be opposite each other, waits for rule 7 when one of the two nets has more
+   than 3 times the pins of the other, plus 2.
+2. A net is paired by its **clues**. A clue is a device between the net and
+   paired nets: its label, its pin on the net, and those nets; unpaired nets
+   give none. First, two nets that alone have the same clues (at least two)
+   are paired. Then come the nets with most clues in common, weighted by
+   rarity: at least half of the clues of both, more than with any other net,
+   and the same choice seen from both sides.
+3. A net is paired by majority.
+4. A device with several candidates is paired by equal name, then by the
    radius up to which the neighbourhoods are the same, then by parameter
    distance.
-4. The candidates of an undecided net or device are **explored**: each one is
+5. The candidates of an undecided net or device are **explored**: each one is
    followed on both sides, without pairing anything, until the sides have
    contradicted each other a few times. The candidate that goes furthest
    wins; differences of parameters count against it. Two such choices are
    made together only when their explorations do not meet.
-5. In a part of the circuit that no pair reaches (a ring oscillator, a part
+6. In a part of the circuit that no pair reaches (a ring oscillator, a part
    between two differences), two nets with the same neighbourhood are paired
    after an exploration, the rarest neighbourhoods first: first the nets
    whose exploration meets no difference at all, then those with devices of
@@ -236,8 +251,13 @@ and starts again:
    NOT be exchanged when each has its counterpart. Nets with other sizes are
    only paired once partial pairing and votes make no pair, the closest sizes
    first.
+7. The nets and devices that waited because of the number of pins are looked
+   at again, by rules 3 and 4. This comes before the last nets of rule 6.
 
-Limits: when a part of a regular structure is cut off at both ends, nothing
+Limits: when a memory is compared without any known port, its rows and
+columns are interchangeable, and many changes can still shift them. A buffer
+added in front of every word line separates the rows from their addresses:
+the number of differences is right, but the rows may be exchanged. When a part of a regular structure is cut off at both ends, nothing
 gives its position but its length and its own differences, and its devices may
 be paired with a neighbouring part. A device resized to exactly the size of
 another device of the same structure may be exchanged with it.
@@ -278,7 +298,7 @@ Every device pair and net pair records **how** it was made, shown in the UI
 | `topology` | Unique after refinement, or after a split by shapes or sizes. |
 | `tie-break` | Chosen within a symmetric class (class size recorded). |
 | `partial` | Local assignment with score < 1 (some terminals differ). |
-| `vote` | Nets only: majority of paired pins. |
+| `vote` | Nets only: majority of paired pins, or clues in common ([extension](#extension-around-a-difference)). |
 
 ## Guarantees
 
@@ -351,6 +371,14 @@ both sides (A and B vertices together), so that a colour is a class and
   paired. An exploration stops after 512 device pairs or 4 contradictions;
   those that must meet no difference have a total budget proportional to the
   circuit.
+- Clues (`evidence.go`) are kept for the unpaired nets of at most 1024 pins,
+  and updated only next to new pairs, in parallel. Paired nets with more pins
+  than that give none. The clues of a net are indexed one by one and as a
+  whole, so that equal nets are found at once. For the others, the 32 rarest
+  clues choose 16 candidates, which are compared by all their clues; a net
+  with more equal candidates waits for other clues. The work is limited to 32
+  times the edges of the circuit and 2^22; rules 3 to 7 go on after that. A
+  damaged SRAM of 200,000 MOS takes the time that it took without clues.
 - In partial pairing and for the closest candidates, the devices of a net
   with more than 1024 pins are not all compared: only the 64 with the closest
   sizes, and the one of the same name. Sizes are up to four compared numeric
