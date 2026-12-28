@@ -67,8 +67,9 @@ type extension struct {
 // startExtension computes the profiles and queues what touches a pair.
 func (m *matcher) startExtension() {
 	n := len(m.cls)
-	x := &extension{queued: make([]bool, n), heard: map[int32]int{}, ev: newEvidence()}
+	x := &extension{queued: make([]bool, n), heard: map[int32]int{}}
 	m.profiles(x)
+	x.ev = newEvidence(len(x.profile) / profileRounds)
 	x.isl.level = profileRounds
 	m.ext = x
 	for v := int32(0); v < m.nda+m.nna; v++ {

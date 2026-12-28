@@ -23,6 +23,9 @@ const (
 	clueStep = 0.05
 	// clueTies is the difference of shares below which candidates tie.
 	clueTies = 1e-9
+	// clueKinds is the number of clues of a net, the rarest, that choose
+	// its candidates. The best crowd of them are compared by all clues.
+	clueKinds = 32
 	// clueWork limits the clues looked at in a comparison, per edge of the
 	// circuit, and clueFree is allowed on top. Only circuits with
 	// differences all over reach it.
@@ -30,30 +33,35 @@ const (
 	clueFree = 1 << 22
 )
 
-// evidence holds the clues of the unpaired nets next to paired ones.
+// evidence holds the clues of the unpaired nets next to paired ones. The
+// slices per net are indexed by extension.row.
 type evidence struct {
 	// clues are the sorted clues of a net, whole the hash of all of them.
-	clues map[int32][]uint64
-	whole map[int32]uint64
+	clues [][]uint64
+	whole []uint64
 	// byClue and byWhole list, per side, the nets that have a clue, or
 	// exactly the same clues. Nets that lost them are dropped when read.
 	byClue, byWhole [2]map[uint64][]int32
 	// dirty are the nets whose clues changed, asked those to compare with
 	// others; listed marks the first and waiting the second.
 	dirty, asked    []int32
-	listed, waiting map[int32]bool
+	listed, waiting []bool
 	// watch gives the nets to ask again once a net is paired.
 	watch map[int32][]int32
-	// weights and masses are valid for one pass.
+	// weights and masses are valid for one pass; byClue is up to date for
+	// the clues in weights.
 	weights map[uint64]float64
 	masses  map[int32]float64
-	work    int
+	// common is scratch space of resembling, zero between calls.
+	common []float64
+	work   int
 }
 
-func newEvidence() *evidence {
+func newEvidence(rows int) *evidence {
 	ev := &evidence{
-		clues: map[int32][]uint64{}, whole: map[int32]uint64{},
-		listed: map[int32]bool{}, waiting: map[int32]bool{}, watch: map[int32][]int32{},
+		clues: make([][]uint64, rows), whole: make([]uint64, rows),
+		listed: make([]bool, rows), waiting: make([]bool, rows), common: make([]float64, rows),
+		watch: map[int32][]int32{},
 	}
 	for s := range ev.byClue {
 		ev.byClue[s], ev.byWhole[s] = map[uint64][]int32{}, map[uint64][]int32{}
@@ -84,18 +92,19 @@ func (m *matcher) noteClues(v int32) {
 			return
 		}
 		for _, u := range ev.watch[p] {
-			ev.ask(u)
+			m.ask(u)
 		}
 		delete(ev.watch, p)
-		delete(ev.clues, p)
-		delete(ev.whole, p)
+		if r := m.ext.row[p]; r >= 0 {
+			ev.clues[r] = nil
+		}
 		if !m.telling(p) {
 			continue
 		}
 		for _, e := range m.adj[m.adjStart[p]:m.adjStart[p+1]] {
 			for _, f := range m.adj[m.adjStart[e.to]:m.adjStart[e.to+1]] {
-				if n := f.to; m.partner[n] < 0 && m.active[n] && m.degree(n) <= localNet && !ev.listed[n] {
-					ev.listed[n] = true
+				if n := f.to; m.partner[n] < 0 && m.active[n] && m.degree(n) <= localNet && !ev.listed[m.ext.row[n]] {
+					ev.listed[m.ext.row[n]] = true
 					ev.dirty = append(ev.dirty, n)
 				}
 			}
@@ -103,9 +112,11 @@ func (m *matcher) noteClues(v int32) {
 	}
 }
 
-func (ev *evidence) ask(v int32) {
-	if !ev.waiting[v] {
-		ev.waiting[v] = true
+// ask lists net v to be compared with others.
+func (m *matcher) ask(v int32) {
+	ev, r := m.ext.ev, m.ext.row[v]
+	if !ev.waiting[r] {
+		ev.waiting[r] = true
 		ev.asked = append(ev.asked, v)
 	}
 }
@@ -132,10 +143,9 @@ func (m *matcher) cluesOf(v int32) []uint64 {
 
 // updateClues brings the clues of the listed nets up to date.
 func (m *matcher) updateClues() {
-	ev := m.ext.ev
+	ev, row := m.ext.ev, m.ext.row
 	list := ev.dirty
 	ev.dirty = nil
-	clear(ev.listed)
 	fresh := make([][]uint64, len(list))
 	shards := parallel.Shards(len(list), buildShard/8)
 	m.pool().For(len(shards), func(si int) {
@@ -147,10 +157,11 @@ func (m *matcher) updateClues() {
 	})
 	for i, v := range list {
 		cs := fresh[i]
+		ev.listed[row[v]] = false
 		if len(cs) == 0 {
 			continue
 		}
-		s, old := m.side(v), ev.clues[v]
+		s, old := m.side(v), ev.clues[row[v]]
 		all := uint64(0)
 		for j, h := range cs {
 			all += splitmix(h)
@@ -162,24 +173,27 @@ func (m *matcher) updateClues() {
 			}
 		}
 		ev.work += int(m.degree(v))
-		if ev.whole[v] == all && len(old) == len(cs) {
+		if ev.whole[row[v]] == all && len(old) == len(cs) {
 			continue
 		}
-		ev.clues[v], ev.whole[v] = cs, all
+		ev.clues[row[v]], ev.whole[row[v]] = cs, all
 		ev.byWhole[s][all] = append(ev.byWhole[s][all], v)
-		ev.ask(v)
+		m.ask(v)
 	}
 }
 
 // having returns the unpaired nets of a side that have clue h.
 func (m *matcher) having(s int, h uint64) []int32 {
 	ev := m.ext.ev
+	if _, ok := ev.weights[h]; ok {
+		return ev.byClue[s][h]
+	}
 	list, ok := ev.byClue[s][h]
 	if !ok {
 		return nil
 	}
 	list = slices.DeleteFunc(list, func(v int32) bool {
-		_, has := slices.BinarySearch(ev.clues[v], h)
+		_, has := slices.BinarySearch(ev.clues[m.ext.row[v]], h)
 		return !has
 	})
 	ev.byClue[s][h] = list
@@ -191,8 +205,8 @@ func (m *matcher) having(s int, h uint64) []int32 {
 func (m *matcher) sameClues(s int, all uint64) []int32 {
 	ev := m.ext.ev
 	list := slices.DeleteFunc(ev.byWhole[s][all], func(v int32) bool {
-		h, ok := ev.whole[v]
-		return !ok || h != all
+		r := m.ext.row[v]
+		return len(ev.clues[r]) == 0 || ev.whole[r] != all
 	})
 	ev.byWhole[s][all] = list
 	return list
@@ -216,54 +230,86 @@ func (m *matcher) mass(v int32) float64 {
 	ev := m.ext.ev
 	t, ok := ev.masses[v]
 	if !ok {
-		for _, h := range ev.clues[v] {
+		cs := ev.clues[m.ext.row[v]]
+		for _, h := range cs {
 			t += m.weight(h)
 		}
-		ev.work += len(ev.clues[v])
+		ev.work += len(cs)
 		ev.masses[v] = t
 	}
 	return t
 }
 
-// resembling finds the net of the other side that has most clues in common
-// with v: the weight of the common ones over that of all. next is the best
-// of the others, and tied the number of nets as good as the first.
-func (m *matcher) resembling(v int32) (w int32, share float64, next int32, second float64, tied int) {
+// resemblance is the weight of the clues that two nets have in common over
+// that of all their clues.
+func (m *matcher) resemblance(v, w int32) float64 {
 	ev := m.ext.ev
-	w, next = -1, -1
-	common := map[int32]float64{}
-	var order []int32
-	cs := ev.clues[v]
-	for i := 0; i < len(cs); {
-		h, n := cs[i], 0
-		for ; i < len(cs) && cs[i] == h; i++ {
-			n++
-		}
-		list := m.having(1-m.side(v), h)
-		if len(list) > localNet {
-			continue
-		}
-		ev.work += len(list)
-		for _, x := range list {
-			if _, ok := common[x]; !ok {
-				order = append(order, x)
-			}
-			k := 1
-			if n > 1 {
-				at, _ := slices.BinarySearch(ev.clues[x], h)
-				for k = 0; k < n && at+k < len(ev.clues[x]) && ev.clues[x][at+k] == h; {
-					k++
-				}
-			}
-			common[x] += float64(k) * m.weight(h)
+	a, b, common := ev.clues[m.ext.row[v]], ev.clues[m.ext.row[w]], 0.0
+	ev.work += len(a) + len(b)
+	for i, j := 0, 0; i < len(a) && j < len(b); {
+		switch {
+		case a[i] < b[j]:
+			i++
+		case a[i] > b[j]:
+			j++
+		default:
+			common += m.weight(a[i])
+			i++
+			j++
 		}
 	}
-	slices.Sort(order)
-	for _, x := range order {
+	return common / (m.mass(v) + m.mass(w) - common)
+}
+
+// candidatesByClues lists the nets of the other side that share the rarest
+// clues of v, at most crowd of them; nothing when more are as good.
+func (m *matcher) candidatesByClues(v int32) []int32 {
+	ev, row := m.ext.ev, m.ext.row
+	kinds := slices.Compact(slices.Clone(ev.clues[row[v]]))
+	other := 1 - m.side(v)
+	count := make(map[uint64]int, len(kinds))
+	for _, h := range kinds {
+		m.weight(h)
+		count[h] = len(ev.byClue[other][h])
+	}
+	kinds = slices.DeleteFunc(kinds, func(h uint64) bool { return count[h] == 0 || count[h] > localNet })
+	slices.SortFunc(kinds, func(g, h uint64) int { return cmp.Or(cmp.Compare(count[g], count[h]), cmp.Compare(g, h)) })
+	if len(kinds) == 0 || len(kinds) == 1 && count[kinds[0]] > crowd {
+		return nil
+	}
+	var out []int32
+	for _, h := range kinds[:min(len(kinds), clueKinds)] {
+		ev.work += count[h]
+		for _, w := range ev.byClue[other][h] {
+			if ev.common[row[w]] == 0 {
+				out = append(out, w)
+			}
+			ev.common[row[w]] += m.weight(h)
+		}
+	}
+	slices.SortFunc(out, func(x, y int32) int {
+		return cmp.Or(-cmp.Compare(ev.common[row[x]], ev.common[row[y]]), cmp.Compare(x, y))
+	})
+	crowded := len(out) > crowd && ev.common[row[out[crowd]]] >= ev.common[row[out[0]]]-clueTies
+	for _, w := range out {
+		ev.common[row[w]] = 0
+	}
+	if crowded {
+		return nil
+	}
+	return out[:min(len(out), crowd)]
+}
+
+// resembling finds the net of the other side that has most clues in common
+// with v, and its share of them. next is the best of the others, and tied
+// the number of nets as good as the first.
+func (m *matcher) resembling(v int32) (w int32, share float64, next int32, second float64, tied int) {
+	w, next = -1, -1
+	for _, x := range m.candidatesByClues(v) {
 		if !m.fit(min(v, x), max(v, x)) {
 			continue
 		}
-		s := common[x] / (m.mass(v) + m.mass(x) - common[x])
+		s := m.resemblance(v, x)
 		switch {
 		case w < 0 || s > share+clueTies:
 			next, second = w, share
@@ -288,6 +334,7 @@ func (m *matcher) pairByClues() int {
 		return 0
 	}
 	m.updateClues()
+	ev.weights, ev.masses = nil, nil
 	n := 0
 	make1 := func(v, w int32, share float64) {
 		m.commitPair(min(v, w), max(v, w), Vote, 0, share)
@@ -304,14 +351,15 @@ func (m *matcher) pairByClues() int {
 	var rest []int32
 	for _, v := range list {
 		if m.partner[v] >= 0 {
-			delete(ev.waiting, v)
+			ev.waiting[m.ext.row[v]] = false
 			continue
 		}
 		rest = append(rest, v)
-		if len(ev.clues[v]) < 2 {
+		r := m.ext.row[v]
+		if len(ev.clues[r]) < 2 {
 			continue
 		}
-		own, other := m.sameClues(m.side(v), ev.whole[v]), m.sameClues(1-m.side(v), ev.whole[v])
+		own, other := m.sameClues(m.side(v), ev.whole[r]), m.sameClues(1-m.side(v), ev.whole[r])
 		if len(own) == 1 && len(other) == 1 && m.partner[other[0]] < 0 && m.fit(min(v, other[0]), max(v, other[0])) {
 			make1(v, other[0], 1)
 		}
@@ -326,7 +374,7 @@ func (m *matcher) pairByClues() int {
 		if i&255 == 255 && m.cancelled() {
 			return 0
 		}
-		delete(ev.waiting, v)
+		ev.waiting[m.ext.row[v]] = false
 		if ev.work > clueWork*len(m.adj)+clueFree {
 			break
 		}
@@ -334,10 +382,9 @@ func (m *matcher) pairByClues() int {
 		if w < 0 || share < clueShare {
 			continue
 		}
-		// The answer may change when a candidate goes to another net. When
-		// too many are as good, only other clues can.
+		// The answer may change when a candidate goes to another net.
 		wait := func(x int32) {
-			if x >= 0 && tied <= crowd {
+			if x >= 0 {
 				ev.watch[x] = append(ev.watch[x], v)
 			}
 		}
@@ -366,7 +413,7 @@ func (m *matcher) pairByClues() int {
 		switch {
 		case m.partner[p.v] >= 0: // found from both sides
 		case p.share < out[0].share-clueStep:
-			ev.ask(p.v)
+			m.ask(p.v)
 		default:
 			make1(p.v, p.w, p.share)
 		}
