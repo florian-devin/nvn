@@ -57,6 +57,7 @@ nvn/
 ├── docs/
 │   ├── release/             README shipped in the release archives
 │   └── user-guide/          end-user documentation, embedded, served at /docs
+├── site/                    public website (static page, GitHub Pages), not in the binary or archives
 ├── testdata/
 │   ├── parse/<dialect>/<case>/      input files + expected IR (JSON)
 │   ├── compare/<case>/              a/, b/, args.txt, exit.txt, expected.json
@@ -66,6 +67,7 @@ nvn/
 │   ├── gentypes/            Go API types → TypeScript (REQ-API-001)
 │   ├── offlinecheck/        remote URL check of the built bundle (REQ-GEN-007)
 │   ├── reqcheck/            requirement traceability
+│   ├── sitecheck/           files, remote loads and versions of site/
 │   └── winruntime/          window runtime MANIFEST writer and runtime check
 ├── scripts/                 release.sh, offline-run.sh (loopback-only namespace)
 │   └── runtime/             window runtime: CEF lock and fetch, Rocky 8 build, bundle, check
@@ -86,5 +88,7 @@ nvn/
 - The front end talks to the engine only through the HTTP API. API types are
   defined once in Go and TypeScript types are generated from them
   (see [HTTP API](../api/http-api.md)).
+- `site/` is separate from the product: nothing in `cmd/`, `internal/` or `web/`
+  uses it. Like the UI, it loads nothing from another host.
 - Test fixtures live in `testdata/` next to the repository root so that both Go
   and end-to-end tests can use them.
