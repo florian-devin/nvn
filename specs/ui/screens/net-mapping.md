@@ -37,7 +37,7 @@ resistance it is not shown.
 | --- | --- |
 | Net A | Name (mono, side-A text colour); `port` / `global` outline badges. |
 | Net B | Name (mono, side-B text colour); aliases count badge when folding merged names. |
-| Method | Outline badge: `name`, `port`, `user`, `auto-mapped` (topology / tie-break / vote, detail in tooltip), `unmatched` (danger text). |
+| Method | Outline badge: `name`, `port`, `user`, `auto-mapped` (topology / tie-break / vote, detail in tooltip), `unmatched` (danger text). An `interchangeable` badge is added for nets in an [interchangeable group](../../comparison/matching.md#interchangeable-groups); the *Interchangeable* card counts and lists them (`group>0`). |
 | Pins A / B | Connected device pins per side. |
 | Sub-nodes | Number of sub-nodes folded into the net (usually B). |
 | Total C, A → B | Per-net total capacitance (mono), with `DeltaBadge`. |

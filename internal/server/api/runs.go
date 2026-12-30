@@ -201,6 +201,9 @@ type RunSummary struct {
 	NetsPaired    int `json:"nets_paired"`
 	NetsUnpairedA int `json:"nets_unpaired_a"`
 	NetsUnpairedB int `json:"nets_unpaired_b"`
+	// Interchangeable counts the rows that nothing tells apart from
+	// others (REQ-CMP-058).
+	Interchangeable GroupCounts `json:"interchangeable"`
 	// SettingsCompared is set when simulator options and global
 	// parameters were compared; SettingsDiffer counts the settings rows
 	// that fail --fail-on any.
@@ -267,9 +270,20 @@ type DeviceRow struct {
 	// ModelChanged is set when the model cards of the pair differ
 	// (REQ-CMP-090).
 	ModelChanged bool `json:"model_changed"`
+	// Group is the interchangeable group of the row, from 1; 0 for none
+	// (REQ-CMP-058).
+	Group int `json:"group"`
 	// DeviceMap is the device_map entry, as written, that made a manual
 	// pair; Unpair removes this entry.
 	DeviceMap *DevicePair `json:"device_map,omitempty"`
+}
+
+// GroupCounts counts the interchangeable groups, and the device and net
+// rows in them.
+type GroupCounts struct {
+	Groups  int `json:"groups"`
+	Devices int `json:"devices"`
+	Nets    int `json:"nets"`
 }
 
 // FacetValue is a value of a facet with its count.
@@ -524,10 +538,13 @@ type NetRow struct {
 	// (0 when ΣR_A = 0, RNew then tells whether side B has some);
 	// ROutside is set when it is outside tolerance, RWaived when a
 	// waiver covers it.
-	RTotalA  float64 `json:"rtotal_a"`
-	RTotalB  float64 `json:"rtotal_b"`
-	RCountA  int64   `json:"rcount_a"`
-	RCountB  int64   `json:"rcount_b"`
+	RTotalA float64 `json:"rtotal_a"`
+	RTotalB float64 `json:"rtotal_b"`
+	RCountA int64   `json:"rcount_a"`
+	RCountB int64   `json:"rcount_b"`
+	// Group is the interchangeable group of the row, from 1; 0 for none
+	// (REQ-CMP-058).
+	Group    int     `json:"group"`
 	RDelta   float64 `json:"rdelta"`
 	RNew     bool    `json:"rnew"`
 	ROutside bool    `json:"routside"`

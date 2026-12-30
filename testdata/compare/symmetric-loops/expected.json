@@ -203,6 +203,11 @@
       "heuristic_pairs": 1,
       "edge_visits": 100
     },
+    "interchangeable": {
+      "groups": 2,
+      "devices": 2,
+      "nets": 2
+    },
     "scope": [],
     "a": {
       "elaboration": {
@@ -268,6 +273,12 @@
       "severity": "warning",
       "side": "",
       "message": "1 device pairs depend on tie-breaking or partial matching"
+    },
+    {
+      "code": "CMP-I-INTERCHANGEABLE",
+      "severity": "info",
+      "side": "",
+      "message": "2 groups of devices or nets that nothing tells apart: the pairs made inside a group are arbitrary"
     },
     {
       "code": "LIB-I-MODE",
@@ -380,10 +391,11 @@
       },
       "method": "tie-break",
       "class_size": 2,
+      "group": 1,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Chosen among 2 symmetric candidates — 4/4 terminals, same model. Names differ.",
+      "explanation": "Chosen among 2 symmetric candidates — 4/4 terminals, same model. Names differ. Interchangeable with 1 other device (group 1): which one is paired with which is arbitrary.",
       "params": [
         {
           "name": "l",
@@ -449,10 +461,11 @@
       },
       "method": "topology",
       "class_size": 2,
+      "group": 1,
       "status": "identical",
       "delta_max": 0,
       "summary": "",
-      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ.",
+      "explanation": "Matched by connectivity — 4/4 terminals, same model. Names differ. Interchangeable with 1 other device (group 1): which one is paired with which is arbitrary.",
       "params": [
         {
           "name": "l",
@@ -524,7 +537,8 @@
       "rtotal_a": 0,
       "rtotal_b": 0,
       "rcount_a": 0,
-      "rcount_b": 0
+      "rcount_b": 0,
+      "group": 2
     },
     {
       "net_a": "n7",
@@ -537,7 +551,8 @@
       "rtotal_a": 0,
       "rtotal_b": 0,
       "rcount_a": 0,
-      "rcount_b": 0
+      "rcount_b": 0,
+      "group": 2
     }
   ],
   "capacitance": [],

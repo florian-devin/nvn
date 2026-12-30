@@ -3,7 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { NetPage, NetRow, RunSummary } from "../../api/types.gen";
 import { NetsView } from "./NetsView";
 
-const run = { id: "r1", version: 0, options: { tolerance: 0.01 } } as unknown as RunSummary;
+const run = {
+  id: "r1",
+  version: 0,
+  options: { tolerance: 0.01 },
+  interchangeable: { groups: 1, devices: 4, nets: 2 },
+} as unknown as RunSummary;
 
 function respond(body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
@@ -36,6 +41,7 @@ function netRow(over: Partial<NetRow>): NetRow {
     routside: false,
     rwaived: false,
     rwaived_by: [],
+    group: 0,
     ...over,
   };
 }
@@ -81,6 +87,7 @@ const page = (compared: boolean): NetPage => ({
       a: "out",
       b: "out",
       method: "anchor-port",
+      group: 3,
       rtotal_a: 2,
       rtotal_b: 2.02,
       rcount_a: 2,
@@ -100,6 +107,16 @@ describe("Net mapping tab: total resistance", () => {
     expect(screen.getByText("+26 %")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Total R outside ±1 %/ }));
     expect(onView).toHaveBeenLastCalledWith({ q: "routside:true" });
+  });
+
+  // Covers: REQ-CMP-058
+  it("marks and lists the interchangeable nets", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => respond(page(true)));
+    const onView = vi.fn();
+    render(<NetsView run={run} view={{}} onView={onView} go={vi.fn()} onError={vi.fn()} />);
+    expect(await screen.findByText("interchangeable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Interchangeable/ }));
+    expect(onView).toHaveBeenLastCalledWith({ q: "group>0" });
   });
 
   it("says why the resistance is not compared", async () => {

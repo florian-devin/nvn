@@ -127,7 +127,10 @@ func (m *matcher) shape(v int32) uint64 {
 // are made for the vertices that are unpaired when they are first needed.
 func (m *matcher) sizeMarks(level int) []uint64 {
 	if m.ties.marks[level] == nil {
-		m.ties.marks[level] = m.makeMarks([]float64{coarseMark, fineMark}[level])
+		m.ties.marks[level] = m.makeMarks([]float64{coarseMark, fineMark}[level], func(v int32) bool {
+			// The ends of a paired MOS still tell its nets apart.
+			return m.partner[v] < 0 || classify.IsMOS(m.device(v).Kind)
+		})
 	}
 	return m.ties.marks[level]
 }
@@ -149,13 +152,14 @@ func keyOf(v *ir.Value) valueKey {
 	return valueKey{text: "\x00" + reduce.Text(*v)}
 }
 
-func (m *matcher) makeMarks(step float64) []uint64 {
+// makeMarks makes the size marks of the devices that keep selects, and of
+// the nets on their drains and sources.
+func (m *matcher) makeMarks(step float64, keep func(v int32) bool) []uint64 {
 	marks := make([]uint64, len(m.cls))
 	groups := map[uint64][]int32{}
 	var order []uint64
 	for v := int32(0); v < int32(len(m.cls)); v++ {
-		// The ends of a paired MOS still tell its nets apart.
-		if m.isNet(v) || m.partner[v] >= 0 && !classify.IsMOS(m.device(v).Kind) {
+		if m.isNet(v) || !keep(v) {
 			continue
 		}
 		l := m.label[v]

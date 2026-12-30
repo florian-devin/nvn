@@ -18,6 +18,9 @@
 - `library`: model library rows (with --libraries).
 - `diagnostics`: errors and warnings whose code or message contains the
   query (e.g. `INC-E`).
+Rows of `devices` and `nets` with a `group` are interchangeable: nothing
+tells them from the others of their group, so their pairing is arbitrary.
+Do not conclude from it that A's row is B's row; `group>0` lists them.
 Without a `status:` clause only differences are listed. Rows are paged
 (20, --limit up to 1000). The header says how many rows match, the last
 line how to get the next page.

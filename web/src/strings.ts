@@ -531,6 +531,10 @@ export const strings = {
   },
   devices: {
     modelCard: "card",
+    group: "interchangeable",
+    groupHint: (g: number) => `Nothing tells it from the other members of its group: group:${g} lists them`,
+    groups: (n: string) => `Interchangeable: ${n}`,
+    groupsHint: "Devices that nothing tells apart: the pairs made among them are arbitrary",
     modelCardHint: "The model cards of this pair differ (modelchanged:true)",
     query: "Instance, net, model or query",
     queryLabel: "Filter devices",
@@ -631,6 +635,7 @@ export const strings = {
       auto: "Auto-mapped",
       unA: "Unmatched in A",
       unB: "Unmatched in B",
+      groups: "Interchangeable",
       res: (tol: string) => `Total R outside ±${tol}`,
       resNotCompared: "Total R: not compared",
     },

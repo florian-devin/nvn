@@ -1049,6 +1049,11 @@ export interface RunSummary {
   nets_unpaired_a: number;
   nets_unpaired_b: number;
   /**
+   * Interchangeable counts the rows that nothing tells apart from
+   * others (REQ-CMP-058).
+   */
+  interchangeable: GroupCounts;
+  /**
    * SettingsCompared is set when simulator options and global
    * parameters were compared; SettingsDiffer counts the settings rows
    * that fail --fail-on any.
@@ -1123,6 +1128,16 @@ export interface LineRange {
   to: number;
   cell: string;
   cells: number;
+}
+
+/**
+ * GroupCounts counts the interchangeable groups, and the device and net
+ * rows in them.
+ */
+export interface GroupCounts {
+  groups: number;
+  devices: number;
+  nets: number;
 }
 
 /**
@@ -1304,6 +1319,11 @@ export interface DeviceRow {
    * (REQ-CMP-090).
    */
   model_changed: boolean;
+  /**
+   * Group is the interchangeable group of the row, from 1; 0 for none
+   * (REQ-CMP-058).
+   */
+  group: number;
   /**
    * DeviceMap is the device_map entry, as written, that made a manual
    * pair; Unpair removes this entry.
@@ -1657,6 +1677,11 @@ export interface NetRow {
   rtotal_b: number;
   rcount_a: number;
   rcount_b: number;
+  /**
+   * Group is the interchangeable group of the row, from 1; 0 for none
+   * (REQ-CMP-058).
+   */
+  group: number;
   rdelta: number;
   rnew: boolean;
   routside: boolean;

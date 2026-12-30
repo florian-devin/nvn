@@ -327,6 +327,8 @@ func statusIndex(rank uint8) int {
 func (st *store) Number(ref query.Ref) func(int, func(float64) bool) bool {
 	arg := ref.Arg
 	switch ref.Field.Name {
+	case "group":
+		return func(i int, y func(float64) bool) bool { return y(float64(st.src[i].Group)) }
 	case "delta":
 		if arg == "" {
 			return func(i int, y func(float64) bool) bool { return y(st.rows[i].delta) }
@@ -690,7 +692,7 @@ func (st *store) apiRow(i int) api.DeviceRow {
 	sr := &st.rows[i]
 	out := api.DeviceRow{ID: r.ID, Status: r.Status, UnderlyingStatus: r.UnderlyingStatus, Type: sr.typ,
 		Summary: r.Summary, DeltaMax: r.DeltaMax, Changed: r.Changed, Method: sr.method, Waived: sr.waived, BadRoles: []string{},
-		ModelChanged: r.ModelChanged}
+		ModelChanged: r.ModelChanged, Group: int(r.Group)}
 	if e := r.DeviceMapEntry; e != nil {
 		out.DeviceMap = &api.DevicePair{A: e[0], B: e[1]}
 	}

@@ -327,9 +327,7 @@ func (c *Compare) runPerSubckt(a, b *ir.Netlist, env Env, progress func(string))
 			c.Diags.Addf("CMP-W-DEVICE-MAP", nil, "device_map %s = %s skipped: the paths name no compared cell pair (write them with the cell prefix, as in the rows)", e[0], e[1])
 		}
 	}
-	if h := c.Match.Stats.Heuristic; h > 0 {
-		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
-	}
+	c.matchDiags()
 	cells := make([]CellPair, len(pairs))
 	for i := range pairs {
 		cells[i] = pairs[i].CellPair
@@ -446,6 +444,7 @@ func (c *Compare) join(subs []*Compare, names [][2]string, nla, nlb *ir.Netlist,
 		m.ActiveB = append(m.ActiveB, sm.ActiveB...)
 		m.ClosestA = append(m.ClosestA, shift(sm.ClosestA, offDB)...)
 		m.ClosestB = append(m.ClosestB, shift(sm.ClosestB, offDA)...)
+		m.AppendGroups(sm, offDA, offDB, offNA, offNB)
 		m.Stats.Rounds += sm.Stats.Rounds
 		m.Stats.TieBreaks += sm.Stats.TieBreaks
 		m.Stats.Partial += sm.Stats.Partial

@@ -409,6 +409,15 @@ export function DevicesView({
               : ""}
           </span>
           <span className={styles.spacer} />
+          {run.interchangeable.devices > 0 && (
+            <Button
+              size={32}
+              title={t.groupsHint}
+              onClick={() => applyQuery("group>0 status:identical,mismatch,conn,a-only,b-only,waived")}
+            >
+              {t.groups(count(run.interchangeable.devices))}
+            </Button>
+          )}
           <Button size={32} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
             {t.previous}
           </Button>
@@ -505,6 +514,9 @@ function Row({
           <span>{row.summary}</span>
           {row.model_changed && (
             <OutlineBadge title={strings.devices.modelCardHint}>{strings.devices.modelCard}</OutlineBadge>
+          )}
+          {row.group > 0 && (
+            <OutlineBadge title={strings.devices.groupHint(row.group)}>{strings.devices.group}</OutlineBadge>
           )}
           <DeltaBadge delta={delta} />
         </div>

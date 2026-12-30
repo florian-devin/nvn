@@ -93,6 +93,7 @@ side (`a.name`, `b.model`, `b.w`).
 | `has` | text | Device has the parameter: `has:ad`. |
 | `merged` | number | Number of origin elements (1 when not merged). |
 | `method` | enum | Pairing method ([matching](../comparison/matching.md#pairing-methods)); `manual` for [manual pairs](../comparison/matching.md#manual-device-pairs), `unmatched` for one-sided rows. |
+| `group` | number | [Interchangeable group](../comparison/matching.md#interchangeable-groups), 0 for none: `group>0` lists the devices that nothing tells apart, `group:3` one group. |
 | `waived` | boolean | Covered by a waiver. |
 | `modelchanged` | boolean | The model cards of the pair differ ([REQ-CMP-090](../comparison/model-libraries.md#model-cards-in-netlist-comparisons)). |
 | `file`, `line` | text, number | Source location. |
@@ -124,6 +125,7 @@ side (`a.name`, `b.model`, `b.w`).
 | `rdelta` | number | Absolute relative change of the total resistance (infinite for a net with resistance on side B only). |
 | `routside` | boolean | Total resistance outside tolerance (unwaived). |
 | `subnodes` | number | Sub-nodes folded into the net (side B usually). |
+| `group` | number | [Interchangeable group](../comparison/matching.md#interchangeable-groups), 0 for none. |
 
 ## Fields — Subcircuits view
 

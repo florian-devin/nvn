@@ -195,6 +195,9 @@ func WriteHTML(w io.Writer, r *compare.Result, o ReportOptions) error {
 	if rs := sum.Resistance; rs.Compared {
 		d.Cards = append(d.Cards, reportCard{"Net resistance differing", groupDigits(int64(rs.Outside)) + " / " + groupDigits(int64(rs.Nets)), "outside ±" + pct(r.Options.ResTolerance), "mismatch"})
 	}
+	if g := sum.Interchangeable; g.Groups > 0 {
+		d.Cards = append(d.Cards, reportCard{"Interchangeable", groupDigits(int64(g.Devices)) + " devices, " + groupDigits(int64(g.Nets)) + " nets", "pairs that are arbitrary inside " + groupDigits(int64(g.Groups)) + " groups", ""})
+	}
 	var errs, warns int
 	for _, dg := range r.Diagnostics {
 		switch dg.Severity {

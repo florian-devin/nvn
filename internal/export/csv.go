@@ -93,13 +93,21 @@ func netsText(s *compare.DeviceSide) string {
 	return strings.Join(parts, ";")
 }
 
+// groupText writes an interchangeable group, empty for none.
+func groupText(g int32) string {
+	if g == 0 {
+		return ""
+	}
+	return strconv.Itoa(int(g))
+}
+
 // WriteDevices writes devices.csv: the rows kept by keep (nil = all), in
 // row order, with <param>_a and <param>_b columns for params.
 func WriteDevices(w io.Writer, r *compare.Result, keep func(int) bool, params []string) error {
 	cw := csv.NewWriter(w)
 	head := []string{"status", "underlying_status", "kind", "model_a", "model_b", "path_a", "path_b", "nets_a", "nets_b",
 		"changed", "delta_max", "summary", "waived", "method", "merged_a", "merged_b", "source_a", "source_b",
-		"model_changed", "modelcard"}
+		"model_changed", "modelcard", "group"}
 	for _, p := range params {
 		head = append(head, p+"_a", p+"_b")
 	}
@@ -129,7 +137,7 @@ func WriteDevices(w io.Writer, r *compare.Result, keep func(int) bool, params []
 			boolText(d.Waived), string(d.Method), side(d.A, merged), side(d.B, merged),
 			side(d.A, func(s *compare.DeviceSide) string { return sourceText(r, "a", s.Source) }),
 			side(d.B, func(s *compare.DeviceSide) string { return sourceText(r, "b", s.Source) }),
-			boolText(d.ModelChanged), strings.Join(d.ModelCard, ";"))
+			boolText(d.ModelChanged), strings.Join(d.ModelCard, ";"), groupText(d.Group))
 		for _, p := range params {
 			a, b := "", ""
 			for _, x := range d.Params {
@@ -178,7 +186,7 @@ func WriteCapacitance(w io.Writer, r *compare.Result, keep func(int) bool) error
 func WriteNets(w io.Writer, r *compare.Result, keep func(int) bool) error {
 	cw := csv.NewWriter(w)
 	if err := cw.Write([]string{"net_a", "net_b", "method", "port", "global", "ground", "pins_a", "pins_b", "ctotal_a", "ctotal_b", "aliases_a",
-		"rtotal_a", "rtotal_b", "rcount_a", "rcount_b", "r_outside", "r_waived"}); err != nil {
+		"rtotal_a", "rtotal_b", "rcount_a", "rcount_b", "r_outside", "r_waived", "group"}); err != nil {
 		return err
 	}
 	for i := range r.Nets {
@@ -188,7 +196,7 @@ func WriteNets(w io.Writer, r *compare.Result, keep func(int) bool) error {
 		n := &r.Nets[i]
 		if err := cw.Write([]string{n.A, n.B, string(n.Method), boolText(n.Port), boolText(n.Global), boolText(n.Ground),
 			strconv.Itoa(n.PinsA), strconv.Itoa(n.PinsB), num(n.CTotalA), num(n.CTotalB), strings.Join(n.Aliases, ";"),
-			num(n.RTotalA), num(n.RTotalB), strconv.FormatInt(n.RCountA, 10), strconv.FormatInt(n.RCountB, 10), boolText(n.ROutside), boolText(n.RWaived)}); err != nil {
+			num(n.RTotalA), num(n.RTotalB), strconv.FormatInt(n.RCountA, 10), strconv.FormatInt(n.RCountB, 10), boolText(n.ROutside), boolText(n.RWaived), groupText(n.Group)}); err != nil {
 			return err
 		}
 	}
