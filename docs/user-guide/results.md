@@ -147,7 +147,7 @@ the summary has an *Ambiguous* line, the rows have an `interchangeable` badge,
 and the detail panel gives the size of the group. A difference shown on such a
 row is real, but it may belong to any member of the group.
 
-`group>0 status:identical,mismatch,conn,a-only,b-only` lists all these
+`group>0 status:identical,mismatch,conn,a-only,b-only,waived` lists all these
 devices, `group>0` the nets in *Net mapping*, and `group:3` one group.
 
 To decide a group, give nvn one fixed point: port names

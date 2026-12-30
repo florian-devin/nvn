@@ -1,5 +1,11 @@
 package match
 
+import (
+	"slices"
+
+	"github.com/florian-devin/nvn/internal/classify"
+)
+
 // Interchangeable groups (REQ-CMP-058): the devices or nets of a side that
 // nothing tells apart, so that the pairs made among them are one choice
 // among equals. They are the classes of a stable partition of each side
@@ -49,7 +55,21 @@ func (m *matcher) groups(r *Result, opened []open) {
 		isOpen[o.v] = true
 	}
 	m.ties.marks = [2][]uint64{}
-	marks := m.makeMarks(fineMark, func(v int32) bool { return isOpen[v] })
+	var ends endMarks
+	marks := m.makeMarks(fineMark, func(v int32) bool {
+		// The ends of a MOS that is not open still tell its nets apart.
+		return isOpen[v] || classify.IsMOS(m.device(v).Kind)
+	}, &ends)
+	m.markEdges(&ends)
+	// What is known around an open vertex: refinement only follows the
+	// others from now on.
+	for _, o := range opened {
+		for _, e := range m.adj[m.adjStart[o.v]:m.adjStart[o.v+1]] {
+			if !isOpen[e.to] {
+				marks[o.v] += splitmix(splitmix(uint64(e.to)) ^ e.mix)
+			}
+		}
+	}
 	split := 0 // opened[:split] is side A
 	for split < len(opened) && m.isA(opened[split].v) {
 		split++
@@ -137,6 +157,38 @@ func (m *matcher) groups(r *Result, opened []open) {
 		set(o.v, id[root])
 		if p := m.partner[o.v]; p >= 0 && !isOpen[p] {
 			set(p, id[root])
+		}
+	}
+}
+
+// markEdges labels the drain and source edges with the parameters of that end
+// too (ad, ps, ...), so that refinement sees which net they are on.
+func (m *matcher) markEdges(ends *endMarks) {
+	if ends.drain == nil {
+		return
+	}
+	// The edges of a net are in the order of the devices and of their pins
+	// (see build).
+	fill := slices.Clone(m.adjStart[:len(m.cls)])
+	for v := range int32(len(m.cls)) {
+		if m.isNet(v) {
+			continue
+		}
+		at := m.adjStart[v]
+		for _, p := range m.device(v).Pins {
+			if p.Net < 0 {
+				continue
+			}
+			e := &m.adj[at]
+			at++
+			switch p.Role {
+			case "d":
+				e.mix = splitmix(e.mix^ends.drain[v]) | 1
+			case "s":
+				e.mix = splitmix(e.mix^ends.source[v]) | 1
+			}
+			m.adj[fill[e.to]].mix = e.mix
+			fill[e.to]++
 		}
 	}
 }

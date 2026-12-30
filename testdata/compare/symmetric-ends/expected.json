@@ -194,11 +194,6 @@
       "heuristic_pairs": 0,
       "edge_visits": 22
     },
-    "interchangeable": {
-      "groups": 1,
-      "devices": 0,
-      "nets": 2
-    },
     "scope": [],
     "a": {
       "elaboration": {
@@ -259,12 +254,6 @@
     }
   },
   "diagnostics": [
-    {
-      "code": "CMP-I-INTERCHANGEABLE",
-      "severity": "info",
-      "side": "",
-      "message": "1 group of devices or nets that nothing tells apart: the pairs made inside a group are arbitrary"
-    },
     {
       "code": "LIB-I-MODE",
       "severity": "info",
@@ -411,8 +400,7 @@
       "rtotal_a": 0,
       "rtotal_b": 0,
       "rcount_a": 0,
-      "rcount_b": 0,
-      "group": 1
+      "rcount_b": 0
     },
     {
       "net_a": "n1",
@@ -425,8 +413,7 @@
       "rtotal_a": 0,
       "rtotal_b": 0,
       "rcount_a": 0,
-      "rcount_b": 0,
-      "group": 1
+      "rcount_b": 0
     }
   ],
   "capacitance": [],

@@ -2,6 +2,7 @@ package match
 
 import (
 	"fmt"
+	"maps"
 	"math/rand"
 	"slices"
 	"testing"
@@ -88,6 +89,19 @@ func TestGroups(t *testing.T) {
 	if len(res.Groups) != 3 || res.Groups[0] != (Group{2, 2}) {
 		t.Errorf("changed branch: groups %v", res.Groups)
 	}
+	// Sizes tell the devices of a side apart also when the other side has
+	// nothing to compare them with: a branch or a kind of device is missing.
+	two := append(branch(0, 1), branch(1, 3)...)
+	if res = groupsOf(two, renamed(branch(1, 3), r), Options{}); len(res.Groups) != 0 {
+		t.Errorf("missing branch of another size: groups %v", res.Groups)
+	}
+	loads := append(append(branch(0, 1), branch(1, 1)...),
+		dev{"R0", "res", "r", []string{"p=m0", "n=0"}, map[string]float64{"r": 1}},
+		dev{"R1", "res", "r", []string{"p=m1", "n=0"}, map[string]float64{"r": 2}})
+	res = groupsOf(loads, renamed(loads[:4], r), Options{})
+	if res.DevGroupA != nil && res.DevGroupA[4] != 0 {
+		t.Errorf("missing resistors of two sizes: groups %v", res.DevGroupA)
+	}
 	// No pair is made: nothing is ambiguous.
 	if res = groupsOf(branches, []dev{{"R1", "res", "r", []string{"p=x", "n=0"}, nil}}, Options{}); len(res.Groups) != 0 {
 		t.Errorf("nothing paired: groups %v", res.Groups)
@@ -128,12 +142,24 @@ func sorted(gs []Group) []Group {
 func orbits(d *elab.Design) (dev, net []int32) {
 	nd, nn := len(d.Devices), len(d.Nets)
 	df, nf := newForest(nd), newForest(nn)
-	same := func(x, y *elab.Device) bool {
+	// value is a parameter seen from the other end when swap is set.
+	value := func(d *elab.Device, name string, swap bool) float64 {
+		if swap && (name == "ad" || name == "as") {
+			name = map[string]string{"ad": "as", "as": "ad"}[name]
+		}
+		for i := range d.Params {
+			if d.Params[i].Name == name {
+				return d.Params[i].Value.Num
+			}
+		}
+		return -1
+	}
+	same := func(x, y *elab.Device, swap bool) bool {
 		if Label(x, true) != Label(y, true) || len(x.Params) != len(y.Params) {
 			return false
 		}
 		for i := range x.Params {
-			if x.Params[i].Value.Num != y.Params[i].Value.Num {
+			if x.Params[i].Value.Num != value(y, x.Params[i].Name, swap) {
 				return false
 			}
 		}
@@ -162,12 +188,15 @@ func orbits(d *elab.Design) (dev, net []int32) {
 		x := &d.Devices[v]
 		for w := range nd {
 			y := &d.Devices[w]
-			if devUsed[w] || !same(x, y) || i == 0 && w != int(devTo[v]) {
+			if devUsed[w] || i == 0 && w != int(devTo[v]) {
 				continue
 			}
 			for _, swap := range []bool{false, true} {
 				if i == 0 && w == v && !swap {
 					continue // a symmetry that only turns the device over
+				}
+				if !same(x, y, swap) {
+					continue
 				}
 				var set []elab.NetID
 				ok := true
@@ -244,60 +273,121 @@ func orbits(d *elab.Design) (dev, net []int32) {
 	return df, nf
 }
 
-// On random small circuits, the groups of a comparison with a renamed copy
-// are exactly the devices and nets that a symmetry of the circuit exchanges.
+// randomBlocks draws copies of one or two random blocks, on shared nets.
+func randomBlocks(r *rand.Rand, areas bool) []dev {
+	var devs []dev
+	for b := range 1 + r.Intn(2) {
+		var block [][3]int
+		nets := 2 + r.Intn(3)
+		for range 1 + r.Intn(3) {
+			block = append(block, [3]int{r.Intn(nets + 2), r.Intn(nets + 2), r.Intn(nets + 2)})
+		}
+		for c := range 1 + r.Intn(3) {
+			for i, x := range block {
+				n := func(k int) string {
+					switch {
+					case k == nets:
+						return "0"
+					case k > nets:
+						return "s"
+					}
+					return fmt.Sprintf("n%d_%d_%d", b, c, k)
+				}
+				d := nmos(fmt.Sprintf("M%d_%d_%d", b, c, i), n(x[0]), n(x[1]), n(x[2]), float64(1+i%2))
+				if areas {
+					d.params["ad"], d.params["as"] = float64(1+r.Intn(2)), float64(1+r.Intn(2))
+				}
+				devs = append(devs, d)
+			}
+		}
+	}
+	return devs
+}
+
+// On random small circuits, the groups are exactly the devices and nets that
+// the symmetries of the two sides exchange, the classes of A and B being
+// linked by the pairs. B is a renamed copy, or lacks a device, or has one of
+// another size.
 //
 // Covers: REQ-CMP-058
 func TestGroupsAreSymmetries(t *testing.T) {
-	grouped := 0
-	for seed := range int64(400) {
-		r := rand.New(rand.NewSource(seed))
-		var devs []dev
-		// A few copies of random blocks, on shared nets.
-		for b := range 1 + r.Intn(2) {
-			var block [][3]int
-			nets := 2 + r.Intn(3)
-			for range 1 + r.Intn(3) {
-				block = append(block, [3]int{r.Intn(nets + 2), r.Intn(nets + 2), r.Intn(nets + 2)})
-			}
-			for c := range 1 + r.Intn(3) {
-				for i, x := range block {
-					n := func(k int) string {
-						switch {
-						case k == nets:
-							return "0"
-						case k > nets:
-							return "s"
+	for _, areas := range []bool{false, true} {
+		for change, kind := range []string{"copy", "removed", "resized"} {
+			grouped := 0
+			for seed := range int64(300) {
+				r := rand.New(rand.NewSource(seed))
+				devs := randomBlocks(r, areas)
+				other := renamed(devs, r)
+				k := r.Intn(len(other))
+				switch change {
+				case 1:
+					other = slices.Delete(other, k, k+1)
+				case 2:
+					other[k].params = maps.Clone(other[k].params)
+					other[k].params["w"] = 7
+				}
+				a, b := design(ir.SideA, devs), design(ir.SideB, other)
+				res := groupsOf(devs, other, Options{})
+				da, na := orbits(a)
+				db, nb := orbits(b)
+				check := func(what string, fa, fb forest, partner, ga, gb []int32) {
+					n := int32(len(fa))
+					f := newForest(len(fa) + len(fb))
+					paired := make([]bool, len(f))
+					for i := range fa {
+						f.union(int32(i), fa.find(int32(i)))
+					}
+					for i := range fb {
+						f.union(n+int32(i), n+fb.find(int32(i)))
+					}
+					for i, p := range partner {
+						if p >= 0 {
+							f.union(int32(i), n+p)
 						}
-						return fmt.Sprintf("n%d_%d_%d", b, c, k)
 					}
-					devs = append(devs, nmos(fmt.Sprintf("M%d_%d_%d", b, c, i), n(x[0]), n(x[1]), n(x[2]), float64(1+i%2)))
+					var count [2][]int
+					count[0], count[1] = make([]int, len(f)), make([]int, len(f))
+					for i := range f {
+						root := f.find(int32(i))
+						if int32(i) < n {
+							count[0][root]++
+							paired[root] = paired[root] || partner[i] >= 0
+						} else {
+							count[1][root]++
+						}
+					}
+					id := map[int32]int32{}
+					for i := range f {
+						root := f.find(int32(i))
+						g := at(gb, int32(i)-n)
+						if int32(i) < n {
+							g = at(ga, int32(i))
+						}
+						want := paired[root] && max(count[0][root], count[1][root]) > 1
+						first, seen := id[root]
+						if want != (g > 0) || seen && first != g {
+							t.Errorf("%s, areas %v, seed %d: %s %d of %d: in a group: %v, groups %v %v", kind, areas, seed, what, i, n, want, ga, gb)
+							return
+						}
+						id[root] = g
+						if want {
+							grouped++
+						}
+					}
+					used := map[int32]bool{}
+					for _, g := range id {
+						if g > 0 && used[g] {
+							t.Errorf("%s, areas %v, seed %d: %s: group %d joins two", kind, areas, seed, what, g)
+						}
+						used[g] = true
+					}
 				}
+				check("device", da, db, res.DevA, res.DevGroupA, res.DevGroupB)
+				check("net", na, nb, res.NetA, res.NetGroupA, res.NetGroupB)
+			}
+			if grouped < 500 {
+				t.Errorf("%s, areas %v: only %d devices and nets in groups: the test proves little", kind, areas, grouped)
 			}
 		}
-		a := design(ir.SideA, devs)
-		res := groupsOf(devs, renamed(devs, r), Options{})
-		df, nf := orbits(a)
-		check := func(what string, f forest, group []int32, name func(i int) string) {
-			for i := range f {
-				alone := true
-				for j := range f {
-					same := i != j && f.find(int32(i)) == f.find(int32(j))
-					alone = alone && !same
-					if i != j && same != (at(group, int32(i)) > 0 && at(group, int32(i)) == at(group, int32(j))) {
-						t.Errorf("seed %d: %s %s and %s: interchangeable %v, groups %v", seed, what, name(i), name(j), same, group)
-						return
-					}
-				}
-				if !alone {
-					grouped++
-				}
-			}
-		}
-		check("devices", df, res.DevGroupA, func(i int) string { return a.Devices[i].Path })
-		check("nets", nf, res.NetGroupA, func(i int) string { return a.Nets[i].Name })
-	}
-	if grouped < 1000 {
-		t.Errorf("only %d devices and nets in groups: the test proves little", grouped)
 	}
 }

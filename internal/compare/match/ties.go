@@ -130,7 +130,7 @@ func (m *matcher) sizeMarks(level int) []uint64 {
 		m.ties.marks[level] = m.makeMarks([]float64{coarseMark, fineMark}[level], func(v int32) bool {
 			// The ends of a paired MOS still tell its nets apart.
 			return m.partner[v] < 0 || classify.IsMOS(m.device(v).Kind)
-		})
+		}, nil)
 	}
 	return m.ties.marks[level]
 }
@@ -152,9 +152,16 @@ func keyOf(v *ir.Value) valueKey {
 	return valueKey{text: "\x00" + reduce.Text(*v)}
 }
 
+// endMarks are the marks of the drain and of the source of each MOS device;
+// nil when no device has such parameters.
+type endMarks struct{ drain, source []uint64 }
+
 // makeMarks makes the size marks of the devices that keep selects, and of
-// the nets on their drains and sources.
-func (m *matcher) makeMarks(step float64, keep func(v int32) bool) []uint64 {
+// the nets on their drains and sources. The marks are for comparing
+// the two sides, and what only one of them has is left out, unless ends is
+// set: they then tell the vertices of each side apart, whatever the other side
+// has. The marks of the drains and sources then go to ends, not to the nets.
+func (m *matcher) makeMarks(step float64, keep func(v int32) bool, ends *endMarks) []uint64 {
 	marks := make([]uint64, len(m.cls))
 	groups := map[uint64][]int32{}
 	var order []uint64
@@ -169,19 +176,19 @@ func (m *matcher) makeMarks(step float64, keep func(v int32) bool) []uint64 {
 		groups[l] = append(groups[l], v)
 	}
 	for _, l := range order {
-		m.markGroup(groups[l], step, marks)
+		m.markGroup(groups[l], step, ends, marks)
 	}
 	return marks
 }
 
 // markGroup adds the marks of the devices of one label, and of the nets on
 // their drains and sources.
-func (m *matcher) markGroup(vs []int32, step float64, marks []uint64) {
+func (m *matcher) markGroup(vs []int32, step float64, ends *endMarks, marks []uint64) {
 	at, _ := slices.BinarySearchFunc(vs, m.nda, func(v, first int32) int { return cmp.Compare(v, first) })
-	if at == 0 || at == len(vs) {
+	if ends == nil && (at == 0 || at == len(vs)) {
 		return
 	}
-	modelA, modelB := m.device(vs[0]).Model, m.device(vs[at]).Model
+	modelA, modelB := m.device(vs[0]).Model, m.device(vs[min(at, len(vs)-1)]).Model
 	kind := m.device(vs[0]).Kind
 	// The compared parameters, with the sides that have them and the values.
 	// Those of the drain and of the source share theirs: which is which
@@ -222,7 +229,7 @@ func (m *matcher) markGroup(vs []int32, step float64, marks []uint64) {
 		if m.o.Default != nil {
 			def, ok = m.o.Default(kind, n)
 		}
-		if p.sides != 3 && !ok {
+		if p.sides != 3 && !ok && ends == nil {
 			continue // a parameter that one side does not write
 		}
 		if ok {
@@ -246,12 +253,12 @@ func (m *matcher) markGroup(vs []int32, step float64, marks []uint64) {
 		}
 		return missing[shared]
 	}
-	var own, ends []string
+	var own, sided []string
 	for _, n := range names {
 		if normalize.SwapEnds(n) == n {
 			own = append(own, n)
 		} else {
-			ends = append(ends, n)
+			sided = append(sided, n)
 		}
 	}
 	for _, v := range vs {
@@ -260,13 +267,21 @@ func (m *matcher) markGroup(vs []int32, step float64, marks []uint64) {
 		for _, n := range own {
 			h = splitmix(h ^ value(d, n, n))
 		}
-		if len(ends) > 0 {
+		if len(sided) > 0 {
 			var drain, source uint64
-			for _, n := range ends { // ad, nrd, pd: before as, nrs, ps
+			for _, n := range sided { // ad, nrd, pd: before as, nrs, ps
 				drain = splitmix(drain ^ value(d, n, n))
 				source = splitmix(source ^ value(d, normalize.SwapEnds(n), n))
 			}
 			h += splitmix(drain) + splitmix(source)
+			if ends != nil {
+				if ends.drain == nil {
+					ends.drain, ends.source = make([]uint64, len(marks)), make([]uint64, len(marks))
+				}
+				ends.drain[v], ends.source[v] = drain, source
+				marks[v] = h
+				continue
+			}
 			nd, ns := m.ends(v)
 			if nd >= 0 {
 				marks[nd] += splitmix(m.label[v] ^ drain)

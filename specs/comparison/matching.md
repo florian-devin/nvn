@@ -280,8 +280,10 @@ of B" would be wrong.
    candidates. When there is none, the work ends here.
 2. They are split, each side alone, by what decides without choosing: shapes
    and sizes ([telling ties apart](#telling-ties-apart), values within 1e-6
-   count as one), models, and pairs with equal names. Refinement resumes
-   after each split.
+   count as one), models, and pairs with equal names. All compared
+   parameters of the side count, also when the other side has no such device
+   or does not write them, and the drain and source parameters count with the
+   net that they are on. Refinement resumes after each split.
 3. They are split by the part of the circuit that they are in: two rings of
    different lengths are not interchangeable. The parts are what stays
    connected without the classes of one vertex, then of at most 2, 4, 8, …
