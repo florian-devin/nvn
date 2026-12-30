@@ -44,6 +44,10 @@ takes the space otherwise).
 - Default sort: status (`conn`, `mismatch`, `a-only`, `b-only`, `waived`,
   `identical`), then `delta` descending. Headers Status, Type, Instance and
   Difference are sortable.
+- A device in an [interchangeable group](../../comparison/matching.md#interchangeable-groups)
+  has an `interchangeable` outline badge in the Difference column. When there
+  are some, the footer has a button *Interchangeable: 128* that lists them,
+  identical pairs included (`group>0 status:…`).
 - Selected row: `--bg-selected` and inset 3 px accent bar.
 - Footer: "Showing 1–100 of 60 differences" and *Previous* / *Next*. Page size
   100 (50/100/250 in settings).

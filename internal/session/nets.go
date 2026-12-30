@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/florian-devin/nvn/internal/compare"
+	"github.com/florian-devin/nvn/internal/compare/diff"
 	"github.com/florian-devin/nvn/internal/compare/match"
 	"github.com/florian-devin/nvn/internal/elab"
 	"github.com/florian-devin/nvn/internal/parallel"
@@ -296,6 +297,7 @@ func fillNetView(nv *netView, res *compare.Result, pool *parallel.Pool, fold boo
 		"rdelta": func(i int, _ query.Side, y func(float64) bool) bool {
 			return y(math.Abs(compare.ResDelta(rows[i].RTotalA, rows[i].RTotalB)))
 		},
+		"group": func(i int, _ query.Side, y func(float64) bool) bool { return y(float64(rows[i].Group)) },
 		"subnodes": func(i int, _ query.Side, y func(float64) bool) bool {
 			return y(float64(len(aliases(i, 0)) + len(aliases(i, 1))))
 		},
@@ -416,7 +418,7 @@ func netAPIRow(i int, x *compare.NetRow, method string) api.NetRow {
 	out := api.NetRow{ID: i, A: x.A, B: x.B, Method: method, Port: x.Port, Global: x.Global, Ground: x.Ground,
 		PinsA: x.PinsA, PinsB: x.PinsB, CTotalA: x.CTotalA, CTotalB: x.CTotalB, Delta: netDelta(x),
 		RTotalA: x.RTotalA, RTotalB: x.RTotalB, RCountA: x.RCountA, RCountB: x.RCountB,
-		ROutside: x.ROutside, RWaived: x.RWaived, RWaivedBy: x.RWaivedBy}
+		ROutside: x.ROutside, RWaived: x.RWaived, RWaivedBy: x.RWaivedBy, Group: int(x.Group)}
 	if out.RWaivedBy == nil {
 		out.RWaivedBy = []string{}
 	}
@@ -511,7 +513,8 @@ func (s *Session) NetDetail(id string, row int) (api.NetDetail, error) {
 			d.Devices = append(d.Devices, nd)
 		}
 	}
-	d.Explanation = netExplanation(&nv.rows[row], paired, total)
+	d.Explanation = netExplanation(&nv.rows[row], paired, total) +
+		diff.Interchangeable(r.cmp.Match, nv.rows[row].Group, "nets")
 	// Largest capacitance pairs involving the net.
 	cv := s.capViewOf(r, false)
 	type hit struct {

@@ -150,8 +150,8 @@ func TestReportAndCSVShowNetResistance(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(b.String(), "\n")
-	if !strings.HasSuffix(lines[0], ",rtotal_a,rtotal_b,rcount_a,rcount_b,r_outside,r_waived") ||
-		!strings.HasSuffix(lines[1], ",4.6,5.8,4,4,true,false") || !strings.HasSuffix(lines[2], ",20,30,9,9,false,true") {
+	if !strings.HasSuffix(lines[0], ",rtotal_a,rtotal_b,rcount_a,rcount_b,r_outside,r_waived,group") ||
+		!strings.HasSuffix(lines[1], ",4.6,5.8,4,4,true,false,") || !strings.HasSuffix(lines[2], ",20,30,9,9,false,true,") {
 		t.Errorf("nets.csv:\n%s", b.String())
 	}
 }

@@ -230,6 +230,13 @@ export function NetsView({ run, view, onView, go, onError }: ViewProps) {
             value={count(sum.unpaired_b)}
             onClick={() => set({ q: setClause(q, ["method"], "method", ["unmatched"]) })}
           />
+          {run.interchangeable.nets > 0 && (
+            <StatCard
+              label={t.cards.groups}
+              value={count(run.interchangeable.nets)}
+              onClick={() => set({ q: "group>0" })}
+            />
+          )}
           {sum.resistance.compared ? (
             <StatCard
               label={t.cards.res(percent(sum.resistance.tolerance))}
@@ -379,7 +386,14 @@ function Row({
           </span>
         )}
       </td>
-      <td>{methodBadge(row.method)}</td>
+      <td>
+        {methodBadge(row.method)}
+        {row.group > 0 && (
+          <span className={styles.badges}>
+            <OutlineBadge title={strings.devices.groupHint(row.group)}>{strings.devices.group}</OutlineBadge>
+          </span>
+        )}
+      </td>
       <td className={styles.mono}>
         {row.pins_a} / {row.pins_b}
       </td>

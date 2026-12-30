@@ -521,6 +521,9 @@ func printSummary(t term, version string, a resources.Allocation, c *compare.Com
 		dc.ByStatus[diff.AOnly], dc.ByStatus[diff.BOnly], waived))
 	nc := sum.Nets
 	t.line(fmt.Sprintf("Nets         %d paired; unmatched: %d in A, %d in B", nc.Paired, nc.UnpairedA, nc.UnpairedB))
+	if g := sum.Interchangeable; g.Groups > 0 {
+		t.line(fmt.Sprintf("Ambiguous    %d devices and %d nets in %d interchangeable groups: the pairs inside a group are arbitrary", g.Devices, g.Nets, g.Groups))
+	}
 	cs := sum.Capacitance
 	t.line(fmt.Sprintf("Capacitance  %d net pairs, %d outside ±%s; total %sF → %sF", cs.Pairs, cs.Outside,
 		pct(r.Options.CapTolerance), units.Format(cs.TotalA), units.Format(cs.TotalB)))

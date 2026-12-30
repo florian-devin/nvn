@@ -40,7 +40,7 @@ func design(side ir.Side, devs []dev, ports ...string) *elab.Design {
 		for _, p := range x.pins {
 			e.Pins = append(e.Pins, elab.Pin{Role: p[:1], Net: net(p[2:])})
 		}
-		for _, k := range []string{"l", "r", "w"} {
+		for _, k := range []string{"ad", "as", "l", "r", "w"} {
 			if v, ok := x.params[k]; ok {
 				e.Params = append(e.Params, elab.Param{Name: k, Value: ir.Value{Num: v, IsNum: true}})
 			}

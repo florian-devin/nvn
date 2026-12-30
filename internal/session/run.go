@@ -776,6 +776,7 @@ func (s *Session) RunSummary(id string) (api.RunSummary, error) {
 	}
 	out.CapsA, out.CapsB = int(sum.Capacitance.CapsA), int(sum.Capacitance.CapsB)
 	out.NetsPaired, out.NetsUnpairedA, out.NetsUnpairedB = sum.Nets.Paired, sum.Nets.UnpairedA, sum.Nets.UnpairedB
+	out.Interchangeable = api.GroupCounts(sum.Interchangeable)
 	if ss := sum.Settings; ss != nil {
 		out.SettingsCompared, out.SettingsDiffer = ss.Compared, ss.Differences
 	}

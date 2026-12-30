@@ -47,6 +47,7 @@ func DeviceSchema(params map[string]bool) *Schema {
 		&Field{Name: "absdelta", Type: Number, Arg: true, Doc: "absolute difference of one parameter"},
 		&Field{Name: "merged", Type: Number, Sided: true, Doc: "number of origin elements"},
 		&Field{Name: "method", Type: Enum, Values: Methods, Doc: "pairing method"},
+		&Field{Name: "group", Type: Number, Doc: "interchangeable group; group>0 lists the devices that nothing tells apart"},
 		&Field{Name: "waived", Type: Bool, Doc: "covered by a waiver"},
 		&Field{Name: "modelchanged", Type: Bool, Doc: "the model cards of the pair differ"},
 	)
@@ -133,7 +134,8 @@ func NetSchema() *Schema {
 	fields = append(fields, sidedNumber("rtotal", "total parasitic resistance of the net")...)
 	fields = append(fields, &Field{Name: "rdelta", Type: Number, Doc: "relative change of the total resistance"},
 		&Field{Name: "routside", Type: Bool, Doc: "total resistance outside tolerance"})
-	fields = append(fields, &Field{Name: "subnodes", Type: Number, Doc: "sub-nodes and aliases folded into the net"})
+	fields = append(fields, &Field{Name: "subnodes", Type: Number, Doc: "sub-nodes and aliases folded into the net"},
+		&Field{Name: "group", Type: Number, Doc: "interchangeable group; group>0 lists the nets that nothing tells apart"})
 	return &Schema{Name: "nets", Fields: fields}
 }
 

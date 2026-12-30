@@ -122,6 +122,7 @@ export const DetailPanel = forwardRef<HTMLElement, DetailPanelProps>(function De
                     </LinkButton>
                   </>
                 )}
+                {row.group > 0 && <> {strings.devices.groupHint(row.group)}.</>}
               </>
             ) : (
               <>

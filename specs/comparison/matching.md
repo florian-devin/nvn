@@ -262,6 +262,52 @@ gives its position but its length and its own differences, and its devices may
 be paired with a neighbouring part. A device resized to exactly the size of
 another device of the same structure may be exchanged with it.
 
+### Interchangeable groups
+
+A pair chosen among look-alike candidates is as good as another one: the
+rows of a memory compared without its port names can be exchanged, and the
+result shows no difference. Reading such a pair as "this row of A is that row
+of B" would be wrong.
+
+- **REQ-CMP-058** nvn MUST report the devices and nets that nothing tells
+  apart, by **interchangeable groups**. A device or net of a side is in the
+  same group as another one when an exchange of the two, along with what is
+  around them, leaves that side unchanged: same connections, same models, same
+  compared parameters. Reporting them MUST NOT change the pairs, the
+  differences, the verdict or the exit code.
+
+1. The classes that refinement leaves before the first choice are the
+   candidates. When there is none, the work ends here.
+2. They are split, each side alone, by what decides without choosing: shapes
+   and sizes ([telling ties apart](#telling-ties-apart), values within 1e-6
+   count as one), models, and pairs with equal names. All compared
+   parameters of the side count, also when the other side has no such device
+   or does not write them, and the drain and source parameters count with the
+   net that they are on. Refinement resumes after each split.
+3. They are split by the part of the circuit that they are in: two rings of
+   different lengths are not interchangeable. The parts are what stays
+   connected without the classes of one vertex, then of at most 2, 4, 8, …
+4. The classes of A and of B that a pair links are one group. A device of A
+   may thus be in a group because its partner has look-alikes in B: of four
+   equal rows, one of which lost a device in B, any row of A can be the
+   damaged one. Unpaired members count too: which one has no partner is as
+   arbitrary. A group without any pair is not reported.
+
+Each device row and net row carries the number of its group (`group`, from 1),
+and its explanation says how many others there are. The summary counts the
+groups and the rows in them, `CMP-I-INTERCHANGEABLE` says it in the
+diagnostics, and `group>0` or `group:3` lists them
+([query language](../filtering/query-language.md)). To decide a group, anchor
+one of its members: keep the port names, or give a `net_map` or `device_map`
+entry.
+
+Limits: a pair outside any group is not proven right; around a difference it
+may still be a guess (`tie-break`, `partial`, `vote`). Equal names count as a
+proof, even when they are equal by chance. Capacitance and resistance folded
+into nets do not take part in matching: nets that only they tell apart are in
+a group. In rare, very regular circuits the procedure may put in one group
+devices that no exchange maps to each other.
+
 ### Tie-breaking order
 
 1. More already-paired neighbours in common.
@@ -371,6 +417,13 @@ both sides (A and B vertices together), so that a colour is a class and
   paired. An exploration stops after 512 device pairs or 4 contradictions;
   those that must meet no difference have a total budget proportional to the
   circuit.
+- Interchangeable groups (`groups.go`) reuse the partition: the vertices of
+  the classes that have several vertices of one side when refinement is first
+  stable are listed, and only those are refined again after matching, the two
+  sides in parallel. A comparison that names or connections decide pays
+  nothing. An SRAM of 200,000 MOS without any known port, where nearly
+  everything is interchangeable, takes about 15 % more time and 10 % more
+  memory.
 - Clues (`evidence.go`) are kept for the unpaired nets of at most 1024 pins,
   and updated only next to new pairs, in parallel. Paired nets with more pins
   than that give none. The clues of a net are indexed one by one and as a

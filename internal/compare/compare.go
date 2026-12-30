@@ -194,10 +194,22 @@ func Run(a, b *ir.Netlist, o Options, env Env) *Compare {
 		c.Cancelled = true
 		return c
 	}
+	c.matchDiags()
+	return c
+}
+
+// matchDiags reports what matching could not decide.
+func (c *Compare) matchDiags() {
 	if h := c.Match.Stats.Heuristic; h > 0 {
 		c.Diags.Addf("CMP-W-PARTIAL-MATCH", nil, "%d device pairs depend on tie-breaking or partial matching", h)
 	}
-	return c
+	if n := len(c.Match.Groups); n > 0 {
+		s := "s"
+		if n == 1 {
+			s = ""
+		}
+		c.Diags.Addf("CMP-I-INTERCHANGEABLE", nil, "%d group%s of devices or nets that nothing tells apart: the pairs made inside a group are arbitrary", n, s)
+	}
 }
 
 // clipList joins names, at most n of them.
@@ -440,6 +452,9 @@ type DeviceRow struct {
 	// Section is the library section of a device of a macro-model
 	// subcircuit in a library comparison (REQ-CMP-087).
 	Section string `json:"section,omitempty"`
+	// Group is the interchangeable group of the row, from 1; 0 for none
+	// (REQ-CMP-058).
+	Group int32 `json:"group,omitempty"`
 	// DeviceMapEntry is the device_map entry, as written, that made a
 	// manual pair (method manual); it may differ from the row's paths
 	// (case, separators, merged element).
@@ -472,6 +487,9 @@ type NetRow struct {
 	ROutside  bool     `json:"r_outside,omitempty"`
 	RWaived   bool     `json:"r_waived,omitempty"`
 	RWaivedBy []string `json:"r_waived_by,omitempty"`
+	// Group is the interchangeable group of the row, from 1; 0 for none
+	// (REQ-CMP-058).
+	Group int32 `json:"group,omitempty"`
 }
 
 // SubcktRow is a row of the Subcircuits view in flatten mode: one
@@ -493,9 +511,12 @@ type Summary struct {
 	Capacitance CapSummary   `json:"capacitance"`
 	Resistance  ResSummary   `json:"resistance"`
 	Matching    match.Stats  `json:"matching"`
-	Scope       []ScopeRule  `json:"scope"`
-	SidesA      SideSummary  `json:"a"`
-	SidesB      SideSummary  `json:"b"`
+	// Interchangeable counts the rows whose pairing is one choice among
+	// equals (REQ-CMP-058); it is left out when there is none.
+	Interchangeable GroupCounts `json:"interchangeable,omitzero"`
+	Scope           []ScopeRule `json:"scope"`
+	SidesA          SideSummary `json:"a"`
+	SidesB          SideSummary `json:"b"`
 	// Settings counts the settings rows (netlist mode).
 	Settings *SettingsSummary `json:"settings,omitempty"`
 }
@@ -508,6 +529,14 @@ type DeviceCounts struct {
 	DevicesA int            `json:"devices_a"`
 	DevicesB int            `json:"devices_b"`
 	ByMethod map[string]int `json:"by_method"`
+}
+
+// GroupCounts counts the interchangeable groups, and the device and net
+// rows in them.
+type GroupCounts struct {
+	Groups  int `json:"groups"`
+	Devices int `json:"devices"`
+	Nets    int `json:"nets"`
 }
 
 // NetCounts counts nets.
@@ -757,7 +786,7 @@ func (c *Compare) Classify(version string) *Result {
 			if cardDiffs != nil && ia >= 0 && ib >= 0 {
 				c.applyCards(&row.Row, a.Devices[ia].Card, b.Devices[ib].Card, cardDiffs)
 			}
-			row.ID = k
+			row.ID, row.Group = k, m.DevGroup(ia, ib)
 			row.UnderlyingStatus = row.Status
 			rows[k] = row
 		}
@@ -770,6 +799,12 @@ func (c *Compare) Classify(version string) *Result {
 		}
 		if row.A != nil && row.B != nil {
 			counts.Matched++
+		}
+	}
+	r.Summary.Interchangeable.Groups = len(m.Groups)
+	for i := range rows {
+		if rows[i].Group > 0 {
+			r.Summary.Interchangeable.Devices++
 		}
 	}
 	counts.Total = len(r.Devices)
@@ -880,6 +915,9 @@ func (c *Compare) nets(r *Result, totals [2][]float64) {
 		} else {
 			nc.UnpairedA++
 		}
+		if row.Group = m.NetGroup(int32(i), m.NetA[i]); row.Group > 0 {
+			r.Summary.Interchangeable.Nets++
+		}
 		r.Nets = append(r.Nets, row)
 	}
 	for j := range b.Nets {
@@ -892,7 +930,11 @@ func (c *Compare) nets(r *Result, totals [2][]float64) {
 			continue
 		}
 		nc.UnpairedB++
-		r.Nets = append(r.Nets, NetRow{B: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsB: pb[j], CTotalB: totals[1][j],
+		group := m.NetGroup(-1, int32(j))
+		if group > 0 {
+			r.Summary.Interchangeable.Nets++
+		}
+		r.Nets = append(r.Nets, NetRow{Group: group, B: n.Name, Port: n.Port, Global: n.Global, Ground: n.Ground, PinsB: pb[j], CTotalB: totals[1][j],
 			RTotalB: n.Res.Float64(), RCountB: n.ResCount})
 	}
 	r.Summary.Nets = nc

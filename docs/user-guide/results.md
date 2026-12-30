@@ -138,6 +138,21 @@ name); a `cap` target covers one net pair (`a = ["BL", "BLB"]`). An
 parameter by its A name (B name for a setting only in B), with an
 optional `expect`: `target = { kind = "option", a = "reltol" }`.
 
+## Interchangeable devices and nets
+
+When the names differ, parts of a circuit can be exact copies of each other:
+the columns of a memory, parallel slices, the two halves of a symmetric
+stage. nvn pairs them, but another pairing would be as good. It says so:
+the summary has an *Ambiguous* line, the rows have an `interchangeable` badge,
+and the detail panel gives the size of the group. A difference shown on such a
+row is real, but it may belong to any member of the group.
+
+`group>0 status:identical,mismatch,conn,a-only,b-only,waived` lists all these
+devices, `group>0` the nets in *Net mapping*, and `group:3` one group.
+
+To decide a group, give nvn one fixed point: port names
+(`net_names = "ports"`), a net pair (`net_map`), or a device pair (below).
+
 ## Pairing devices by hand
 
 When nvn leaves a device unpaired on each side but you know they are the

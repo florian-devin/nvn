@@ -11,6 +11,7 @@ var Hints = map[string]string{
 	"ELAB-E-NO-TOP":          "name the top cell with --top-a CELL and --top-b CELL",
 	"ELAB-W-MULTI-TOP":       "name the top cell with --top-a CELL and --top-b CELL",
 	"CMP-W-PARTIAL-MATCH":    "list these pairs with: nvn query RESULT devices method:partial",
+	"CMP-I-INTERCHANGEABLE":  "list them with: nvn query RESULT devices 'group>0' (or nets); keep the names of the ports, or pair one member of a group with --set net_map=A=B or device_map=A=B",
 	"CMP-E-FLAT":             "use --set hierarchy=flatten",
 	"RES-W-MEMORY":           "run where more memory is allocated, or set --memory-limit; nvn help resources explains the limit",
 	"FLT-E-QUERY":            "nvn help fields VIEW lists the fields of the view",

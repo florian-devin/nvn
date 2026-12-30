@@ -326,7 +326,7 @@ func (c *Context) Device(ia, ib int32) Row {
 		for _, p := range b.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, B: netName(c.B, p.Net)})
 		}
-		r.Explanation = "Only in B"
+		r.Explanation = onlyIn("B", c.M, c.M.DevGroup(-1, ib))
 		return r
 	case b == nil:
 		r.Params = c.O.Params(a, b)
@@ -334,7 +334,7 @@ func (c *Context) Device(ia, ib int32) Row {
 		for _, p := range a.Terminals() {
 			r.Terminals = append(r.Terminals, Terminal{Role: p.Role, A: netName(c.A, p.Net)})
 		}
-		r.Explanation = "Only in A"
+		r.Explanation = onlyIn("A", c.M, c.M.DevGroup(ia, -1))
 		return r
 	}
 	corr := match.Correspondence(a, b, c.partnerA)
@@ -415,7 +415,7 @@ func (c *Context) Device(ia, ib int32) Row {
 	if sigma {
 		r.Summary += fmt.Sprintf(" (%d merged)", merged)
 	}
-	r.Explanation = explain(c, ia, a, b, okPins)
+	r.Explanation = explain(c, ia, a, b, okPins) + Interchangeable(c.M, c.M.DevGroup(ia, ib), "devices")
 	if r.Status == Identical {
 		r.Terminals = nil
 	}
@@ -488,6 +488,27 @@ var methodText = map[match.Method]string{
 	match.TieBreak:   "Chosen among symmetric candidates",
 	match.Partial:    "Partially matched by connectivity",
 	match.Manual:     "Paired by hand",
+}
+
+// Interchangeable is the sentence that says that nothing tells a device or
+// net from the others of its group (REQ-CMP-058), empty without a group.
+func Interchangeable(m *match.Result, group int32, what string) string {
+	if group == 0 {
+		return ""
+	}
+	n := m.Others(group)
+	if n == 1 {
+		what = strings.TrimSuffix(what, "s")
+	}
+	return fmt.Sprintf(" Interchangeable with %d other %s (group %d): which one is paired with which is arbitrary.", n, what, group)
+}
+
+func onlyIn(side string, m *match.Result, group int32) string {
+	s := "Only in " + side
+	if group > 0 {
+		s += "." + Interchangeable(m, group, "devices")
+	}
+	return s
 }
 
 func explain(c *Context, ia int32, a, b *elab.Device, okPins int) string {

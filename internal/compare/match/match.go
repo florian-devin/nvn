@@ -90,7 +90,14 @@ type Result struct {
 	// ClosestA/ClosestB give, for each unpaired device, the most similar
 	// unpaired device of the other side (-1 when none).
 	ClosestA, ClosestB []int32
-	Stats              Stats
+	// Groups are the interchangeable groups, and the slices give the group
+	// of each device and net, from 1, or 0 for none (REQ-CMP-058). The
+	// slices may be shorter than the devices and nets: use DevGroup and
+	// NetGroup.
+	Groups               []Group
+	DevGroupA, DevGroupB []int32
+	NetGroupA, NetGroupB []int32
+	Stats                Stats
 	// Cancelled is set when Options.Cancelled stopped the matching; the
 	// result is then empty.
 	Cancelled bool
@@ -254,6 +261,7 @@ func Match(a, b *elab.Design, o Options) *Result {
 	m.build()
 	m.initial()
 	m.refine()
+	opened := m.listOpen()
 	for !m.cancelled() {
 		if m.tieBreak() > 0 {
 			continue
@@ -293,7 +301,12 @@ func Match(a, b *elab.Design, o Options) *Result {
 	if m.stop {
 		return &Result{Cancelled: true}
 	}
-	return m.result()
+	r := m.result()
+	m.groups(r, opened)
+	if m.stop {
+		return &Result{Cancelled: true}
+	}
+	return r
 }
 
 func (m *matcher) isA(v int32) bool   { return v < m.nda+m.nna }

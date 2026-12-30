@@ -320,6 +320,9 @@
         "explanation": {
           "type": "string"
         },
+        "group": {
+          "type": "integer"
+        },
         "id": {
           "type": "integer"
         },
@@ -494,6 +497,26 @@
       ],
       "type": "object"
     },
+    "compare.GroupCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "type": "integer"
+        },
+        "groups": {
+          "type": "integer"
+        },
+        "nets": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "devices",
+        "groups",
+        "nets"
+      ],
+      "type": "object"
+    },
     "compare.NetCounts": {
       "additionalProperties": false,
       "properties": {
@@ -555,6 +578,9 @@
         },
         "ground": {
           "type": "boolean"
+        },
+        "group": {
+          "type": "integer"
         },
         "method": {
           "type": "string"
@@ -1457,6 +1483,9 @@
         },
         "differences": {
           "type": "integer"
+        },
+        "interchangeable": {
+          "$ref": "#/$defs/compare.GroupCounts"
         },
         "matching": {
           "$ref": "#/$defs/match.Stats"
