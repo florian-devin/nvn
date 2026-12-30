@@ -403,6 +403,9 @@ Runs on every pull request:
 7. Benchmarks S and M against `main`; scaling tests up to 64 MB
    (temporarily lowered from 400 MB; the nightly job covers the larger sizes).
 
+When `site/` changes, the website check (`make check-site`) runs too; `main`
+is then deployed to GitHub Pages.
+
 Nightly: fuzzing (10 minutes per target), class L benchmark, scaling tests up
 to 2 GB, synthetic tests on about a million new comparisons.
 
