@@ -1,2 +1,6 @@
 # Keep third-party netlists byte-identical (checksums in manifest.toml)
 testdata/external/** -text
+
+# The website is not part of the source archive (scripts/release.sh)
+/site export-ignore
+/tools/sitecheck export-ignore

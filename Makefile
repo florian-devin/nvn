@@ -21,7 +21,7 @@ GOFLAGS_BUILD := -trimpath -ldflags "-s -w -X main.version=$(VERSION)"
 export CGO_ENABLED = 0
 
 .PHONY: all build go-build web web-deps test go-test web-test lint fmt-check vet \
-	gentypes check-gentypes check-offline reqcheck e2e release check clean runtime
+	gentypes check-gentypes check-offline check-site reqcheck e2e release check clean runtime
 
 all: build
 
@@ -73,6 +73,9 @@ check-offline:
 
 reqcheck:
 	$(GO) run ./tools/reqcheck
+
+check-site:
+	$(GO) run ./tools/sitecheck site
 
 e2e: build
 	scripts/offline-run.sh sh -c 'cd web && $(NPM) run e2e'
