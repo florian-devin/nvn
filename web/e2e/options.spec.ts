@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, startNvn, test } from "./nvn";
+import { expect, inCef, startNvn, test } from "./nvn";
 
 const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "../../testdata/compare");
 
@@ -54,6 +54,8 @@ test("Ctrl+Enter compares as soon as the status says ready", async ({ page }) =>
   const dir = `${fixtures}/settings-cross-dialect`;
   const nvn = await startNvn([`${dir}/a/top.sp`, `${dir}/b/top.scs`]);
   try {
+    // The embedded window only exists once it has opened a page (window.ts).
+    if (inCef) await page.goto(nvn.url);
     // Pressed from a mutation observer: after the text is in the page, before
     // anything else can run.
     await page.addInitScript(() => {
