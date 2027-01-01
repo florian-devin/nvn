@@ -157,8 +157,8 @@ The initial request, and where each point is addressed:
 | REQ-PAR-023 | Unevaluable expressions do not stop loading. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-024 | Per-side `scale` option and suspicious-geometry warning. | [values](../parsing/values-units-expressions.md) | M2 | Implemented |
 | REQ-PAR-025 | Known names of an expression that cannot be evaluated are replaced by their values. | [values](../parsing/values-units-expressions.md#expressions) | 1.6 | Implemented |
-| REQ-PAR-026 | User functions from `.func`, `.param f(x)` and Spectre `real`. | [values](../parsing/values-units-expressions.md#expressions) | after 1.6 | Implemented |
-| REQ-PAR-027 | Conditional blocks (`.if`, Spectre `if`), chosen per instance when they depend on the parameters of the cell. | [lexical rules](../parsing/lexical-rules.md#conditional-blocks) | after 1.6 | Implemented |
+| REQ-PAR-026 | User functions from `.func`, `.param f(x)` and Spectre `real`. | [values](../parsing/values-units-expressions.md#expressions) | 1.7 | Implemented |
+| REQ-PAR-027 | Conditional blocks (`.if`, Spectre `if`), chosen per instance when they depend on the parameters of the cell. | [lexical rules](../parsing/lexical-rules.md#conditional-blocks) | 1.7 | Implemented |
 | REQ-PAR-030 | Nodes / master split for M, D, Q, J, X. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-031 | Value vs model disambiguation for R, C, L. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-032 | Device kind from naming rules when models are missing. | [device classification](../parsing/device-classification.md) | M2 | Implemented (ambiguous names, with a logic-gate word, decided by the share of transistors since 1.1) |
@@ -168,9 +168,9 @@ The initial request, and where each point is addressed:
 | REQ-PAR-036 | PDK device wrappers become one device, never flattened. | [device classification](../parsing/device-classification.md) | M2 | Implemented |
 | REQ-PAR-037 | `pin_swap`: permutable pins of black-box cells (e.g. drain/source of an unrecognised MOS wrapper). | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
 | REQ-PAR-038 | User lists of MOS names (`nmos_cells`, `pmos_cells`) and exclusions (`not_mos_cells`); wider built-in detection. | [device classification](../parsing/device-classification.md) | 1.1 | Implemented |
-| REQ-PAR-039 | The model of a switch, a line or a MESFET is its master, not a node. | [device classification](../parsing/device-classification.md) | after 1.6 | Implemented |
+| REQ-PAR-039 | The model of a switch, a line or a MESFET is its master, not a node. | [device classification](../parsing/device-classification.md) | 1.7 | Implemented |
 | REQ-PAR-040 | Diagnostics storage bounded. | [diagnostics](../parsing/diagnostics.md) | M2 | Implemented |
-| REQ-PAR-041 | Numbers after the model of a D, Q or J: area, then the perimeter of a diode. | [device classification](../parsing/device-classification.md) | after 1.6 | Implemented |
+| REQ-PAR-041 | Numbers after the model of a D, Q or J: area, then the perimeter of a diode. | [device classification](../parsing/device-classification.md) | 1.7 | Implemented |
 | REQ-PAR-050 | Positional reads in fixed 16 MiB chunks; files never loaded whole. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-051 | Ordered merge of chunk results. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
 | REQ-PAR-052 | Same IR for any chunk size. | [chunked parsing](../parsing/chunked-parsing.md) | M2 | Implemented |
@@ -205,8 +205,8 @@ The initial request, and where each point is addressed:
 | REQ-CMP-032 | Parallel MOS merge rules. | [reduction](../comparison/reduction.md) | M4 | Implemented |
 | REQ-CMP-033 | Parasitic elements reduced while parsing, never stored. | [reduction](../comparison/reduction.md) | M3 | Implemented |
 | REQ-CMP-034 | Series MOS stack merge rules (`merge_series_mos`). | [reduction](../comparison/reduction.md#8-merge-series-mos-stacks) | 1.3 | Implemented |
-| REQ-CMP-035 | `min_cap` applies to the sum of a net pair, never to single capacitors. | [capacitance](../comparison/capacitance.md#small-net-pairs) | after 1.6 | Implemented |
-| REQ-CMP-036 | Cell by cell, an instance on one net is dropped only when its cell shows nothing more. | [reduction](../comparison/reduction.md#3-shorted-devices) | after 1.6 | Implemented |
+| REQ-CMP-035 | `min_cap` applies to the sum of a net pair, never to single capacitors. | [capacitance](../comparison/capacitance.md#small-net-pairs) | 1.7 | Implemented |
+| REQ-CMP-036 | Cell by cell, an instance on one net is dropped only when its cell shows nothing more. | [reduction](../comparison/reduction.md#3-shorted-devices) | 1.7 | Implemented |
 | REQ-CMP-040 | Anchored colour refinement procedure. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-041 | Rename/shuffle invariance. | [matching](../comparison/matching.md) | M4 | Implemented |
 | REQ-CMP-042 | Local effect of one extra device. | [matching](../comparison/matching.md) | M4 | Implemented |
@@ -214,17 +214,17 @@ The initial request, and where each point is addressed:
 | REQ-CMP-044 | `device_map` entries are anchors with method `manual`. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
 | REQ-CMP-045 | Inapplicable `device_map` entries skipped with `CMP-W-DEVICE-MAP`. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
 | REQ-CMP-046 | Manual pairs that repeat automatic pairs change nothing else. | [matching](../comparison/matching.md#manual-device-pairs) | 1.3 | Implemented |
-| REQ-CMP-047 | Mutual inductances compared by the inductors they couple. | [matching](../comparison/matching.md#mutual-inductances) | after 1.6 | Implemented |
-| REQ-CMP-048 | Ground never paired with an internal net by itself. | [matching](../comparison/matching.md#anchors) | after 1.6 | Implemented |
-| REQ-CMP-049 | Substrate nets (`$SUB=`) compared, unless a side gives none for a model. | [matching](../comparison/matching.md#substrates) | after 1.6 | Implemented |
+| REQ-CMP-047 | Mutual inductances compared by the inductors they couple. | [matching](../comparison/matching.md#mutual-inductances) | 1.7 | Implemented |
+| REQ-CMP-048 | Ground never paired with an internal net by itself. | [matching](../comparison/matching.md#anchors) | 1.7 | Implemented |
+| REQ-CMP-049 | Substrate nets (`$SUB=`) compared, unless a side gives none for a model. | [matching](../comparison/matching.md#substrates) | 1.7 | Implemented |
 | REQ-CMP-050 | Numeric equality with relative and absolute tolerance. | [parameter diff](../comparison/parameter-diff.md) | M4 | Implemented |
 | REQ-CMP-052 | Relative difference of expressions that cannot be evaluated, when independent of the undefined names. | [parameter diff](../comparison/parameter-diff.md#expressions-that-cannot-be-evaluated) | 1.1 | Implemented |
-| REQ-CMP-053 | Drain and source parameters compared per net when `d` and `s` are exchanged. | [parameter diff](../comparison/parameter-diff.md#drain-and-source-parameters) | after 1.6 | Implemented |
-| REQ-CMP-054 | Changes in regular structures stay local when all names differ. | [matching](../comparison/matching.md#extension-around-a-difference) | after 1.6 | Implemented |
-| REQ-CMP-055 | Blocks that only sizes or loops tell apart are not paired crosswise. | [matching](../comparison/matching.md#telling-ties-apart) | after 1.6 | Implemented |
-| REQ-CMP-056 | Values that only differ by the rounding of a computation are equal, at tolerance 0 too. | [parameter diff](../comparison/parameter-diff.md#numeric-comparison) | after 1.6 | Implemented |
-| REQ-CMP-057 | Nets paired by all their paired neighbours together; nets of very different sizes wait. | [matching](../comparison/matching.md#extension-around-a-difference) | after 1.6 | Implemented |
-| REQ-CMP-058 | Devices and nets that nothing tells apart reported by interchangeable groups. | [matching](../comparison/matching.md#interchangeable-groups) | after 1.6 | Implemented |
+| REQ-CMP-053 | Drain and source parameters compared per net when `d` and `s` are exchanged. | [parameter diff](../comparison/parameter-diff.md#drain-and-source-parameters) | 1.7 | Implemented |
+| REQ-CMP-054 | Changes in regular structures stay local when all names differ. | [matching](../comparison/matching.md#extension-around-a-difference) | 1.7 | Implemented |
+| REQ-CMP-055 | Blocks that only sizes or loops tell apart are not paired crosswise. | [matching](../comparison/matching.md#telling-ties-apart) | 1.7 | Implemented |
+| REQ-CMP-056 | Values that only differ by the rounding of a computation are equal, at tolerance 0 too. | [parameter diff](../comparison/parameter-diff.md#numeric-comparison) | 1.7 | Implemented |
+| REQ-CMP-057 | Nets paired by all their paired neighbours together; nets of very different sizes wait. | [matching](../comparison/matching.md#extension-around-a-difference) | 1.7 | Implemented |
+| REQ-CMP-058 | Devices and nets that nothing tells apart reported by interchangeable groups. | [matching](../comparison/matching.md#interchangeable-groups) | 1.7 | Implemented |
 | REQ-CMP-060 | Capacitance per unordered net pair. | [capacitance](../comparison/capacitance.md) | M4 | Implemented |
 | REQ-CMP-061 | Top contributors kept; full list by re-scan. | [capacitance](../comparison/capacitance.md) | M6 | Implemented (the re-scan reads the side twice; on a DSPF side, only the header and the two nets' sections since M8) |
 | REQ-CMP-062 | Exact 128-bit fixed-point capacitance sums. | [capacitance](../comparison/capacitance.md) | M3 | Implemented |
@@ -232,7 +232,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-064 | Exact 128-bit fixed-point resistance sums. | [resistance](../comparison/resistance.md#aggregation-per-side) | after 1.2 | Implemented |
 | REQ-CMP-065 | Resistance compared only when both sides have parasitic resistance; tolerance per paired net. | [resistance](../comparison/resistance.md#comparison) | after 1.2 | Implemented |
 | REQ-CMP-066 | Capacitors with values that cannot be evaluated merged, paired and compared per common factor (`3*number` → `5*number` is 3 → 5). | [capacitance](../comparison/capacitance.md#values-that-cannot-be-evaluated) | 1.6 | Implemented |
-| REQ-CMP-067 | Capacitance to a net of one side only is a difference; nets that only capacitors reach are paired by their capacitance. | [capacitance](../comparison/capacitance.md#cross-side-pairing) | after 1.6 | Implemented |
+| REQ-CMP-067 | Capacitance to a net of one side only is a difference; nets that only capacitors reach are paired by their capacitance. | [capacitance](../comparison/capacitance.md#cross-side-pairing) | 1.7 | Implemented |
 | REQ-CMP-070 | Waivers apply only while valid; stale waivers reported. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-071 | Default waiver file under `~/.local/nvn/waivers/`. | [waivers](../comparison/waivers.md) | M7 | Implemented |
 | REQ-CMP-080 | `compare_mode`: libraries chosen automatically when both sides are libraries. | [model libraries](../comparison/model-libraries.md#choosing-the-mode) | 1.2 | Implemented (`compare_mode`, `--libraries`/`--netlists`, `LIB-I-MODE` in `nvn compare`; a model file's `.subckt` counts as a macro-model wrapper only when it has parameters or a model card of its own, see [implementation notes](../comparison/model-libraries.md#implementation-notes-12-step-3); Load screen switch in step 5) |

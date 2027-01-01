@@ -18,18 +18,20 @@ Everything runs on the local machine: nvn never needs or uses internet access.
 
 ## Status
 
-The latest release is **v1.6.0**. Milestones M1 to M8 of the
-[roadmap](specs/roadmap.md) and releases 1.1 to 1.6 are delivered.
+The latest release is **v1.7.0**. Milestones M1 to M8 of the
+[roadmap](specs/roadmap.md) and releases 1.1 to 1.7 are delivered.
 The full specification lives in [`specs/`](specs/README.md).
 
 ### Implemented features
 
-Available in the latest release (v1.6.0):
+Available in the latest release (v1.7.0):
 
 - **Inputs**: one or more files, or a folder, per side; gzipped files;
   entry files of a folder discovered automatically.
 - **Dialects**: generic SPICE (ngspice-style), HSPICE, Eldo, CDL
   (`.spi`, `.cdl`), Spectre, DSPF and SPEF, detected per file.
+- **Conditions and functions**: `.if` and Spectre `if` blocks, chosen per
+  instance when they depend on its parameters, and user functions.
 - **Includes and libraries**: `.include`, `.lib` and Spectre `include`
   statements resolved, with include paths and an include tree
   (`nvn parse --tree`).
@@ -42,7 +44,8 @@ Available in the latest release (v1.6.0):
   MOS stack merging), graph-based topology matching with net-name
   anchoring, parameter differences with tolerances, capacitance per net
   pair (also for values with an undefined parameter, by common factor),
-  total parasitic resistance per net, and manual device pairs.
+  total parasitic resistance per net, manual device pairs, and groups of
+  interchangeable devices whose pairs are arbitrary.
 - **Hierarchy**: flatten mode, per-subcircuit mode, and cell-by-cell
   comparison of sides that have no top cell, including subcircuits
   defined inside other ones.
@@ -51,9 +54,10 @@ Available in the latest release (v1.6.0):
   dialects and Spectre; a difference makes `nvn compare` exit with 1
   ([spec](specs/comparison/options-and-parameters.md),
   [release note](docs/release/notes/v1.6.0.md)).
-- **Finding what drives a net (1.7, not released yet)**: `nvn trace` walks
-  back from a net through gates, custom ones included, and pass gates
-  ([spec](specs/cli/trace.md)).
+- **Finding what drives a net (1.7)**: `nvn trace` walks back from a net
+  through gates, custom ones included, and pass gates
+  ([spec](specs/cli/trace.md),
+  [release note](docs/release/notes/v1.7.0.md)).
 - **Model library comparison**: two SPICE model libraries compared
   section by section, model by model and bin by bin
   (`nvn compare --libraries`).
