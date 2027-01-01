@@ -258,11 +258,30 @@ in the [release note](../docs/release/notes/v1.6.0.md#before-you-upgrade).
 | 5 | `feat/ui-options` (done) | *Options* tab, `GET /runs/{run}/settings`, detail panel, *Mark as expected*, user guide (REQ-UI-024). | End-to-end tests in Firefox and the window. |
 | 6 | `docs/agents-settings` (done) | Agent skill (`share/nvn/agents/`, `nvn help agents`): the `settings` view, `nvn help fields settings`, `nvn parse --brief` and `--settings`, the MCP `parse` tool and its instructions, the exit code on differing settings. | Skill test green (size, valid commands and topics); `tools/gendocs` output updated. |
 
-## 1.7 — Tracing what drives a net
+## 1.7 — Tracing what drives a net (v1.7.0)
 
 Requested by the product owner on 2026-12-25: from a net, find the gate
 that drives it and its inputs, and walk back, for AI agents that debug a
-circuit ([`nvn trace`](cli/trace.md)).
+circuit ([`nvn trace`](cli/trace.md)). All three steps are done (#77 to
+#80).
+
+The release also contains:
+
+- random netlists that test `nvn compare` on every pull request and every
+  night (#65), and the fixes of the 21 defects they found (#67,
+  REQ-CMP-035, 036, 047…049, 067, REQ-PAR-039, 041);
+- conditional blocks per instance, Spectre `if` / `else` and user functions
+  (#68, REQ-PAR-026, REQ-PAR-027);
+- drain and source parameters compared per net (#69, #71, REQ-CMP-053);
+- matching of renamed circuits and of look-alike blocks (#70, #73, #83,
+  REQ-CMP-054, 055, 057), and interchangeable groups (#84, REQ-CMP-058);
+- rounding and expressions with undefined names (#75, #76, REQ-CMP-052,
+  REQ-CMP-056);
+- repeated `xa_cmd` options compared one by one (#86, REQ-PAR-063,
+  REQ-CMP-104).
+
+Changes to the results and exit codes of existing comparisons are listed
+in the [release note](../docs/release/notes/v1.7.0.md#before-you-upgrade).
 
 | Step | Content | Exit criteria |
 | --- | --- | --- |
