@@ -48,3 +48,26 @@ test("the Options tab lists differing settings and opens their definitions", asy
     await nvn.exited;
   }
 });
+
+// specs/ui/screens/load-and-configure.md: Ctrl+Enter triggers the primary action.
+test("Ctrl+Enter compares as soon as the status says ready", async ({ page }) => {
+  const dir = `${fixtures}/settings-cross-dialect`;
+  const nvn = await startNvn([`${dir}/a/top.sp`, `${dir}/b/top.scs`]);
+  try {
+    // Pressed from a mutation observer: after the text is in the page, before
+    // anything else can run.
+    await page.addInitScript(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.body?.textContent?.includes("ready to compare")) return;
+        seen.disconnect();
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+      });
+      seen.observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.goto(nvn.url);
+    await expect(page.getByRole("tab", { name: /Devices/ })).toBeVisible({ timeout: 15_000 });
+  } finally {
+    nvn.process.kill("SIGTERM");
+    await nvn.exited;
+  }
+});

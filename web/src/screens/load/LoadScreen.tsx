@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { flushSync } from "react-dom";
 import { api, errorMessage, type SideLetter } from "../../api/client";
 import type { CompareOptions, Preset } from "../../api/types.gen";
@@ -113,10 +113,11 @@ export function LoadScreen({
   };
 
   const latestPrimary = useRef(primary);
-  useEffect(() => {
+  // Layout effects: Ctrl+Enter must work as soon as the status shows ready.
+  useLayoutEffect(() => {
     latestPrimary.current = primary;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
