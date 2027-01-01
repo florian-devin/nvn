@@ -333,6 +333,39 @@ func TestReservedWaiverID(t *testing.T) {
 	}
 }
 
+// Covers: REQ-CMP-104
+//
+// A waiver with expect covers only the commands of a cumulative option
+// that have these values, and is stale when none has.
+func TestApplyCumulativeSetting(t *testing.T) {
+	row := func(id int, v string) compare.SettingRow {
+		return compare.SettingRow{ID: id, Kind: "option", NameA: "xa_cmd", ValueA: &compare.SettingValue{Raw: v}, Status: diff.AOnly, UnderlyingStatus: diff.AOnly}
+	}
+	r := &compare.Result{Summary: compare.Summary{Settings: &compare.SettingsSummary{Compared: true}},
+		Settings: []compare.SettingRow{row(0, `"core 2"`), row(1, `"speed 00.25"`)}}
+	f, err := Decode("w.toml", []byte(`version = 1
+[[waiver]]
+id = "w1"
+target = { kind = "option", a = "xa_cmd" }
+expect = { a = "core 2", b = "" }
+reason = "one command"
+[[waiver]]
+id = "w2"
+target = { kind = "option", a = "xa_cmd" }
+expect = { a = "speed 0 0.25", b = "" }
+reason = "stale: words are kept apart"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	Apply(r, f, nil, nil)
+	if r.Settings[0].Status != diff.Waived || r.Settings[1].Status != diff.AOnly ||
+		r.Waivers[0].Status != compare.WaiverApplied || r.Waivers[1].Status != compare.WaiverStale ||
+		r.Waivers[1].Message != "no command of option A xa_cmd has the expected values speed 0 0.25 → —" {
+		t.Errorf("rows %+v waivers %+v", r.Settings, r.Waivers)
+	}
+}
+
 // Covers: REQ-CMP-102
 //
 // Settings targets: an option waived by its A name, a B-only parameter

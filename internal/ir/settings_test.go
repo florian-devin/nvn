@@ -46,3 +46,29 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("diagnostics %+v", ds.List)
 	}
 }
+
+// Covers: REQ-PAR-063
+//
+// Every xa_cmd is a setting of its own, in reading order.
+func TestCumulativeOption(t *testing.T) {
+	nl := &Netlist{OptionDefs: []OptionDef{
+		{Name: "xa_cmd", Value: Value{Raw: `"set_dc_option -method spice"`}, Loc: Loc{Line: 1}},
+		{Name: "post", Flag: true, Loc: Loc{Line: 2}},
+		{Name: "XA_CMD", Value: Value{Raw: `"set_multi_core -core 2"`}, Loc: Loc{Line: 3}},
+		{Name: "xa_cmd", Value: Value{Raw: `"set_dc_option -method spice"`}, Loc: Loc{Line: 4}},
+	}}
+	opts := nl.OptionSettings()
+	if len(opts) != 4 || opts[0].Key != "post" || nl.CountSettings().Options != 4 {
+		t.Fatalf("options %+v", opts)
+	}
+	for i, line := range []int32{1, 3, 4} {
+		if o := opts[i+1]; o.Key != "xa_cmd" || o.Def.Loc.Line != line || len(o.Overridden) != 0 {
+			t.Errorf("xa_cmd %d: %+v", i, o)
+		}
+	}
+	var ds Diags
+	nl.OverriddenDiags(&ds)
+	if len(ds.List) != 0 {
+		t.Errorf("diagnostics %+v", ds.List)
+	}
+}

@@ -9,16 +9,20 @@ const ParseSettingsSchema = "nvn.parse-settings/1"
 // SettingEntry is one setting of a side in the settings document: its
 // effective definition and, under Overridden, the earlier ones.
 type SettingEntry struct {
-	Name       string         `json:"name"`
-	Value      *Value         `json:"value,omitempty"`
-	Flag       bool           `json:"flag,omitempty"`
-	Dialect    Dialect        `json:"dialect,omitempty"`
-	Statement  string         `json:"statement,omitempty"`
-	Subckt     string         `json:"subckt,omitempty"`
-	Library    bool           `json:"library,omitempty"`
-	Section    string         `json:"section,omitempty"`
-	Loc        Loc            `json:"loc"`
-	Origin     string         `json:"origin,omitempty"`
+	Name      string  `json:"name"`
+	Value     *Value  `json:"value,omitempty"`
+	Flag      bool    `json:"flag,omitempty"`
+	Dialect   Dialect `json:"dialect,omitempty"`
+	Statement string  `json:"statement,omitempty"`
+	Subckt    string  `json:"subckt,omitempty"`
+	Library   bool    `json:"library,omitempty"`
+	Section   string  `json:"section,omitempty"`
+	Loc       Loc     `json:"loc"`
+	Origin    string  `json:"origin,omitempty"`
+	// Cumulative marks one definition of an option whose definitions are
+	// all in effect (REQ-PAR-063): each has its own entry, in reading
+	// order.
+	Cumulative bool           `json:"cumulative,omitempty"`
 	Overridden []SettingEntry `json:"overridden,omitempty"`
 	// OverriddenMore counts the earlier definitions left out of
 	// Overridden by SettingsQuery.Max (the most recent ones are kept).
@@ -76,7 +80,8 @@ func (nl *Netlist) CountSettings() SettingsCounts {
 }
 
 func optionEntry(d OptionDef) SettingEntry {
-	e := SettingEntry{Name: d.Name, Flag: d.Flag, Dialect: d.Dialect, Statement: d.Statement, Subckt: d.Subckt, Loc: d.Loc, Origin: d.Origin}
+	e := SettingEntry{Name: d.Name, Flag: d.Flag, Dialect: d.Dialect, Statement: d.Statement, Subckt: d.Subckt, Loc: d.Loc, Origin: d.Origin,
+		Cumulative: CumulativeOption(SettingKey(d.Name))}
 	if !d.Flag {
 		v := d.Value
 		e.Value = &v

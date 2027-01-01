@@ -110,3 +110,40 @@ func TestParseSettingsJSON(t *testing.T) {
 		t.Errorf("summary counts: %v %s", v, eb)
 	}
 }
+
+// Covers: REQ-PAR-063, REQ-CLI-031
+//
+// Repeated .option xa_cmd commands are all listed, in deck order, across
+// files and within one statement, and none is overridden.
+func TestParseSettingsCumulative(t *testing.T) {
+	dir := t.TempDir()
+	for n, c := range map[string]string{
+		"deck.cir": "* deck\n.option xa_cmd=\"set_message_option -limit 5\" eps=1\n.include 'option'\n.option XA_CMD=\"set_speed_scale 0 0.25\"\nr1 a b 1k\n.end\n",
+		"option":   ".option xa_cmd=\"set_dc_option -method spice\"\n.option xa_cmd=\"set_multi_core -core 2\"\n+ xa_cmd=\"set_dc_option -method spice\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	top := filepath.Join(dir, "deck.cir")
+	e, out, errb := parseEnv(t, []string{"--dialect", "eldo", "--settings", "options", top}, nil)
+	e.Cwd = dir
+	if code := Main(e); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	want := `Options (6)
+  eps     1                              deck.cir:2
+  xa_cmd  "set_message_option -limit 5"  deck.cir:2
+  xa_cmd  "set_dc_option -method spice"  option:1
+  xa_cmd  "set_multi_core -core 2"       option:2
+  xa_cmd  "set_dc_option -method spice"  option:2
+  XA_CMD  "set_speed_scale 0 0.25"       deck.cir:4
+`
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	e, out, _ = parseEnv(t, []string{"--dialect", "eldo", "--settings", "options", "--json", "-", "--max-settings", "0", top}, nil)
+	if code := Main(e); code != ExitOK || strings.Count(out.String(), `"cumulative":true`) != 5 || strings.Contains(out.String(), "overridden") {
+		t.Errorf("JSON: exit %d: %s", code, out.String())
+	}
+}

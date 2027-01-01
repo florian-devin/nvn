@@ -236,7 +236,8 @@ additions:
   wins as before. `ParamDef.Library` and `Section` mark parameters read
   from model library files. `Netlist.OptionSettings` and
   `ParamSettings` give the effective and overridden definitions by
-  lower-case name; `PAR-I-OVERRIDDEN` is raised once the side is read.
+  lower-case name (one setting per definition for a
+  [cumulative option](../comparison/options-and-parameters.md#cumulative-options)); `PAR-I-OVERRIDDEN` is raised once the side is read.
 - A flag is written without `value` in `option_defs`.
 - Only the last definition of a global parameter takes the evaluated
   value of an expression; an overridden one keeps its own expression.

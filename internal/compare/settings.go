@@ -210,29 +210,50 @@ func libraryFilter(side, other []settingDef) []settingDef {
 }
 
 func (c *Compare) pairSettings(r *Result, a, b []settingDef, omap map[string]string, ignore []string, do *diff.Options) {
-	byB := map[string]int{}
+	// Both lists are sorted by key: the definitions of a cumulative
+	// option follow each other, in reading order.
+	byB := map[string][]int{}
 	for i := range b {
-		byB[b[i].key] = i
+		byB[b[i].key] = append(byB[b[i].key], i)
 	}
 	used := make([]bool, len(b))
-	for i := range a {
+	add := func(pa, pb *settingDef) {
+		row := c.settingRow(pa, pb, do)
+		row.Ignored = pa != nil && globMatch(ignore, pa.key) || pb != nil && globMatch(ignore, pb.key)
+		r.Settings = append(r.Settings, row)
+	}
+	for i := 0; i < len(a); {
+		n := i + 1
+		for n < len(a) && a[n].key == a[i].key {
+			n++
+		}
 		k := a[i].key
 		if m, ok := omap[k]; ok {
 			k = m
 		}
-		var pb *settingDef
-		if j, ok := byB[k]; ok && !used[j] {
-			used[j], pb = true, &b[j]
+		var bs []settingDef
+		for _, j := range byB[k] {
+			if !used[j] {
+				used[j] = true
+				bs = append(bs, b[j])
+			}
 		}
-		row := c.settingRow(&a[i], pb, do)
-		row.Ignored = globMatch(ignore, a[i].key) || pb != nil && globMatch(ignore, pb.key)
-		r.Settings = append(r.Settings, row)
+		if ir.CumulativeOption(a[i].key) || ir.CumulativeOption(k) {
+			for _, p := range alignCommands(a[i:n], bs) {
+				add(p[0], p[1])
+			}
+		} else {
+			var pb *settingDef
+			if len(bs) > 0 {
+				pb = &bs[0]
+			}
+			add(&a[i], pb)
+		}
+		i = n
 	}
 	for j := range b {
 		if !used[j] {
-			row := c.settingRow(nil, &b[j], do)
-			row.Ignored = globMatch(ignore, b[j].key)
-			r.Settings = append(r.Settings, row)
+			add(nil, &b[j])
 		}
 	}
 }
@@ -308,19 +329,46 @@ func compareSetting(a, b *settingDef, do *diff.Options) (bool, *float64) {
 		return p.Equal, delta()
 	}
 	fold := a.dialect.SpiceFamily() || b.dialect.SpiceFamily()
+	if ir.CumulativeOption(a.key) || ir.CumulativeOption(b.key) {
+		return commandText(va.Raw, fold) == commandText(vb.Raw, fold), nil
+	}
 	return settingText(va.Raw, fold) == settingText(vb.Raw, fold), nil
 }
 
 // settingText normalizes a text value: no white space, no surrounding
 // quotes or braces, and lower case when fold is set.
 func settingText(s string, fold bool) string {
+	return foldText(strings.Join(strings.Fields(unquote(s)), ""), fold)
+}
+
+// commandText normalizes a command held by a cumulative option as
+// settingText, but keeps its words apart: "0 0.25" is not "00.25".
+func commandText(s string, fold bool) string {
+	return foldText(strings.Join(strings.Fields(unquote(s)), " "), fold)
+}
+
+// SameSettingText reports whether two text values of the setting named
+// name are equal without case, compared as REQ-CMP-101 and, for a
+// cumulative option, REQ-CMP-104 (waiver expect values).
+func SameSettingText(name, a, b string) bool {
+	if ir.CumulativeOption(ir.SettingKey(name)) {
+		return commandText(a, true) == commandText(b, true)
+	}
+	return settingText(a, true) == settingText(b, true)
+}
+
+func foldText(s string, fold bool) string {
+	if fold {
+		return strings.ToLower(s)
+	}
+	return s
+}
+
+// unquote removes the surrounding quotes or braces of a text value.
+func unquote(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) >= 2 && (s[0] == '\'' && s[len(s)-1] == '\'' || s[0] == '"' && s[len(s)-1] == '"' || s[0] == '{' && s[len(s)-1] == '}') {
 		s = s[1 : len(s)-1]
-	}
-	s = strings.Join(strings.Fields(s), "")
-	if fold {
-		s = strings.ToLower(s)
 	}
 	return s
 }

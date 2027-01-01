@@ -544,3 +544,36 @@ func TestRunSettingsOverHTTP(t *testing.T) {
 		t.Errorf("ignore_global_params: %d, %d differ", code, sum.SettingsDiffer)
 	}
 }
+
+// Covers: REQ-PAR-063, REQ-CMP-104
+//
+// The detail of a command of a cumulative option gives its own
+// definition, also when one statement holds several commands.
+func TestCumulativeSettingOverHTTP(t *testing.T) {
+	s, app := newAppServer(t)
+	dir := t.TempDir()
+	for side, opts := range map[string]string{
+		"a": ".option xa_cmd=\"dc 1\" xa_cmd=\"core 2\"\n.option xa_cmd=\"speed 0\"\n",
+		"b": ".option xa_cmd=\"dc 1\"\n.option xa_cmd=\"core 4\"\n.option xa_cmd=\"speed 0\"\n",
+	} {
+		f := filepath.Join(dir, side+".sp")
+		if err := os.WriteFile(f, []byte("* "+side+"\n"+opts+".subckt top a b\nR1 a b 1k\n.ends\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var js api.JobStarted
+		call(t, s, "PUT", "/api/v1/sides/"+side, `{"paths":["`+f+`"]}`, &js)
+		app.Wait(js.Job)
+	}
+	var presets []api.Preset
+	call(t, s, "GET", "/api/v1/presets", "", &presets)
+	opts, _ := json.Marshal(api.RunRequest{Options: presets[0].Options})
+	var rs api.RunStarted
+	call(t, s, "POST", "/api/v1/runs", string(opts), &rs)
+	app.Wait(rs.Job)
+	var d api.SettingDetail
+	if code := call(t, s, "GET", "/api/v1/runs/"+rs.Run+"/settings/1", "", &d); code != 200 || d.Row.Status != "mismatch" ||
+		len(d.DefsA) != 1 || d.DefsA[0].Value.Raw != `"core 2"` || d.DefsA[0].Source.Line != 2 ||
+		len(d.DefsB) != 1 || d.DefsB[0].Value.Raw != `"core 4"` || d.DefsB[0].Source.Line != 3 {
+		t.Errorf("detail: %d %+v", code, d)
+	}
+}
