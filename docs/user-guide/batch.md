@@ -114,6 +114,8 @@ flags such as `post`, `.temp`, Spectre `options` statements) and the
 global parameters (`.param`, Spectre `parameters`) with their effective
 value and `file:line`; a setting defined several times shows its earlier,
 overridden definitions under it (the last definition is the one used).
+Repeated `.option xa_cmd="…"` commands add up: each has its own line, in
+deck order (`"cumulative": true` in JSON), and none is overridden.
 `--settings options` or `--settings params` lists one kind; each list
 shows at most 50 settings (`--max-settings N`, `0` for all). Parameters
 read from model library files (PDK corner sections) are only counted

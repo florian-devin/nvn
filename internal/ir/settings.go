@@ -26,14 +26,25 @@ type ParamSetting struct {
 // without case in every dialect (REQ-PAR-062).
 func SettingKey(name string) string { return strings.ToLower(name) }
 
+// cumulativeOptions are the options, by setting key, whose definitions
+// add up in the simulator: each .option xa_cmd="…" passes one more
+// command to XA (REQ-PAR-063).
+var cumulativeOptions = map[string]bool{"xa_cmd": true}
+
+// CumulativeOption reports whether every definition of the option with
+// this setting key is in effect, rather than the last one only.
+func CumulativeOption(key string) bool { return cumulativeOptions[key] }
+
 // OptionSettings groups the option definitions by name, sorted by key.
+// Each definition of a cumulative option is a setting of its own; they
+// keep their reading order.
 func (nl *Netlist) OptionSettings() []OptionSetting {
 	idx := map[string]int{}
 	var out []OptionSetting
 	for _, d := range nl.OptionDefs {
 		k := SettingKey(d.Name)
 		i, ok := idx[k]
-		if !ok {
+		if !ok || CumulativeOption(k) {
 			idx[k] = len(out)
 			out = append(out, OptionSetting{Key: k, Def: d})
 			continue
@@ -42,7 +53,7 @@ func (nl *Netlist) OptionSettings() []OptionSetting {
 		s.Overridden = append(s.Overridden, s.Def)
 		s.Def = d
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
 }
 

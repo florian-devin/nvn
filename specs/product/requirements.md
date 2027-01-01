@@ -178,6 +178,7 @@ The initial request, and where each point is addressed:
 | REQ-PAR-060 | Every option definition kept (flags, Spectre options, statement name, location), in reading order. | [options and parameters](../comparison/options-and-parameters.md#option-statements-per-dialect) | 1.6 | Implemented |
 | REQ-PAR-061 | Every top-level parameter definition kept with its location; `-D` is the effective one. | [options and parameters](../comparison/options-and-parameters.md#global-parameters) | 1.6 | Implemented |
 | REQ-PAR-062 | Effective definition = last in reading order; names without case in every dialect; `PAR-I-OVERRIDDEN`. | [options and parameters](../comparison/options-and-parameters.md#effective-definition) | 1.6 | Implemented |
+| REQ-PAR-063 | Every definition of a cumulative option (`xa_cmd`) is effective, in reading order. | [options and parameters](../comparison/options-and-parameters.md#cumulative-options) | 1.7 | Implemented |
 | REQ-DIA-001 | DSPF node membership from `*\|P`, `*\|I`, `*\|S`. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented |
 | REQ-DIA-002 | DSPF divider kept, mapped for anchoring. | [DSPF](../parsing/dialects/dspf.md) | M3 | Implemented (names and divider kept; mapped to `.` by name normalisation since M4) |
 | REQ-DIA-010 | SPEF header read from the head; units applied, typical value of triplets. | [SPEF](../parsing/dialects/spef.md#header) | 1.3 | Implemented |
@@ -249,6 +250,7 @@ The initial request, and where each point is addressed:
 | REQ-CMP-101 | Setting values compared: numbers with tolerance, parameter expressions by value, flags by presence, text otherwise. | [options and parameters](../comparison/options-and-parameters.md#comparing-values) | 1.6 | Implemented |
 | REQ-CMP-102 | Differing settings fail `--fail-on any` (default); never change topology or device `differences`. | [options and parameters](../comparison/options-and-parameters.md#statuses) | 1.6 | Implemented |
 | REQ-CMP-103 | Settings rows deterministic whatever the number of workers. | [options and parameters](../comparison/options-and-parameters.md#determinism-and-parallelism) | 1.6 | Implemented |
+| REQ-CMP-104 | Definitions of a cumulative option compared one by one, in order. | [options and parameters](../comparison/options-and-parameters.md#pairing) | 1.7 | Implemented |
 
 ### Filtering
 

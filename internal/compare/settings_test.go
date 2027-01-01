@@ -1,6 +1,7 @@
 package compare_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/florian-devin/nvn/internal/compare"
@@ -92,4 +93,44 @@ func TestSettingsSpectreCase(t *testing.T) {
 	if st := settingRows(r)["option Method"]; st.Status != "identical" {
 		t.Errorf("Spectre vs SPICE: %+v", st)
 	}
+}
+
+// Covers: REQ-CMP-104
+//
+// The commands of a cumulative option are compared one by one, in order.
+func TestSettingsCumulative(t *testing.T) {
+	deck := func(cmds ...string) string {
+		s := "* deck\n"
+		for _, c := range cmds {
+			s += ".option xa_cmd=\"" + c + "\"\n"
+		}
+		return s + settingsCircuit
+	}
+	check := func(a, b string, want ...string) {
+		t.Helper()
+		r := run(t, a, b, 1)
+		var got []string
+		for _, s := range r.Settings {
+			line := s.Status
+			if s.ValueA != nil {
+				line += " " + s.ValueA.Raw
+			}
+			if s.ValueB != nil {
+				line += " " + s.ValueB.Raw
+			}
+			got = append(got, strings.ReplaceAll(line, "\"", ""))
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	// The last command is equal: the difference is in an earlier one.
+	check(deck("dc spice", "core 2", "speed 0 0.25"), deck("dc spice", "core 4", "mode 3", "speed 0  0.25"),
+		"identical dc spice dc spice", "mismatch core 2 core 4", "b-only mode 3", "identical speed 0 0.25 speed 0  0.25")
+	// Order counts, and words are kept apart.
+	check(deck("dc 1", "core 2"), deck("core 2", "dc 1"), "a-only dc 1", "identical core 2 core 2", "b-only dc 1")
+	check(deck("speed 0 0.25"), deck("speed 00.25"), "mismatch speed 0 0.25 speed 00.25")
+	check(deck("dc 1"), deck("core 2"), "a-only dc 1", "b-only core 2")
+	check(deck(), deck("dc 1", "core 2"), "b-only dc 1", "b-only core 2")
+	check(deck("dc 1", "core 2"), deck(), "a-only dc 1", "a-only core 2")
 }

@@ -35,7 +35,9 @@ they differ ([options and parameters](../../comparison/options-and-parameters.md
 - `QueryBox` with the [settings fields](../../filtering/query-language.md#fields--settings-view).
 - Selecting a row opens a detail panel: every definition of each side
   in reading order (value, location, statement, dialect), the effective
-  one marked, and *Mark as expected* ([waivers](../../comparison/waivers.md#settings-targets)).
+  one marked (only the row's own definition for a
+  [cumulative option](../../comparison/options-and-parameters.md#cumulative-options),
+  which has one row per definition), and *Mark as expected* ([waivers](../../comparison/waivers.md#settings-targets)).
   A location opens the side-by-side source view at that line.
 - *Export report → CSV (current view)* on this tab gives `settings.csv`:
   every settings row of the run, identical and ignored rows included.
