@@ -212,7 +212,8 @@ func (s *Session) RunSettings(id string, sq SettingsQuery) (api.SettingsPage, er
 }
 
 // SettingDetail returns one settings row with every definition of each
-// side in reading order (GET /runs/{run}/settings/{row}).
+// side in reading order (GET /runs/{run}/settings/{row}). A row of a
+// cumulative option has one definition per side: its own.
 func (s *Session) SettingDetail(id string, row int) (api.SettingDetail, error) {
 	r, err := s.netlistRun(id)
 	if err != nil {
@@ -225,6 +226,7 @@ func (s *Session) SettingDetail(id string, row int) (api.SettingDetail, error) {
 	}
 	sr := &r.res.Settings[row]
 	out := api.SettingDetail{Row: apiSettingRow(r, sr), DefsA: []api.SettingDef{}, DefsB: []api.SettingDef{}}
+	locs, vals := [2]string{sr.LocA, sr.LocB}, [2]*compare.SettingValue{sr.ValueA, sr.ValueB}
 	for side, name := range [2]string{sr.NameA, sr.NameB} {
 		nl := r.nls[side]
 		if name == "" || nl == nil {
@@ -236,6 +238,13 @@ func (s *Session) SettingDetail(id string, row int) (api.SettingDetail, error) {
 			for _, o := range nl.OptionSettings() {
 				if o.Key != key {
 					continue
+				}
+				if ir.CumulativeOption(key) {
+					// Definitions of one statement share its location.
+					v := vals[side]
+					if len(defs) > 0 || o.Def.Loc.String() != locs[side] || o.Def.Flag != (v == nil) || v != nil && v.Raw != o.Def.Value.Raw {
+						continue
+					}
 				}
 				for _, d := range append(append([]ir.OptionDef{}, o.Overridden...), o.Def) {
 					x := api.SettingDef{Flag: d.Flag, Source: settingSource(nl, d.Loc, d.Origin, d.Name), Statement: d.Statement,

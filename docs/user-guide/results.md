@@ -83,7 +83,8 @@ are paired by name, without case, and compared with the parameter
 tolerance; a flag (`post`) equals `post=1`. Option names are never
 translated between simulators: `option_map = { runlvl = "errpreset" }`
 pairs two names. A setting defined on one side only is a difference: nvn
-does not know simulator defaults.
+does not know simulator defaults. Repeated `xa_cmd` options are compared
+command by command, in deck order, with one row each.
 
 Settings never change the topology verdict or the device differences,
 but a differing setting makes `nvn compare` exit with 1. To accept it,

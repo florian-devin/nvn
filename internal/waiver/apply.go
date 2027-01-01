@@ -163,7 +163,7 @@ func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.
 	if t.Kind == "param" {
 		kind = compare.SettingParam
 	}
-	found, stale := false, ""
+	found, current, stale := false, false, ""
 	for k := range r.Settings {
 		row := &r.Settings[k]
 		if row.Kind != kind {
@@ -181,6 +181,7 @@ func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.
 				continue
 			}
 		}
+		current = true
 		if row.Status != diff.Identical && !row.Ignored {
 			setBy[k] = append(setBy[k], w.ID)
 			st.Rows++
@@ -189,7 +190,8 @@ func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.
 	switch {
 	case !found:
 		st.Status, st.Message = compare.WaiverStale, t.Kind+" "+targetText(t)+" not found"
-	case stale != "":
+	case stale != "" && !current:
+		// A cumulative option has several rows: expect selects some of them.
 		st.Status, st.Message = compare.WaiverStale, stale
 	case st.Rows == 0:
 		st.Status, st.Message = compare.WaiverUnused, "the "+t.Kind+" does not differ or is ignored"

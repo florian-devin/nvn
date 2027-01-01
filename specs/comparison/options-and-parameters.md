@@ -22,7 +22,9 @@ reads.
   top-level `.param` or Spectre `parameters`).
 - A **definition** is one occurrence of a setting in the files: its
   statement, value and location. A setting defined several times has
-  one **effective** definition and **overridden** ones.
+  one **effective** definition and **overridden** ones, except a
+  [cumulative option](#cumulative-options), whose definitions are all
+  effective.
 
 ## Reading
 
@@ -106,6 +108,24 @@ reads.
   include is read where it stands), independent of chunks and workers
   ([REQ-PAR-052](../parsing/chunked-parsing.md)).
 
+### Cumulative options
+
+Some options pass a command to the simulator and may be repeated: every
+occurrence counts. nvn knows one, `xa_cmd` (PrimeSim XA / CustomSim):
+
+```spice
+.option xa_cmd="set_dc_option -method spice"
+.option xa_cmd="set_multi_core -core 2"
+.option xa_cmd="set_speed_scale 0 0.25"
+```
+
+- **REQ-PAR-063** Each definition of a cumulative option MUST be a
+  setting of its own, effective, in reading order, with its value and
+  location: none overrides another and none raises `PAR-I-OVERRIDDEN`.
+  This holds in every dialect, for the name without case, and for
+  several occurrences in one statement. The counts of options count each
+  definition.
+
 ### Cost
 
 The definitions grow with the number of option and parameter statements,
@@ -155,6 +175,13 @@ Parameters (2)
   also keeps only the last 3 overridden definitions of each setting and
   counts the others in `overridden_more` (text: `… K earlier
   definitions`).
+- A [cumulative option](#cumulative-options) has one line, or one JSON
+  entry with `cumulative: true`, per definition, in reading order:
+
+```
+  xa_cmd  "set_dc_option -method spice"  option:4
+  xa_cmd  "set_multi_core -core 2"       option:5
+```
 - `--settings` cannot be combined with `--tree` or `--sections`
   (usage error); it ignores `--json-detail`.
 - The default parse report and `--json-detail summary` count the
@@ -187,6 +214,16 @@ Parameters (2)
   and Spectre `errpreset` are different options unless `option_map`
   pairs them. A side read from a SPEF file has no settings: when either
   side is SPEF, settings are not compared and the summary says why.
+- **REQ-CMP-104** The definitions of a
+  [cumulative option](#cumulative-options) MUST be compared one by one,
+  in reading order, each pair or lone definition giving its own settings
+  row. Equal commands are paired along a longest common subsequence of
+  the two lists (a common subsequence when the lists, without their
+  common start and end, exceed about 4 million pairs); between them,
+  commands with the same first word are paired in order as a
+  `mismatch`, and the others are `a-only` or `b-only`. A command that
+  moved is therefore reported, as order can matter to the simulator.
+  Commands compare as text, runs of white space counting as one space.
 - Library parameters ([global parameters](#global-parameters)) are
   paired only with `compare_library_params = true`. One exception: a
   global parameter that is a setting on one side and only a library
@@ -266,7 +303,8 @@ Parameters (2)
 | `library` | A global parameter whose effective definition is in a model library file on a side (only with `compare_library_params`). |
 
 Rows are ordered by kind (options first), then by key of the A name, then
-B-only rows by key of the B name.
+B-only rows by key of the B name. The rows of a cumulative option are in
+reading order, its B-only rows at their place among them.
 
 ### Determinism and parallelism
 

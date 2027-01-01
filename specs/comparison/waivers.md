@@ -71,6 +71,9 @@ reason = "Extraction deck uses the signoff accuracy"
   both effective values are the ones written (compared as in
   [REQ-CMP-101](options-and-parameters.md#comparing-values)); otherwise
   it covers any value of the setting.
+- A [cumulative option](options-and-parameters.md#cumulative-options) has
+  one row per definition: with `expect` the waiver covers the rows with
+  these values, without it every row of the option.
 
 ### Library targets
 
