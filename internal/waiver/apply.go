@@ -9,6 +9,7 @@ import (
 
 	"github.com/florian-devin/nvn/internal/compare"
 	"github.com/florian-devin/nvn/internal/compare/diff"
+	"github.com/florian-devin/nvn/internal/ir"
 	"github.com/florian-devin/nvn/internal/parallel"
 	"github.com/florian-devin/nvn/internal/units"
 )
@@ -176,7 +177,11 @@ func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.
 		if w.Expect != nil {
 			rel, abs := tolerance(&r.Options, strings.ToLower(row.NameA))
 			a, b := settingValue(row.ValueA, row.FlagA, row.NameA), settingValue(row.ValueB, row.FlagB, row.NameB)
-			if !expected(w.Expect.A, a, rel, abs) || !expected(w.Expect.B, b, rel, abs) {
+			if !expectedSetting(row.NameA, w.Expect.A, a, rel, abs) || !expectedSetting(row.NameB, w.Expect.B, b, rel, abs) {
+				if ir.CumulativeOption(ir.SettingKey(row.NameA)) || ir.CumulativeOption(ir.SettingKey(row.NameB)) {
+					stale = fmt.Sprintf("no command of %s %s has the expected values %s → %s", t.Kind, targetText(t), orDash(w.Expect.A), orDash(w.Expect.B))
+					continue
+				}
 				stale = fmt.Sprintf("%s changed: now %s → %s (expected %s → %s)", t.Kind, show(a), show(b), orDash(w.Expect.A), orDash(w.Expect.B))
 				continue
 			}
@@ -199,6 +204,15 @@ func applySetting(r *compare.Result, w *Waiver, setBy map[int][]string) compare.
 		st.Status = compare.WaiverApplied
 	}
 	return st
+}
+
+// expectedSetting is expected for a side of a settings row: text
+// compares as the values of the setting do.
+func expectedSetting(name, text string, v any, rel, abs float64) bool {
+	if s, ok := v.(string); ok && strings.TrimSpace(text) != "" {
+		return compare.SameSettingText(name, text, s)
+	}
+	return expected(text, v, rel, abs)
 }
 
 // settingValue is the value of one side of a settings row as expect

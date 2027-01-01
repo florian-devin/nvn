@@ -347,6 +347,16 @@ func commandText(s string, fold bool) string {
 	return foldText(strings.Join(strings.Fields(unquote(s)), " "), fold)
 }
 
+// SameSettingText reports whether two text values of the setting named
+// name are equal without case, compared as REQ-CMP-101 and, for a
+// cumulative option, REQ-CMP-104 (waiver expect values).
+func SameSettingText(name, a, b string) bool {
+	if ir.CumulativeOption(ir.SettingKey(name)) {
+		return commandText(a, true) == commandText(b, true)
+	}
+	return settingText(a, true) == settingText(b, true)
+}
+
 func foldText(s string, fold bool) string {
 	if fold {
 		return strings.ToLower(s)

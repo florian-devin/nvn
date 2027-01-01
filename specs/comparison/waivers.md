@@ -73,7 +73,9 @@ reason = "Extraction deck uses the signoff accuracy"
   it covers any value of the setting.
 - A [cumulative option](options-and-parameters.md#cumulative-options) has
   one row per definition: with `expect` the waiver covers the rows with
-  these values, without it every row of the option.
+  these values, without it every row whose name on that side is the target's. A row found
+  in B only has no A name: covering all the rows takes a second waiver
+  with `b`.
 
 ### Library targets
 
